@@ -3,13 +3,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const read = (...parts) => fs.readFileSync(path.join(__dirname, '..', '..', ...parts), 'utf8');
+const { readApp } = require('./_layout');
 
 test('统一装修工作台将模块、语言和商品上下文交给对应二级编辑器', () => {
-  const workspace = read('client', 'src', 'pages', 'UnifiedDesignWorkspace.jsx');
-  const catalog = read('client', 'src', 'pages', 'CatalogAdminPage.jsx');
-  const app = read('client', 'src', 'App.jsx');
-  const editor = read('client', 'src', 'pages', 'UnifiedDesignEditor.jsx');
+  const workspace = readApp('client', 'src', 'pages', 'UnifiedDesignWorkspace.jsx');
+  const catalog = readApp('client', 'src', 'pages', 'CatalogAdminPage.jsx');
+  const app = readApp('client', 'src', 'App.jsx');
+  const editor = readApp('client', 'src', 'pages', 'UnifiedDesignEditor.jsx');
 
   assert.ok(workspace.includes("onOpenEditor?.(moduleId, locale, page === 'detail' ? slug : undefined)"));
   assert.ok(!workspace.includes('window.open(editUrl'));

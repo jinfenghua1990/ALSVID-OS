@@ -5,6 +5,7 @@ import PublicationDialog from './PublicationDialog.jsx';
 import ProductPriceDialog from './ProductPriceDialog.jsx';
 import { indexOffers, priceState, formatAmount } from '../shop-price.js';
 import { seoProductIdOf } from '../product-identity.js';
+import { productFullName, productShortName } from '../product-name.js';
 
 const PAGE_SIZE = 20;
 
@@ -126,12 +127,12 @@ export default function ShopProductList({
       if (!bucket(product)) return false;
       if (category && product.productType !== category) return false;
       if (!keyword) return true;
-      return [product.name, product.model, product.officialModelName, product._sku, product.productType, product._seoId]
+      return [productShortName(product), product.shortName, product.name, product.model, product.officialModelName, product._sku, product.productType, product._seoId]
         .some(v => String(v || '').toLowerCase().includes(keyword));
     });
     const minOf = p => (p._price.min == null ? Number.POSITIVE_INFINITY : p._price.min);
     const compare = {
-      name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'zh'),
+      name: (a, b) => productShortName(a).localeCompare(productShortName(b), 'zh'),
       price: (a, b) => minOf(a) - minOf(b),
       created: (a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0),
       model: (a, b) => String(a.model || '').localeCompare(String(b.model || '')),
@@ -175,12 +176,13 @@ export default function ShopProductList({
 
   const deleteProduct = async product => {
     if (product.status !== '停用') return;
-    if (!window.confirm(`永久删除已下架商品「${product.name}」？有关联业务单据或库存记录时系统会阻止删除并列出关联记录，此操作不可恢复。`)) return;
+    const label = productShortName(product);
+    if (!window.confirm(`永久删除已下架商品「${label}」？有关联业务单据或库存记录时系统会阻止删除并列出关联记录，此操作不可恢复。`)) return;
     setBusy(true); setNote('');
     try {
       await api.deleteProduct(product.id);
       setPicked(current => { const next = new Set(current); next.delete(product.id); return next; });
-      setNote(`已永久删除「${product.name}」。`);
+      setNote(`已永久删除「${label}」。`);
       await onRefresh?.();
     } catch (error) {
       if (error.code === 'ENTITY_REFERENCED') {
@@ -201,7 +203,7 @@ export default function ShopProductList({
         setPicked(current => { const next = new Set(current); next.delete(product.id); return next; });
       } catch (error) {
         const details = (error.references || []).map(ref => `• ${ref.type}：${ref.documentNo}${ref.detail ? `（${ref.detail}）` : ''}`).join('\n');
-        setNote(error.code === 'ENTITY_REFERENCED' ? `${error.message}${details ? `\n关联记录：\n${details}` : ''}` : `删除失败「${product.name}」：${error.message}`);
+        setNote(error.code === 'ENTITY_REFERENCED' ? `${error.message}${details ? `\n关联记录：\n${details}` : ''}` : `删除失败「${productShortName(product)}」：${error.message}`);
       }
     }
     try { await onRefresh?.(); } finally { setBusy(false); }
@@ -209,7 +211,7 @@ export default function ShopProductList({
 
   const restoreProduct = async product => {
     setBusy(true); setNote('');
-    try { await api.restoreProduct(product.id); setNote(`已恢复「${product.name}」，仍保持下架状态。`); await onRefresh?.(); }
+    try { await api.restoreProduct(product.id); setNote(`已恢复「${productShortName(product)}」，仍保持下架状态。`); await onRefresh?.(); }
     catch (error) { setNote(`恢复失败：${error.message}`); }
     finally { setBusy(false); }
   };
@@ -316,14 +318,14 @@ export default function ShopProductList({
             <tbody>
               {pageRows.map(product => (
                 <tr key={product.id} className={picked.has(product.id) ? 'is-picked' : undefined}>
-                  <td className="shop-grid__check"><input type="checkbox" checked={picked.has(product.id)} onChange={() => toggleOne(product.id)} aria-label={`选择 ${product.name}`} /></td>
+                  <td className="shop-grid__check"><input type="checkbox" checked={picked.has(product.id)} onChange={() => toggleOne(product.id)} aria-label={`选择 ${productShortName(product)}`} /></td>
                   <td>
                     <div className="shop-grid__item">
                       {product._thumb
-                        ? <img className="shop-grid__thumb" src={product._thumb} alt={product.name} loading="lazy" />
+                        ? <img className="shop-grid__thumb" src={product._thumb} alt={productShortName(product)} loading="lazy" />
                         : <span className="shop-grid__thumb shop-grid__thumb--empty">无图</span>}
                       <div className="shop-grid__meta">
-                        <b title={product.name}>{product.name}</b>
+                        <b title={productFullName(product)}>{productShortName(product)}</b>
                         <span className="shop-grid__id">SEO 商品 ID: {product._seoId || '未设置'}</span>
                         <div className="shop-grid__tags">
                           <span className="shop-chip">{product.kind === 'vehicle' ? '整车' : '零配件'}</span>

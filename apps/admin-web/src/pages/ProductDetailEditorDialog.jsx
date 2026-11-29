@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import PublicationDialog from './PublicationDialog.jsx';
 import CmsPageManager from './CmsPageManager.jsx';
+import { productFullName, productShortName } from '../product-name.js';
 
 const locales = [['zh','中文'],['en','English'],['de','Deutsch']];
 
@@ -20,7 +21,7 @@ export default function ProductDetailEditorDialog({ product, user, active, onClo
       const source=base?await api.cmsPage(base.id):null;
       const seed=source?.draft?.blocks?.length?source.draft:source?.published||source?.draft||{blocks:[]};
       const draft={...seed,blocks:(seed.blocks||[]).map(block=>block.componentKey==='specs'?{...block,bindings:{...block.bindings,productId:product.id}}:block.componentKey==='productGallery'?{...block,bindings:{...block.bindings,productIds:[product.id]}}:block)};
-      const created=await api.createCmsPage({pageType:'product_template',locale,path:`/products/${product.id}`,name:`${product.name||product.model||'商品'}详情`,draft,seo:source?.draftSeo||source?.publishedSeo||{}});
+      const created=await api.createCmsPage({pageType:'product_template',locale,path:`/products/${product.id}`,name:`${productShortName(product)||product.model||'商品'}详情`,draft,seo:source?.draftSeo||source?.publishedSeo||{}});
       setPageId(created.id);setLayoutEditorOpen(true);setPages(rows=>[created,...rows]);setMessage('已建立商品专属布局草稿，可开始编辑；仅点击发布后才会影响官网。');
     }catch(e){setMessage(e.message);if(e.status===409){const found=await api.cmsPages({type:'product_template',locale,path:`/products/${product.id}`}).catch(()=>[]);if(found.length){setPages(rows=>[...found,...rows.filter(row=>!row.path.startsWith('/products/'))]);setPageId(found[0].id);setLayoutEditorOpen(true)}}}finally{setBusy(false)}
   };
@@ -28,7 +29,7 @@ export default function ProductDetailEditorDialog({ product, user, active, onClo
   if(!product)return null;
   return <div className="product-detail-dialog__backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
     <section className="product-detail-dialog" role="dialog" aria-modal="true" aria-label="商品详情编辑">
-      <header className="product-detail-dialog__head"><div><h2>编辑商品详情</h2><p>{product.name||product.model||product.id}</p></div><button className="btn small" type="button" onClick={close} disabled={editorBusy}>关闭</button></header>
+      <header className="product-detail-dialog__head"><div><h2>编辑商品详情</h2><p title={productFullName(product)}>{productShortName(product)||product.model||product.id}</p></div><button className="btn small" type="button" onClick={close} disabled={editorBusy}>关闭</button></header>
       <nav className="product-detail-dialog__tabs"><button className={tab==='content'?'is-active':''} onClick={()=>switchTab('content')}>详情内容</button><button className={tab==='layout'?'is-active':''} onClick={()=>switchTab('layout')}>页面模块</button></nav>
       {tab==='content'?<PublicationDialog product={product} embedded onDirtyChange={setContentDirty} onBusyChange={setContentBusy} onChanged={onChanged}/>:<div className="product-detail-dialog__layout">
         <div className="row"><label>语言 <select value={locale} disabled={layoutBusy} onChange={e=>{if(layoutDirty&&!window.confirm('页面模块有未保存修改，切换语言将丢弃这些修改，继续吗？'))return;setLayoutDirty(false);setPageId('');setLayoutEditorOpen(false);setLocale(e.target.value)}}>{locales.map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></label></div>

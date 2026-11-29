@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { createBlock } from './cms-blocks.jsx';
 import StorefrontListingReleaseReview from './StorefrontListingReleaseReview.jsx';
 import { productModuleVisibility } from './design-module-registry.js';
+import { productShortName } from '../product-name.js';
 
 // 产品装修面板：
 // - CatalogLayoutPanel：「全部产品」列表页版式（分类导航 + 按销量自动展示），存 product_template 页草稿，走 CMS 发布流。
@@ -227,7 +228,7 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
     </section> : moduleId === 'ALSVID-L03' ? <section className="sdp__module" data-module-id="ALSVID-L03">
       <header><strong>选择要展示的已发布配件</strong><span className="hint">最多 50 项</span></header>
       <p className="hint">商品、价格、SKU 与快速购买读取现有已发布商品；未选择的配件不在本区展示。</p>
-      {publishedParts.length ? <label className="sdp__field">官网已发布配件<select multiple size={8} value={layout.partProductIds||[]} onChange={e=>patch({ ...layout, partProductIds:[...e.target.selectedOptions].slice(0,50).map(o=>o.value) })}>{publishedParts.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : <p className="hint">当前语言暂无已发布配件。请先在商品列表发布配件商品。</p>}
+      {publishedParts.length ? <label className="sdp__field">官网已发布配件<select multiple size={8} value={layout.partProductIds||[]} onChange={e=>patch({ ...layout, partProductIds:[...e.target.selectedOptions].slice(0,50).map(o=>o.value) })}>{publishedParts.map(p=><option key={p.id} value={p.id}>{productShortName(p)}</option>)}</select></label> : <p className="hint">当前语言暂无已发布配件。请先在商品列表发布配件商品。</p>}
       {(layout.partProductIds||[]).length>=50&&<p className="hint">已达到 50 项上限。</p>}
     </section> : moduleId === 'ALSVID-L04' ? <section className="sdp__module" data-module-id="ALSVID-L04">
       <header><strong>服务与支持入口</strong><span className="hint">只提供当前已存在的业务路由</span></header>
@@ -249,7 +250,7 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
           <button type="button" className="btn small" disabled={busy} onClick={() => patch({ ...layout, categories: layout.categories.filter((_, i) => i !== index) })}>删除</button>
         </div>
         <select multiple size={6} value={category.productIds} onChange={e => patch({ ...layout, categories: layout.categories.map((row, i) => i === index ? { ...row, productIds: [...e.target.selectedOptions].map(o => o.value) } : row) })}>
-          {publishedVehicles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {publishedVehicles.map(p => <option key={p.id} value={p.id}>{productShortName(p)}</option>)}
         </select>
         {!publishedVehicles.length && <p className="hint">当前语言（{locale}）暂无已发布整车，先去「商品列表」发布商品。</p>}
       </div>)}
@@ -273,7 +274,7 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
           <button type="button" className="btn small" disabled={busy} onClick={() => patch({ ...layout, categories: layout.categories.filter((_, i) => i !== index) })}>删除</button>
         </div>
         <select multiple size={6} value={category.productIds} onChange={e => patch({ ...layout, categories: layout.categories.map((row, i) => i === index ? { ...row, productIds: [...e.target.selectedOptions].map(o => o.value) } : row) })}>
-          {publishedVehicles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {publishedVehicles.map(p => <option key={p.id} value={p.id}>{productShortName(p)}</option>)}
         </select>
         {!publishedVehicles.length && <p className="hint">当前语言（{locale}）暂无已发布整车，先去「商品列表」发布商品。</p>}
       </div>)}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { productFullName, productShortName } from '../product-name.js';
 
 // 商品发布到官网（catalog_publications）。
 // 后端契约：PUT /api/products/:id/publication 保存草稿（需 revision 乐观锁），
@@ -123,9 +124,9 @@ export default function PublicationDialog({ product, onClose, onChanged, embedde
   const statusText = published ? (pendingPublish ? '已发布 · 有未发布的修改' : '已发布') : '未发布';
 
   return <div className={embedded ? 'product-publication-embedded' : 'mask mask--center'} onMouseDown={event => { if (!embedded && event.target === event.currentTarget && !busy) onClose?.(); }}>
-    <div className={embedded ? 'product-publication-embedded__panel' : 'modal shop-modal'} role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : true} aria-label={`官网详情内容 · ${product.name}`}>
+    <div className={embedded ? 'product-publication-embedded__panel' : 'modal shop-modal'} role={embedded ? undefined : 'dialog'} aria-modal={embedded ? undefined : true} aria-label={`官网详情内容 · ${productShortName(product)}`}>
       <div className={embedded ? 'product-publication-embedded__head' : 'modal-head'}>
-        <h3>官网详情内容 · {product.name}</h3>
+        <h3 title={productFullName(product)}>官网详情内容 · {productShortName(product)}</h3>
         <span className={'shop-status' + (published ? ' is-on' : '')}>{statusText}</span>
         {!embedded && <button type="button" className="btn small" onClick={onClose} disabled={busy} aria-label="关闭">×</button>}
       </div>

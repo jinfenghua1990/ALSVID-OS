@@ -2,6 +2,7 @@ const { createPool } = require('./db-pool');
 const { uuidv7, isUuidv7 } = require('./uuidv7');
 const { currentActor } = require('./audit-context');
 const { createHash } = require('node:crypto');
+const { productDisplayName } = require('./product-short-name');
 
 const stable=value=>Array.isArray(value)?`[${value.map(stable).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`:JSON.stringify(value);
 const requestHash=value=>createHash('sha256').update(stable(value)).digest('hex');
@@ -46,7 +47,7 @@ function createProcurementStore(url){
     async list(){
       const [partners,skus,warehouses,locations,quotations,quoteLines,orders,orderLines,confirmations,confirmationLines,receipts,receiptLines]=await Promise.all([
         pool.query(`SELECT p.id,p.display_name AS "displayName",p.country,r.role FROM partners p JOIN partner_roles r ON r.partner_id=p.id WHERE p.status='ACTIVE' AND r.status='ACTIVE' AND r.role IN ('SUPPLIER','FACTORY') ORDER BY p.display_name,p.id`),
-        pool.query(`SELECT s.entity_uuid AS id,s.code AS sku,p.name,p.kind FROM skus s JOIN products p ON p.id=s.product_id WHERE p.status='启用' AND s.disabled=false ORDER BY p.kind,p.name,s.code`),
+        pool.query(`SELECT s.entity_uuid AS id,s.code AS sku,p.name,p.kind,p.model,p.specs FROM skus s JOIN products p ON p.id=s.product_id WHERE p.status='启用' AND s.disabled=false ORDER BY p.kind,p.name,s.code`),
         pool.query("SELECT id,entity_uuid AS \"entityUuid\",name FROM warehouses WHERE status='启用' ORDER BY name,id"),
         pool.query("SELECT id,warehouse_uuid AS \"warehouseUuid\",code,name,is_default AS \"isDefault\" FROM warehouse_locations WHERE status='启用' ORDER BY warehouse_uuid,is_default DESC,code"),
         pool.query(`SELECT q.id,q.quotation_no AS "quotationNo",q.supplier_partner_id AS "supplierPartnerId",p.display_name AS supplier,q.supplier_reference AS "supplierReference",q.currency,q.valid_until::text AS "validUntil",q.incoterm,q.payment_terms AS "paymentTerms",q.status,q.version,q.created_at AS "createdAt" FROM procurement_quotations q JOIN partners p ON p.id=q.supplier_partner_id ORDER BY q.created_at DESC LIMIT 200`),
@@ -58,10 +59,11 @@ function createProcurementStore(url){
         pool.query('SELECT id,purchase_order_id AS "purchaseOrderId",kind,reference,occurred_on::text AS "occurredOn",note,recorded_by AS "recordedBy",created_at AS "createdAt" FROM procurement_receipts ORDER BY created_at DESC'),
         pool.query('SELECT id,receipt_id AS "receiptId",purchase_order_line_id AS "purchaseOrderLineId",quantity::text,unit,note FROM procurement_receipt_lines ORDER BY receipt_id'),
       ]);
-      return{partners:partners.rows,skus:skus.rows,warehouses:warehouses.rows,locations:locations.rows,quotations:quotations.rows,quoteLines:quoteLines.rows,purchaseOrders:orders.rows,purchaseOrderLines:orderLines.rows,confirmations:confirmations.rows,confirmationLines:confirmationLines.rows,receipts:receipts.rows,receiptLines:receiptLines.rows};
+      const skuRows=skus.rows.map(({model,specs,...row})=>({...row,name:productDisplayName({kind:row.kind,name:row.name,model,specs})}));
+      return{partners:partners.rows,skus:skuRows,warehouses:warehouses.rows,locations:locations.rows,quotations:quotations.rows,quoteLines:quoteLines.rows,purchaseOrders:orders.rows,purchaseOrderLines:orderLines.rows,confirmations:confirmations.rows,confirmationLines:confirmationLines.rows,receipts:receipts.rows,receiptLines:receiptLines.rows};
     },
     async createSupplier(input){
-      const name=text(input.displayName,200),country=text(input.country,2).toUpperCase();
+      const name=text(input.displayName,200),country=text(input.country,5).toUpperCase();
       if(!name||!['DE','AT','CH','NL','BE','FR','IT','ES','GB','CN','OTHER'].includes(country))fail('供应商名称或国家/地区无效');
       const id=String(input.id||uuidv7()).toLowerCase();if(!isUuidv7(id))fail('供应商请求编号无效');
       const details={displayName:name,legalName:text(input.legalName,200),country,taxId:text(input.taxId,100),address:text(input.address,500),contactName:text(input.contactName,160),contactEmail:text(input.contactEmail,254),contactPhone:text(input.contactPhone,80)},hash=requestHash(details),target=`partners/${id}`,actor=currentActor();

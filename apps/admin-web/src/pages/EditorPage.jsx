@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js';
 import Modal, { ColorDictDialog } from '../Dialogs.jsx';
 import { CloudImage } from '../cloud.jsx';
+import { MAX_SHORT_NAME_LENGTH, deriveVehicleShortName, explicitShortName, productFullName, productShortName } from '../product-name.js';
 
 const TABS_VEHICLE = ['基本信息', '版本管理', 'SKU 规格', '技术参数', '关联 BOM', '素材', '产品资料', '变更记录'];
 const TABS_PART = ['基本信息', '技术参数', 'SKU 规格', '适配关系', '素材', '图片资料', '变更记录'];
@@ -137,12 +138,13 @@ function HistoryTab({ id }) {
 
 /* ---------------- 基本信息 ---------------- */
 function BasicTab({ p, meta, onSaved, notify, onDirtyChange }) {
-  const [form, setForm] = useState({ name: p.name, model: p.model, status: p.status, ownership: p.ownership, uses: p.uses || [] });
-  const [version, setVersion] = useState(p.version);
   const isVehicle = p.kind === 'vehicle';
+  const initialShortName = explicitShortName(p);
+  const [form, setForm] = useState({ name: p.name, ...(isVehicle ? { shortName: initialShortName } : {}), model: p.model, status: p.status, ownership: p.ownership, uses: p.uses || [] });
+  const [version, setVersion] = useState(p.version);
   const hasSku = p.skus.length > 0;
   const lockCode = hasSku || (isVehicle && p.modelLocked);
-  const dirty=form.name!==p.name||form.model!==p.model||form.status!==p.status||form.ownership!==p.ownership||JSON.stringify([...form.uses].sort())!==JSON.stringify([...(p.uses||[])].sort());
+  const dirty=form.name!==p.name||(isVehicle&&(form.shortName||'')!==initialShortName)||form.model!==p.model||form.status!==p.status||form.ownership!==p.ownership||JSON.stringify([...form.uses].sort())!==JSON.stringify([...(p.uses||[])].sort());
   useEffect(()=>{onDirtyChange?.(dirty)},[dirty,onDirtyChange]);
 
   const save = async () => {
@@ -153,8 +155,13 @@ function BasicTab({ p, meta, onSaved, notify, onDirtyChange }) {
   return (
     <div className="card" style={{ maxWidth: 900 }}>
       <div className="form-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <div className="field"><label>名称</label>
+        <div className="field"><label>{isVehicle ? '产品中文全称' : '名称'}</label>
           <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></div>
+        {isVehicle && (
+          <div className="field"><label>车型简写（后台展示与素材目录）</label>
+            <input maxLength={MAX_SHORT_NAME_LENGTH} placeholder={deriveVehicleShortName({ name: form.name, model: form.model }) || '例如 A1 Ultra'}
+              value={form.shortName || ''} onChange={e => setForm({ ...form, shortName: e.target.value })} /></div>
+        )}
         {isVehicle ? (
           <div className="field"><label>型号（SKU 第一段）</label>
             <input value={form.model} disabled={lockCode}
@@ -541,9 +548,9 @@ function FitTab({ p, onChanged, notify, onDirtyChange }) {
   return <div className="card" style={{ maxWidth: 760 }}><p className="hint" />
     {vehicles.length ? <table className="table"><thead><tr><th>适配</th><th>车型</th><th>整车产品</th><th>适配说明</th></tr></thead><tbody>{vehicles.map(v => {
       const index = fits.findIndex(f => f.vehicleId === v.id);
-      return <tr key={v.id}><td><input type="checkbox" checked={has(v.id)} onChange={() => toggle(v)} /></td><td>{v.model}</td><td>{v.name}</td><td>{index >= 0 ? <input value={fits[index].note || ''} onChange={e => update(index, { note: e.target.value })} /> : '—'}</td></tr>;
+      return <tr key={v.id}><td><input type="checkbox" checked={has(v.id)} onChange={() => toggle(v)} /></td><td>{v.model}</td><td title={productFullName(v)}>{productShortName(v)}</td><td>{index >= 0 ? <input value={fits[index].note || ''} onChange={e => update(index, { note: e.target.value })} /> : '—'}</td></tr>;
     })}</tbody></table> : <div className="hint" />}
-    {fits.map((f, i) => !f.vehicleId && <div className="row mt16" key={i}><span>待确认：{f.vehicleModel || '未知车型'}</span><select value="" onChange={e => update(i, { vehicleId: e.target.value })}><option value="">选择实际整车</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.model} · {v.name}</option>)}</select><button className="btn small" onClick={() => setFits(fs => fs.filter((_, n) => n !== i))}>移除</button></div>)}
+    {fits.map((f, i) => !f.vehicleId && <div className="row mt16" key={i}><span>待确认：{f.vehicleModel || '未知车型'}</span><select value="" onChange={e => update(i, { vehicleId: e.target.value })}><option value="">选择实际整车</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.model} · {productShortName(v)}</option>)}</select><button className="btn small" onClick={() => setFits(fs => fs.filter((_, n) => n !== i))}>移除</button></div>)}
     <div className="row mt16"><button className="btn primary" disabled={!loaded} onClick={save}>保存适配关系</button></div></div>;
 }
 
@@ -575,7 +582,7 @@ function AssetTab({ p, notify }) {
       const isImage = /^image\//.test(file.type);
       const asset = await api.uploadAsset(file, {
         category: 'product',
-        folder: `${p.name || p.model || '未命名'}/其他`,
+        folder: `${productShortName(p) || p.model || '未命名'}/其他`,
         label: file.name.replace(/\.[^.]+$/, '').slice(0, 200),
         visibility: isImage ? 'public' : 'internal',
         status: 'draft',

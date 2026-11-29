@@ -9,6 +9,7 @@ const { signPreviewToken, verifyPreviewToken } = require('./layout-preview-token
 const storefrontLayoutReview = require('./storefront-layout-review');
 const storefrontListingReview = require('./storefront-listing-review');
 const traffic = require('./traffic');
+const { productDisplayName } = require('./product-short-name');
 const sanitizeHtml = require('sanitize-html');
 const zlib = require('zlib');
 
@@ -945,7 +946,7 @@ function createCatalogStore(connectionString) {
       return {available:rows.some(row=>row.available),items:rows};
     },
     async sitemapProducts() {return (await pool.query(`SELECT l.slug,array_agg(DISTINCT languages.code ORDER BY languages.code) AS languages FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL CROSS JOIN LATERAL jsonb_object_keys(l.published->'languages') AS languages(code) WHERE p.status='启用' AND languages.code=ANY($1::text[]) AND l.slug<>'' GROUP BY p.id,l.slug ORDER BY p.id`,[LANGUAGES])).rows;},
-    async adminOffers() {return (await pool.query('SELECT o.id,p.id AS "productId",p.name AS "productName",s.code AS sku,o.currency,o.unit_price::text AS "unitPrice",o.published,o.revision FROM storefront_offers o JOIN skus s ON s.entity_uuid=o.sku_uuid JOIN products p ON p.entity_uuid=s.product_uuid ORDER BY p.name,s.code,o.currency')).rows;},
+    async adminOffers() {const rows=(await pool.query('SELECT o.id,p.id AS "productId",p.name AS "productName",p.kind,p.model,p.specs,s.code AS sku,o.currency,o.unit_price::text AS "unitPrice",o.published,o.revision FROM storefront_offers o JOIN skus s ON s.entity_uuid=o.sku_uuid JOIN products p ON p.entity_uuid=s.product_uuid ORDER BY p.name,s.code,o.currency')).rows;return rows.map(({kind,model,specs,...row})=>({...row,productName:productDisplayName({kind,name:row.productName,model,specs})}));},
     async saveOffer(input,id=null) {
       const sku=String(input.sku||'').trim(),currency=input.currency,price=typeof input.unitPrice==='number'||typeof input.unitPrice==='string'?String(input.unitPrice).trim():'',published=input.published;
       if(!sku||sku.length>80||!['EUR','CNY'].includes(currency)||!/^\d+(?:\.\d{1,2})?$/.test(price)||Number(price)>100000000||typeof published!=='boolean'||(id&&(!isUuidv7(id)||!Number.isInteger(input.revision))))fail('公开价格资料无效');

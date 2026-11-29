@@ -6,6 +6,7 @@
  *   本模块只读这些列拼出 8090 同款快照，不参与 8089 自身库存与财务核算。
  */
 const { createPool } = require('./db-pool');
+const { productDisplayName } = require('./product-short-name');
 
 function createInventory8090(connectionString) {
   const pool = createPool(connectionString, { max: 3, connectionTimeoutMillis: 10000 });
@@ -13,6 +14,7 @@ function createInventory8090(connectionString) {
   async function snapshot() {
     const [stock, ledger, warehouses] = await pool.queryMany([
       `SELECT ws.sku_code AS sku, COALESCE(p.name,'') AS product_name,
+              p.kind AS product_kind, p.model AS product_model, p.specs AS product_specs,
               w.name AS warehouse_name, w.warehouse_code,
               ws.quantity AS on_hand, COALESCE(ws.avg_cost_8090,0) AS avg_cost,
               ROUND(ws.quantity * COALESCE(ws.avg_cost_8090,0), 2) AS amount,
@@ -43,7 +45,10 @@ function createInventory8090(connectionString) {
          FROM warehouses w LEFT JOIN warehouse_stock ws ON ws.warehouse_uuid = w.entity_uuid
         GROUP BY w.warehouse_code, w.name`,
     ]);
-    const stockRows = stock.rows;
+    const stockRows = stock.rows.map(({ product_kind, product_model, product_specs, ...row }) => ({
+      ...row,
+      product_name: row.product_name ? productDisplayName({ kind: product_kind, name: row.product_name, model: product_model, specs: product_specs }) : '',
+    }));
     const ledgerRows = ledger.rows;
     const warehouseMap = Object.fromEntries(warehouses.rows.map(r => [r.warehouse_code, r]));
     const stockValue = Math.round(stockRows.reduce((sum, r) => sum + Number(r.amount || 0), 0) * 100) / 100;

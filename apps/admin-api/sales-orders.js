@@ -12,6 +12,7 @@ const { createPool } = require('./db-pool');
 const { uuidv7, isUuidv7 } = require('./uuidv7');
 const { currentActor } = require('./audit-context');
 const { createHash } = require('node:crypto');
+const { productDisplayName } = require('./product-short-name');
 const TX_META=Symbol('transaction metadata');
 
 const fail = (message, statusCode = 400) => {
@@ -114,6 +115,15 @@ function createSalesOrderStore(url) {
     }
   }
 
+  const normalizeSalesOrderRow = (row) => {
+    if (!row || !row.live_product_name) return row;
+    const { product_kind, product_model, product_specs, live_product_name, ...rest } = row;
+    return {
+      ...rest,
+      product_name: productDisplayName({ kind: product_kind || 'vehicle', name: live_product_name || row.product_name, model: product_model, specs: product_specs }),
+    };
+  };
+
   const selectOrder = `
     SELECT o.*,
            c.code AS customer_code,
@@ -127,8 +137,14 @@ function createSalesOrderStore(url) {
            d.freight_cost AS delivery_freight_cost,
            COALESCE(NULLIF(d.carrier,''), o.carrier) AS carrier,
            COALESCE(NULLIF(d.tracking_no,''), o.tracking_no) AS tracking_no,
-           COALESCE(d.eta_date, o.eta_date) AS eta
+           COALESCE(d.eta_date, o.eta_date) AS eta,
+           p.kind AS product_kind,
+           p.model AS product_model,
+           p.specs AS product_specs,
+           p.name AS live_product_name
       FROM sales_orders o
+      LEFT JOIN skus sku_p ON sku_p.code = o.sku_code
+      LEFT JOIN products p ON p.id = sku_p.product_id
       LEFT JOIN customers c ON c.id = o.customer_id
       LEFT JOIN production_orders po ON po.entity_uuid = o.production_order_uuid
       LEFT JOIN production_deliveries d ON d.entity_uuid = o.delivery_uuid`;
@@ -149,7 +165,7 @@ function createSalesOrderStore(url) {
         OR lower(COALESCE(d.tracking_no,'')) LIKE $${args.length})`);
     }
     const sql = `${selectOrder}${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY o.created_at DESC LIMIT 500`;
-    return (await pool.query(sql, args)).rows;
+    return (await pool.query(sql, args)).rows.map(normalizeSalesOrderRow);
   }
 
   /**
@@ -218,7 +234,7 @@ function createSalesOrderStore(url) {
   async function summary() {
     // 两个查询互不依赖，并发发出去：跨境库单次往返 0.7–1.5s，串行会让首屏多等一个来回。
     const [orderResult, receivable] = await Promise.all([pool.query(selectOrder), receivableAging()]);
-    const rows = orderResult.rows;
+    const rows = orderResult.rows.map(normalizeSalesOrderRow);
     const live = rows.filter((r) => r.status !== 'CANCELLED');
     // 与 8090 毛利口径一致：样车单（SAMPLE）不参与已出运销售额与毛利统计。
     const shipped = live.filter((r) => ['IN_TRANSIT', 'DELIVERED', 'COMPLETED'].includes(r.status) && r.channel !== 'SAMPLE');
@@ -268,8 +284,9 @@ function createSalesOrderStore(url) {
   }
 
   async function detail(id) {
-    const order = (await pool.query(`${selectOrder} WHERE o.id::text = $1 OR o.order_no = $1 LIMIT 1`, [id])).rows[0];
-    if (!order) fail('销售订单不存在', 404);
+    const rawOrder = (await pool.query(`${selectOrder} WHERE o.id::text = $1 OR o.order_no = $1 LIMIT 1`, [id])).rows[0];
+    if (!rawOrder) fail('销售订单不存在', 404);
+    const order = normalizeSalesOrderRow(rawOrder);
     const toCny = (value, currency) => {
       const rounded = Math.round(Number(value || 0) * (FX_TO_CNY[currency] || 1) * 100) / 100;
       return Math.abs(rounded - Math.round(rounded)) < 0.05 ? Math.round(rounded) : rounded;
@@ -360,20 +377,23 @@ function createSalesOrderStore(url) {
     }
     const rows = (await pool.query(
       `SELECT o.id AS order_uuid, o.order_no, o.customer_name, o.sku_code, o.product_name,
+              p.kind AS product_kind, p.model AS product_model, p.specs AS product_specs, p.name AS live_product_name,
               o.quantity, o.status, o.fulfillment_type, o.currency, o.sale_amount,
               COALESCE(NULLIF(d.carrier,''), o.carrier) AS carrier,
               COALESCE(NULLIF(d.tracking_no,''), o.tracking_no) AS tracking_no,
               COALESCE(d.eta_date, o.eta_date) AS eta, o.shipped_at, o.delivered_at,
               o.consignee_country AS destination, o.delivery_uuid,
               po.order_no AS po_no, d.shipment_no,
-              (SELECT COUNT(*)::int FROM delivery_parcels p WHERE p.delivery_id = o.delivery_uuid::text) AS parcel_count
+              (SELECT COUNT(*)::int FROM delivery_parcels dp WHERE dp.delivery_id = o.delivery_uuid::text) AS parcel_count
          FROM sales_orders o
+         LEFT JOIN skus sku_p ON sku_p.code = o.sku_code
+         LEFT JOIN products p ON p.id = sku_p.product_id
          LEFT JOIN production_orders po ON po.entity_uuid = o.production_order_uuid
          LEFT JOIN production_deliveries d ON d.entity_uuid = o.delivery_uuid
         WHERE ${where.join(' AND ')}
         ORDER BY o.shipped_at DESC NULLS LAST LIMIT 300`,
       args,
-    )).rows;
+    )).rows.map(normalizeSalesOrderRow);
     const open = rows.filter((r) => !['DELIVERED', 'COMPLETED'].includes(r.status));
     return {
       shipments: rows,
@@ -953,12 +973,16 @@ function createSalesOrderStore(url) {
   async function formOptions() {
     const [customers, skus, warehouses] = await Promise.all([
       pool.query("SELECT id, code, name, country, address, phone, email, currency FROM customers WHERE COALESCE(is_b2b, true) ORDER BY code"),
-      pool.query(`SELECT sku.code, sku.entity_uuid, sku.price, COALESCE(p.name,'') AS product_name
+      pool.query(`SELECT sku.code, sku.entity_uuid, sku.price, COALESCE(p.name,'') AS product_name, p.kind, p.model, p.specs
                     FROM skus sku LEFT JOIN products p ON p.id = sku.product_id
                    WHERE COALESCE(sku.disabled,false) = false ORDER BY sku.code`),
       pool.query("SELECT entity_uuid, warehouse_code, name, COALESCE(warehouse_purpose,'') AS purpose FROM warehouses WHERE status <> '停用' ORDER BY warehouse_code"),
     ]);
-    return { customers: customers.rows, skus: skus.rows, warehouses: warehouses.rows, warehouses_for_pick: PICK_WAREHOUSE_CODES };
+    const normalizedSkus = skus.rows.map(({ kind, model, specs, ...row }) => ({
+      ...row,
+      product_name: row.product_name ? productDisplayName({ kind, name: row.product_name, model, specs }) : '',
+    }));
+    return { customers: customers.rows, skus: normalizedSkus, warehouses: warehouses.rows, warehouses_for_pick: PICK_WAREHOUSE_CODES };
   }
 
   return { list, summary, tracking, detail, create, startProduction, readyToShip, ship, deliver, cancel, bulk, listEvents, addEvent, assetLedger, formOptions };

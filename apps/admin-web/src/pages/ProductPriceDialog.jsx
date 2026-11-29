@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { productFullName, productShortName } from '../product-name.js';
 
 // 商品价格维护（storefront_offers）：按 SKU + 币种逐条设置官网公开价。
 // 后端约束：一个 SKU+币种唯一；已存在的报价不能改 SKU 或币种，只能改价与公开状态；
@@ -115,9 +116,9 @@ export default function ProductPriceDialog({ product, onClose, onChanged }) {
   const changedCount = changed.length;
 
   return <div className="mask mask--center" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-    <div className="modal shop-modal" role="dialog" aria-modal="true" aria-label={`设置价格 · ${product.name}`}>
+    <div className="modal shop-modal" role="dialog" aria-modal="true" aria-label={`设置价格 · ${productShortName(product)}`}>
       <div className="modal-head">
-        <h3>设置价格 · {product.name}</h3>
+        <h3 title={productFullName(product)}>设置价格 · {productShortName(product)}</h3>
         <button type="button" className="btn small" onClick={onClose} disabled={busy} aria-label="关闭">×</button>
       </div>
       <div className="modal-body">

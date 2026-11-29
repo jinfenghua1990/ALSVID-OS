@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { portalRequest } from './PortalPage.jsx';
+import { productShortName } from '../product-name.js';
 
 const blank = { companyId: '', sku: '', currency: 'EUR', unitPrice: '', enabled: true };
 
@@ -22,7 +23,7 @@ function PriceDialog({ value, companies, skus, busy, error, onClose, onSave, onC
 export default function DealerPricesAdmin({ companies, active = true }) {
   const [prices, setPrices] = useState([]), [skus, setSkus] = useState([]), [form, setForm] = useState(blank), [showEditor, setShowEditor] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
   const loadVersion = useRef(0);
-  const load = async () => { const version = ++loadVersion.current; const [p, products] = await Promise.all([portalRequest('/api/portal-management/dealer-company-prices'), portalRequest('/api/products')]); if (version !== loadVersion.current) return; setPrices(p); setSkus(products.flatMap(product => product.skus.map(sku => ({ sku: sku.sku, name: product.name })))); };
+  const load = async () => { const version = ++loadVersion.current; const [p, products] = await Promise.all([portalRequest('/api/portal-management/dealer-company-prices'), portalRequest('/api/products')]); if (version !== loadVersion.current) return; setPrices(p); setSkus(products.flatMap(product => product.skus.map(sku => ({ sku: sku.sku, name: productShortName(product) })))); };
   useEffect(() => { if (!active) return; load().catch(e => setMessage(e.message)); return () => { loadVersion.current++; }; }, [active]);
   const openEditor = value => { setForm(value ? { ...blank, ...value } : blank); setError(''); setShowEditor(true); };
   const closeEditor = () => { if (busy) return; setShowEditor(false); setForm(blank); setError(''); };

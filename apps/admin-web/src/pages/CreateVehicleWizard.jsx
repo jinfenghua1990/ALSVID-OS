@@ -6,6 +6,7 @@ import {buildVehicleSku} from '../sku.js';
 import { FieldLibDialog, ColorDictDialog } from '../Dialogs.jsx';
 import { ImagesTab } from './EditorPage.jsx';
 import AssetWorkspaceV2 from './AssetWorkspaceV2.jsx';
+import { MAX_SHORT_NAME_LENGTH, deriveVehicleShortName, explicitShortName, productShortName } from '../product-name.js';
 
 const VEHICLE_TYPE='EBI';
 const MODEL_RE=/^[A-Z0-9]{2,3}$/;
@@ -28,7 +29,7 @@ const COMPLIANCE_CODES=['compliance_standard','certification','street_legal_eu']
 // 与服务端 sku-code.js 的 vehicleFamily 一致：A1S/A1U/A1P 的代际归一为 A1（最后一位是旧版本梯队）。
 const vehicleFamilyOf=value=>{const v=String(value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(!/^[A-Z0-9]{2,3}$/.test(v))return '';return v.length===3&&/[SUP]$/.test(v[2])&&/^[A-Z][0-9]$/.test(v.slice(0,2))?v.slice(0,2):v};
 
-const blank=()=>({id:uuidv7(),kind:'vehicle',name:'',model:'',platform:'',productType:VEHICLE_TYPE,ownership:'',status:'启用',uses:[],specs:{},skus:[],skuSpecSelection:[],skuColorSelection:[],skuRegionSelection:'EUR',fitments:[],bom:{version:'V1.0',items:[]},images:[]});
+const blank=()=>({id:uuidv7(),kind:'vehicle',name:'',shortName:'',model:'',platform:'',productType:VEHICLE_TYPE,ownership:'',status:'启用',uses:[],specs:{},skus:[],skuSpecSelection:[],skuColorSelection:[],skuRegionSelection:'EUR',fitments:[],bom:{version:'V1.0',items:[]},images:[]});
 const seoProductIdOf=draft=>String(draft?.specs?._seoProductId||'').trim().toLowerCase();
 const seoSuggestionOf=draft=>{
   const model=String(draft?.model||'').trim().toUpperCase();
@@ -97,6 +98,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
   const [linksError,setLinksError]=useState('');
   const [certBusy,setCertBusy]=useState(false);
   const saving=useRef(false);
+  const [shortManual,setShortManual]=useState(false);
 
   const dirty=Boolean(draft&&baseline&&JSON.stringify(draft)!==JSON.stringify(baseline));
   // 改动停顿 2.5 秒后自动暂存，避免误刷新丢失填写内容。
@@ -116,7 +118,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
   const hydrateFromProduct=useCallback(product=>{
     const skus=(Array.isArray(product.skus)?product.skus:[]).filter(s=>!s.disabled);
     const model=String(product.model||'').replace(/\s+/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);
-    const next={...blank(),id:product.id,kind:'vehicle',name:product.name||'',model,platform:product.platform||'',productType:VEHICLE_TYPE,ownership:model,status:product.status||'启用',uses:product.uses||[],specs:product.specs||{},fitments:[],bom:{version:'V1.0',items:[]},images:[]};
+    const next={...blank(),id:product.id,kind:'vehicle',name:product.name||'',shortName:explicitShortName(product),model,platform:product.platform||'',productType:VEHICLE_TYPE,ownership:model,status:product.status||'启用',uses:product.uses||[],specs:product.specs||{},fitments:[],bom:{version:'V1.0',items:[]},images:[]};
     next.skuSpecSelection=[...new Set(skus.map(s=>s.spec))].slice(0,1);
     next.skuColorSelection=[...new Set(skus.map(s=>s.color))];
     next.skuRegionSelection=skus[0]?.region||'EUR';
@@ -264,6 +266,8 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     setError('');setMessage('');
     const marks={};
     if(!draft.name.trim())marks.name=true;
+    const rawShort=String(draft.shortName||'').replace(/\s+/g,' ').trim();
+    if(!rawShort||rawShort.length>MAX_SHORT_NAME_LENGTH||/[\\/\u0000-\u001f\u007f]/.test(rawShort))marks.shortName=true;
     if(!MODEL_RE.test(draft.model))marks.model=true;
     if(!(draft.skuSpecSelection||[]).length)marks.spec=true;
     if(!(draft.skuColorSelection||[]).length)marks.color=true;
@@ -271,11 +275,12 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     const missing=tplFields.filter(f=>f.code!=='compliance_standard'&&f.required&&!String(draft.specs[f.code]??'').trim());
     missing.forEach(f=>{marks['spec:'+f.code]=true});
     if(Object.keys(marks).length){
-      if(marks.name||marks.model||marks.spec||marks.color||marks.region)setTab('basic');
+      if(marks.name||marks.shortName||marks.model||marks.spec||marks.color||marks.region)setTab('basic');
       else setTab(missing.every(f=>COMPLIANCE_CODES.includes(f.code))?'compliance':'basic');
       setInvalid(marks);
       const parts=[];
       if(marks.name)parts.push('产品中文名称');
+      if(marks.shortName)parts.push('车型简写（1-32 位，不含斜杠）');
       if(marks.model)parts.push('车型代际（2-3 位大写字母或数字）');
       if(marks.spec)parts.push('配置版本');
       if(marks.color)parts.push('外观颜色');
@@ -321,8 +326,9 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
         if(savedVersion===null)return;
       }
       // 保存主档时带上最新的第三方链接，避免草稿里的旧快照把链接配置覆盖回去。
-      const specs={...draft.specs,_seoProductId:seoProductIdOf(draft),...(editing?{_externalLinks:externalLinks}:{}),compliance_standard:draft.specs.compliance_standard||COMPLIANCE_STANDARD};
-      const payload={...draft,editing:Boolean(exists||appendToExisting),newMaster:createSeparate,appendToId:appendToExisting?(appendTarget.current||undefined):undefined,replaceSkus:Boolean(exists),productType:VEHICLE_TYPE,ownership:draft.model,specs,fitments:[],images:[]};
+      const shortName=String(draft.shortName||'').replace(/\s+/g,' ').trim();
+      const specs={...draft.specs,_shortName:shortName,_seoProductId:seoProductIdOf(draft),...(editing?{_externalLinks:externalLinks}:{}),compliance_standard:draft.specs.compliance_standard||COMPLIANCE_STANDARD};
+      const payload={...draft,shortName,editing:Boolean(exists||appendToExisting),newMaster:createSeparate,appendToId:appendToExisting?(appendTarget.current||undefined):undefined,replaceSkus:Boolean(exists),productType:VEHICLE_TYPE,ownership:draft.model,specs,fitments:[],images:[]};
       const response=await adminFetch('/api/products/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json();
       if(!response.ok)throw Error(result.error||'保存失败');
@@ -445,7 +451,14 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
         <div className="card">
           <div className="card-title">基础信息</div>
           <div className="form-grid">
-            <div className={'field'+(invalid.name?' invalid':'')}><label>产品中文名称 *</label><input value={draft.name} placeholder="例如 ALSVID A1 折叠电动自行车" onChange={e=>{set('name',e.target.value);clearInvalid('name')}}/></div>
+            <div className={'field'+(invalid.name?' invalid':'')}><label>产品中文名称 *</label><input value={draft.name} placeholder="例如 ALSVID A1 折叠电动自行车" onChange={e=>{const nextName=e.target.value;setDraft(d=>{const updated={...d,name:nextName};if(!editing&&!shortManual){updated.shortName=deriveVehicleShortName({kind:'vehicle',name:nextName,model:d.model});}return updated});clearInvalid('name')}}/></div>
+            <div className={'field'+(invalid.shortName?' invalid':'')}>
+              <label>车型简写 * <small className="hint" style={{fontWeight:400}}>后台全站展示名称与目录名</small></label>
+              <div style={{display:'flex',gap:6,alignItems:'center'}}>
+                <input maxLength={MAX_SHORT_NAME_LENGTH} value={draft.shortName||''} placeholder={deriveVehicleShortName({kind:'vehicle',name:draft.name,model:draft.model})||'例如 A1 / A1 Ultra'} onChange={e=>{setShortManual(true);set('shortName',e.target.value);clearInvalid('shortName')}}/>
+                {(()=>{const suggestion=deriveVehicleShortName({kind:'vehicle',name:draft.name,model:draft.model});return suggestion&&suggestion!==String(draft.shortName||'').trim()?<button type="button" className="btn small" title={`采用建议简写：${suggestion}`} onClick={()=>{setShortManual(false);set('shortName',suggestion);clearInvalid('shortName')}}>采用建议</button>:null})()}
+              </div>
+            </div>
             <div className="field"><label>技术平台</label><select value={draft.platform||''} onChange={e=>set('platform',e.target.value)}><option value="">— 未指定 —</option>{(meta.platforms||[]).filter(p=>p.enabled!==false).map(p=><option key={p.code} value={p.code}>{p.code} · {p.name}</option>)}</select></div>
             <div className="field"><label>档案状态</label><select value={draft.status} onChange={e=>set('status',e.target.value)}><option>启用</option><option>停用</option></select></div>
           </div>
@@ -600,7 +613,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     </>}
 
     {tab==='assets'&&(sourceProduct && productId
-      ? <AssetWorkspaceV2 key={productId} active={active} user={user} embedded fixedProductId={productId} fixedProductName={sourceProduct?.name || sourceProduct?.model || ''} initialView="original" title="车型原始素材库" subtitle="与该车型绑定的透明底图、棚拍原图、视频与工程文档"/>
+      ? <AssetWorkspaceV2 key={productId} active={active} user={user} embedded fixedProductId={productId} fixedProductName={productShortName(sourceProduct)} initialView="original" title="车型原始素材库" subtitle="与该车型绑定的透明底图、棚拍原图、视频与工程文档"/>
       : <div className="card"><div className="notice">请先保存车型，再上传与该车型绑定的原始素材。</div></div>)}
 
     {tab==='bom'&&(sourceProduct
@@ -662,7 +675,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     {trimPrompt&&<div className="confirm-mask">
       <div className="confirm-box">
         <div className="confirm-title">该配置版本已归属其他车型</div>
-        <p className="confirm-text">车型代际 <b>{draft.model}</b> 的配置版本 <b>{[...new Set(draft.skus.map(s=>s.spec))].join(' / ')}</b> 已属于主档 <b>{trimPrompt.target.name}</b>（代号 {trimPrompt.target.model}）。</p>
+        <p className="confirm-text">车型代际 <b>{draft.model}</b> 的配置版本 <b>{[...new Set(draft.skus.map(s=>s.spec))].join(' / ')}</b> 已属于主档 <b>{productShortName(trimPrompt.target)}</b>（代号 {trimPrompt.target.model}）。</p>
         <p className="confirm-hint" />
         <div className="confirm-actions">
           <button type="button" className="btn ghost" onClick={()=>{setTrimPrompt(null);trimChoice.current=null;appendTarget.current=null}}>返回修改</button>

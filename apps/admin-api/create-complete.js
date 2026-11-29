@@ -5,6 +5,7 @@ const {splitVehicleMaster,archiveLegacyMarket}=require('./product-master');
 const {TEMPLATES,OWNERSHIP}=require('./db');const {validateProductSpecs}=require('./product-specs');
 const {createProductStore}=require('./postgres-products');
 const {normalizeSeoProductId,assertSeoProductId,assertSeoProductIdUnique,assertSeoProductIdRemovable,syncListingSeoId}=require('./seo-product-id');
+const {normalizeProductShortName,assertProductShortName,assertVehicleShortNameUnique}=require('./product-short-name');
 function createCompleteProductStore(connectionString){const pool=createPool(connectionString,{max:2,connectionTimeoutMillis:10000}),productStore=createProductStore(connectionString);
  async function exists(id){return (await pool.query('SELECT 1 FROM products WHERE id=$1',[id])).rowCount>0}
  async function skuCount(id){return (await pool.query('SELECT count(*)::int AS n FROM skus WHERE product_id=$1',[id])).rows[0].n}
@@ -23,6 +24,12 @@ function createCompleteProductStore(connectionString){const pool=createPool(conn
   const seoProductId=assertSeoProductId(specs._seoProductId);
   if(seoProductId!==previousSeo){if(seoProductId)await assertSeoProductIdUnique(c,seoProductId,productId);else await assertSeoProductIdRemovable(c,found&&found.entity_uuid,seoProductId)}
   if(seoProductId)specs._seoProductId=seoProductId;else delete specs._seoProductId;
+  const previousShort=normalizeProductShortName(found&&found.specs&&found.specs._shortName);
+  const hasShortInput=Object.prototype.hasOwnProperty.call(b,'shortName')||(b.specs&&Object.prototype.hasOwnProperty.call(b.specs,'_shortName'));
+  const shortNameInput=b.shortName!==undefined?b.shortName:(b.specs?._shortName??specs._shortName);
+  const shortName=assertProductShortName(hasShortInput?shortNameInput:specs._shortName);
+  if(b.kind==='vehicle'&&shortName&&shortName.toLowerCase()!==previousShort.toLowerCase())await assertVehicleShortNameUnique(c,shortName,productId);
+  if(shortName)specs._shortName=shortName;else delete specs._shortName;
   // 唯一性按「车型代际+配置版本」组合判定：同代际下同一配置版本只能归属一个主档（如 A1-STD 与 A1-ULT 可并存），跨代际互不影响（如 A2）。
   if(b.kind==='vehicle'&&!b.newMaster){const targetModel=String(b.model||'').trim().toUpperCase(),incomingSpecs=[...new Set((b.skus||[]).map(s=>String(s.spec||'').trim().toUpperCase()))].filter(x=>/^[A-Z0-9]{3}$/.test(x));if(targetModel&&incomingSpecs.length){const fam=vehicleFamily(targetModel);const rows=(await c.query("SELECT p.model,array_agg(DISTINCT s.spec) AS specs FROM products p JOIN skus s ON s.product_id=p.id WHERE p.kind='vehicle' AND p.id<>$1 AND btrim(p.model)<>'' GROUP BY p.model",[productId])).rows;const clash=rows.map(r=>({model:r.model,overlap:(r.specs||[]).filter(sp=>incomingSpecs.includes(sp))})).find(x=>vehicleFamily(x.model)===fam&&x.overlap.length);if(clash)throw Error(`该车型代际下的配置版本已被其他车型占用（${clash.model} · ${clash.overlap.join('/')}），请更换配置版本或车型代号`)}}
   // 说明：newMaster 为前端用户在「配置版本已归属其他主档」弹窗中明确选择「单独新建」，

@@ -9,6 +9,7 @@
 //    一律以 ALSVID 自己的订单/支付数据为准，Plausible 只提供访问量。
 // 4. 密钥只写不读：对外接口里的 config 永远剥掉 secret 字段。
 const { createPool } = require('./db-pool.js');
+const { productDisplayName } = require('./product-short-name');
 
 // 连接池按 DATABASE_URL 惰性创建（与其他模块同模式：模块加载时不连库，首个查询前建池）
 let pool = null;
@@ -279,7 +280,7 @@ async function conversionByProduct(range, limit = 20) {
     [range.start, range.end, Math.min(limit, 50)],
   )).rows;
   const ids = [...new Set(rows.map((row) => row.productId).filter(Boolean))];
-  const names = new Map(ids.length ? (await getPool().query('SELECT id, name FROM products WHERE id = ANY($1::text[])', [ids])).rows.map((row) => [row.id, row.name]) : []);
+  const names = new Map(ids.length ? (await getPool().query('SELECT id, name, model, kind, specs FROM products WHERE id = ANY($1::text[])', [ids])).rows.map((row) => [row.id, productDisplayName(row)]) : []);
   return rows.map((row) => ({ ...row, name: names.get(row.productId) || row.productId }));
 }
 

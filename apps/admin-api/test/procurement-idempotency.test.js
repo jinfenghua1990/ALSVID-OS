@@ -61,6 +61,9 @@ test('supplier creation replays the same request and rejects changed content', a
   assert.equal(partners.size, 1);
   await assert.rejects(store.createSupplier({ ...request, displayName: 'Different GmbH' }), error => error.statusCode === 409);
   assert.equal(partners.size, 1);
+  const other = await store.createSupplier({ id: uuidv7(), displayName: 'Other Supplier', country: 'OTHER' });
+  assert.equal(other.country, 'OTHER');
+  assert.equal(partners.size, 2);
   await store.close();
 });
 

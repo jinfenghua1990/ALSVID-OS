@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { isValidEan13 } from '../ean13.js';
+import { productFullName, productShortName } from '../product-name.js';
 
 /* 产品列表：物理产品与工程物料库
    整车 = 产品卡片视图（设计稿 1:1：左产品图 + 规格图标行 + 内嵌 SKU 子表），可切回紧凑表格
@@ -135,7 +136,8 @@ const modelRedundant = p => {
   const model = String(p.model || '').trim();
   if (!model) return true;
   const esc = model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[^0-9A-Za-z])${esc}([^0-9A-Za-z]|$)`, 'i').test(String(p.name || ''));
+  const rx = new RegExp(`(^|[^0-9A-Za-z])${esc}([^0-9A-Za-z]|$)`, 'i');
+  return rx.test(productShortName(p)) || rx.test(String(p.name || ''));
 };
 const complianceOf = p => String(p.specs?.compliance_standard || p.specs?.certification || '').trim();
 
@@ -163,14 +165,14 @@ function VehicleCard({ p, typeName, user, biz, removing, patching, sort, onToggl
     <article className={'pc-card' + (removing === p.id ? ' is-removed' : '')}>
       <div className="pc-main">
         <div className="pc-media">{imageSrc
-          ? <img src={imageSrc} alt={p.name} loading="lazy" />
+          ? <img src={imageSrc} alt={productShortName(p)} loading="lazy" />
           : <span className="pc-media__ph">
-              <em>{(p.model || p.name || '·').slice(0, 3).toUpperCase()}</em>
+              <em>{(p.model || productShortName(p) || '·').slice(0, 3).toUpperCase()}</em>
               <small>暂无图片</small>
             </span>}</div>
         <div className="pc-info">
           <div className="pc-title-row">
-            <button type="button" className="pc-title" onClick={() => onEdit(p.id)}>{p.name}</button>
+            <button type="button" className="pc-title" title={productFullName(p)} onClick={() => onEdit(p.id)}>{productShortName(p)}</button>
           </div>
           <div className="pc-sub">{typeName}{!modelRedundant(p) ? ` · 车型 ${p.model}` : ''}</div>
           <div className="pc-tags">
@@ -308,12 +310,12 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
   const removeProduct=async p=>{
     if(removing)return;
     if(p.status!=='停用'){setError('请先下架商品，再删除。');return}
-    if(!window.confirm(`永久删除已下架商品「${p.name}」？有关联业务单据或库存记录时系统会阻止删除并列出关联记录，此操作不可恢复。`))return;
+    if(!window.confirm(`永久删除已下架商品「${productShortName(p)}」？有关联业务单据或库存记录时系统会阻止删除并列出关联记录，此操作不可恢复。`))return;
     setRemoving(p.id);
     try{await api.deleteProduct(p.id);setError('');await refresh()}catch(e){
       if(e.code==='ENTITY_REFERENCED'){
         const details=(e.references||[]).map(ref=>`• ${ref.type}：${ref.documentNo}${ref.detail?`（${ref.detail}）`:''}`).join('\n');
-        setError(details?`无法删除已下架商品「${p.name}」。关联记录：\n${details}`:e.message);
+        setError(details?`无法删除已下架商品「${productShortName(p)}」。关联记录：\n${details}`:e.message);
       }else setError(`删除失败：${e.message}`)
     }finally{setRemoving('')}
   };
@@ -334,7 +336,7 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
       if (filterStatus === 'on' && p.status !== '启用') return false;
       if (filterStatus === 'off' && p.status !== '停用') return false;
       if (!q) return true;
-      return [p.name, p.model, p.productType, p.platform, p.ownership,
+      return [productShortName(p), p.shortName, p.name, p.model, p.productType, p.platform, p.ownership,
         ...(p.skus || []).flatMap(s => [s.sku, s.ean13])].filter(Boolean).some(v => String(v).toLowerCase().includes(q));
     });
   }, [list, kw, filterPlatform, filterStatus]);
@@ -442,9 +444,9 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
                   {isVehicle && <button type="button" className={'detail-toggle' + (collapsed.has(p.id) ? '' : ' is-open')} aria-expanded={!collapsed.has(p.id)} aria-label={collapsed.has(p.id) ? '展开 SKU 明细' : '收起 SKU 明细'} onClick={() => toggleDetail(p.id)}>▸</button>}
                   <span className="product-media">{imageSrc
                     ? <img src={imageSrc} alt="" loading="lazy" />
-                    : <span className="product-media__ph">{(p.model || p.name || '·').slice(0, 2).toUpperCase()}</span>}</span>
+                    : <span className="product-media__ph">{(p.model || productShortName(p) || '·').slice(0, 2).toUpperCase()}</span>}</span>
                   <span className="product-meta">
-                    <button type="button" className="product-title" onClick={() => onEdit(p.id)}>{p.name}</button>
+                    <button type="button" className="product-title" title={productFullName(p)} onClick={() => onEdit(p.id)}>{productShortName(p)}</button>
                     {sub && <span className="product-sub">{sub}</span>}
                   </span>
                 </div>

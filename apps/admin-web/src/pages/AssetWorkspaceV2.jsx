@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { productFullName, productShortName, sanitizeFolderSegment } from '../product-name.js';
 import './asset-workspace-v2.css';
 
 const CATEGORY_OPTIONS = [
@@ -220,25 +221,10 @@ function isReworkAsset(asset) {
   return Array.isArray(asset?.tags) && asset.tags.some(t => t === REWORK_TAG || t === 'rework');
 }
 
-function sanitizeFolderSegment(text) {
-  return String(text || '').replace(/[\\/\u0000-\u001f\u007f]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 60);
-}
-
 function deriveVehicleFolderRoot(product) {
-  if (product?.folderRoot) return String(product.folderRoot).trim();
-  const model = sanitizeFolderSegment(product?.model || '');
-  let name = sanitizeFolderSegment(product?.name || '');
-  if (!name) return model || sanitizeFolderSegment(product?.id || '未命名车型');
-  name = name.replace(/^ALSVID\s+/i, '').trim();
-  const stripped = name
-    .replace(/\s+\d+(?:\.\d+)?\s*(?:寸|英寸|W\b|V\b|Ah\b).*$/i, '')
-    .replace(/[\u4e00-\u9fff（(].*$/u, '')
-    .replace(/\b(?:e-?bike|ebike)\b/gi, '')
-    .replace(/[-_]+$/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (stripped && /^[A-Za-z0-9]/.test(stripped) && stripped.length <= 32) return sanitizeFolderSegment(stripped);
-  return model || sanitizeFolderSegment(name);
+  const folderRoot = sanitizeFolderSegment(product?.folderRoot || '');
+  if (folderRoot) return folderRoot;
+  return productShortName(product) || sanitizeFolderSegment(product?.id || '未命名车型');
 }
 
 function shortProductTitle(product) {
@@ -247,7 +233,7 @@ function shortProductTitle(product) {
 
 function shortProductSubtitle(product) {
   const title = shortProductTitle(product);
-  const rawName = String(product?.name || '').trim();
+  const rawName = productFullName(product);
   if (rawName && rawName !== title) return rawName;
   return '整车产品';
 }
@@ -571,7 +557,7 @@ export default function AssetWorkspaceV2({
         ? p.subfolders
         : USAGE_OPTIONS.map(u => ({ key: u.key, label: u.label, path: `${folderRoot}/${u.label}`, total: Number(p.usages?.[u.key] || 0), isDefault: true }));
       map.set(p.id, {
-        id: p.id, name: p.name || p.model || p.id, model: p.model || '', kind: p.kind || 'vehicle',
+        id: p.id, name: p.name || p.model || p.id, shortName: p.shortName || '', model: p.model || '', kind: p.kind || 'vehicle',
         folderRoot, total: Number(p.total || 0), usages: p.usages || {}, subfolders,
       });
     }
@@ -580,7 +566,7 @@ export default function AssetWorkspaceV2({
       if (!map.has(p.id) && (isNormalVehicle || p.id === fixedProductId)) {
         const folderRoot = deriveVehicleFolderRoot(p);
         map.set(p.id, {
-          id: p.id, name: p.name || p.model || p.id, model: p.model || '', kind: p.kind || 'vehicle',
+          id: p.id, name: p.name || p.model || p.id, shortName: p.shortName || '', specs: p.specs, model: p.model || '', kind: p.kind || 'vehicle',
           folderRoot, total: 0, usages: {},
           subfolders: USAGE_OPTIONS.map(u => ({ key: u.key, label: u.label, path: `${folderRoot}/${u.label}`, total: 0, isDefault: true })),
         });
@@ -1682,7 +1668,7 @@ export default function AssetWorkspaceV2({
                           <label className="aw2-form-label">所属车型 / 产品</label>
                           <select className="aw2-select" value={linkForm.productId} onChange={e => setLinkForm(p => ({ ...p, productId: e.target.value, skuCode: '' }))}>
                             <option value="">请选择车型</option>
-                            {productOptions.map(p => <option key={p.id} value={p.id}>{shortProductTitle(p)} · {p.name}</option>)}
+                            {productOptions.map(p => <option key={p.id} value={p.id}>{shortProductTitle(p)}</option>)}
                           </select>
                         </div>
                       </div>
@@ -1940,7 +1926,7 @@ export default function AssetWorkspaceV2({
                       }}
                     >
                       <option value="">暂不绑定整车（进入待审核）</option>
-                      {productOptions.map(p => <option key={p.id} value={p.id}>{shortProductTitle(p)} · {p.name}</option>)}
+                      {productOptions.map(p => <option key={p.id} value={p.id}>{shortProductTitle(p)}</option>)}
                     </select>
                   </div>
                   <div className="aw2-form-group">
@@ -2144,7 +2130,7 @@ export default function AssetWorkspaceV2({
                         }}
                       >
                         <option value="">选择车型</option>
-                        {productOptions.map(p => <option key={p.id} value={p.id}>{shortProductTitle(p)} · {p.name}</option>)}
+                        {productOptions.map(p => <option key={p.id} value={p.id}>{shortProductTitle(p)}</option>)}
                       </select>
                       <select className="aw2-select" value={batchForm.linkRole} onChange={e => setBatchForm(p => ({ ...p, linkRole: e.target.value }))}>
                         {LINK_ROLES.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}

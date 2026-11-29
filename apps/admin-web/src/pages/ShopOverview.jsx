@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api, adminFetch } from '../api.js';
 import { indexOffers, priceState, formatAmount } from '../shop-price.js';
 import { seoProductIdOf } from '../product-identity.js';
+import { productFullName, productShortName } from '../product-name.js';
 
 // 页面头：只保留右侧主操作区，不再展示面包屑与标题。
 export function ShopPageHead({ actions }) {
@@ -126,8 +127,8 @@ export default function ShopOverview({ active = true, onNavigate }) {
           const thumb = productThumbUrl(p);
           return <tr key={p.id}>
             <td><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              {thumb ? <img className="shop-thumb" src={thumb} alt={p.name} loading="lazy" /> : <span className="shop-thumb shop-thumb--empty">无图</span>}
-              <span><b>{p.name}</b><span className="hint" style={{ display: 'block' }}>SEO 商品 ID: {seoProductIdOf(p) || '未设置'}</span></span>
+              {thumb ? <img className="shop-thumb" src={thumb} alt={productShortName(p)} loading="lazy" /> : <span className="shop-thumb shop-thumb--empty">无图</span>}
+              <span><b title={productFullName(p)}>{productShortName(p)}</b><span className="hint" style={{ display: 'block' }}>SEO 商品 ID: {seoProductIdOf(p) || '未设置'}</span></span>
             </div></td>
             <td className="mono">{p.model || '—'}</td>
             <td>{p.skuCount ?? (p.skus || []).length}</td>

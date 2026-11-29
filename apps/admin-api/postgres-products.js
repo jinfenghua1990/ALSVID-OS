@@ -9,6 +9,7 @@ const { splitVehicleMaster, archiveLegacyMarket, validateVehicleStatus, validate
 const { TEMPLATES, OWNERSHIP } = require('./db');
 const { isValidEan13 } = require('./ean13');
 const { normalizeSeoProductId, assertSeoProductId, assertSeoProductIdUnique, assertSeoProductIdRemovable, syncListingSeoId } = require('./seo-product-id');
+const { normalizeProductShortName, assertProductShortName, assertVehicleShortNameUnique, withProductShortName } = require('./product-short-name');
 
 // 整车封面图：图片实体统一存在素材库 media_assets（文件在 R2），通过 asset_links 关联产品。
 // 旧的 product_media 表已不再写入，产品列表/详情用这个字段兜底显示图片，避免改动 BOM 图纸与商城上架的 images 语义。
@@ -82,7 +83,7 @@ function createProductStore(connectionString) {
       modelLocked = linked.rows[0].linked;
     }
     const activeSkus = skus.rows.filter(s => !s.disabled);
-    return { ...product,modelLocked,skus:skus.rows,fitments:fits.rows,bom:product.kind === 'vehicle' ? {version: product.bomVersion || '',items:items.rows} : undefined,images:media.rows,coverImage:cover.rows[0]?.cover||null,skuCount:activeSkus.length,colorCount:new Set(activeSkus.map(s => s.color)).size,disabledSkuCount:skus.rows.length-activeSkus.length };
+    return withProductShortName({ ...product,modelLocked,skus:skus.rows,fitments:fits.rows,bom:product.kind === 'vehicle' ? {version: product.bomVersion || '',items:items.rows} : undefined,images:media.rows,coverImage:cover.rows[0]?.cover||null,skuCount:activeSkus.length,colorCount:new Set(activeSkus.map(s => s.color)).size,disabledSkuCount:skus.rows.length-activeSkus.length });
   }
   async function productReferences(client, id, skuUuid = null) {
     const product = (await client.query('SELECT entity_uuid FROM products WHERE id=$1', [id])).rows[0];
@@ -303,10 +304,10 @@ function createProductStore(connectionString) {
         const { bomItems, linked, ...product } = row;
         const skus = row.skus || [];
         const active = skus.filter(s => !s.disabled);
-        return { ...product, skus, fitments: row.fitments || [], images: row.images || [],
+        return withProductShortName({ ...product, skus, fitments: row.fitments || [], images: row.images || [],
           bom: row.kind === 'vehicle' ? { version: row.bomVersion || '', items: bomItems || [] } : undefined,
           modelLocked: skus.length > 0 || (row.kind === 'vehicle' && Boolean(linked)),
-          skuCount: active.length, colorCount: new Set(active.map(s => s.color)).size, disabledSkuCount: skus.length - active.length };
+          skuCount: active.length, colorCount: new Set(active.map(s => s.color)).size, disabledSkuCount: skus.length - active.length });
       });
     },
     async get(id) { const c=await pool.connect(); try { const r=await c.query(`SELECT ${projection},bom_version AS "bomVersion" FROM products WHERE id=$1`,[id]); return await hydrate(c,r.rows[0]); } finally { c.release(); } },
@@ -349,6 +350,10 @@ function createProductStore(connectionString) {
         // SEO 商品 ID 是商城 URL 的唯一真源：建库前先规范化并确认没有被别的产品占用。
         const seoProductId=assertSeoProductId(specs._seoProductId);
         if(seoProductId){await assertSeoProductIdUnique(c,seoProductId,id);specs._seoProductId=seoProductId}else delete specs._seoProductId;
+        const shortNameInput = input.shortName !== undefined ? input.shortName : specs._shortName;
+        const shortName = assertProductShortName(shortNameInput);
+        if(input.kind==='vehicle' && shortName) await assertVehicleShortNameUnique(c,shortName,id);
+        if(shortName) specs._shortName=shortName; else delete specs._shortName;
         const platform=String(input.platform||'').trim().toUpperCase()||null;const r=await c.query(`INSERT INTO products(id,kind,name,model,product_type,status,ownership,uses,specs,platform) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${projection},bom_version AS "bomVersion"`,[id,input.kind,input.name,input.model || '',input.productType,input.status || '启用',input.ownership,JSON.stringify(input.uses || []),JSON.stringify(specs),platform]); if(master)await archiveLegacyMarket(c,id,input.name,master.legacyMarket); return {before:null,after:await hydrate(c,r.rows[0])}; });
     },
     async update(id,input) {
@@ -374,7 +379,7 @@ function createProductStore(connectionString) {
         // 不同步的话，产品页显示新 ID、前台仍用旧 slug，这条链路就是断的。
         const previousSeo=normalizeSeoProductId(old.specs?._seoProductId);
         let nextSeo=previousSeo;
-        if (input.specs !== undefined) {
+        if (input.specs !== undefined || input.shortName !== undefined) {
           nextSeo=assertSeoProductId(next.specs?._seoProductId);
           if (nextSeo!==previousSeo) {
             if (nextSeo) await assertSeoProductIdUnique(c,nextSeo,id);
@@ -382,6 +387,13 @@ function createProductStore(connectionString) {
           }
           next.specs={...next.specs};
           if (nextSeo) next.specs._seoProductId=nextSeo; else delete next.specs._seoProductId;
+          const previousShort=normalizeProductShortName(old.specs?._shortName);
+          const rawShort=input.shortName!==undefined ? input.shortName : next.specs?._shortName;
+          const nextShort=assertProductShortName(rawShort);
+          if (next.kind==='vehicle' && nextShort && nextShort.toLowerCase()!==previousShort.toLowerCase()) {
+            await assertVehicleShortNameUnique(c,nextShort,id);
+          }
+          if (nextShort) next.specs._shortName=nextShort; else delete next.specs._shortName;
         }
         const r=await c.query(`UPDATE products SET name=$1,model=$2,product_type=$3,status=$4,ownership=$5,uses=$6,specs=$7,version=version+1,updated_at=now(),platform=$9 WHERE id=$8 RETURNING ${projection},bom_version AS "bomVersion"`,[next.name,next.model,next.productType,next.status,next.ownership,JSON.stringify(next.uses),JSON.stringify(next.specs),id,next.platform]);
         if (nextSeo!==previousSeo) await syncListingSeoId(c,old.entityUuid,nextSeo);

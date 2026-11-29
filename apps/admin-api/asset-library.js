@@ -10,6 +10,13 @@ const { findLegacyUsages } = require('./media-assets');
 const { thumbnailKey, makeThumbnail } = require('./asset-thumbnail');
 const { buildZip } = require('./asset-zip');
 const { readZipBody, createZipGate } = require('./asset-zip-guard');
+const {
+  sanitizeShortNameSegment,
+  deriveVehicleShortName,
+  explicitShortName,
+  productDisplayName,
+  PRODUCT_SHORT_NAME_SQL,
+} = require('./product-short-name');
 
 const CONTENT_TYPES = {
   'image/jpeg': { kind: 'image', max: 10 * 1024 * 1024 },
@@ -53,35 +60,11 @@ const ALL_USAGE_LABELS = Object.keys(USAGE_BY_LABEL);
 const SHARED_ROOT = '通用素材';
 const DEFAULT_VEHICLE_SUBFOLDERS = USAGES.map(([, label]) => label);
 const NORMAL_VEHICLE_SQL = "p.kind='vehicle' AND p.deleted_at IS NULL AND p.status='启用'";
-function sanitizeFolderSegment(text) {
-  return String(text || '')
-    .replace(/[\\/\u0000-\u001f\u007f]+/g, '-')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 60);
-}
-function deriveVehicleFolderCandidate(product) {
-  const model = sanitizeFolderSegment(product?.model || '');
-  let name = sanitizeFolderSegment(product?.name || '');
-  if (!name) return model || sanitizeFolderSegment(String(product?.id || '').slice(0, 12)) || '未命名车型';
-  name = name.replace(/^ALSVID\s+/i, '').trim();
-  const stripped = name
-    .replace(/\s+\d+(?:\.\d+)?\s*(?:寸|英寸|W\b|V\b|Ah\b).*$/i, '')
-    .replace(/[\u4e00-\u9fff（(].*$/u, '')
-    .replace(/\b(?:e-?bike|ebike)\b/gi, '')
-    .replace(/[-_]+$/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (stripped && /^[A-Za-z0-9]/.test(stripped) && stripped.length <= 32) {
-    return sanitizeFolderSegment(stripped);
-  }
-  return model || sanitizeFolderSegment(name);
-}
 function buildVehicleFolderMap(products = []) {
   const counts = new Map();
   const candidates = new Map();
   for (const product of products) {
-    const base = deriveVehicleFolderCandidate(product);
+    const base = deriveVehicleShortName(product) || sanitizeShortNameSegment(product?.id || '未命名车型');
     candidates.set(product.id, base);
     counts.set(base, (counts.get(base) || 0) + 1);
   }
@@ -91,7 +74,7 @@ function buildVehicleFolderMap(products = []) {
     const base = candidates.get(product.id);
     let label = base;
     if ((counts.get(base) || 0) > 1) {
-      const cleanedName = sanitizeFolderSegment(String(product.name || '').replace(/^ALSVID\s+/i, ''));
+      const cleanedName = sanitizeShortNameSegment(String(product.name || '').replace(/^ALSVID\s+/i, ''));
       label = cleanedName && !used.has(cleanedName) ? cleanedName : `${base} (${String(product.id).slice(0, 6)})`;
     }
     while (used.has(label)) label = `${base} (${String(product.id).slice(0, 6)})`;
@@ -124,7 +107,7 @@ const ASSET_COLUMNS = 'id::text AS id,object_key AS "objectKey",checksum,file_na
 const LIST_EXTRA = `
  (SELECT count(*)::int FROM asset_links al WHERE al.asset_id=media_assets.id) AS "linkCount",
  (SELECT count(*)::int FROM asset_links al WHERE al.asset_id=media_assets.id AND al.target_type='product') AS "productLinkCount",
- COALESCE((SELECT json_agg(json_build_object('id',p.id,'name',p.name,'model',p.model) ORDER BY p.name,p.id)
+ COALESCE((SELECT json_agg(json_build_object('id',p.id,'name',p.name,'model',p.model,'kind',p.kind,'shortName',${PRODUCT_SHORT_NAME_SQL('p')}) ORDER BY p.name,p.id)
    FROM asset_links al JOIN products p ON p.id=al.target_id
    WHERE al.asset_id=media_assets.id AND al.target_type='product'), '[]'::json) AS "linkedProducts"
 `;
@@ -220,7 +203,7 @@ function isSharedFolder(folder) {
 function resolveFolder(meta = {}, fallback = '', vehicleRoot = '') {
   const usage = meta.usage == null || meta.usage === '' ? '' : oneOf(meta.usage, USAGE_KEYS, '素材用途无效');
   const shared = meta.shared === true || meta.shared === '1' || meta.shared === 'true';
-  const cleanVehicleRoot = sanitizeFolderSegment(vehicleRoot);
+  const cleanVehicleRoot = sanitizeShortNameSegment(vehicleRoot);
   const explicit = meta.folder === undefined ? '' : normalizeFolder(meta.folder);
   if (shared) return usage ? `${SHARED_ROOT}/${USAGE_LABELS[usage]}` : SHARED_ROOT;
   if (explicit) {
@@ -298,13 +281,18 @@ function createAssetLibraryStore(url, objectStorage) {
     const skuCodes = unique(links.filter(link => link.targetType === 'sku').map(link => link.targetId));
     const productNames = new Map();
     if (productIds.length) {
-      const rows = (await pool.query('SELECT id,name FROM products WHERE id = ANY($1)', [productIds])).rows;
-      for (const row of rows) productNames.set(row.id, row.name || '');
+      const rows = (await pool.query('SELECT id,name,model,kind,specs FROM products WHERE id = ANY($1)', [productIds])).rows;
+      for (const row of rows) productNames.set(row.id, productDisplayName(row));
     }
     const skus = new Map();
     if (skuCodes.length) {
-      const rows = (await pool.query('SELECT s.code,s.spec,s.color_code AS "colorCode",p.name AS "productName" FROM skus s LEFT JOIN products p ON p.id=s.product_id WHERE s.code = ANY($1)', [skuCodes])).rows;
-      for (const row of rows) skus.set(row.code, row);
+      const rows = (await pool.query('SELECT s.code,s.spec,s.color_code AS "colorCode",p.name AS "productName",p.model,p.kind,p.specs FROM skus s LEFT JOIN products p ON p.id=s.product_id WHERE s.code = ANY($1)', [skuCodes])).rows;
+      for (const row of rows) {
+        skus.set(row.code, {
+          ...row,
+          productName: productDisplayName({ kind: row.kind, name: row.productName, model: row.model, specs: row.specs }),
+        });
+      }
     }
     return links.map(link => {
       if (link.targetType === 'product' || link.targetType === 'part') return { ...link, targetLabel: productNames.get(link.targetId) || '' };
@@ -348,13 +336,21 @@ function createAssetLibraryStore(url, objectStorage) {
 
   async function fetchActiveVehicles(client = pool) {
     const rows = (await client.query(`
-      SELECT p.id,p.name,p.model,p.kind,p.status
+      SELECT p.id,p.name,p.model,p.kind,p.status,p.specs
       FROM products p
       WHERE ${NORMAL_VEHICLE_SQL}
       ORDER BY COALESCE(NULLIF(trim(p.model),''),p.name),p.name,p.id`)).rows;
     const folderMap = buildVehicleFolderMap(rows);
     return {
-      rows: rows.map(row => ({ ...row, folderRoot: folderMap.get(row.id) || '' })),
+      rows: rows.map(row => ({
+        id: row.id,
+        name: row.name,
+        model: row.model,
+        kind: row.kind,
+        status: row.status,
+        shortName: explicitShortName(row) || folderMap.get(row.id) || '',
+        folderRoot: folderMap.get(row.id) || '',
+      })),
       folderMap,
     };
   }
@@ -1177,4 +1173,9 @@ function registerAssetLibraryRoutes(app, store) {
   route('DELETE', '/api/assets/:id', req => store.remove(req.params.id));
 }
 
-module.exports = { createAssetLibraryStore, registerAssetLibraryRoutes, deriveVehicleFolderCandidate, buildVehicleFolderMap };
+module.exports = {
+  createAssetLibraryStore,
+  registerAssetLibraryRoutes,
+  deriveVehicleFolderCandidate: deriveVehicleShortName,
+  buildVehicleFolderMap,
+};

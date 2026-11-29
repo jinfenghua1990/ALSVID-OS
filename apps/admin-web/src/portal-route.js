@@ -8,6 +8,7 @@ const ownerSections = {
 const dealerSections = {
   '/dealer': null,
   '/dealer/orders': 'portal-dealer-orders',
+  '/dealer/appointments': 'portal-dealer-appointments',
   '/dealer/order-status': 'portal-dealer-orders',
   '/dealer/purchase': 'portal-dealer-orders',
   '/dealer/service': 'portal-service',

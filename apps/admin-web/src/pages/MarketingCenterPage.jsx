@@ -1,6 +1,6 @@
 import React from 'react';
 import MarketingModule from './MarketingModules.jsx';
-import AssetLibrary from './AssetLibrary.jsx';
+import AssetWorkspaceV2 from './AssetWorkspaceV2.jsx';
 
 const SECTIONS = {
   coupons: {
@@ -22,8 +22,8 @@ const SECTIONS = {
 
 export default function MarketingCenterPage({ section = 'overview', active = true, user }) {
   if (section === 'materials') return <div className="page">
-    <header className="prod-head"><div><div className="prod-head__eyebrow">MARKETING DEPT · 市场部</div><h2>营销素材</h2><p className="hint">与商城共用素材库 · 分类、检索、版本及使用记录</p></div></header>
-    <AssetLibrary active={active} user={user} initialCategory="marketing"/>
+    <header className="prod-head"><div><div className="prod-head__eyebrow">MARKETING DEPT · 市场部</div><h2>营销素材</h2><p className="hint">与全站素材库 V2 共用统一资产池 · 分类、检索、版本及使用记录</p></div></header>
+    <AssetWorkspaceV2 active={active} user={user} embedded initialView="marketing" title="营销素材中心" subtitle="市场推广、主 KV、海报与多媒体宣传资产"/>
   </div>;
   // 市场部新增八个子模块由 MarketingModules 承载；优惠券/返利/触达保留原结构
   if (['overview', 'ads', 'ai', 'channels', 'social', 'publishing', 'brand'].includes(section)) {

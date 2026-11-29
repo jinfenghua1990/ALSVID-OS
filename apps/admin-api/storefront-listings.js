@@ -4,9 +4,11 @@ const { createPool } = require('./db-pool');
 const { currentActor } = require('./audit-context');
 const { documentOf, designMediaIds, validateDesignVideos } = require('./catalog');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
+const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const { normalizeSeoProductId } = require('./seo-product-id');
 const { revalidateStorefront } = require('./storefront-revalidate');
 const { normalizePrice } = require('./listing-price-policy');
+const listingReview = require('./storefront-listing-review');
 
 function fail(message, statusCode = 400) { throw Object.assign(new Error(message), { statusCode }); }
 function sameSkuPrices(current, next) {
@@ -49,7 +51,7 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
   }
   async function write(input,id) {
     let candidate=normalizeListing(input);
-    if(id&&(!isUuidv7(id)||!Number.isSafeInteger(input.revision)||input.revision<1))fail('商品版本无效');
+    if(id&&(!isUuid(id)||!Number.isSafeInteger(input.revision)||input.revision<1))fail('商品版本无效');
     const c=await pool.connect();
     try {
       await c.query('BEGIN');
@@ -105,7 +107,7 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
     } catch(e){await c.query('ROLLBACK').catch(()=>{});if(e.code==='23505')fail('该渠道的 URL 别名已存在',409);throw e} finally{c.release()}
   }
   async function updatePrice(id,input){
-    if(!isUuidv7(id))fail('商品 ID 无效');
+    if(!isUuid(id))fail('商品 ID 无效');
     const price=normalizePrice(input),c=await pool.connect();
     try{
       await c.query('BEGIN');
@@ -145,7 +147,7 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
     return doc;
   }
   async function history(id,revision){
-    if(!isUuidv7(id))fail('商品 ID 无效');
+    if(!isUuid(id))fail('商品 ID 无效');
     if(revision!==undefined&&(!Number.isSafeInteger(revision)||revision<1))fail('商品版本无效');
     const c=await pool.connect();
     try {
@@ -156,11 +158,12 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
     }finally{c.release()}
   }
   async function rollback(id,input){
-    if(!isUuidv7(id)||!Number.isSafeInteger(input.revision)||!Number.isSafeInteger(input.targetRevision))fail('商品版本无效');
+    if(!isUuid(id)||!Number.isSafeInteger(input.revision)||!Number.isSafeInteger(input.targetRevision))fail('商品版本无效');
     const c=await pool.connect();
     try{
       await c.query('BEGIN');const before=await load(c,id,true);
       if(before.revision!==input.revision)fail('商品已更新，请重新加载',409);
+      if(before.channel==='website')listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision);
       const source=(await c.query("SELECT document,channel,slug,action FROM storefront_listing_versions WHERE listing_id=$1 AND revision=$2",[id,input.targetRevision])).rows[0];
       if(!source||source.action==='unpublish')fail('请选择已发布的内容版本',404);
       if(source.channel!==before.channel||source.slug!==before.slug)fail('渠道或 URL 已变化，禁止回滚',409);
@@ -175,18 +178,31 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
     }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
   }
   async function transition(id,input,publish) {
-    if(!isUuidv7(id)||!Number.isSafeInteger(input.revision))fail('商品版本无效');
+    if(!isUuid(id)||!Number.isSafeInteger(input.revision))fail('商品版本无效');
     const c=await pool.connect();try{await c.query('BEGIN');const before=await load(c,id,true);
       if(before.revision!==input.revision)fail('商品已在其他页面更新，请重新加载',409);
-      if(publish){const p=(await c.query('SELECT status FROM products WHERE entity_uuid=$1 FOR SHARE',[before.productUuid])).rows[0];if(p.status!=='启用')fail('请先启用产品');documentOf(before.draft);if(!before.skus.length)fail('请选择至少一个可销售 SKU');}
+      let publishDocument=before.draft;
+      if(publish&&input.targetRevision!=null){
+        if(!Number.isSafeInteger(input.targetRevision))fail('商品版本无效');
+        const source=(await c.query('SELECT document,channel,slug,action FROM storefront_listing_versions WHERE listing_id=$1 AND revision=$2',[id,input.targetRevision])).rows[0];
+        if(!source||source.action==='unpublish')fail('请选择已发布的内容版本',404);
+        if(source.channel!==before.channel||source.slug!==before.slug)fail('渠道或 URL 已变化，禁止回滚',409);
+        if(before.publishedRevision===input.targetRevision)fail('当前就是此版本',409);
+        publishDocument=await validateRollbackDocument(c,before,source.document);
+      }
+      if(publish&&before.channel==='website')listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision??null);
+      if(publish){const p=(await c.query('SELECT status FROM products WHERE entity_uuid=$1 FOR SHARE',[before.productUuid])).rows[0];if(p.status!=='启用')fail('请先启用产品');documentOf(publishDocument);if(!before.skus.length)fail('请选择至少一个可销售 SKU');}
       else if(!before.published)fail('商品尚未发布');
-      await c.query(`UPDATE storefront_listings SET published=${publish?'draft':'NULL'},revision=revision+1,published_revision=${publish?'revision+1':'NULL'},updated_at=now() WHERE id=$1`,[id]);
+      await c.query(`UPDATE storefront_listings SET published=$1::jsonb,revision=revision+1,published_revision=${publish?'revision+1':'NULL'},updated_at=now() WHERE id=$2`,[publish?JSON.stringify(publishDocument):null,id]);
       const after=await load(c,id);await recordVersion(c,after,publish?'publish':'unpublish',publish?after.published:before.published);await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),publish?'listing.publish':'listing.unpublish',`storefront-listings/${id}`,JSON.stringify(before),JSON.stringify(after)]);await c.query('COMMIT');onPublicationChanged();return {...after,storefrontRevalidate:await revalidateStorefront(['storefront-products','storefront-layout'])};
     }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
   }
   return {
     async list(productId){const c=await pool.connect();try{const product=(await c.query('SELECT entity_uuid FROM products WHERE id=$1',[productId])).rows[0];if(!product)fail('产品不存在',404);const ids=(await c.query('SELECT id FROM storefront_listings WHERE product_uuid=$1 ORDER BY is_default DESC,created_at,id',[product.entity_uuid])).rows;const rows=[];for(const row of ids)rows.push(await load(c,row.id));return rows}finally{c.release()}},
-    create: input=>write(input,null), update:(id,input)=>write(input,id), publish:(id,input)=>transition(id,input,true), unpublish:(id,input)=>transition(id,input,false), history,rollback,updatePrice,close:()=>pool.end(),
+    create: input=>write(input,null), update:(id,input)=>write(input,id), publish:(id,input)=>transition(id,input,true), unpublish:(id,input)=>transition(id,input,false), history,rollback,updatePrice,
+    async startReview(id,locale,actor,targetRevision=null){const listing=await load(pool,id);if(targetRevision!==null){const source=await history(id,targetRevision);if(source.action==='unpublish')fail('请选择已发布的内容版本',404);listing.draft=source.document;}return listingReview.start(listing,actor,locale,targetRevision)},
+    async reviewPreview(token){const ticket=listingReview.read(token),listing=await load(pool,ticket.id);const receipt=listingReview.rendered(ticket,listing);const source=ticket.targetRevision===null?null:await history(ticket.id,ticket.targetRevision);if(source&&source.action==='unpublish')fail('请选择已发布的内容版本',404);return {listingId:listing.id,productId:listing.productId,slug:listing.slug,revision:listing.revision,targetRevision:ticket.targetRevision,locale:ticket.locale,device:ticket.device,draft:ticket.draft,document:ticket.targetRevision!==null?source.document:ticket.draft?listing.draft:listing.published,receipt,session:ticket.session};},
+    close:()=>pool.end(),
   };
 }
 
@@ -197,6 +213,8 @@ function registerStorefrontListingRoutes(app,store) {
   route('PUT','/api/storefront/listings/:id',req=>store.update(req.params.id,req.body||{}));
   route('PUT','/api/storefront/listings/:id/price',req=>store.updatePrice(req.params.id,req.body||{}));
   route('POST','/api/storefront/listings/:id/publish',req=>store.publish(req.params.id,req.body||{}));
+  route('POST','/api/storefront/listings/:id/release-review',req=>store.startReview(req.params.id,String(req.body?.locale||''),currentActor(),req.body?.targetRevision??null));
+  app.route({method:'GET',url:'/api/storefront/listings/release-review-preview',config:{publicCatalog:true},handler:async(req,reply)=>{reply.header('Cache-Control','no-store').header('X-Robots-Tag','noindex, nofollow');if(!store)return reply.code(503).send({error:'商品服务暂不可用'});try{return await store.reviewPreview(String(req.query?.token||''))}catch(e){return reply.code(e.statusCode||500).send({error:e.statusCode?e.message:'商品审核预览失败'})}}});
   route('POST','/api/storefront/listings/:id/unpublish',req=>store.unpublish(req.params.id,req.body||{}));
   route('GET','/api/storefront/listings/:id/versions',req=>store.history(req.params.id));
   route('GET','/api/storefront/listings/:id/versions/:revision',req=>store.history(req.params.id,Number(req.params.revision)));

@@ -9,7 +9,7 @@
 - [官网装修建设框架](docs/storefront-builder-blueprint.md)：架构背景；与最新模块主档冲突时，以主档为准。
 - [开发及验收清单](docs/storefront-builder-checklist.md)：历史状态须结合当前源码、测试和最新验收证据重新核实。
 
-当前主要应用为 apps/admin-api（Fastify API，8089）、apps/admin-web（React/Vite Admin）、apps/storefront（Next.js，8091）。apps/alsvid-v1 与 apps/alsvid-next 是保留的其他实现，未经明确要求不合并或重构。端口以实际环境为准。
+当前本地应用目录为 server（Fastify API，8089）、client（React/Vite Admin，admin-web 是兼容软链接）、storefront（Next.js，8091）。不要按历史 apps/ 路径查找当前源码。端口以实际环境为准。
 
 ## 2. 工作与变更边界
 

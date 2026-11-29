@@ -7,6 +7,7 @@ test('known legacy paths lead to the corresponding V2 portal section', () => {
   assert.deepEqual(parsePortalRoute('/my/vehicles/register', 'localhost'), { kind: 'owner', supported: true, section: 'portal-registration' });
   assert.deepEqual(parsePortalRoute('/my/service/new', 'localhost'), { kind: 'owner', supported: true, section: 'portal-service' });
   assert.deepEqual(parsePortalRoute('/dealer/purchase', 'localhost'), { kind: 'dealer', supported: true, section: 'portal-dealer-orders' });
+  assert.deepEqual(parsePortalRoute('/dealer/appointments', 'localhost'), { kind: 'dealer', supported: true, section: 'portal-dealer-appointments' });
   assert.deepEqual(parsePortalRoute('/dealer/order-status', 'localhost'), { kind: 'dealer', supported: true, section: 'portal-dealer-orders' });
   assert.deepEqual(parsePortalRoute('/dealer/service', 'localhost'), { kind: 'dealer', supported: true, section: 'portal-service' });
   assert.deepEqual(parsePortalRoute('/', 'my.example.com'), { kind: 'owner', supported: true, section: null });

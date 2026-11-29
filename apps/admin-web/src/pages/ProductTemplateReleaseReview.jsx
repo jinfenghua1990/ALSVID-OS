@@ -4,13 +4,14 @@ import './unified-design.css';
 
 const LANG = { zh: '中文', en: '英文', de: '德文' };
 
-export default function ProductTemplateReleaseReview({ page, previewScope, productId = '', storefrontOrigin, onPublished, onClose }) {
+export default function ProductTemplateReleaseReview({ page, previewScope, productId = '', onPublished, onClose }) {
   const [session, setSession] = useState(null);
   const [active, setActive] = useState(0);
   const [receipts, setReceipts] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [origin, setOrigin] = useState('');
   const frame = useRef(null);
   const alive = useRef(true);
 
@@ -19,14 +20,14 @@ export default function ProductTemplateReleaseReview({ page, previewScope, produ
   const start = async () => {
     setBusy(true); setError(''); setSession(null); setReceipts({}); setActive(0);
     try {
-      if (!storefrontOrigin) throw Error('未配置有效的商城前台地址，无法进行真实页面预览');
-      const response = await api.startProductTemplateReview(page.id, {
-        revision: page.revision,
-        previewScope,
-        productId,
-      });
+      const [response, connection] = await Promise.all([
+        api.startProductTemplateReview(page.id, { revision: page.revision, previewScope, productId }),
+        api.layoutStorefrontRevalidateStatus(),
+      ]);
+      const url = new URL(connection?.data?.storefrontPublicOrigin || '');
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw Error('前台预览地址无效');
       if (!Array.isArray(response.slots) || response.slots.length !== 6 || response.revision !== page.revision) throw Error('六项预览会话不完整');
-      if (alive.current) setSession(response);
+      if (alive.current) { setOrigin(url.origin); setSession(response); }
     } catch (e) {
       if (alive.current) setError(e.message || '无法启动预览');
     } finally {
@@ -37,14 +38,14 @@ export default function ProductTemplateReleaseReview({ page, previewScope, produ
   const slot = session?.slots[active];
   const key = slot ? `${slot.locale}:${slot.device}` : '';
   useEffect(() => {
-    if (!session || !slot || !storefrontOrigin) return undefined;
+  if (!session || !slot || !origin) return undefined;
     const listener = event => {
-      if (event.source !== frame.current?.contentWindow || event.origin !== storefrontOrigin || event.data?.type !== 'alsvid:product-template-review-confirm' || event.data.session !== session.session || event.data.locale !== slot.locale || event.data.device !== slot.device || typeof event.data.receipt !== 'string') return;
+      if (event.source !== frame.current?.contentWindow || event.origin !== origin || event.data?.type !== 'alsvid:product-template-review-confirm' || event.data.session !== session.session || event.data.locale !== slot.locale || event.data.device !== slot.device || typeof event.data.receipt !== 'string') return;
       setReceipts(old => ({ ...old, [key]: event.data.receipt }));
     };
     window.addEventListener('message', listener);
     return () => window.removeEventListener('message', listener);
-  }, [session, slot, storefrontOrigin, key]);
+  }, [session, slot, origin, key]);
 
   const publish = async () => {
     if (!session || busy || session.slots.some(item => !receipts[`${item.locale}:${item.device}`])) return;
@@ -67,9 +68,9 @@ export default function ProductTemplateReleaseReview({ page, previewScope, produ
   };
 
   let src = '';
-  if (slot && storefrontOrigin) {
+  if (slot && origin) {
     const path = previewScope === 'listing' ? `/www/${slot.locale}/e-bikes` : `/www/${slot.locale}/e-bikes/${encodeURIComponent(productId)}`;
-    const url = new URL(path, storefrontOrigin);
+    const url = new URL(path, origin);
     url.searchParams.set('reviewToken', slot.token);
     url.searchParams.set('parent', window.location.origin);
     src = url.toString();

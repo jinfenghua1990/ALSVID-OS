@@ -12,13 +12,15 @@ function run(label,cmd,args,cwd){
  if(p.error||p.status!==0){console.error('FAIL '+label);process.exit(1)}
  console.log('PASS '+label);
 }
-const api=path.join(root,'apps/admin-api'),web=path.join(root,'apps/admin-web'),shop=path.join(root,'apps/storefront');
+const api=path.join(root,'server'),web=path.join(root,'client'),shop=path.join(root,'storefront');
 if(process.argv.includes('--install')) for(const dir of [api,web,shop]) run('安装 '+path.basename(dir),npm,['ci','--no-audit','--no-fund'],dir);
 for(const f of readdirSync(api).filter(f=>f.endsWith('.js')).sort()) run('语法 '+f,process.execPath,['--check',f],api);
 run('管理后台构建',npm,['run','build'],web);
+run('管理后台单测',process.execPath,['--test',...readdirSync(path.join(web,'test')).filter(f=>f.endsWith('.test.js')).map(f=>path.join('test',f))],web);
 run('商城 TypeScript',process.execPath,['node_modules/typescript/bin/tsc','--noEmit'],shop);
 run('商城构建',npm,['run','build'],shop);
+const storefrontTests=path.join(shop,'test');
+if(readdirSync(storefrontTests).some(f=>f.endsWith('.test.mjs'))) run('商城单测',process.execPath,['--experimental-strip-types','--test',...readdirSync(storefrontTests).filter(f=>f.endsWith('.test.mjs')).map(f=>path.join('test',f))],shop);
 // WEB-017 validates actual build artifacts; build before running the acceptance suite.
 run('API 无数据库单测',npm,['test'],api);
-run('管理后台单测',process.execPath,['--test',...readdirSync(path.join(web,'test')).filter(f=>f.endsWith('.test.js')).map(f=>path.join('test',f))],web);
-console.log('静态/单元/构建检查通过；未执行数据库或真实页面验收。');
+console.log('静态/单元/构建检查通过；数据库单测按配置跳过；未执行真实页面验收。');

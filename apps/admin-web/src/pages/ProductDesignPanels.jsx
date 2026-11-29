@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { createBlock } from './cms-blocks.jsx';
+import StorefrontListingReleaseReview from './StorefrontListingReleaseReview.jsx';
+import { productModuleVisibility } from './design-module-registry.js';
 
 // 产品装修面板：
 // - CatalogLayoutPanel：「全部产品」列表页版式（分类导航 + 按销量自动展示），存 product_template 页草稿，走 CMS 发布流。
@@ -215,9 +217,9 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
   };
   const serviceEntries = layout.services || [];
   const doSave = async () => { if (await save()) notify('列表页版式草稿已保存'); };
-  const doPublish = () => { if (page) onReview?.(page); };
+  const doPublish = () => { if (page?.draft) onReview?.(page); };
   return <div className="sdp">
-    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishedVersion={row.publishedVersion} publishEnabled={publishEnabled && !!onReview} publishLabel="发布前检查" hint={onReview ? '发布前将核对三种语言和两种设备的真实列表页。' : '该模块须接入六项审核后才能发布。'}/>
+    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishedVersion={row.publishedVersion} publishEnabled={publishEnabled && !!onReview && !!page?.draft} publishLabel="发布前检查" hint={onReview ? '发布前将核对三种语言和两种设备的真实列表页。' : '该模块须接入六项审核后才能发布。'}/>
     {moduleId === 'ALSVID-L02' ? <section className="sdp__module" data-module-id="ALSVID-L02">
       <header><strong>整车展示顺序</strong><span className="hint">商品与报价实时读取现有商品资料</span></header>
       <label className="sdp__field">默认排序<select value={layout.sort} onChange={e => patch({ ...layout, sort: e.target.value })}><option value="sales">按销量</option><option value="default">按商品默认顺序</option></select></label>
@@ -315,11 +317,24 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [assets, setAssets] = useState([]);
+  const [productAssets, setProductAssets] = useState([]);
   const [videos,setVideos]=useState([]);
   useEffect(()=>{let alive=true;api.assetsAll({category:'page',kind:'video'}).then(rows=>{if(alive)setVideos(Array.isArray(rows)?rows:[])}).catch(()=>{});return()=>{alive=false}},[]);
   const product = products.find(p => p.id === productId);
-  useEffect(() => { api.assetsAll({ category: 'page', kind: 'image' }).then(rows => setAssets(Array.isArray(rows) ? rows : [])).catch(() => setAssets([])); }, []);
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      api.assetsAll({ kind: 'image' }).catch(() => []),
+      productId ? api.assetsAll({ productId, kind: 'image' }).catch(() => []) : Promise.resolve([]),
+    ]).then(([allRows, linkedRows]) => {
+      if (!alive) return;
+      setAssets(Array.isArray(allRows) ? allRows : []);
+      setProductAssets(Array.isArray(linkedRows) ? linkedRows : []);
+    });
+    return () => { alive = false; };
+  }, [productId]);
   useEffect(() => {
     if (!productId) { setListing(null); setDoc(null); return undefined; }
     let alive = true;
@@ -360,21 +375,26 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const doPublish = async () => {
     setBusy(true); setError('');
     try {
-      if (dirty) { const updated = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision }); setRevision(updated.revision); setBaseline(JSON.stringify(doc)); await api.publishListing(listing.id, updated.revision); }
-      else await api.publishListing(listing.id, revision);
-      const rows = await api.productListings(productId);
-      const website = (rows || []).find(row => row.channel === 'website');
-      if (website) { setListing(website); setRevision(website.revision); const clone = JSON.parse(JSON.stringify(website.draft || website.published || {})); setDoc(clone); setBaseline(JSON.stringify(clone)); }
+      let current = listing;
+      if (dirty) { current = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision }); setRevision(current.revision); setBaseline(JSON.stringify(doc)); setListing(current); }
+      setReviewOpen(true);
     } catch (e) { setError(e.message || '发布失败'); } finally { setBusy(false); }
   };
   const detailBlocks = localeDoc?.detailBlocks || [];
-  const productImages = product?.images || [];
+  const legacyImages = product?.images || [];
+  const linkedMap = new Map(legacyImages.map(img => [img.id, { ...img, _legacy: true }]));
+  for (const asset of productAssets) {
+    if (!linkedMap.has(asset.id)) {
+      linkedMap.set(asset.id, { id: asset.id, label: asset.label || asset.fileName || asset.id, _legacy: false });
+    }
+  }
+  const productImages = [...linkedMap.values()];
   // 主图与图文详情共用同一份商品素材库，但顺序各管各的：
   // mediaIds 决定主图顺序（第一张是封面），detailBlocks 里的 imageId 只决定详情段落顺序。
   const poolImages = productImages.filter(image => !mediaIds.includes(image.id));
   const imageLabel = id => {
-    const found = productImages.find(image => image.id === id);
-    return found?.label || '未命名图片';
+    const found = productImages.find(image => image.id === id) || assets.find(asset => asset.id === id);
+    return found?.label || found?.fileName || '未命名图片';
   };
   const setCover = index => {
     if (index <= 0) return;
@@ -390,15 +410,17 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
     [next[index], next[target]] = [next[target], next[index]];
     patchMedia(next);
   };
-  const blockImageOptions = [...productImages.map((image, index) => ({ id: image.id, label: `商品图 ${index + 1}${image.label ? ` · ${image.label}` : ''}` })), ...assets.map(asset => ({ id: asset.id, label: `素材库 · ${asset.label || asset.fileName || asset.id}` }))];
-  const imagePreview = id => productImages.some(image => image.id === id) ? `/api/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(id)}` : api.assetUrl(id);
+  const assetOptions = assets.filter(asset => !linkedMap.has(asset.id));
+  const blockImageOptions = [...productImages.map((image, index) => ({ id: image.id, label: `车型素材 ${index + 1}${image.label ? ` · ${image.label}` : ''}` })), ...assetOptions.map(asset => ({ id: asset.id, label: `全站素材 · ${asset.label || asset.fileName || asset.id}` }))];
+  const imagePreview = id => legacyImages.some(image => image.id === id) ? `/api/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(id)}` : api.assetUrl(id);
   const showAll = !moduleId;
-  const showP01 = showAll || ['ALSVID-P01','ALSVID-P01-01','ALSVID-P01-02'].includes(moduleId);
+  const { purchase: showPurchase, core: showCore } = productModuleVisibility(moduleId);
+  const showP01 = showPurchase || showCore;
   const showP02 = showAll || moduleId === 'ALSVID-P02';
   const showP04 = showAll || moduleId === 'ALSVID-P04';
   const showOther = id => showAll || moduleId === `ALSVID-${id}`;
   return <div className="sdp">
-    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishEnabled={publishEnabled} publishedVersion={listing.published ? 1 : null}/>
+    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishEnabled={publishEnabled && !!listing.draft} publishedVersion={listing.published ? 1 : null} publishLabel="发布前检查"/>
     {showP02 && <section className="sdp__module sdp__gallery">
       <header className="sdg__head">
         <div className="sdg__head-main">
@@ -416,7 +438,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
       {mediaIds.length > 0 && <div className="sdg__grid">
         {mediaIds.map((id, index) => <article className="sdg__card" key={id}>
           <div className="sdg__thumb">
-            <img src={`/api/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(id)}`} alt={imageLabel(id)} loading="lazy"/>
+            <img src={imagePreview(id)} alt={imageLabel(id)} loading="lazy"/>
             {index === 0 && <span className="sdg__cover">商品封面</span>}
             <span className="sdg__no">{String(index + 1).padStart(2, '0')}</span>
           </div>
@@ -437,7 +459,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
         </div>
         {poolImages.length > 0 && <div className="sdg__pool-grid">
           {poolImages.map(image => <button type="button" key={image.id} className="sdg__pool-item" onClick={() => patchMedia([...mediaIds, image.id])} title={`加入主图：${image.label || '未命名图片'}`}>
-            <img src={`/api/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(image.id)}`} alt="" loading="lazy"/>
+            <img src={imagePreview(image.id)} alt={image.label || ''} loading="lazy"/>
             <span aria-hidden="true">＋</span>
           </button>)}
         </div>}
@@ -447,7 +469,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
       <p className="sdg__tip">只保存素材引用与展示顺序，不会删除原始素材，也不影响 SKU 与库存。</p>
     </section>}
     {localeDoc&&<>
-      {showP01&&<section className="sdp__module" data-module-id={moduleId||'ALSVID-P01-01'}><header><strong>P01 车型选配与核心参数</strong><span className="hint">产品取数</span></header><label className="sdp__check"><input type="checkbox" checked={design.purchaseVisible} onChange={e=>patchDesign({purchaseVisible:e.target.checked})}/>详情页显示车型选配</label><label className="sdp__check"><input type="checkbox" checked={design.coreVisible} onChange={e=>patchDesign({coreVisible:e.target.checked})}/>P01-02 显示四项参数</label><label className="sdp__field">选配与核心参数背景<input type="color" value={design.background} onChange={e=>patchDesign({background:e.target.value})}/></label>{moduleId==='ALSVID-P01-02'&&<p className="hint">四项参数来自整车主档；此处控制显示，字段配置沿用现有产品参数维护。</p>}</section>}
+      {showP01&&<section className="sdp__module" data-module-id={moduleId||'ALSVID-P01'}><header><strong>{moduleId==='ALSVID-P01-01'?'P01-01 车型选配':moduleId==='ALSVID-P01-02'?'P01-02 四项核心参数':'P01 车型选配与核心参数'}</strong><span className="hint">产品取数</span></header>{showPurchase&&<label className="sdp__check"><input type="checkbox" checked={design.purchaseVisible} onChange={e=>patchDesign({purchaseVisible:e.target.checked})}/>详情页显示车型选配</label>}{showCore&&<><label className="sdp__check"><input type="checkbox" checked={design.coreVisible} onChange={e=>patchDesign({coreVisible:e.target.checked})}/>显示四项核心参数</label>{moduleId==='ALSVID-P01-02'&&<p className="hint">四项参数来自整车主档；此处控制显示，字段配置沿用现有产品参数维护。</p>}</>}<label className="sdp__field">选配与核心参数背景<input type="color" value={design.background} onChange={e=>patchDesign({background:e.target.value})}/></label></section>}
       {showP02&&<section className="sdp__module" data-module-id="ALSVID-P02"><header><strong>P02 商品主视觉与营销</strong><span className="hint">车型独立装修</span></header><label className="sdp__check"><input type="checkbox" checked={design.visibility.P02!==false} onChange={e=>toggleVisibility('P02',e.target.checked)}/> 显示</label><SceneFields visual row={design.visual||{mediaType:'image',imageId:mediaIds[0]||'',title:localeDoc.title}} images={blockImageOptions} videos={videos} onChange={visual=>patchDesign({visual})}/><label className="sdp__check"><input type="checkbox" checked={!!design.visual?.marketingEnabled} onChange={e=>patchDesign({visual:{mediaType:'image',imageId:mediaIds[0]||'',...design.visual,marketingEnabled:e.target.checked}})}/> 启用营销</label>{design.visual?.marketingEnabled&&<><label className="sdp__field">营销文案<input value={design.visual.marketingText||''} onChange={e=>patchDesign({visual:{...design.visual,marketingText:e.target.value}})}/></label><label className="sdp__field">购买按钮<input value={design.visual.buttonText||''} onChange={e=>patchDesign({visual:{...design.visual,buttonText:e.target.value}})}/></label></>}</section>}
       {showP04&&<section className="sdp__module" data-module-id="ALSVID-P04"><header><strong>P04 沉浸式产品详情</strong><span className="hint">车型独立装修</span></header>
       <p className="hint">首个子模块建议全幅整车图。子模块支持透明素材、文字叠加、滚动交互；最多 200 段。</p>
@@ -464,6 +486,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
       </section>)}
     </>}
 
+    {reviewOpen&&<StorefrontListingReleaseReview listing={{...listing,revision}} locale={locale} onClose={()=>setReviewOpen(false)} onPublished={async()=>{setReviewOpen(false);const rows=await api.productListings(productId);const website=(rows||[]).find(row=>row.channel==='website');if(website){setListing(website);setRevision(website.revision);const clone=JSON.parse(JSON.stringify(website.draft||website.published||{}));setDoc(clone);setBaseline(JSON.stringify(clone));}}}/>}
   </div>;
 }
 
@@ -528,7 +551,7 @@ export function GlobalModulesPanel({ cms, row, locale, onEditGraphic, onSelectMo
   const [fields, setFields] = useState([]);
   const [fieldError, setFieldError] = useState('');
   useEffect(() => { let alive = true; api.fields().then(rows => { if (alive) setFields(Array.isArray(rows) ? rows : []); }).catch(e => { if (alive) setFieldError(e.message || '读取参数字典失败'); }); return () => { alive = false; }; }, []);
-  useEffect(() => { api.assetsAll({ category: 'page', kind: 'image' }).then(rows => setAssets(Array.isArray(rows) ? rows : [])).catch(() => setAssets([])); }, []);
+  useEffect(() => { api.assetsAll({ kind: 'image' }).then(rows => setAssets(Array.isArray(rows) ? rows : [])).catch(() => setAssets([])); }, []);
   if (!doc) return <p className="sdw__tip">{cms.error || '正在读取公共模块配置…'}</p>;
   const modules = { ...DEFAULT_MODULES, ...(doc.modules || {}) };
   const patchModules = next => setDoc({ ...doc, modules: { ...modules, ...next } });

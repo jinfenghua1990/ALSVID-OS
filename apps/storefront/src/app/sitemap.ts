@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { getCmsSitemap, getProducts, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { isPrivateSitemapPath } from '@/lib/sitemap-path-policy.mjs';
 
 const LOCALES: Locale[] = ['de', 'en', 'zh'];
 
@@ -36,6 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const available = new Set(pages.map((page) => `${page.locale}|${page.path}`));
   for (const page of pages) {
     if (!LOCALES.includes(page.locale as Locale)) continue;
+    if (isPrivateSitemapPath(page.path)) continue;
     const path = page.path.split('/').filter(Boolean).map(encodeURIComponent).join('/');
     const alternates = Object.fromEntries(
       LOCALES.filter((code) => available.has(`${code}|${page.path}`))

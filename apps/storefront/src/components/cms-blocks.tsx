@@ -17,7 +17,7 @@ function CtaLink({ href, children, locale }: { href: string; children: React.Rea
 export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock[]; locale: Locale; moduleIds?: Record<string, string> }) {
   return <div className="cms-blocks">{blocks.filter(block => block.visible !== false).map(block => {
     const { props = {}, data = {} } = block;
-    const moduleId=moduleIds[block.id]||moduleIds[block.componentKey];
+    const moduleId=moduleIds[block.id]||moduleIds[block.componentKey]||block.moduleId;
     if (block.componentKey === 'hero') {
       if (block.id === 'b-home-a1-ultra') {
         return (

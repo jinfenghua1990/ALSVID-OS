@@ -5,11 +5,11 @@ import { ProductPurchaseSection } from '@/components/product-purchase-section';
 import { ProductPageNav } from '@/components/product-page-nav';
 import { ImmersiveScene } from '@/components/immersive-scene';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
-import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type Locale, type ProductModuleBanner, type ProductModuleCopy, type PerformanceConfig, type PerformanceSpec, siteUrl } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
 
-type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;parent?:string}> };
+type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string}> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
@@ -34,7 +34,22 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const query = await searchParams;
   const isA1Ultra = slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra');
   let product = await getProduct(slug, locale);
-  let staticData = isA1Ultra ? getA1UltraStaticProduct(locale) : null;
+  const listingReview = query?.listingReviewToken ? await getStorefrontListingReviewPreview(query.listingReviewToken) : null;
+  if (query?.listingReviewToken && (!listingReview || listingReview.slug !== slug || listingReview.locale !== locale || !listingReview.document?.languages?.[locale])) return <main role="alert" style={{ padding: 32 }}>商品审核凭证无效或草稿已更新，请回到装修工作台重新开始审核。</main>;
+  if (listingReview) {
+    const content = listingReview.document.languages[locale];
+    const liveProduct=product;
+    const imageUrl = (id:string) => {
+      if(listingReview.draft)return `/api/catalog/products/${encodeURIComponent(listingReview.productId)}/images/${encodeURIComponent(id)}?reviewToken=${encodeURIComponent(query!.listingReviewToken!)}`;
+      const block=liveProduct?.detailBlocks?.find(item=>item.imageId===id||item.videoId===id||item.backgroundImageId===id);
+      const visual=liveProduct?.design?.visual;
+      return liveProduct?.images.find(image=>image.id===id)?.url || (block?.imageId===id||block?.videoId===id?block.url:block?.backgroundUrl) || (visual?.imageId===id||visual?.videoId===id?visual.url:visual?.backgroundUrl) || `/api/public/cms-media/${encodeURIComponent(id)}`;
+    };
+    const detailBlocks = (content.detailBlocks||[]).map((block:any)=>({...block,...(block.type==='image'||block.type==='video'?{url:imageUrl(block.type==='video'?block.videoId:block.imageId)}:{}),...(block.backgroundImageId?{backgroundUrl:imageUrl(block.backgroundImageId)}:{})}));
+    const design = content.design ? {...content.design,visual:content.design.visual?{...content.design.visual,...((content.design.visual.imageId||content.design.visual.videoId)?{url:imageUrl(content.design.visual.mediaType==='video'?content.design.visual.videoId:content.design.visual.imageId)}:{})}:undefined} : undefined;
+    product = { ...(product||{}), id:listingReview.slug, productId:listingReview.productId, slug:listingReview.slug, kind:'vehicle', model:listingReview.document.model||'', title:content.title, description:content.description, delivery:content.delivery||'', warranty:content.warranty||'', specifications:content.specifications||[], detailBlocks, design, languages:Object.keys(listingReview.document.languages||{}), images:(listingReview.document.mediaIds||[]).map((id:string)=>({id,url:imageUrl(id)})), prices:product?.prices||[], fitments:product?.fitments||[] };
+  }
+  let staticData = isA1Ultra && !listingReview && !product ? getA1UltraStaticProduct(locale) : null;
   if (!product && staticData) {
     product = staticData.product;
   }
@@ -93,38 +108,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   // P05 分组只决定展示，不修改主档字段或数值。
   const specGroups=groupSpecifications(specifications,locale);
 
-  // P01 核心参数：直接从产品主档中提取核心参数（折叠时间、折叠尺寸、整车重量、展开规格）
-  const pSpecs = (product.specs || {}) as Record<string, any>;
-  const findSpec = (regex: RegExp) => product.specifications?.find(s => regex.test(s.label))?.value;
-
-  const defaultCoreSpecs: PerformanceSpec[] = [
-    {
-      code: 'fold_time',
-      label: { zh: '折叠时间', de: 'Faltzeit', en: 'Folding time' }[locale],
-      value: pSpecs.folding_time || pSpecs.fold_time || findSpec(/fold.*time|折叠时间|faltzeit/i) || '~10s',
-      unit: '',
-    },
-    {
-      code: 'fold_size',
-      label: { zh: '折叠尺寸', de: 'Faltmaß', en: 'Folded size' }[locale],
-      value: pSpecs.folded_size || findSpec(/fold.*size|折叠尺寸|faltmaß/i) || '82 × 45 × 68 cm',
-      unit: '',
-    },
-    {
-      code: 'curb_weight',
-      label: { zh: '整车重量', de: 'Gesamtgewicht', en: 'Total weight' }[locale],
-      value: pSpecs.weight_belt ? `${pSpecs.weight_belt} kg` : pSpecs.weight_chain ? `${pSpecs.weight_chain} kg` : findSpec(/weight|重量|gewicht/i) || '14.5 kg',
-      unit: '',
-    },
-    {
-      code: 'unfold_size',
-      label: { zh: '展开规格', de: 'Abmessungen', en: 'Unfolded spec' }[locale],
-      value: pSpecs.dimensions || findSpec(/dimension|展开|abmessung/i) || (pSpecs.wheel_size ? `${pSpecs.wheel_size} 轮径` : '152 × 57 × 105 cm'),
-      unit: '',
-    },
-  ];
-
-  const coreSpecs = template?.performanceSpecs?.length ? template.performanceSpecs : defaultCoreSpecs;
+  // 四项参数只使用 CMS 从公开商品主档读取的值；缺失字段保持隐藏，不填造默认值。
+  const coreSpecs = template?.performanceSpecs ?? [];
   const coreContent = design?.coreVisible !== false;
   // 详情主体定稿：P01、P02、P04—P10；旧评价和政策附加区保留。
   const modules = template?.modules;
@@ -167,7 +152,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         const anchor=firstVideo?'product-video':null;
         return anchor ? <div id={anchor} key={block.id}><CmsBlocks blocks={[block]} locale={locale}/></div> : <CmsBlocks key={block.id} blocks={[block]} locale={locale}/>;
       })}
-      {!!product.relatedAccessories?.length && <section className="product-related"><p className="eyebrow">{UI.relatedAccessories[locale]}</p><h2>{UI.fitsThisModel[locale]}</h2><div className="product-related__grid">{product.relatedAccessories.map(item => <a key={item.productId} href={`/${locale}/e-bikes/${encodeURIComponent(item.slug)}`}><div>{item.images[0] ? <img src={publicApiUrl(item.images[0].url)} alt={item.title} loading="lazy"/> : item.title}</div><strong>{item.title}</strong>{item.prices.length>0&&<small>{item.prices.map(price=>`${price.currency} ${price.unitPrice}`).join(' · ')}</small>}</a>)}</div></section>}
+      {!!product.relatedAccessories?.length && <section className="product-related"><p className="eyebrow">{UI.relatedAccessories[locale]}</p><h2>{UI.fitsThisModel[locale]}</h2><div className="product-related__grid">{product.relatedAccessories.map(item => <a key={item.productId} href={`/${locale}/products/${encodeURIComponent(item.slug)}`}><div>{item.images[0] ? <img src={publicApiUrl(item.images[0].url)} alt={item.title} loading="lazy"/> : item.title}</div><strong>{item.title}</strong>{item.prices.length>0&&<small>{item.prices.map(price=>`${price.currency} ${price.unitPrice}`).join(' · ')}</small>}</a>)}</div></section>}
       {reviewsConfig.enabled && <section className={`reviews reviews--${productLayout.reviews}`} id="product-reviews" data-module-id="ALSVID-P11" data-module="reviews">
         <p className="eyebrow">{UI.reviews[locale]}</p>
         <h2>{reviews?.counts.total ? `${reviews.counts.average} / 5 · ${reviews.counts.total}` : UI.noReviews[locale]}</h2>
@@ -175,6 +160,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       </section>}
       {copyModules.map(({key,id,row}) => <section className="product-business-module product-standard-module" key={key} data-module-id={id} data-module={key}><h2>{row.title || (key==='returns'?UI.returns[locale]:UI.other[locale])}</h2><p>{row.body}</p></section>)}
       {reviewPreview && query?.parent && <ProductTemplateReviewConfirm {...reviewPreview} parentOrigin={query.parent}/>}
+      {listingReview && query?.parent && <ProductTemplateReviewConfirm receipt={listingReview.receipt} session={listingReview.session} locale={listingReview.locale} device={listingReview.device} draft={listingReview.draft} parentOrigin={query.parent} messageType="alsvid:storefront-listing-review-confirm"/>}
     </main>
   );
 }
@@ -195,7 +181,7 @@ function PerformanceBlock({config,specs,legacy,alt,legacyHref}:{config?:Performa
   const rows = config?.showParameters === false ? [] : specs.slice(0,4);
   const media = config?.mediaType==='video'?config.videoId:config?.imageId;
   if (!old && !rows.length && !media && !config?.headline) return null;
-  return <section data-module="reserved3" data-module-id="ALSVID-P01" style={{width:'100%',background:'transparent',color:'#171717',overflow:'hidden'}}>
+  return <section data-module="reserved3" data-module-id="ALSVID-P01-02" style={{width:'100%',background:'transparent',color:'#171717',overflow:'hidden'}}>
     {old && legacy && <MarketingBlock name="reserved3" banner={legacy} alt={alt} href={legacyHref} nested/>}
     {media && (config?.mediaType==='video'?<video src={publicAssetUrl(media)} controls playsInline preload="metadata" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>:<img src={publicAssetUrl(media)} alt={alt} loading="lazy" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>)}
     {config?.headline&&<h2 style={{textAlign:config.alignment,padding:'clamp(20px,4vw,48px)',margin:0,color:'inherit'}}>{config.headline}</h2>}

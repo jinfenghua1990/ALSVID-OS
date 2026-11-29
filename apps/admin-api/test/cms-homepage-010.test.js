@@ -59,6 +59,7 @@ test('WEB-010: publicPage 正确解析首页统一装修底座', async () => {
         {
           id: 'b-hero-1',
           componentKey: 'hero',
+          moduleId: 'ALSVID-G03-01',
           schemaVersion: 1,
           visible: true,
           props: { title: '未来出行', intro: '重构城市骑行' },
@@ -74,6 +75,7 @@ test('WEB-010: publicPage 正确解析首页统一装修底座', async () => {
   assert.equal(res.path, '/');
   assert.equal(res.blocks.length, 1);
   assert.equal(res.blocks[0].componentKey, 'hero');
+  assert.equal(res.blocks[0].moduleId, 'ALSVID-G03-01');
   assert.equal(res.blocks[0].props.title, '未来出行');
   assert.equal(res.seo.title, 'ALSVID - 官网首页');
 });
@@ -83,6 +85,22 @@ test('WEB-010: Next.js 前台首页支持 CMS blocks 统一渲染与 SEO 自动�
   assert.ok(pageSrc.includes("getCmsPage(locale, '/')"), '首页应调用 getCmsPage 获取统一底座配置');
   assert.ok(pageSrc.includes('<CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}') && pageSrc.includes('block.moduleId') && pageSrc.includes("'ALSVID-G03-01'") && pageSrc.includes("'ALSVID-G03-05'"), 'CMS blocks 统一渲染并映射首页模块定位 ID');
   assert.ok(pageSrc.includes("snapshotHtml ?"), '保留旧版 layoutSnapshot 平滑兜底');
+});
+
+test('WEB-010: 品牌 CMS 页面保留稳定模块 ID 并支持无发布内容时的静态兜底', async () => {
+  const cms = createCmsStore('mock');
+  mockPool.pages.set('brand-page-de', {
+    id: '01966a1b-c8d0-7000-8000-000000000002', pageType: 'custom', locale: 'de', path: '/brand', name: 'Markenwelt', status: 'active',
+    published: { blocks: [{ id: 'brand-hero', componentKey: 'hero', moduleId: 'ALSVID-B01', visible: true, props: { title: 'ALSVID' }, bindings: {} }] },
+    publishedSeo: { title: 'Markenwelt', description: 'ALSVID' },
+  });
+  const page = await cms.publicPage('de', '/brand');
+  assert.equal(page.blocks[0].moduleId, 'ALSVID-B01');
+  const route = fs.readFileSync(path.join(__dirname, '..', '..', 'storefront', 'src', 'app', '[locale]', 'brand', 'page.tsx'), 'utf-8');
+  assert.ok(route.includes("getCmsPage(lang, '/brand')") && route.includes('<BrandView locale={locale as Locale} />'), '品牌 CMS 发布页可用，未发布时仍回退到现有静态页');
+  const editor = fs.readFileSync(path.join(__dirname, '..', '..', 'client', 'src', 'pages', 'CmsPageManager.jsx'), 'utf-8');
+  assert.ok(editor.includes("record?.pageType === 'home' && path === '/'") && editor.includes("'ALSVID-G03-05'"), '首页 CMS 区块可显式绑定稳定 G03 模块 ID');
+  assert.ok(editor.includes("{ ...structuredClone(block), id: createBlock(block.componentKey).id, moduleId: '' }"), '复制 CMS 区块时必须清除原模块 ID，避免两个区块共用同一稳定定位');
 });
 
 console.log('✅ WEB-010 验证通过');

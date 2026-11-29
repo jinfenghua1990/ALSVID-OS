@@ -42,6 +42,18 @@ function createDealerBenefits(url){
   const eligible=admin?(await c.query(`SELECT id,basis::text,"receivedOn"::text AS "receivedOn" FROM (${orderBasis}) o WHERE "companyId"=$1 AND currency='EUR' AND basis>0 AND NOT "openReturn" AND NOT EXISTS(SELECT 1 FROM dealer_benefit_awards a WHERE a.order_id=o.id AND a.status IN ('pending','approved')) ORDER BY "receivedOn" DESC LIMIT 500`,[id])).rows:[];
   return {periods,policies,awards,ledger,summary,eligible};
  }
+ async function proposeIn(c,id,input){
+  await company(c,id);const kind=input.kind,note=textOf(input.note);if(!['rebate','demo','exhibition','marketing'].includes(kind)||!isUuidv7(input.id))fail('权益资料无效');
+  const old=(await c.query('SELECT id FROM dealer_benefit_awards WHERE id=$1',[input.id])).rows[0];if(old)fail('申请编号已使用，请刷新核对',409);
+  let p=null,orderId=null,base=null,amount;
+  if(kind==='rebate'){
+   if(!isUuidv7(input.policyId)||!isUuidv7(input.orderId))fail('请选择有效政策及订单');
+   p=(await c.query('SELECT '+policyFields+' FROM dealer_rebate_policies WHERE id=$1 AND company_id=$2 AND enabled',[input.policyId,id])).rows[0];if(!p)fail('政策未启用',409);
+   orderId=input.orderId;const v=await calculate(c,p,id,orderId);base=v.basis;amount=v.amount;
+   if((await c.query("SELECT 1 FROM dealer_benefit_awards WHERE order_id=$1 AND status IN ('pending','approved')",[orderId])).rowCount)fail('该订单已登记返利',409);
+  }else amount=amountOf(input.amount);
+  await c.query('INSERT INTO dealer_benefit_awards(id,company_id,policy_id,order_id,kind,basis,amount,note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[input.id,id,p?.id||null,orderId,kind,base,amount,note,currentActor()]);await audit(c,'dealer.benefit.propose',input.id,{companyId:id,kind,amount});return {id:input.id,amount,status:'pending'};
+ }
  return {
  async dealer(user){return tx(async c=>{const m=await member(c,user);return {membershipId:m.id,...await read(c,m.companyId)}})},
  async admin(id){if(!isUuidv7(id))fail('企业无效');return tx(async c=>{await company(c,id);return read(c,id,true)})},
@@ -52,19 +64,8 @@ function createDealerBenefits(url){
  async policyStatus(id,pid,input){if(!isUuidv7(pid)||typeof input.enabled!=='boolean')fail('政策资料无效');return tx(async c=>{await company(c,id);const p=(await c.query('SELECT starts_on,ends_on FROM dealer_rebate_policies WHERE id=$1 AND company_id=$2 FOR UPDATE',[pid,id])).rows[0];if(!p)fail('政策不存在',404);
   if(input.enabled&&(await c.query('SELECT 1 FROM dealer_rebate_policies WHERE company_id=$1 AND id<>$2 AND enabled AND starts_on<=$4 AND ends_on>=$3',[id,pid,p.starts_on,p.ends_on])).rowCount)fail('已启用政策日期重叠',409);
   await c.query('UPDATE dealer_rebate_policies SET enabled=$3 WHERE id=$1 AND company_id=$2',[pid,id,input.enabled]);await audit(c,'dealer.rebate.policy.status',pid,input);return {id:pid,enabled:input.enabled}})},
- async propose(id,input){
-  const kind=input.kind,note=textOf(input.note);if(!['rebate','demo','exhibition','marketing'].includes(kind)||!isUuidv7(input.id))fail('权益资料无效');
-  return tx(async c=>{await company(c,id);const old=(await c.query('SELECT id FROM dealer_benefit_awards WHERE id=$1',[input.id])).rows[0];if(old)fail('申请编号已使用，请刷新核对',409);
-   let p=null,orderId=null,base=null,amount;
-   if(kind==='rebate'){
-    if(!isUuidv7(input.policyId)||!isUuidv7(input.orderId))fail('请选择有效政策及订单');
-    p=(await c.query('SELECT '+policyFields+' FROM dealer_rebate_policies WHERE id=$1 AND company_id=$2 AND enabled',[input.policyId,id])).rows[0];if(!p)fail('政策未启用',409);
-    orderId=input.orderId;const v=await calculate(c,p,id,orderId);base=v.basis;amount=v.amount;
-    if((await c.query("SELECT 1 FROM dealer_benefit_awards WHERE order_id=$1 AND status IN ('pending','approved')",[orderId])).rowCount)fail('该订单已登记返利',409);
-   }else amount=amountOf(input.amount);
-   await c.query('INSERT INTO dealer_benefit_awards(id,company_id,policy_id,order_id,kind,basis,amount,note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[input.id,id,p?.id||null,orderId,kind,base,amount,note,currentActor()]);await audit(c,'dealer.benefit.propose',input.id,{companyId:id,kind,amount});return {id:input.id,amount,status:'pending'};
-  });
- },
+ async propose(id,input){return tx(c=>proposeIn(c,id,input))},
+ async dealerPropose(user,input){return tx(async c=>{const m=await member(c,user);return proposeIn(c,m.companyId,input)})},
  async review(id,aid,input){
   const status=input.status,note=textOf(input.note);if(!isUuidv7(aid)||!['approved','rejected','void'].includes(status))fail('审核资料无效');
   return tx(async c=>{await company(c,id);const a=(await c.query('SELECT * FROM dealer_benefit_awards WHERE id=$1 AND company_id=$2 FOR UPDATE',[aid,id])).rows[0];if(!a)fail('权益记录不存在',404);
@@ -88,6 +89,7 @@ function registerDealerBenefitsRoutes(app,store){
  }});
  const p='/api/portal-management/dealer-benefits/:companyId';
  route('GET','/api/portal/dealer/center/benefits',r=>store.dealer(r.user),true);
+ route('POST','/api/portal/dealer/center/benefits/awards',r=>store.dealerPropose(r.user,r.body||{}),true);
  route('GET',p,r=>store.admin(r.params.companyId));
  route('POST',p+'/policies',r=>store.createPolicy(r.params.companyId,r.body||{}));
  route('POST',p+'/policies/:id/status',r=>store.policyStatus(r.params.companyId,r.params.id,r.body||{}));

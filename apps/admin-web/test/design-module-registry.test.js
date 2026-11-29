@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {modulesFor,SHELL_MODULES,editorKey,shellValue,shellState,DESIGN_LOCALES,DESIGN_DEVICES} from '../src/pages/design-module-registry.js';
+import {modulesFor,SHELL_MODULES,editorKey,shellValue,shellState,DESIGN_LOCALES,DESIGN_DEVICES,productModuleVisibility} from '../src/pages/design-module-registry.js';
 
 test('stable four-region modules are shared; detail uses P00 instead of G02',()=>{
  const ids=page=>modulesFor(page).map(x=>x.id.replace('ALSVID-',''));
@@ -35,4 +35,11 @@ test('draft and published status reflect revision rather than treating all exist
  assert.deepEqual(shellState(doc),{published:'v2',draft:'—',enabled:'关闭'});
  assert.equal(shellState({...doc,revision:5}).draft,'待发布');
  assert.equal(shellState(null).draft,'未创建');
+});
+test('P01 child editors expose only controls for their stable module ID',()=>{
+ assert.deepEqual(productModuleVisibility('ALSVID-P01-01'),{purchase:true,core:false});
+ assert.deepEqual(productModuleVisibility('ALSVID-P01-02'),{purchase:false,core:true});
+ assert.deepEqual(productModuleVisibility('ALSVID-P01'),{purchase:true,core:true});
+ assert.deepEqual(productModuleVisibility(''),{purchase:true,core:true});
+ assert.deepEqual(productModuleVisibility('ALSVID-P02'),{purchase:false,core:false});
 });

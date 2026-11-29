@@ -26,13 +26,16 @@ export function ServicePanel({ locale }: { locale: Locale }) {
   const [formError, setFormError] = useState('');
 
   const load = useCallback(async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    setLoading(true);
     setError('');
     try {
       const [requestRows, vehicleRows, centerRows] = await Promise.all([
-        apiJson<ServiceRequest[]>('/api/portal/service-requests'),
-        apiJson<Vehicle[]>('/api/portal/vehicles'),
+        apiJson<ServiceRequest[]>('/api/portal/service-requests', { signal: controller.signal }),
+        apiJson<Vehicle[]>('/api/portal/vehicles', { signal: controller.signal }),
         // 服务网点是可选信息，取不到不影响申请主流程。
-        apiJson<ServiceCenter[]>('/api/service-centers').catch(() => []),
+        apiJson<ServiceCenter[]>('/api/service-centers', { signal: controller.signal }).catch(() => []),
       ]);
       setRequests(Array.isArray(requestRows) ? requestRows : []);
       const list = Array.isArray(vehicleRows) ? vehicleRows : [];
@@ -42,6 +45,7 @@ export function ServicePanel({ locale }: { locale: Locale }) {
     } catch {
       setError(COMMON.requestFailed[locale]);
     } finally {
+      clearTimeout(timeout);
       setLoading(false);
     }
   }, [locale]);
@@ -77,7 +81,7 @@ export function ServicePanel({ locale }: { locale: Locale }) {
         <p className="account-muted">{SERVICE.lede[locale]}</p>
       </div>
     </header>
-    {error && <p className="account-error" role="alert">{error}</p>}
+    {error && <p className="account-error" role="alert">{error} <button className="account-ghost" type="button" onClick={() => void load()}>{COMMON.retry[locale]}</button></p>}
 
     <section className="account-panel">
       <h3>{SERVICE.formTitle[locale]}</h3>

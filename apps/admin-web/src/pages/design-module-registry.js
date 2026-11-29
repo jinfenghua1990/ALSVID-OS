@@ -4,11 +4,10 @@ const item=(id,name,scope='page')=>({id:'ALSVID-'+id,name,scope});
 export const SHELL_MODULES=[shell('G01','营销公告栏','announcement'),shell('G02','顶部导航栏','header'),item('G03','页面主体容器','structural'),shell('G04','公共页脚','footer')];
 export const PAGE_MODULES={
  home:[
-   item('G03-01','车型宣传单元 · 主推款'),
-   item('G03-02','车型宣传单元 · 第二款 / 场景款'),
-   item('G03-03','车型宣传单元 · 第三款 / 性能款'),
-   item('G03-04','矩阵式车型陈列 / 对比选车'),
-   item('G03-05','品牌故事与生态背书')
+   item('H01','首页首屏'),
+   item('H02','四款车型'),
+   item('H03','技术参数'),
+   item('H04','场景与品牌故事')
  ],
  list:[item('L01','分类导航'),item('L02','整车展示与快速购买'),item('L03','配件与增值服务商品'),item('L04','服务与支持'),item('L05','车型对比')],
  detail:[{...item('P00','商品专属吸顶导航','structural')},item('P01','车型选配与核心参数','product'),item('P01-01','交互式车型选配','product'),item('P01-02','四项核心参数','product'),item('P02','商品主视觉与营销','product'),item('P04','沉浸式产品图文','product'),item('P05','完整技术参数','product'),item('P06','包装清单','product'),item('P07','产品下载','product'),item('P08','常见问题','product'),item('P09','售后保障','product'),item('P10','配送服务','product')],
@@ -24,6 +23,13 @@ export function modulesFor(page){
 }
 export function shellModule(id){return SHELL_MODULES.find(m=>m.id===id&&m.kind)||null}
 export function pageModule(id){return EDITABLE_PAGE_MODULES.find(m=>m.id===id)||null}
+export function productModuleVisibility(moduleId=''){
+ const all=!moduleId;
+ return {
+  purchase:all||moduleId==='ALSVID-P01'||moduleId==='ALSVID-P01-01',
+  core:all||moduleId==='ALSVID-P01'||moduleId==='ALSVID-P01-02',
+ };
+}
 export function editorKey(id,locale){if(!shellModule(id)||!DESIGN_LOCALES.some(([code])=>code===locale))return null;return id+':'+locale}
 export function blankShell(kind){if(kind==='announcement')return {kind,enabled:false,text:'',href:''};if(kind==='header')return {kind,brand:'',links:[]};if(kind==='footer')return {kind,brand:'',groups:[]};throw Error('未知全局模块')}
 export function shellValue(page,kind){

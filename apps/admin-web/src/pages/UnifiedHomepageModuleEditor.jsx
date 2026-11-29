@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { DESIGN_LOCALES, pageModule } from './design-module-registry.js';
-import { selectHomepageBlock } from './homepage-block-selection.js';
+import { prepareHomepageModuleDraft, selectHomepageBlock } from './homepage-block-selection.js';
+import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
 
 // 支持的宣传表现形式
 const COMPONENT_LABELS = {
@@ -16,15 +17,10 @@ const COMPONENT_LABELS = {
 };
 
 const moduleChoices = {
-  'ALSVID-G03-01': [['hero', '第 1 款车型全幅独立宣传（A1 ULTRA 旗舰款）'], ['video', '视频大屏主视觉'], ['carousel', '图片轮播']],
-  'ALSVID-G03-02': [['hero', '第 2 款车型全幅独立宣传（L1 PRO 中置电机款）'], ['twoColumn', '分屏图文（折叠/通勤场景）']],
-  'ALSVID-G03-03': [['hero', '第 3 款车型全幅独立宣传（A1 经典款）'], ['features', '核心技术与工程优势']],
-  'ALSVID-G03-04': [['hero', '第 4 款车型全幅独立宣传（L1 轻量款）'], ['productGallery', '矩阵式车型陈列']],
-  'ALSVID-G03-05': [['article', '品牌故事与愿景背书'], ['twoColumn', '全球经销商与骑行生态']],
-  'ALSVID-H01': [['hero', '第 1 款车型宣传（A1 ULTRA）']],
-  'ALSVID-H02': [['hero', '第 2 款车型宣传（L1 PRO）']],
-  'ALSVID-H03': [['hero', '第 3 款车型宣传（A1）']],
-  'ALSVID-H04': [['hero', '第 4 款车型宣传（L1）']],
+  'ALSVID-H01': [['hero', '首屏主视觉'], ['video', '视频主视觉'], ['carousel', '图片轮播']],
+  'ALSVID-H02': [['productGallery', '四款在售车型']],
+  'ALSVID-H03': [['comparison', '四款车型公开参数对比']],
+  'ALSVID-H04': [['hero', '品牌主张'], ['article', '品牌故事'], ['twoColumn', '场景图文']],
 };
 
 // 默认组件数据结构
@@ -60,6 +56,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [review, setReview] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState('');
 
   const choices = useMemo(() => moduleChoices[moduleId] || [
@@ -72,18 +69,30 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
 
   const dirty = doc !== null && JSON.stringify(doc) !== baseline;
 
-  // 根据当前模块 ID 计算对应车型槽位索引 (0~4)
+  // 仅为没有模块 ID 的旧内容提供确定性槽位；已编号内容按 ID 匹配。
   const targetSlotIndex = useMemo(() => {
-    if (moduleId === 'ALSVID-G03-01' || moduleId === 'ALSVID-H01') return 0;
-    if (moduleId === 'ALSVID-G03-02' || moduleId === 'ALSVID-H02') return 1;
-    if (moduleId === 'ALSVID-G03-03' || moduleId === 'ALSVID-H03') return 2;
-    if (moduleId === 'ALSVID-G03-04') return 3;
-    if (moduleId === 'ALSVID-G03-05' || moduleId === 'ALSVID-H04') return 4;
+    if (moduleId === 'ALSVID-H01') return 0;
+    if (moduleId === 'ALSVID-H02') return 1;
+    if (moduleId === 'ALSVID-H03') return 2;
+    if (moduleId === 'ALSVID-H04') return 4;
     return 0;
   }, [moduleId]);
 
   const selection = useMemo(() => selectHomepageBlock(doc?.blocks, moduleId, targetSlotIndex, choices.map(([key]) => key)), [doc, moduleId, targetSlotIndex, choices]);
   const { block, ambiguous } = selection;
+  const hasCanonicalModules = doc?.blocks?.some(row => /^ALSVID-H0[1-4]$/.test(row.moduleId || ''));
+  const canPrepareDraft = !loading && !hasCanonicalModules && doc?.blocks?.some(row => row.moduleId === 'ALSVID-G03-01');
+
+  const prepareDraft = () => {
+    try {
+      const blocks = prepareHomepageModuleDraft(doc?.blocks, vehicles, locale, newId);
+      setDoc(current => ({ ...current, blocks }));
+      setError('');
+      setNotice('H01—H04 草稿已在本地编辑器生成；旧 G03 内容已保留为隐藏备份。保存草稿后线上正式首页仍不变。');
+    } catch (e) {
+      setError(e.message || '首页草稿重组失败');
+    }
+  };
 
   const patchBlock = useCallback(patch => {
     if (!doc || !block) return;
@@ -279,16 +288,17 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
       <header className="udw-top">
         <div>
           <h2>{module?.name || moduleId}</h2>
-          <small>{moduleId} · {DESIGN_LOCALES.find(([code]) => code === locale)?.[1]} · G03 车型宣传模块</small>
+          <small>{moduleId} · {DESIGN_LOCALES.find(([code]) => code === locale)?.[1]} · 首页模块</small>
         </div>
         <div className="udw-tabs">
           <button className="btn" onClick={onBack}>返回工作台</button>
           <button className="btn primary" disabled={!dirty || busy || loading} onClick={save}>保存草稿</button>
+          <button className="btn primary" disabled={!page?.draft || dirty || busy || loading} onClick={() => setReview(true)}>发布前检查</button>
         </div>
       </header>
 
       <p className="hint">
-        💡 此模块属于 <strong>G03 车型宣传流</strong>。您可以选择已发布车型填入已有资料，也可以自由微调宣传大标语、切换展示形式或勾选多款车型进行对比！
+        首页按 H01 首屏、H02 四款车型、H03 公开技术参数、H04 场景与品牌故事组织。H02 和 H03 读取已发布车型数据；旧版 G03 内容只作为可回退的草稿备份。
       </p>
 
       {error && <p className="error-text" role="alert">{error}</p>}
@@ -300,8 +310,13 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
         <p className="hint">首页数据尚未初始化。</p>
       ) : (
         <>
+          {canPrepareDraft && <section className="udw-group">
+            <h3>首页结构调整</h3>
+            <p>将旧五个 G03 宣传区转换为 H01—H04：保留首屏和品牌主张，绑定四款已发布车型，并以公开参数生成技术对比。旧区块会保存在草稿中并隐藏，正式首页不会改变。</p>
+            <button type="button" className="btn primary" disabled={busy || dirty} onClick={prepareDraft}>生成 H01—H04 草稿</button>
+          </section>}
           {/* 车型快速绑定与一键同步工具箱 */}
-          <section className="udw-bind-box">
+          {moduleId === 'ALSVID-H01' && <section className="udw-bind-box">
             <strong>⚡ 快速绑定车型工具（宣传哪款选哪款）</strong>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <select
@@ -326,7 +341,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
             <small style={{ color: '#555' }}>
               选择车型后点击按钮，将填入已发布车型的名称、已有描述和选配链接，或关联车型；其他内容请手动填写。
             </small>
-          </section>
+          </section>}
 
           {ambiguous ? <p className="error-text" role="alert">旧版组件归属不明确，暂不能编辑或新建，请先核对首页内容。</p> : !block ? (
             <section className="udw-group">
@@ -553,6 +568,12 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
           </section>
         </>
       )}
+      {review && page && <CmsHomeReleaseReview key={page.id + ':' + page.revision} page={page} onClose={() => setReview(false)} onPublished={async updated => {
+        setReview(false);
+        setPage(updated);
+        setNotice(updated.storefrontRevalidate?.ok ? '首页草稿已发布，前台缓存刷新成功。' : '首页草稿已发布；前台缓存刷新尚未确认，请独立检查。');
+        try { setVersions(await api.cmsVersions(updated.id)); } catch (e) { setError(e.message || '读取首页版本失败'); }
+      }}/>} 
     </div>
   );
 }

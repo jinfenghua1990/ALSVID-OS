@@ -5,7 +5,7 @@ import {needsDraftIdentityRecovery,recoverDraftIdentity} from '../draft-identity
 import {buildVehicleSku} from '../sku.js';
 import { FieldLibDialog, ColorDictDialog } from '../Dialogs.jsx';
 import { ImagesTab } from './EditorPage.jsx';
-import AssetLibrary from './AssetLibrary.jsx';
+import AssetWorkspaceV2 from './AssetWorkspaceV2.jsx';
 
 const VEHICLE_TYPE='EBI';
 const MODEL_RE=/^[A-Z0-9]{2,3}$/;
@@ -420,22 +420,23 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
   };
 
   return <div className="wizard">
+    {/* 返回列表 + 五个标签页 + 右侧操作按钮合并为同一行；
+        标签页从原来独立的 .tabs 挪进 .editor-head，窄屏时标签区自己横向滚动，不换行。 */}
     <div className="editor-head">
       <button className="btn small" onClick={onBack}>← 返回列表</button>
+      <div className="tabs" role="tablist" aria-label="产品详情分段">
+        {[['basic','产品信息'],['assets','原始素材库'],['bom','工程 BOM 主档'],['compliance','认证与合规文件'],['factory','工厂官方网站信息']].map(([key,label])=>
+          <button type="button" key={key} role="tab" aria-selected={tab===key} className={'tab'+(tab===key?' active':'')} onClick={()=>setTab(key)}>{label}</button>)}
+      </div>
       <h2 />
       <span className="hint" />
-      {editing&&draft.status==='停用'&&<div className="notice">该车型当前为「停用」状态，保存修改不会自动启用；恢复销售请在列表点「启用」。</div>}
+      {editing&&draft.status==='停用'&&<div className="notice" title="该车型当前为「停用」状态，保存修改不会自动启用；恢复销售请在列表点「启用」。">已停用</div>}
       <div className="head-tools">
         <button className="btn small" onClick={()=>setShowFields(true)}>字段标准库</button>
         <button className="btn small" onClick={()=>setShowColors(true)}>颜色字典</button>
         <button className="btn small" disabled={busy||editing} onClick={saveLocal}>暂存草稿</button>
         <button className="btn small primary" disabled={busy} onClick={finish}>{busy?'正在保存…':(editing?'保存修改':'一键保存车型与物理物料')}</button>
       </div>
-    </div>
-
-    <div className="tabs">
-      {[['basic','产品信息'],['assets','原始素材库'],['bom','工程 BOM 主档'],['compliance','认证与合规文件'],['factory','工厂官方网站信息']].map(([key,label])=>
-        <button type="button" key={key} className={'tab'+(tab===key?' active':'')} onClick={()=>setTab(key)}>{label}</button>)}
     </div>
 
     {tab==='basic'&&<>
@@ -599,7 +600,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     </>}
 
     {tab==='assets'&&(sourceProduct && productId
-      ? <AssetLibrary key={productId} active={active} user={user} fixedProductId={productId} initialCategory="original"/>
+      ? <AssetWorkspaceV2 key={productId} active={active} user={user} embedded fixedProductId={productId} fixedProductName={sourceProduct?.name || sourceProduct?.model || ''} initialView="original" title="车型原始素材库" subtitle="与该车型绑定的透明底图、棚拍原图、视频与工程文档"/>
       : <div className="card"><div className="notice">请先保存车型，再上传与该车型绑定的原始素材。</div></div>)}
 
     {tab==='bom'&&(sourceProduct

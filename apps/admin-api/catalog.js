@@ -7,6 +7,7 @@ const { translateLayoutStrings, translateStatus } = require('./storefront-transl
 const { loadGlossary, lookupMemory, saveMemory, glossarySummary } = require('./translation-memory');
 const { signPreviewToken, verifyPreviewToken } = require('./layout-preview-token');
 const storefrontLayoutReview = require('./storefront-layout-review');
+const storefrontListingReview = require('./storefront-listing-review');
 const traffic = require('./traffic');
 const sanitizeHtml = require('sanitize-html');
 const zlib = require('zlib');
@@ -211,20 +212,21 @@ function createCatalogStore(connectionString) {
     finally { c.release(); }
   }
   const visible = "FROM catalog_publications cp JOIN products p ON p.id=cp.product_id WHERE p.status='启用' AND cp.published IS NOT NULL";
-  function publicRow(row, lang) {
+  function publicRow(row, lang, reviewToken = '') {
     // Never spread a product or stored JSON document into a public response.
     const doc = documentOf(row.published), locale = doc.languages[lang];
     if (!locale) return null;
     const slug = row.slug || doc.seo?.slug;
     if (!slug) return null;
-    return { id: slug, productId: row.id, slug, kind: row.kind, model: doc.model, title: locale.title, description: locale.description, delivery: locale.delivery || '', warranty: locale.warranty || '', specifications: locale.specifications, fitments: row.fitments || [], detailBlocks: locale.detailBlocks || [], ...(locale.design?{design:locale.design}:{}), languages: Object.keys(doc.languages), images: doc.mediaIds.map(id => ({ id, url: `/api/catalog/products/${encodeURIComponent(row.id)}/images/${encodeURIComponent(id)}` })), prices: row.prices || [] };
+    const reviewQuery = reviewToken ? `?reviewToken=${encodeURIComponent(reviewToken)}` : '';
+    return { id: slug, productId: row.id, slug, kind: row.kind, model: doc.model, title: locale.title, description: locale.description, delivery: locale.delivery || '', warranty: locale.warranty || '', specifications: locale.specifications, fitments: row.fitments || [], detailBlocks: locale.detailBlocks || [], ...(locale.design?{design:locale.design}:{}), languages: Object.keys(doc.languages), images: doc.mediaIds.map(id => ({ id, url: `/api/catalog/products/${encodeURIComponent(row.id)}/images/${encodeURIComponent(id)}${reviewQuery}` })), prices: row.prices || [] };
   }
   // 图文详情图片按来源给出可访问 URL：产品图库图片走商品图接口，素材库图片走 cms-media。
-  async function detailImageUrls(productId, blocks) {
-    const ids = [...new Set((blocks || []).flatMap(b=>[b.type==='image'?b.imageId:'',b.backgroundImageId]).filter(Boolean))];
+  async function detailImageUrls(productId, blocks, reviewToken = '') {
+    const ids = [...new Set((blocks || []).flatMap(b=>[b.type==='image'?b.imageId:'',reviewToken&&b.type==='video'?b.videoId:'',b.backgroundImageId]).filter(Boolean))];
     const legacy = new Set((await pool.query('SELECT id FROM product_media WHERE product_id=$1 AND id=ANY($2::text[])', [productId, ids])).rows.map(r => r.id));
-    const url=id=>id?(legacy.has(id)?`/api/catalog/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(id)}`:`/api/public/cms-media/${encodeURIComponent(id)}`):'';
-    return (blocks||[]).map(b=>({...b,...(b.type==='image'?{url:url(b.imageId)}:b.type==='video'&&b.videoId?{url:`/api/public/cms-media/${encodeURIComponent(b.videoId)}`}:{}),backgroundUrl:url(b.backgroundImageId)}));
+    const url=id=>id?(reviewToken?`/api/catalog/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(id)}?reviewToken=${encodeURIComponent(reviewToken)}`:(legacy.has(id)?`/api/catalog/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(id)}`:`/api/public/cms-media/${encodeURIComponent(id)}`)):'';
+    return (blocks||[]).map(b=>({...b,...(b.type==='image'?{url:url(b.imageId)}:b.type==='video'&&b.videoId?{url:reviewToken?url(b.videoId):`/api/public/cms-media/${encodeURIComponent(b.videoId)}`}:{}),backgroundUrl:url(b.backgroundImageId)}));
   }
   async function relatedAccessories(productId, lang) {
     const rows = (await pool.query(`SELECT p.id,p.kind,l.published,l.slug,COALESCE(price.rows,'[]'::jsonb) AS prices
@@ -893,7 +895,23 @@ function createCatalogStore(connectionString) {
       return { items: rows.slice(0, 24).map(row => publicRow(row, lang)), hasMore: rows.length > 24 };
     },
     async get(slug, lang, options = {}) {
-      const { draft = false } = options;
+      const { draft = false, reviewToken = '' } = options;
+      let review = null;
+      if (reviewToken) {
+        const ticket = storefrontListingReview.read(reviewToken);
+        if (ticket.locale !== lang || ticket.slug !== slug) fail('预览凭证与当前商品页面不匹配', 403);
+        const row = (await pool.query(`SELECT l.id,l.channel,l.slug,l.revision,l.published,l.draft,p.id AS "productId",p.kind FROM storefront_listings l JOIN products p ON p.entity_uuid=l.product_uuid WHERE l.id=$1 AND p.status='启用'`, [ticket.id])).rows[0];
+        if (!row) fail('商品草稿已修改或不存在', 409);
+        const receipt = storefrontListingReview.rendered(ticket, row);
+        const document = ticket.draft ? row.draft : row.published;
+        if (!document?.languages?.[lang]) fail('此语言没有可预览的商品内容', 409);
+        const mediaToken=ticket.draft?reviewToken:'';
+        const product = publicRow({ ...row, id:row.productId, published: document }, lang, mediaToken);
+        const visual=product.design?.visual;
+        const visualMedia=visual?(await detailImageUrls(row.productId,[{...visual,type:visual.mediaType}],mediaToken))[0]:null;
+        review = { receipt, session: ticket.session, locale: ticket.locale, device: ticket.device, draft: ticket.draft };
+        return { ...product, ...(product.design?{design:{...product.design,...(visualMedia?{visual:visualMedia}:{})}}:{}), detailBlocks: await detailImageUrls(row.productId, product.detailBlocks, mediaToken), relatedAccessories: row.kind === 'vehicle' ? await relatedAccessories(row.productId, lang) : [], listingReview: review };
+      }
       // 草稿预览：管理员带 draft=1 时读取商品草稿内容（主图/图文详情），发布前即可在装修预览里看到效果。
       const doc = draft ? 'l.draft' : 'l.published';
       // 第三个条件兜底：SEO 商品 ID 是产品主档的唯一真源，正常情况下已同步到 l.slug；
@@ -923,7 +941,7 @@ function createCatalogStore(connectionString) {
         WHERE w.country_code='DE' AND w.status='启用' AND w.warehouse_purpose='B2C 仓'
           AND stock.quantity-reserved.quantity>0) AS available
         FROM storefront_listing_skus ls JOIN skus s ON s.entity_uuid=ls.sku_uuid JOIN storefront_listing_prices lp ON lp.listing_id=ls.listing_id AND lp.sku_uuid=s.entity_uuid
-        WHERE ls.listing_id=$1 AND lp.published AND NOT s.disabled AND lp.currency='EUR' GROUP BY s.code ORDER BY s.code`,[product.listing_id])).rows;
+        WHERE ls.listing_id=$1 AND lp.published AND NOT s.disabled AND lp.currency='EUR' GROUP BY s.code,s.entity_uuid ORDER BY s.code`,[product.listing_id])).rows;
       return {available:rows.some(row=>row.available),items:rows};
     },
     async sitemapProducts() {return (await pool.query(`SELECT l.slug,array_agg(DISTINCT languages.code ORDER BY languages.code) AS languages FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL CROSS JOIN LATERAL jsonb_object_keys(l.published->'languages') AS languages(code) WHERE p.status='启用' AND languages.code=ANY($1::text[]) AND l.slug<>'' GROUP BY p.id,l.slug ORDER BY p.id`,[LANGUAGES])).rows;},
@@ -938,7 +956,22 @@ function createCatalogStore(connectionString) {
         const after={...row,sku,currency};await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),id?'storefront.offer.update':'storefront.offer.create',`storefront-offers/${row.id}`,old?JSON.stringify(old):null,JSON.stringify(after)]);await c.query('COMMIT');return after;
       }catch(e){await c.query('ROLLBACK').catch(()=>{});if(e.code==='23505')fail('该 SKU 和币种的价格已存在',409);throw e}finally{c.release()}
     },
-    async image(id, mediaId) {
+    async image(id, mediaId, reviewToken = '') {
+      if (reviewToken) {
+        const ticket = storefrontListingReview.read(reviewToken);
+        if (!ticket.draft) fail('当前正式页面图片无需预览凭证', 403);
+        const listing = (await pool.query(`SELECT l.id,l.channel,l.slug,l.revision,l.published,l.draft,p.id AS "productId" FROM storefront_listings l JOIN products p ON p.entity_uuid=l.product_uuid WHERE l.id=$1 AND p.id=$2 AND p.status='启用'`, [ticket.id,id])).rows[0];
+        if (!listing || ticket.slug !== listing.slug) fail('图片预览凭证与商品不匹配',403);
+        storefrontListingReview.rendered(ticket, listing);
+        const history = ticket.targetRevision === null ? null : (await pool.query("SELECT document,action FROM storefront_listing_versions WHERE listing_id=$1 AND revision=$2",[ticket.id,ticket.targetRevision])).rows[0];
+        if(ticket.targetRevision!==null&&(!history||history.action==='unpublish'))fail('历史版本不存在或不可发布',404);
+        const document = history?.document || listing.draft, locale = document?.languages?.[ticket.locale];
+        const ids = new Set([...(document?.mediaIds||[]),...(locale?.detailBlocks||[]).flatMap(block=>[block.imageId,block.videoId,block.backgroundImageId]),...designMediaIds({languages:{[ticket.locale]:locale||{}}},'image'),...designMediaIds({languages:{[ticket.locale]:locale||{}}},'video')].filter(Boolean));
+        if (!ids.has(mediaId)) fail('图片不属于当前商品草稿',403);
+        const legacy = (await pool.query("SELECT object_key AS key,content_type AS \"contentType\" FROM product_media WHERE product_id=$1 AND id=$2 AND content_type IN ('image/jpeg','image/png','image/webp','image/avif')",[id,mediaId])).rows[0];
+        if (legacy) return legacy;
+        return (await pool.query("SELECT object_key AS key,content_type AS \"contentType\" FROM media_assets WHERE id::text=$1 AND ((kind='image' AND content_type IN ('image/jpeg','image/png','image/webp','image/avif')) OR (kind='video' AND content_type IN ('video/mp4','video/webm')))",[mediaId])).rows[0]||null;
+      }
       const legacy = (await pool.query(`SELECT pm.object_key AS key,pm.content_type AS "contentType" FROM product_media pm JOIN products p ON p.id=pm.product_id JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL WHERE p.id=$1 AND pm.id=$2 AND p.status='启用' AND l.published->'mediaIds' ? pm.id AND pm.content_type IN ('image/jpeg','image/png','image/webp','image/avif')`, [id, mediaId])).rows[0];
       if (legacy) return legacy;
       return (await pool.query(`SELECT ma.object_key AS key,ma.content_type AS "contentType" FROM media_assets ma JOIN products p ON p.id=$1 JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL WHERE p.id=$1 AND p.status='启用' AND l.published->'mediaIds' ? ma.id::text AND ma.id::text=$2 AND ma.kind='image' AND ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif')`, [id, mediaId])).rows[0] || null;
@@ -970,7 +1003,7 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
   },true);
   route('GET','/api/catalog/homepage',req=>catalog.homepage(language(req)),true);
   route('GET', '/api/catalog/products', req => { const page = Number(req.query.page || 1),kind=req.query.kind||null,search=String(req.query.q||'').trim(),sort=req.query.sort==='sales'?'sales':''; if (!Number.isSafeInteger(page) || page < 1 || page > 10000) fail('页码无效'); if(kind&&!['vehicle','part'].includes(kind))fail('产品分类无效'); if(search.length>120)fail('搜索内容不能超过 120 个字符'); return catalog.list(language(req), page, kind, search, sort); }, true);
-  route('GET', '/api/catalog/products/:id', async (req, reply) => { const draft = String(req.query.draft || '') === '1' && req.user?.role === 'admin'; if (draft) reply.header('Cache-Control', 'no-store'); const row = await catalog.get(req.params.id, language(req), { draft }); return row || reply.code(404).send({ error: '产品未发布或不存在' }); }, true);
+  route('GET', '/api/catalog/products/:id', async (req, reply) => { const draft = String(req.query.draft || '') === '1' && req.user?.role === 'admin'; if (draft || req.query.reviewToken) reply.header('Cache-Control', 'no-store').header('X-Robots-Tag','noindex, nofollow'); const row = await catalog.get(req.params.id, language(req), { draft, reviewToken: String(req.query.reviewToken||'') }); return row || reply.code(404).send({ error: '产品未发布或不存在' }); }, true);
   route('GET', '/api/catalog/products/:id/offers', req => catalog.offers(req.params.id,language(req)), true);
   route('GET', '/api/catalog/products/:id/availability', async (req,reply) => {
     const result=await catalog.availability(req.params.id,language(req));
@@ -979,7 +1012,7 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
     return result;
   }, true);
   route('GET', '/api/catalog/products/:id/images/:mediaId', async (req, reply) => {
-    const media = await catalog.image(req.params.id, req.params.mediaId);
+    const media = await catalog.image(req.params.id, req.params.mediaId, String(req.query.reviewToken||''));
     if (!media) return reply.code(404).send({ error: '图片未发布或不存在' });
     if (!objectStorage) return reply.code(503).send({ error: '图片服务暂时不可用' });
     try { const obj = await objectStorage.get(media.key); return reply.header('X-Content-Type-Options', 'nosniff').type(media.contentType).send(obj.Body); }

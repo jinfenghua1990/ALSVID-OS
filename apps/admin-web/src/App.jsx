@@ -11,14 +11,12 @@ const CreateVehicleWizard = lazy(() => import('./pages/CreateVehicleWizard.jsx')
 const EditorPage = lazy(() => import('./pages/EditorPage.jsx').then(module => ({ default: module.EditorPage })));
 const WorkbenchPage = lazy(() => import('./pages/WorkbenchPage.jsx').then(module => ({ default: module.WorkbenchPage })));
 const ServicePage = lazy(() => import('./pages/ServicePage.jsx').then(module => ({ default: module.ServicePage })));
+const ShippingRateTemplates = lazy(() => import('./pages/ShippingRateTemplates.jsx'));
 const AccountPage = lazy(() => import('./pages/AccountPage.jsx'));
 const AuditPage = lazy(() => import('./pages/AuditPage.jsx'));
 const RulesApiPage = lazy(() => import('./pages/RulesApiPage.jsx'));
 const SystemConnectionsPage = lazy(() => import('./pages/SystemConnectionsPage.jsx'));
 const ProductionPage = lazy(() => import('./pages/ProductionPage.jsx'));
-// TODO 运费模板：页面 pages/ShippingRateTemplates.jsx 还没实现（服务端 server/shipping-rate-templates.js 同样缺失），
-// 这里先停用引用，否则 vite build 会因 "Could not resolve" 直接失败。补齐页面后取消下面这行注释即可。
-// const ShippingRateTemplates = lazy(() => import('./pages/ShippingRateTemplates.jsx'));
 const WarehouseLogisticsPage = lazy(() => import('./pages/WarehouseLogisticsPage.jsx'));
 const InventoryLedgerWorkspace = lazy(() => import('./pages/InventoryLedgerWorkspace.jsx'));
 const FactoriesPage = lazy(() => import('./pages/FactoriesPage.jsx'));
@@ -48,6 +46,7 @@ const DOMAINS = [
   { key: 'mall', label: '商城运营', icon: navIcon(<><path d="M2 5.2h12l-1 8.2H3z" /><path d="M5.6 5.2a2.4 2.4 0 0 1 4.8 0" /></>) },
   { key: 'marketing', label: '市场部', icon: navIcon(<><path d="M2 7.5 14 3v10L2 8.5z" /><path d="m5 9 1.7 4.3a1.8 1.8 0 0 0 2.3 1l1.1-.4" /><path d="M14 6.2h1.2a2.8 2.8 0 0 1 0 5.6H14" /></>) },
   { key: 'b2b-channels', label: 'B2B渠道', icon: navIcon(<><circle cx="5" cy="5" r="2" /><circle cx="11" cy="5" r="2" /><path d="M1.5 12c0-2 1.4-3.2 3.5-3.2S8.5 10 8.5 12M8 12c0-2 1.2-3.2 3-3.2s3.5 1.2 3.5 3.2" /></>) },
+  { key: 'b2b', label: '经销商', icon: navIcon(<><circle cx="5" cy="5" r="2" /><circle cx="11" cy="5" r="2" /><path d="M1.5 12c0-2 1.4-3.2 3.5-3.2S8.5 10 8.5 12M8 12c0-2 1.2-3.2 3-3.2s3.5 1.2 3.5 3.2" /></>) },
   { key: 'delivery', label: '工厂生产', icon: navIcon(<><path d="M2 11.4V4.6h7.2v6.8z" /><path d="M9.2 7h2.8l2 2.4v2H9.2z" /><circle cx="4.6" cy="12.6" r="1.3" /><circle cx="11.6" cy="12.6" r="1.3" /></>) },
   { key: 'warehouse', label: '库存中心', icon: navIcon(<><path d="M2 6.6 8 3l6 3.6V13H2z" /><path d="M6 13V9h4v4" /></>) },
   { key: 'finance', label: '财务对账', icon: navIcon(<><path d="M3 13.4 6.2 9l2.6 2.2L13 5.4" /><path d="M9.8 5.4H13v3.2" /><path d="M2.4 14.6h11.2" /></>) },
@@ -63,12 +62,12 @@ const normalizeDomain = key => LEGACY_DOMAIN[key] || key;
 const SHOP_NAV = [
   { title: '概览', items: [{ key: 'overview', label: '商城概览' }, { key: 'module-ledger', label: '模块台账' }] },
   { title: '流量运营', items: [{ key: 'seo-traffic', label: 'SEO 与流量中心' }] },
-  { title: '商品管理', items: [{ key: 'products', label: '商品列表' }, { key: 'pricing', label: '价格设置' }, { key: 'media', label: '素材库' }, { key: 'assets-v2', label: '素材库 V2', adminOnly: true }] },
+  { title: '商品管理', items: [{ key: 'products', label: '商品列表' }, { key: 'pricing', label: '价格设置' }, { key: 'assets-v2', label: '素材库 V2', adminOnly: true }] },
   { title: '店铺装修', items: [{ key: 'unified-design', label: '统一装修工作台' }, { key: 'product-design', label: '商品装修' }, { key: 'pages', label: '页面管理' }] },
   { title: '交易管理', items: [{ key: 'orders', label: '订单管理' }, { key: 'payments', label: '线上支付' }, { key: 'reviews', label: '评价管理' }] },
 ];
 
-const SHOP_SECTION_TITLES = { overview: '商城概览', 'module-ledger': '模块台账', 'seo-traffic': 'SEO 与流量中心', traffic: '流量', payments: '线上支付', products: '商品列表', 'product-design': '商品装修', pricing: '价格设置', 'unified-design':'统一装修工作台', 'home-design': '首页装修', homepage: '首页装修', pages: '页面管理', media: '素材库', 'assets-v2': '素材库 V2', orders: '订单管理', reviews: '评价管理' };
+const SHOP_SECTION_TITLES = { overview: '商城概览', 'module-ledger': '模块台账', 'seo-traffic': 'SEO 与流量中心', traffic: '流量', payments: '线上支付', products: '商品列表', 'product-design': '商品装修', pricing: '价格设置', 'unified-design':'统一装修工作台', 'home-design': '首页装修', homepage: '首页装修', pages: '页面管理', media: '素材库 V2', 'assets-v2': '素材库 V2', orders: '订单管理', reviews: '评价管理' };
 const MARKETING_SECTIONS = [['overview', '市场概览'], ['ads', '站外推广'], ['materials', '营销素材'], ['ai', 'AI 内容生成'], ['channels', '推广渠道管理'], ['social', '社交媒体管理'], ['publishing', '内容发布管理'], ['brand', '品牌推广'], ['coupons', '优惠券管理'], ['referrals', '推荐返利'], ['messaging', '消息与触达']];
 
 // 侧栏二级导航图标：与顶栏同一线性语言（24 网格 / 1.5 描边）
@@ -168,6 +167,7 @@ export default function App({ user, onLogout }) {
   const assetV2Route = /^\/admin\/mall\/assets-v2\/?$/.test(window.location.pathname);
   const standaloneParams = new URLSearchParams(window.location.search);
   const standaloneStorefront = standaloneParams.get('adminWindow') === 'storefront-design';
+  const hideOuterShell = standaloneStorefront || assetV2Route;
   // 独立编辑窗口：edit=home 直达首页可视化编辑器；edit=page 带 pageId 直达该页面的 CMS 编辑器。
   // 不带 edit 时保持原行为（版本列表 + 预览），供需要时单独打开独立预览窗口。
   const standaloneEdit = standaloneParams.get('edit');
@@ -179,7 +179,7 @@ export default function App({ user, onLogout }) {
     : null;
   const workspaceStorageKey=`alsvid-v2-workspaces:${user?.username||user?.role||'user'}`;
   const searchStorageKey=`alsvid-v2-global-search:${user?.username||user?.role||'user'}`;
-  const [restoredWorkspaces] = useState(()=>standaloneStorefront ? null : restoreWorkspaces(workspaceStorageKey));
+  const [restoredWorkspaces] = useState(()=>hideOuterShell ? null : restoreWorkspaces(workspaceStorageKey));
   const [meta, setMeta] = useState(null);
   const [metaError, setMetaError] = useState('');
   const [metaAttempt, setMetaAttempt] = useState(0);
@@ -234,11 +234,11 @@ export default function App({ user, onLogout }) {
     setWorkspaces(current => current.some(item => item.key === activeViewKey) ? current : [...current, {key:activeViewKey,domain,view,title:viewTitle(view)}]);
   }, [activeViewKey, domain, view]);
   useEffect(()=>{
-    if (standaloneStorefront) return;
+    if (hideOuterShell) return;
     const saved=JSON.stringify({workspaces,activeKey:activeViewKey});
     try { localStorage.setItem(workspaceStorageKey,saved); } catch {}
     try { sessionStorage.setItem(workspaceStorageKey,saved); } catch {}
-  },[standaloneStorefront,workspaceStorageKey,workspaces,activeViewKey]);
+  },[hideOuterShell,workspaceStorageKey,workspaces,activeViewKey]);
   useEffect(()=>{try{localStorage.setItem(searchStorageKey,q)}catch{}try{sessionStorage.setItem(searchStorageKey,q)}catch{}},[searchStorageKey,q]);
   useEffect(()=>{
     const version=++searchVersion.current;
@@ -356,8 +356,8 @@ export default function App({ user, onLogout }) {
   const domainLabel = DOMAINS.find(d => d.key === domain)?.label;
 
   return (
-    <div className={'app' + (standaloneStorefront ? ' app--standalone-storefront' : '')} data-mode={theme}>
-      {!standaloneStorefront && <header className="alsvid-topbar" id="topbar" data-theme={theme}>
+    <div className={'app' + (hideOuterShell ? ' app--standalone-storefront' : '') + (assetV2Route ? ' app--standalone-assets-v2' : '')} data-mode={theme}>
+      {!hideOuterShell && <header className="alsvid-topbar" id="topbar" data-theme={theme}>
         <div className="alsvid-topbar__brand">
           <img className="alsvid-brand-logo alsvid-topbar__logo" src="/alsvid-logo.png" alt="ALSVID" />
         </div>
@@ -404,7 +404,7 @@ export default function App({ user, onLogout }) {
         </div>
       </header>}
 
-      {!standaloneStorefront && <aside className="side">
+      {!hideOuterShell && <aside className="side">
         <div className="side__title">{domainLabel}</div>
         {domain === 'mall' ? SHOP_NAV.map(group => <React.Fragment key={group.title}><div className="side__group">{group.title}</div>{group.items.filter(item => !item.adminOnly || user.role === 'admin').map(item => <button key={item.key} type="button" className={'side__item' + (view.type === 'catalog' && (view.section || 'overview') === item.key ? ' is-active' : '')} onClick={() => setView({ type: 'catalog', section: item.key })}>{sideIcon(item.label)}{item.label}</button>)}</React.Fragment>)
         : domain === 'product' ? <>
@@ -418,7 +418,7 @@ export default function App({ user, onLogout }) {
             <button className={'side__item' + (view.type === 'finance' ? ' is-active' : '')} onClick={() => setView({ type: 'finance' })}>{sideIcon('财务工作台')}财务工作台</button>
           </>
         : domain === 'warehouse' ? <>
-            {[['assets','整车台账'],['inventory','库存总览'],['inventory-ledger','出入库流水'],['warehouse-settings','仓库设置']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label === '整车台账' ? 'VIN 车辆档案' : label)}{label}</button>)}
+            {[['assets','整车台账'],['inventory','库存总览'],['inventory-ledger','出入库流水'],['warehouse-settings','仓库设置'],...(user.role === 'admin' ? [['shipping-rate-templates','运费模板']] : [])].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label === '整车台账' ? 'VIN 车辆档案' : label)}{label}</button>)}
           </>
         : domain === 'service' ? <>
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'service-requests' ? ' is-active' : '')} onClick={() => setView({ type: 'service-requests' })}>{sideIcon('服务申请')}门户服务申请</button>}
@@ -449,7 +449,7 @@ export default function App({ user, onLogout }) {
       </aside>}
 
       <main className="work">
-        {!standaloneStorefront && <div className="tabs workspace-tabs" role="tablist" aria-label="打开的工作页">
+        {!hideOuterShell && <div className="tabs workspace-tabs" role="tablist" aria-label="打开的工作页">
           {workspaces.map(item=><span key={item.key} role="presentation" className="workspace-tab"><button type="button" role="tab" aria-selected={item.key===activeViewKey} className={'tab'+(item.key===activeViewKey?' active':'')} onClick={()=>activateWorkspace(item)}>{item.title}</button>{workspaces.length>1&&<button type="button" className="workspace-tab__close" aria-label={`关闭${item.title}`} onClick={()=>closeWorkspace(item.key)}>×</button>}</span>)}
         </div>}
         <div className="view">
@@ -479,9 +479,10 @@ export default function App({ user, onLogout }) {
             {page.type==='audit'&&user.role==='admin'&&<AuditPage active={item.key===activeViewKey}/>}
             {page.type==='rules'&&<RulesApiPage/>}
             {page.type==='system-connections'&&user.role==='admin'&&<SystemConnectionsPage/>}
-            {(page.type==='production'||page.type==='production-overview')&&<ProductionPage section={page.type==='production-overview'?'overview':'orders'} active={item.key===activeViewKey} user={user} onNavigate={navigateBusinessView} onOpenDelivery={orderId=>setView({type:'deliveries',orderId})}/>}{page.type==='logistics'&&<LogisticsTrackingPage active={item.key===activeViewKey}/>}{(page.type==='sales-orders'||page.type==='sales-orders-overview')&&<SalesOrderPage active={item.key===activeViewKey} user={user} section={page.type==='sales-orders-overview'?'overview':'orders'} orderId={page.orderId} onNavigate={navigateBusinessView}/>}{page.type==='finance'&&<FinancePage active={item.key===activeViewKey}/>}{page.type==='design-module-editor'&&<UnifiedDesignEditor moduleId={page.moduleId} locale={page.locale} slug={page.slug} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'catalog',section:'unified-design'})}/>}{page.type==='catalog'&&<CatalogAdminPage active={item.key===activeViewKey} section={page.section||'overview'} pageQuery={page.pageQuery||''} pageId={page.pageId||''} productId={page.productId||''} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onOpenDesignEditor={(moduleId,locale,slug)=>setView({type:'design-module-editor',id:moduleId+':'+locale,moduleId,locale,slug})} onSectionChange={(next,extra)=>setView({type:'catalog',section:next,...(extra||{})})} onOpenProduct={id=>setView({type:'editor',id,fromKind:'vehicle'})} onCreateProduct={kind=>{setDomain('product');setView({type:'create',kind:kind||'vehicle'})}}/>}
+            {(page.type==='production'||page.type==='production-overview')&&<ProductionPage section={page.type==='production-overview'?'overview':'orders'} active={item.key===activeViewKey} user={user} onNavigate={navigateBusinessView} onOpenDelivery={orderId=>setView({type:'deliveries',orderId})}/>}{page.type==='logistics'&&<LogisticsTrackingPage active={item.key===activeViewKey}/>}{(page.type==='sales-orders'||page.type==='sales-orders-overview')&&<SalesOrderPage active={item.key===activeViewKey} user={user} section={page.type==='sales-orders-overview'?'overview':'orders'} orderId={page.orderId} onNavigate={navigateBusinessView}/>}{page.type==='finance'&&<FinancePage active={item.key===activeViewKey}/>}{page.type==='design-module-editor'&&<UnifiedDesignEditor moduleId={page.moduleId} locale={page.locale} slug={page.slug} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'catalog',section:'unified-design'})}/>}{page.type==='catalog'&&<CatalogAdminPage active={item.key===activeViewKey} standalone={assetV2Route} section={page.section||'overview'} pageQuery={page.pageQuery||''} pageId={page.pageId||''} productId={page.productId||''} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onOpenDesignEditor={(moduleId,locale,slug)=>setView({type:'design-module-editor',id:moduleId+':'+locale,moduleId,locale,slug})} onSectionChange={(next,extra)=>setView({type:'catalog',section:next,...(extra||{})})} onOpenProduct={id=>setView({type:'editor',id,fromKind:'vehicle'})} onCreateProduct={kind=>{setDomain('product');setView({type:'create',kind:kind||'vehicle'})}}/>}
             {page.type==='procurement'&&<ProcurementPage active={item.key===activeViewKey} user={user}/>}
             {page.type==='inventory'&&<WarehouseLogisticsPage section="stock" active={item.key===activeViewKey} user={user}/>}{page.type==='assets'&&<VehicleAssetPage active={item.key===activeViewKey}/>}{page.type==='inventory-outbound'&&<InventoryLedgerWorkspace active={item.key===activeViewKey} user={user}/>}{page.type==='inventory-ledger'&&<InventoryLedgerWorkspace active={item.key===activeViewKey} user={user}/>}{page.type==='warehouse-settings'&&<WarehouseLogisticsPage section="warehouses" active={item.key===activeViewKey} user={user}/>}{page.type==='factories'&&<FactoriesPage active={item.key===activeViewKey} user={user}/>}{(page.type==='deliveries'||page.type==='materials')&&<ProductionPage active={item.key===activeViewKey} user={user}/>}{page.type==='attachments'&&<ProductionAttachmentsPage active={item.key===activeViewKey} user={user}/>}
+            {page.type==='shipping-rate-templates'&&<ShippingRateTemplates active={item.key===activeViewKey} user={user}/>}
             {page.type==='placeholder'&&<div className="card placeholder"><div className="placeholder-mark">{DOMAINS.find(d=>d.key===page.domain)?.icon}</div><h2 /><p>该业务域已纳入 ALSVID V2.0 一级架构，当前阶段先建设内部产品管理。</p><span className="hint" /></div>}
             </Suspense>
             </ErrorBoundary>

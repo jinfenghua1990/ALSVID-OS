@@ -19,13 +19,20 @@ test('booking requires consent and independent token',()=>{
 });
 test('anonymous booking routes do not grant admin scheduling permissions',async t=>{
  const app=Fastify();t.after(()=>app.close());
- app.addHook('onRequest',apiAccessHook({user:async role=>role?{role}:null},r=>r.headers['test-role']));
- registerStoreAppointmentRoutes(app,{slots:async()=>[],book:async()=>({id:'test'}),adminList:async()=>({}),createSlot:async()=>({id:'test'})});
+ app.addHook('onRequest',apiAccessHook({user:async role=>role?{role,id:role}:null},r=>r.headers['test-role']));
+ registerStoreAppointmentRoutes(app,{slots:async()=>[],book:async()=>({id:'test'}),adminList:async()=>({}),createSlot:async()=>({id:'test'}),ownerList:async user=>[{id:user.id}],claim:async(user,id)=>({id,user:user.id}),cancelForOwner:async(user,id)=>({id,user:user.id})});
  assert.equal((await app.inject('/api/public/store-appointments/slots')).statusCode,200);
  assert.equal((await app.inject({method:'POST',url:'/api/public/store-appointments/book',payload:{}})).statusCode,200);
  assert.equal((await app.inject({method:'POST',url:'/api/store-appointments/slots',payload:{}})).statusCode,401);
  assert.equal((await app.inject({method:'POST',url:'/api/store-appointments/slots',headers:{'test-role':'viewer'},payload:{}})).statusCode,403);
  assert.equal((await app.inject({method:'POST',url:'/api/store-appointments/slots',headers:{'test-role':'admin'},payload:{}})).statusCode,200);
+ const ownerPath='/api/portal/consumer/store-appointments',ownerId=uuidv7();
+ assert.equal((await app.inject(ownerPath)).statusCode,401);
+ assert.equal((await app.inject({url:ownerPath,headers:{'test-role':'dealer'}})).statusCode,403);
+ const list=await app.inject({url:ownerPath,headers:{'test-role':'owner'}});
+ assert.equal(list.statusCode,200);assert.equal(list.json().data[0].id,'owner');
+ assert.equal((await app.inject({method:'POST',url:ownerPath+'/claim',headers:{'test-role':'owner'},payload:{id:ownerId,token:'a'.repeat(64)}})).statusCode,200);
+ assert.equal((await app.inject({method:'POST',url:ownerPath+`/${ownerId}/cancel`,headers:{'test-role':'owner'},payload:{version:1}})).statusCode,200);
 });
 
 test('dealer appointment routes are restricted to dealer identity and forward no admin authority',async t=>{

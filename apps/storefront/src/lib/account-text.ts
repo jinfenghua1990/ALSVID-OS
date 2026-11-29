@@ -16,12 +16,16 @@ export function pickStatus(map: Record<string, Text>, value: string, locale: str
   return entry ? pick(entry, locale) : value || '—';
 }
 
-export const NAV: Record<'overview' | 'orders' | 'vehicles' | 'service' | 'repairs' | 'security', Text> = {
+export const NAV: Record<'overview' | 'orders' | 'vehicles' | 'favorites' | 'notifications' | 'testRides' | 'service' | 'repairs' | 'addresses' | 'security', Text> = {
   overview: { de: 'Übersicht', en: 'Overview', zh: '概览' },
   orders: { de: 'Bestellungen', en: 'Orders', zh: '我的订单' },
   vehicles: { de: 'Meine Fahrzeuge', en: 'My vehicles', zh: '我的车辆' },
+  favorites: { de: 'Merkliste', en: 'Saved products', zh: '我的收藏' },
+  notifications: { de: 'Mitteilungen', en: 'Notifications', zh: '消息通知' },
+  testRides: { de: 'Probefahrten', en: 'Test rides', zh: '我的试骑预约' },
   service: { de: 'Serviceanfragen', en: 'Service requests', zh: '服务申请' },
   repairs: { de: 'Servicehistorie', en: 'Service history', zh: '维修履历' },
+  addresses: { de: 'Adressen', en: 'Addresses', zh: '收货地址' },
   security: { de: 'Konto & Sicherheit', en: 'Account & security', zh: '账号与安全' },
 };
 
@@ -84,7 +88,6 @@ export const ORDER_STATUS: Record<string, Text> = {
   allocated: { de: 'Reserviert', en: 'Reserved', zh: '已配货' },
   partially_paid: { de: 'Teilweise bezahlt', en: 'Partially paid', zh: '部分付款' },
   paid: { de: 'Bezahlt', en: 'Paid', zh: '已付款' },
-  partially_shipped: { de: 'Teilweise versandt', en: 'Partially shipped', zh: '部分发货' },
   shipped: { de: 'Versandt', en: 'Shipped', zh: '已发货' },
   delivered: { de: 'Geliefert', en: 'Delivered', zh: '已签收' },
   cancelled: { de: 'Storniert', en: 'Cancelled', zh: '已取消' },
@@ -303,5 +306,3 @@ export const SECURITY = {
   sessionTitle: { de: 'Sitzung', en: 'Session', zh: '会话' },
   logout: { de: 'Jetzt abmelden', en: 'Sign out now', zh: '立即退出登录' },
 };
-
-export function parcelComponent(component:string,locale:Locale){const labels:Record<string,Record<Locale,string>>={body:{zh:'车体（不含电池）',en:'Bike without battery',de:'Fahrrad ohne Akku'},battery:{zh:'电池',en:'Battery',de:'Akku'},accessory:{zh:'配件',en:'Accessories',de:'Zubehör'}};return labels[component]?.[locale]||component;}

@@ -122,21 +122,16 @@ require.cache[dbPoolPath] = { id: dbPoolPath, filename: dbPoolPath, loaded: true
 delete require.cache[require.resolve('../cms.js')];
 const { createCmsStore } = require('../cms.js');
 
-test('WEB-017: 回滚机制与不可变快照审计', async () => {
+test('WEB-017: 历史版本不可直接覆盖线上，必须先恢复草稿再审核发布', async () => {
   revalidatedTags = [];
   const cms = createCmsStore('postgres://mock');
 
-  // 执行回滚到版本 1
-  const rollbackResult = await cms.rollback(mockPoolInstance.page.id, { version: 1, revision: mockPoolInstance.page.revision });
-  assert.ok(rollbackResult, '应成功返回回滚后页面记录');
-  assert.equal(mockPoolInstance.page.publishedVersion, 3, '回滚操作生成新递增版本号 (v3)');
-  assert.equal(mockPoolInstance.page.published.blocks[0].props.title, '版本 1 初始标题', '恢复版本 1 的历史快照内容');
-  assert.deepEqual(revalidatedTags, ['storefront-cms', 'storefront-products', 'storefront-layout'], '回滚后触发对应标签的缓存再验证');
-
-  // 审计日志校验
-  const auditEntry = mockPoolInstance.auditLogs.find(a => a.action === 'cms.page.rollback');
-  assert.ok(auditEntry, '回滚必须记录操作审计');
-  assert.ok(auditEntry.after.includes('"rolledBackFrom":1'), '审计记录包含回滚源版本');
+  await assert.rejects(cms.rollback(mockPoolInstance.page.id, { version: 1, revision: mockPoolInstance.page.revision }), /须先恢复为草稿/);
+  assert.equal(mockPoolInstance.page.publishedVersion, 2, '拒绝绕过六项审核的直接线上回滚');
+  assert.equal(mockPoolInstance.page.published.blocks[0].props.title, '版本 2 标题', '线上快照保持原样');
+  assert.equal(mockPoolInstance.versions.length, 2, '拒绝路径不创建伪造的新发布快照');
+  assert.equal(mockPoolInstance.auditLogs.some(a => a.action === 'cms.page.rollback'), false, '拒绝路径不生成回滚成功审计');
+  assert.deepEqual(revalidatedTags, [], '未发生线上变更，不刷新发布缓存');
 });
 
 test('WEB-017: 本地产物完整性与构建工件核验', () => {

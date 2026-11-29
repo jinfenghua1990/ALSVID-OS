@@ -20,9 +20,10 @@ function createNetworkPolicy({ port, bindHost = '127.0.0.1', publicOrigins = '',
     lanHosts.set(url.host.toLowerCase(), url.origin);
   }
   const privateV4 = /^(?:10|127)\.\d{1,3}\.\d{1,3}\.\d{1,3}$|^192\.168\.\d{1,3}\.\d{1,3}$|^172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$|^169\.254\.\d{1,3}\.\d{1,3}$/;
+  const mdnsLocal = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.local$/i;
   const isPrivateLanHost = host => {
     const hostname = String(host || '').split(':')[0];
-    return privateV4.test(hostname);
+    return privateV4.test(hostname) || mdnsLocal.test(hostname);
   };
   if (bindHost === '0.0.0.0' && publicHosts.size === 0 && lanHosts.size === 0 && !allowPrivateLan) throw Error('Public bind requires HTTPS origins');
   const isPublicHost = host => publicHosts.has(String(host || '').toLowerCase());

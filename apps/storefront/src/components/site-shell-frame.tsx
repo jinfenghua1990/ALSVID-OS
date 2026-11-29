@@ -4,6 +4,7 @@ import { CartDrawer } from '@/components/cart-drawer';
 import { SiteHeader } from '@/components/site-header';
 import {
   getCmsProductTemplate,
+  getPublishedLegalPaths,
   getSiteShell,
   type Locale,
   type SiteAnnouncementConfig,
@@ -55,14 +56,10 @@ const FOOTER_COLUMNS: Record<
       {
         title: '自行车',
         links: [
-          { label: 'A1', href: '/zh/e-bikes/a1' },
-          { label: 'L1', href: '/zh/e-bikes/l1' },
-          { label: 'L1 Pro', href: '/zh/e-bikes/l1-pro' },
+          { label: 'A1', href: '/zh/e-bikes/carbon-e-bike-klapprad-a1' },
+          { label: 'L1', href: '/zh/e-bikes/carbon-e-bike-klapprad-l1' },
+          { label: 'L1 Pro', href: '/zh/e-bikes/carbon-e-bike-klapprad-mittelmotor-l1-pro' },
           { label: 'A1 Ultra', href: '/zh/e-bikes/carbon-e-bike-klapprad-a1-ultra' },
-          { label: 'FC 平台', href: '/zh/platform/fc' },
-          { label: 'CT 平台', href: '/zh/platform/ct' },
-          { label: 'FT 平台', href: '/zh/platform/ft' },
-          { label: 'GT 平台', href: '/zh/platform/gt' },
         ],
       },
       {
@@ -78,27 +75,26 @@ const FOOTER_COLUMNS: Record<
         title: '服务',
         links: [
           { label: 'My ALSVID', href: '/zh/account' },
-          { label: '车辆注册', href: '/zh/account/register-bike' },
-          { label: '保修服务', href: '/zh/service/warranty' },
-          { label: '用户手册', href: '/zh/service/manuals' },
-          { label: '服务网点', href: '/zh/service/locations' },
+          { label: '我的车辆', href: '/zh/account/vehicles' },
+          { label: '保修服务', href: '/zh/services#service-policies' },
+          { label: '用户手册', href: '/zh/services#product-support' },
+          { label: '服务网点', href: '/zh/dealers#dealer-search' },
         ],
       },
       {
         title: '关于我们',
         links: [
-          { label: '品牌故事', href: '/zh/brand-story' },
-          { label: '设计理念', href: '/zh/brand-story#design' },
-          { label: '工程技术', href: '/zh/brand-story#tech' },
-          { label: '制造工艺', href: '/zh/brand-story#craft' },
+          { label: '品牌故事', href: '/zh/brand' },
+          { label: '设计理念', href: '/zh/brand#design' },
+          { label: '工程技术', href: '/zh/brand#tech' },
         ],
       },
       {
         title: '合作与联系',
         links: [
           { label: '经销商合作', href: '/zh/dealers' },
-          { label: '合作入口', href: '/zh/dealers/portal' },
-          { label: '联系与支持', href: '/zh/service/contact' },
+          { label: '合作申请', href: '/zh/dealers#dealer-partner' },
+          { label: '联系与支持', href: '/zh/services' },
         ],
       },
     ],
@@ -109,14 +105,10 @@ const FOOTER_COLUMNS: Record<
       {
         title: 'Fahrräder',
         links: [
-          { label: 'A1', href: '/de/e-bikes/a1' },
-          { label: 'L1', href: '/de/e-bikes/l1' },
-          { label: 'L1 Pro', href: '/de/e-bikes/l1-pro' },
+          { label: 'A1', href: '/de/e-bikes/carbon-e-bike-klapprad-a1' },
+          { label: 'L1', href: '/de/e-bikes/carbon-e-bike-klapprad-l1' },
+          { label: 'L1 Pro', href: '/de/e-bikes/carbon-e-bike-klapprad-mittelmotor-l1-pro' },
           { label: 'A1 Ultra', href: '/de/e-bikes/carbon-e-bike-klapprad-a1-ultra' },
-          { label: 'FC Plattform', href: '/de/platform/fc' },
-          { label: 'CT Plattform', href: '/de/platform/ct' },
-          { label: 'FT Plattform', href: '/de/platform/ft' },
-          { label: 'GT Plattform', href: '/de/platform/gt' },
         ],
       },
       {
@@ -132,27 +124,26 @@ const FOOTER_COLUMNS: Record<
         title: 'Service',
         links: [
           { label: 'My ALSVID', href: '/de/account' },
-          { label: 'Fahrzeugregistrierung', href: '/de/account/register-bike' },
-          { label: 'Garantieservice', href: '/de/service/warranty' },
-          { label: 'Benutzerhandbuch', href: '/de/service/manuals' },
-          { label: 'Servicestellen', href: '/de/service/locations' },
+          { label: 'Meine Fahrzeuge', href: '/de/account/vehicles' },
+          { label: 'Garantieservice', href: '/de/services#service-policies' },
+          { label: 'Benutzerhandbuch', href: '/de/services#product-support' },
+          { label: 'Servicestellen', href: '/de/dealers#dealer-search' },
         ],
       },
       {
         title: 'Über uns',
         links: [
-          { label: 'Markengeschichte', href: '/de/brand-story' },
-          { label: 'Designphilosophie', href: '/de/brand-story#design' },
-          { label: 'Ingenieurwesen', href: '/de/brand-story#tech' },
-          { label: 'Fertigungskunst', href: '/de/brand-story#craft' },
+          { label: 'Markengeschichte', href: '/de/brand' },
+          { label: 'Designphilosophie', href: '/de/brand#design' },
+          { label: 'Ingenieurwesen', href: '/de/brand#tech' },
         ],
       },
       {
         title: 'Kontakt & Partner',
         links: [
           { label: 'Händlerkooperation', href: '/de/dealers' },
-          { label: 'Partnerportal', href: '/de/dealers/portal' },
-          { label: 'Kontakt & Support', href: '/de/service/contact' },
+          { label: 'Kooperationsanfrage', href: '/de/dealers#dealer-partner' },
+          { label: 'Kontakt & Support', href: '/de/services' },
         ],
       },
     ],
@@ -163,14 +154,10 @@ const FOOTER_COLUMNS: Record<
       {
         title: 'Bikes',
         links: [
-          { label: 'A1', href: '/en/e-bikes/a1' },
-          { label: 'L1', href: '/en/e-bikes/l1' },
-          { label: 'L1 Pro', href: '/en/e-bikes/l1-pro' },
+          { label: 'A1', href: '/en/e-bikes/carbon-e-bike-klapprad-a1' },
+          { label: 'L1', href: '/en/e-bikes/carbon-e-bike-klapprad-l1' },
+          { label: 'L1 Pro', href: '/en/e-bikes/carbon-e-bike-klapprad-mittelmotor-l1-pro' },
           { label: 'A1 Ultra', href: '/en/e-bikes/carbon-e-bike-klapprad-a1-ultra' },
-          { label: 'FC Platform', href: '/en/platform/fc' },
-          { label: 'CT Platform', href: '/en/platform/ct' },
-          { label: 'FT Platform', href: '/en/platform/ft' },
-          { label: 'GT Platform', href: '/en/platform/gt' },
         ],
       },
       {
@@ -186,27 +173,26 @@ const FOOTER_COLUMNS: Record<
         title: 'Service',
         links: [
           { label: 'My ALSVID', href: '/en/account' },
-          { label: 'Bike Registration', href: '/en/account/register-bike' },
-          { label: 'Warranty & Care', href: '/en/service/warranty' },
-          { label: 'User Manuals', href: '/en/service/manuals' },
-          { label: 'Service Centers', href: '/en/service/locations' },
+          { label: 'My Bikes', href: '/en/account/vehicles' },
+          { label: 'Warranty & Care', href: '/en/services#service-policies' },
+          { label: 'User Manuals', href: '/en/services#product-support' },
+          { label: 'Service Centers', href: '/en/dealers#dealer-search' },
         ],
       },
       {
         title: 'About Us',
         links: [
-          { label: 'Brand Story', href: '/en/brand-story' },
-          { label: 'Design Philosophy', href: '/en/brand-story#design' },
-          { label: 'Engineering', href: '/en/brand-story#tech' },
-          { label: 'Manufacturing', href: '/en/brand-story#craft' },
+          { label: 'Brand Story', href: '/en/brand' },
+          { label: 'Design Philosophy', href: '/en/brand#design' },
+          { label: 'Engineering', href: '/en/brand#tech' },
         ],
       },
       {
         title: 'Partners & Support',
         links: [
           { label: 'Dealer Partnership', href: '/en/dealers' },
-          { label: 'Partner Portal', href: '/en/dealers/portal' },
-          { label: 'Contact Support', href: '/en/service/contact' },
+          { label: 'Partnership Application', href: '/en/dealers#dealer-partner' },
+          { label: 'Contact Support', href: '/en/services' },
         ],
       },
     ],
@@ -240,7 +226,7 @@ export async function SiteShellFrame({
     config: SiteAnnouncementConfig | SiteHeaderConfig | SiteFooterConfig | null;
   };
 }) {
-  const [template, live] = await Promise.all([getCmsProductTemplate(lang), getSiteShell(lang)]);
+  const [template, live, legalPaths] = await Promise.all([getCmsProductTemplate(lang), getSiteShell(lang), getPublishedLegalPaths(lang)]);
   const shell = { ...live };
   if (override?.kind === 'announcement') shell.announcement = override.config?.kind === 'announcement' ? override.config : null;
   if (override?.kind === 'header') shell.header = override.config?.kind === 'header' ? override.config : null;
@@ -248,6 +234,15 @@ export async function SiteShellFrame({
 
   const copy = LEGAL_TEXT[lang];
   const footerData = FOOTER_COLUMNS[lang];
+  const footerGroups = shell.footer?.groups ?? footerData.cols;
+  const publishedLegalPaths = new Set(legalPaths);
+  const availableFooterGroups = footerGroups.map(group => ({
+    ...group,
+    links: group.links.filter(link => {
+      const match = link.href.match(/^\/(de|en|zh)\/legal\/([^?#]+)$/);
+      return !match || match[1] !== lang || publishedLegalPaths.has(`/legal/${match[2]}`);
+    }),
+  })).filter(group => group.links.length > 0);
 
   return (
     <div lang={lang} className="site-shell-wrapper">
@@ -287,7 +282,7 @@ export async function SiteShellFrame({
 
             {/* 右侧 5 列导航结构 */}
             <div className="site-footer-navs">
-              {footerData.cols.map((col, idx) => (
+              {availableFooterGroups.map((col, idx) => (
                 <nav key={idx} className="site-footer-nav-col" aria-label={col.title}>
                   <strong className="site-footer-col-title">{col.title}</strong>
                   <div className="site-footer-col-links">
@@ -308,9 +303,11 @@ export async function SiteShellFrame({
               <span>{shell.footer?.brand || '© 2026 ALSVID Electric Mobility GmbH. Alle Rechte vorbehalten.'}</span>
             </div>
 
+            <Link href={`/${lang}/search`}>{lang === 'zh' ? '全站搜索' : lang === 'de' ? 'Website durchsuchen' : 'Search the site'}</Link>
+
             {/* 法律条款链接 */}
             <nav className="site-footer-legal" aria-label={copy.legalAria}>
-              {copy.legal.map(([slug, label]) => (
+              {copy.legal.filter(([slug]) => publishedLegalPaths.has(`/legal/${slug}`)).map(([slug, label]) => (
                 <Link key={slug} href={`/${lang}/legal/${slug}`}>
                   {label}
                 </Link>

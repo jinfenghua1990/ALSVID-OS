@@ -6,6 +6,7 @@ const refreshCms = () => revalidateStorefront(['storefront-cms','storefront-prod
 const { currentActor } = require('./audit-context');
 const shellReview = require('./shell-release-review');
 const productTemplateReview = require('./product-template-review');
+const homeReview = require('./cms-home-review');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
 
 const LANGUAGES = ['zh', 'en', 'de'];
@@ -114,6 +115,8 @@ function blockOf(input) {
   const componentKey = input.componentKey;
   if (!COMPONENTS.includes(componentKey)) fail('包含未登记的装修组件，请删除后重试');
   const id = text(input.id, 80) || `b-${uuidv7().slice(-12)}`;
+  const moduleId = text(input.moduleId, 80);
+  if (moduleId && !/^ALSVID-[A-Z0-9-]+$/.test(moduleId)) fail('页面模块 ID 格式无效');
   const props = input.props && typeof input.props === 'object' && !Array.isArray(input.props) ? input.props : {};
   const bindings = input.bindings && typeof input.bindings === 'object' && !Array.isArray(input.bindings) ? input.bindings : {};
   let cleanProps = {}, cleanBindings = {};
@@ -189,7 +192,7 @@ function blockOf(input) {
     if (mode === 'pinned' && !pinnedVersion) fail('固定版本引用必须指定有效版本号');
     sharedRef = { mode, moduleId, pinnedVersion };
   }
-  return { id, componentKey, schemaVersion: 1, visible: input.visible !== false, props: cleanProps, bindings: cleanBindings, sharedRef };
+  return { id, componentKey, schemaVersion: 1, visible: input.visible !== false, moduleId, props: cleanProps, bindings: cleanBindings, sharedRef };
 }
 // 商品详情页 8 模块中的全局模块（②营销 ③④预留 ⑥评价开关 ⑦退换货 ⑧其他）。
 // 顺序固定不可拖拽；③④内容为空时前台自动隐藏。缺省字段全部给默认值，旧草稿可直接保存/发布。
@@ -293,6 +296,7 @@ function catalogLayoutOf(input) {
   return { sort: value.sort === 'default' ? 'default' : 'sales', categories: cleanCategories, partProductIds: [...new Set(partProductIds.map(id => id.trim()))], services: cleanServices };
 }
 const SITE_SHELL_PATHS = ['/site-shell/announcement','/site-shell/header','/site-shell/footer'];
+const CMS_STATIC_PAGE_CONFLICTS = new Set(['/dealers','/services']);
 function siteShellOf(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('全局装修配置无效');
   const safeLink = raw => {
@@ -317,6 +321,21 @@ function assertShellDocument(path,pageType,document){
   if(SITE_SHELL_PATHS.includes(path)){
     if(pageType!=='shared_module'||document.siteShell?.kind!==path.split('/').pop()||document.blocks.length)fail('全局区域必须使用对应的独立共享配置');
   }else if(document.siteShell)fail('全局配置不能写入普通页面');
+}
+async function assertPublishedLegalLinks(config, lookup){
+  const links=config?.kind==='announcement'?[{href:config.href}]:config?.kind==='header'?config.links||[]:config?.kind==='footer'?(config.groups||[]).flatMap(group=>group.links||[]):[];
+  const targets=new Map();
+  for(const link of links){
+    if(typeof link.href!=='string'||!link.href.startsWith('/'))continue;
+    let url;try{url=new URL(link.href,'https://alsvid.invalid')}catch{continue}
+    const parts=url.pathname.split('/').filter(Boolean);
+    if(!['de','en','zh'].includes(parts[0])||parts[1]!=='legal'||!parts[2]||parts.length!==3)continue;
+    targets.set(parts[0]+'|/legal/'+parts[2],{locale:parts[0],path:'/legal/'+parts[2]});
+  }
+  for(const target of targets.values()){
+    const page=await lookup(target.locale,target.path);
+    if(!page||/\{\{TODO_[A-Z_]+\}\}/i.test(JSON.stringify(page)))fail(`法律链接目标尚未发布或仍含占位符：/${target.locale}${target.path}`,422);
+  }
 }
 function documentOf(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || !Array.isArray(input.blocks)) fail('页面草稿格式无效');
@@ -764,10 +783,16 @@ function createCmsStore(connectionString) {
         if (!old.draft) fail('请先保存页面草稿');
         const review = old.pageType === 'product_template'
           ? productTemplateReview.requireReviewedRelease(old, reviewActor, input)
-          : shellReview.requireReviewedRelease(old,reviewActor,input);
+          : (old.pageType === 'home' && old.path === '/') || old.pageType === 'custom'
+            ? homeReview.requireReviewedRelease(old, reviewActor, input)
+            : shellReview.requireReviewedRelease(old,reviewActor,input);
         const document = documentOf(old.draft);
         assertLegalReady(old.path,document,old.draftSeo);
         assertShellDocument(old.path,old.pageType,document);
+        await assertPublishedLegalLinks(document.siteShell,async(locale,path)=>{
+          const row=(await c.query("SELECT published,published_seo AS seo FROM site_pages WHERE page_type='custom' AND locale=$1 AND path=$2 AND status='active' AND published IS NOT NULL LIMIT 1",[locale,path])).rows[0];
+          return row||null;
+        });
         if (old.pageType !== 'product_template' && !document.siteShell && !document.blocks.some(block => block.visible !== false)) fail('页面至少需要一个可见组件才能发布');
         await validateAssets(c, document);
         if(review&&old.status==='disabled')await c.query("UPDATE site_pages SET status='active' WHERE id=$1",[id]);
@@ -793,6 +818,9 @@ function createCmsStore(connectionString) {
         const old = (await c.query(`SELECT ${columns},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面已更新，请重新加载', 409);
+        if (old.pageType === 'home' && old.path === '/') fail('首页历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
+        if (old.pageType === 'custom') fail('自定义页面历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
+        if (old.pageType === 'product_template') fail('商品模板历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成六项预览发布',409);
         const snapshot = (await c.query('SELECT snapshot,seo,label FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [id, version])).rows[0];
         if (!snapshot) fail('历史版本不存在', 404);
@@ -930,7 +958,7 @@ function createCmsStore(connectionString) {
 
       // 草稿预览：仅后台装修工作区使用（路由层已校验管理员身份）
       if (draft) {
-        const d = (await pool.query(`SELECT id::text AS id,page_name AS "name",draft,draft_seo AS seo FROM site_pages WHERE ${typeFilter} AND ${localeFilter} AND path=$2 AND status='active' ORDER BY (locale=$1) DESC, updated_at DESC LIMIT 1`, [locale, normalized])).rows[0];
+        const d = (await pool.query(`SELECT id::text AS id,page_name AS "name",draft,draft_seo AS seo FROM site_pages WHERE ${typeFilter} AND ${localeFilter} AND path=$2 AND status='active' AND ($3='' OR id::text=$3) AND ($4::int IS NULL OR revision=$4) ORDER BY (locale=$1) DESC, updated_at DESC LIMIT 1`, [locale, normalized, pageId, expectedRevision])).rows[0];
         if (!d) return null;
         const blocks = Array.isArray(d.draft?.blocks) ? d.draft.blocks : [];
         return { id: d.id, name: d.name, locale, path: normalized, seo: d.seo || {}, blocks: await enrich(blocks, locale), ...(isShell?{siteShell:d.draft?.siteShell||null}:{}), preview: 'draft' };
@@ -949,6 +977,10 @@ function createCmsStore(connectionString) {
     },
     async publicSitemap() {
       return (await pool.query("SELECT locale,path FROM site_pages WHERE page_type='custom' AND status='active' AND published IS NOT NULL AND path IS NOT NULL ORDER BY locale,path")).rows;
+    },
+    async publicLegalPaths(locale) {
+      if (!['de', 'en', 'zh'].includes(locale)) fail('语言无效');
+      return (await pool.query("SELECT path FROM site_pages WHERE page_type='custom' AND locale=$1 AND status='active' AND published IS NOT NULL AND path LIKE '/legal/%' ORDER BY path", [locale])).rows.map(row => row.path);
     },
     async publicProductTemplate(locale, productId = '', options = {}) {
       if (!LANGUAGES.includes(locale)) fail('语言无效');
@@ -1184,6 +1216,46 @@ function registerCmsRoutes(app, cms) {
       productId: req.body?.productId,
     });
   });
+  route('POST', '/api/cms/pages/:id/home-review', async req => {
+    const page = await cms.get(req.params.id);
+    if (page.pageType !== 'home' || page.path !== '/') fail('页面类型不匹配');
+    if (page.revision !== req.body?.revision) fail('草稿已修改，请重新加载', 409);
+    return homeReview.start(page, req.user.id);
+  });
+  route('POST', '/api/cms/pages/:id/content-review', async req => {
+    const page = await cms.get(req.params.id);
+    if (page.pageType !== 'custom') fail('页面类型不匹配');
+    if (CMS_STATIC_PAGE_CONFLICTS.has(page.path)) fail('此路径由专用前台页面接管，CMS 页面审核发布尚未接通', 409);
+    if (page.revision !== req.body?.revision) fail('草稿已修改，请重新加载', 409);
+    return homeReview.start(page, req.user.id);
+  });
+  route('GET', '/api/cms/home-review-preview', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-Robots-Tag', 'noindex, nofollow');
+    const ticket = homeReview.read(req.query.token);
+    const locale = String(req.query.locale || '');
+    if (locale !== ticket.locale) fail('预览凭证与当前页面不匹配', 403);
+    const page = await cms.get(ticket.id);
+    const content = ticket.draft
+      ? await cms.publicPage(locale, ticket.path, { draft: true, pageId: ticket.id, expectedRevision: ticket.revision })
+      : await cms.publicPage(locale, ticket.path);
+    if (ticket.draft && !content) fail('草稿已修改，请重新开始预览', 409);
+    return { page: content, receipt: homeReview.rendered(ticket, page), session: ticket.session, locale, device: ticket.device, draft: ticket.draft };
+  }, true);
+  route('GET', '/api/cms/content-review-preview', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    reply.header('X-Robots-Tag', 'noindex, nofollow');
+    const ticket = homeReview.read(req.query.token);
+    const locale = String(req.query.locale || '');
+    if (locale !== ticket.locale) fail('预览凭证与当前页面不匹配', 403);
+    const page = await cms.get(ticket.id);
+    if (page.pageType !== 'custom' || page.path !== ticket.path) fail('预览凭证与当前页面不匹配', 403);
+    const content = ticket.draft
+      ? await cms.publicPage(locale, ticket.path, { draft: true, pageId: ticket.id, expectedRevision: ticket.revision })
+      : await cms.publicPage(locale, ticket.path);
+    if (ticket.draft && !content) fail('草稿已修改，请重新开始预览', 409);
+    return { page: content, receipt: homeReview.rendered(ticket, page), session: ticket.session, locale, device: ticket.device, draft: ticket.draft };
+  }, true);
   route('GET', '/api/cms/product-template-review-preview', async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     reply.header('X-Robots-Tag', 'noindex, nofollow');
@@ -1234,6 +1306,7 @@ function registerCmsRoutes(app, cms) {
     return cms.publicPage(String(req.query.locale || ''), String(req.query.path || ''), { version, draft });
   }, true);
   route('GET', '/api/cms/pages/sitemap', () => cms.publicSitemap(), true);
+  route('GET', '/api/cms/pages/legal-paths', req => cms.publicLegalPaths(String(req.query.locale || '')) , true);
   route('GET', '/api/cms/product-template', (req, reply) => {
     const draft = String(req.query.draft || '') === '1';
     const version = Number(req.query.version || 0) || null;
@@ -1246,4 +1319,4 @@ function registerCmsRoutes(app, cms) {
   }, true);
 }
 
-module.exports = { createCmsStore, registerCmsRoutes, publicProductSpecifications, siteShellOf, assertShellDocument, performanceOf, performanceSpecifications, catalogLayoutOf };
+module.exports = { createCmsStore, registerCmsRoutes, publicProductSpecifications, siteShellOf, assertShellDocument, assertPublishedLegalLinks, performanceOf, performanceSpecifications, catalogLayoutOf };

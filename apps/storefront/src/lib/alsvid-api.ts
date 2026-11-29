@@ -59,6 +59,7 @@ export type ReviewSummary = { average: string; total: number; goodRate: number; 
 export type ReviewPage = {items:PublicReview[];counts:ReviewSummary;page:number;hasMore:boolean;filteredTotal:number};
 export type PublicReview = { id: string; rating: number; content: string; reply: string | null; createdAt: string; items: { productId: string; productName: string; sku: string }[] };
 export type PublicLocation = { id: string; name: string; country: string; city: string; address: string; sales: boolean; service: boolean };
+export type PublicTestRideSlot = { id: string; locationId: string; locationName: string; city: string; country: string; address: string; startsAt: string; endsAt: string; remaining: number };
 
 function apiUrl(path: string) {
   // 来源统一由 lib/origins.ts 决定：生产环境缺 ALSVID_API_ORIGIN 会抛可诊断错误，
@@ -136,6 +137,33 @@ export async function getProducts(locale: Locale, sort?: 'sales', kind?: 'vehicl
   return items;
 }
 
+export async function searchProducts(locale: Locale, query: string) {
+  const params = new URLSearchParams({ lang: locale, page: '1', q: query.slice(0, 120) });
+  const result = await getSearchJson<{ items: CatalogProduct[]; hasMore: boolean }>(`/api/catalog/products?${params.toString()}`);
+  return result;
+}
+
+export async function searchCmsSitemap() {
+  return getSearchJson<{ locale: string; path: string }[]>('/api/cms/pages/sitemap');
+}
+
+export async function searchCmsPage(locale: Locale, path: string) {
+  return getSearchJson<{ id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] }>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`, true);
+}
+
+async function getSearchJson<T>(path: string, allowNotFound = false): Promise<{ data: T | null; available: boolean }> {
+  const url = resolveUrl(path);
+  if (!url) return { data: null, available: false };
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (allowNotFound && response.status === 404) return { data: null, available: true };
+    if (!response.ok) return { data: null, available: false };
+    return { data: await response.json() as T, available: true };
+  } catch {
+    return { data: null, available: false };
+  }
+}
+
 export async function getProduct(slug: string, locale: Locale) {
   return getJson<CatalogProduct>(`/api/catalog/products/${encodeURIComponent(slug)}?lang=${locale}`);
 }
@@ -203,13 +231,40 @@ export async function getCmsPage(locale: Locale, path: string) {
   return getJson<{ id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] }>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`);
 }
 
+export type CmsHomeReviewPreview = { page: NonNullable<Awaited<ReturnType<typeof getCmsPage>>>; receipt: string; session: string; locale: Locale; device: 'desktop'|'mobile'; draft: boolean };
+export async function getCmsHomeReviewPreview(locale: Locale, token: string) {
+  const query = new URLSearchParams({ locale, token });
+  return getJsonLive<CmsHomeReviewPreview>(`/api/cms/home-review-preview?${query.toString()}`);
+}
+export async function getCmsContentReviewPreview(locale: Locale, token: string) {
+  const query = new URLSearchParams({ locale, token });
+  return getJsonLive<CmsHomeReviewPreview>(`/api/cms/content-review-preview?${query.toString()}`);
+}
+
 export async function getCmsSitemap() {
   return await getJson<{ locale: string; path: string }[]>('/api/cms/pages/sitemap') || [];
+}
+
+export async function getPublishedLegalPaths(locale: Locale) {
+  return await getJson<string[]>(`/api/cms/pages/legal-paths?locale=${locale}`) || [];
 }
 
 export async function getPublicLocations(capability: 'sales' | 'service') {
   const result = await getJson<{ data: PublicLocation[] }>(`/api/public/dealer-locations?capability=${capability}`);
   return result?.data || [];
+}
+
+export async function getPublicTestRideSlots() {
+  const url = resolveUrl('/api/public/store-appointments/slots');
+  if (!url) return { slots: [] as PublicTestRideSlot[], available: false };
+  try {
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(12_000) });
+    if (!response.ok) return { slots: [] as PublicTestRideSlot[], available: false };
+    const result = await response.json() as { data?: PublicTestRideSlot[] };
+    return { slots: Array.isArray(result.data) ? result.data : [], available: Array.isArray(result.data) };
+  } catch {
+    return { slots: [] as PublicTestRideSlot[], available: false };
+  }
 }
 
 export async function getCmsProductTemplate(locale: Locale, productId = '') {
@@ -230,6 +285,12 @@ export async function getProductTemplateReviewPreview(locale: Locale, productId:
   return getJsonLive<ProductTemplateReviewPreview>(`/api/cms/product-template-review-preview?${query.toString()}`);
 }
 
+export type StorefrontListingReviewPreview = { listingId:string; productId:string; slug:string; revision:number; locale:Locale; device:'desktop'|'mobile'; draft:boolean; document:Record<string,any>; receipt:string; session:string };
+export async function getStorefrontListingReviewPreview(token:string){
+  const query=new URLSearchParams({token});
+  return getJsonLive<StorefrontListingReviewPreview>(`/api/storefront/listings/release-review-preview?${query.toString()}`);
+}
+
 export type StorefrontLayoutReviewPreview = { html:string; css:string; confirmationToken:string; session:string; locale:Locale; device:'desktop'|'mobile'; draft:boolean; scope:string; revision:number; version:number };
 export async function getStorefrontLayoutReviewPreview(locale:Locale,token:string){
   const query=new URLSearchParams({locale,token});
@@ -245,6 +306,7 @@ export interface SharedModuleRef {
 export type CmsBlock = {
   id: string;
   componentKey: string;
+  moduleId?: string;
   visible?: boolean;
   props: Record<string, any>;
   bindings?: Record<string, any>;

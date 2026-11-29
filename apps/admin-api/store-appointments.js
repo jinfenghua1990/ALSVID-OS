@@ -33,12 +33,52 @@ function createStoreAppointments(url){
   if(expected!==undefined&&(!isUuidv7(expected)||m.id!==expected.toLowerCase()))fail('企业关联已变化，请刷新',409);
   return m;
  }
+ async function consumerAccount(c,user){
+  if(user?.role!=='owner'||!user.id)fail('车主账号不可用',403);
+  const row=(await c.query("SELECT u.entity_uuid AS \"entityUuid\",u.username FROM app_users u JOIN consumer_registrations r ON r.user_id=u.id WHERE u.id=$1 AND u.enabled AND u.role='owner' FOR SHARE OF u",[user.id])).rows[0];
+  if(!row)fail('请使用已验证邮箱的车主账号',403);
+  return row;
+ }
  async function dealerLocation(c,id,m){
   const a=await authorized(c,id);
   if(!a||a.dealer_company_id!==m.companyId)fail('网点不存在或未授权',404);
   return a;
  }
  return {
+ async ownerList(user){
+  const c=await pool.connect();
+  try{const account=await consumerAccount(c,user);return (await c.query(`SELECT ${projection},b.name,b.email,b.model,b.created_at AS "createdAt",b.updated_at AS "updatedAt" ${joins} WHERE b.owner_user_uuid=$1 ORDER BY b.created_at DESC,b.id DESC LIMIT 100`,[account.entityUuid])).rows}
+  finally{c.release()}
+ },
+ async claim(user,id,token){
+  if(!isUuidv7(id))fail('预约不存在',404);
+  return tx(async c=>{
+   const account=await consumerAccount(c,user);
+   const row=(await c.query('SELECT owner_user_uuid,token_hash,email FROM store_appointments WHERE id=$1 FOR UPDATE',[id])).rows[0];
+   if(!row)fail('预约不存在或凭证无效',404);
+   if(row.owner_user_uuid!==account.entityUuid){
+    if(row.owner_user_uuid!==null||row.token_hash!==tokenHash(token)||String(row.email).trim().toLowerCase()!==String(account.username).trim().toLowerCase())fail('预约凭证无效或邮箱与车主账号不匹配',404);
+    await c.query('UPDATE store_appointments SET owner_user_uuid=$2,token_hash=NULL,version=version+1,updated_at=now() WHERE id=$1',[id,account.entityUuid]);
+    await audit(c,'appointment.claim',id,{ownerUserUuid:account.entityUuid},account.username);
+   }
+   return (await c.query(`SELECT ${projection},b.name,b.email,b.model,b.created_at AS "createdAt",b.updated_at AS "updatedAt" ${joins} WHERE b.id=$1 AND b.owner_user_uuid=$2`,[id,account.entityUuid])).rows[0];
+  })
+ },
+ async cancelForOwner(user,id,version){
+  if(!isUuidv7(id)||!Number.isSafeInteger(version)||version<1)fail('预约资料无效');
+  return tx(async c=>{
+   const account=await consumerAccount(c,user);
+   const booking=(await c.query('SELECT status,version,slot_id AS "slotId" FROM store_appointments WHERE id=$1 AND owner_user_uuid=$2 FOR UPDATE',[id,account.entityUuid])).rows[0];
+   if(!booking)fail('预约不存在',404);
+   if(booking.version!==version)fail('预约状态已更新，请刷新后重试',409);
+   if(!['pending','confirmed'].includes(booking.status))fail('当前状态不能取消',409);
+   const slot=(await c.query('SELECT starts_at>now() AS future FROM test_ride_slots WHERE id=$1',[booking.slotId])).rows[0];
+   if(!slot?.future)fail('预约开始后不能取消',409);
+   const result=(await c.query("UPDATE store_appointments SET status='cancelled',note='客户取消',version=version+1,updated_at=now() WHERE id=$1 RETURNING id,status,version",[id])).rows[0];
+   await audit(c,'appointment.status',id,{previous:booking.status,status:result.status},account.username);
+   return result;
+  })
+ },
  async dealerList(user){return tx(async c=>{
   const m=await dealerMembership(c,user),scope=m.companyId;
   const locations=(await c.query(`SELECT l.id,l.name,l.city,l.address,l.country_code AS country,l.sales,l.service FROM public_locations l JOIN test_ride_location_authorizations a ON a.location_id=l.id WHERE a.dealer_company_id=$1 AND ${eligible} ORDER BY l.name FOR SHARE OF l,a`,[scope])).rows;
@@ -128,6 +168,15 @@ function registerStoreAppointmentRoutes(app,store){
  dealerRoute('POST',prefix+'/slots',r=>store.createSlot(r.body||{},r.user));
  dealerRoute('POST',prefix+'/slots/:id/close',r=>store.closeSlot(r.params.id,r.user,r.body||{}));
  dealerRoute('POST',prefix+'/:id/status',r=>store.change(r.params.id,r.body||{},false,r.user));
+ const ownerRoute=(method,url,handler)=>app.route({method,url,config:{portalRoles:['owner']},bodyLimit:4096,handler:async(req,reply)=>{
+  reply.header('Cache-Control','no-store');
+  if(req.user?.role!=='owner')return reply.code(403).send({error:'仅车主可访问本人预约'});
+  if(!store)return reply.code(503).send({error:'预约服务暂不可用'});
+  try{return {data:await handler(req)}}catch(e){return reply.code(e.statusCode||503).send({error:e.statusCode?e.message:'预约服务暂不可用'})}
+ }});
+ ownerRoute('GET','/api/portal/consumer/store-appointments',r=>store.ownerList(r.user));
+ ownerRoute('POST','/api/portal/consumer/store-appointments/claim',r=>store.claim(r.user,r.body?.id,r.body?.token));
+ ownerRoute('POST','/api/portal/consumer/store-appointments/:id/cancel',r=>store.cancelForOwner(r.user,r.params.id,r.body?.version));
  route('GET','/api/store-appointments',false,()=>store.adminList());
  route('POST','/api/store-appointments/slots',false,r=>store.createSlot(r.body||{}));
  route('POST','/api/store-appointments/slots/:id/close',false,r=>store.closeSlot(r.params.id));

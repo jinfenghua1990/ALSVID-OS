@@ -32,6 +32,9 @@ const {createShippingRateTemplates,registerShippingRateTemplateRoutes}=require('
 const { createStorefrontCart, registerStorefrontCartRoutes } = require('./storefront-cart');
 const { createStorefrontOrders, registerStorefrontOrderRoutes } = require('./storefront-orders');
 const { createStorefrontReviews, registerStorefrontReviewRoutes } = require('./storefront-reviews');
+const { createStorefrontFavorites, registerStorefrontFavoriteRoutes } = require('./storefront-favorites');
+const { createConsumerNotifications, registerConsumerNotificationRoutes } = require('./consumer-notifications');
+const { createStorefrontAddresses, registerStorefrontAddressRoutes } = require('./storefront-addresses');
 const { createPortalStore, registerPortalRoutes } = require('./portal');
 const { createDealerReturns, registerDealerReturnRoutes } = require('./dealer-returns');
 const { createDeliveryParcelStore, registerDeliveryParcelRoutes } = require('./delivery-parcels');
@@ -273,6 +276,9 @@ registerStorefrontOrderRoutes(app, orderStore);
 // 支付回调确认后复用订单收款口径（recordPayment）推进状态并触发 Purchase 事件
 if (orderStore) payments.setOrderStore(orderStore);
 registerStorefrontReviewRoutes(app,process.env.DATABASE_URL ? createStorefrontReviews(process.env.DATABASE_URL) : null);
+registerStorefrontFavoriteRoutes(app,process.env.DATABASE_URL ? createStorefrontFavorites(process.env.DATABASE_URL) : null);
+registerConsumerNotificationRoutes(app,process.env.DATABASE_URL ? createConsumerNotifications(process.env.DATABASE_URL) : null);
+registerStorefrontAddressRoutes(app,process.env.DATABASE_URL ? createStorefrontAddresses(process.env.DATABASE_URL) : null);
 const portal = process.env.DATABASE_URL ? createPortalStore(process.env.DATABASE_URL) : null;
 registerPortalRoutes(app, { portal, auth });
 registerDealerBenefitsRoutes(app,process.env.DATABASE_URL?createDealerBenefits(process.env.DATABASE_URL):null);

@@ -9,20 +9,20 @@ import { COMMON, NAV, OVERVIEW, pick } from '@/lib/account-text';
 type Vehicle = { id: string; vin: string; model: string };
 
 export function OverviewPanel({ locale }: { locale: Locale }) {
-  const [counts, setCounts] = useState<{ orders: number; vehicles: number } | null>(null);
+  const [counts, setCounts] = useState<{ orders: number; ordersHasMore: boolean; vehicles: number } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const run = async () => {
       try {
-        // 概览只要数量：订单取首页（后端每页 50 条），车辆一次取全。
+        // 概览只取订单首页；有下一页时显示下限加号，不能把首页条数冒充总数。
         const [orders, vehicles] = await Promise.all([
           apiList<{ id: string }>('/api/portal/storefront/orders'),
           apiJson<Vehicle[]>('/api/portal/vehicles'),
         ]);
         if (cancelled) return;
-        setCounts({ orders: orders.items.length, vehicles: Array.isArray(vehicles) ? vehicles.length : 0 });
+        setCounts({ orders: orders.items.length, ordersHasMore: orders.hasMore, vehicles: Array.isArray(vehicles) ? vehicles.length : 0 });
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -32,7 +32,7 @@ export function OverviewPanel({ locale }: { locale: Locale }) {
   }, []);
 
   const cards = [
-    { key: 'orders', href: `/${locale}/account/orders`, value: counts ? String(counts.orders) : null },
+    { key: 'orders', href: `/${locale}/account/orders`, value: counts ? `${counts.orders}${counts.ordersHasMore ? '+' : ''}` : null },
     { key: 'vehicles', href: `/${locale}/account/vehicles`, value: counts ? String(counts.vehicles) : null },
   ] as const;
 

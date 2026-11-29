@@ -463,7 +463,14 @@ html[data-accent='green'] .bom-drawing-marker.is-selected { color:#142b08; }
 .wizard { max-width:none; padding-bottom:8px; }
 .wizard .editor-head { margin-bottom:12px; }
 .wizard .editor-head h2 { flex:0 0 auto; }
-.wizard > .tabs { position:sticky; top:-12px; z-index:20; padding-top:12px; background:var(--page-bg); }
+/* 产品详情工具栏合并成一行：返回 + 标签页在左，字段/颜色/草稿/保存按钮在右。
+   标签区可横向滚动，避免窄屏把按钮挤到第二行；.wizard > .tabs 已不再适用。 */
+.wizard .editor-head { flex-wrap:nowrap; gap:10px; min-width:0; }
+.wizard .editor-head > .tabs { display:flex; align-self:stretch; align-items:center; margin:0; border-bottom:0; min-width:0; flex:0 1 auto; overflow-x:auto; scrollbar-width:none; }
+.wizard .editor-head > .tabs::-webkit-scrollbar { display:none; }
+.wizard .editor-head > .tabs .tab { display:flex; align-items:center; flex:0 0 auto; padding:0 10px; margin-bottom:0; font-size:12.5px; white-space:nowrap; }
+.wizard .editor-head .head-tools { flex:0 0 auto; margin-left:auto; }
+.wizard .editor-head .notice { flex:0 1 auto; max-width:200px; margin:0; padding:3px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 .wizard .card-title { display:flex; align-items:center; gap:6px; font-size:13.5px; font-weight:600; color:var(--primary); margin-bottom:6px; }
 .wizard .card .hint { line-height:1.6; }

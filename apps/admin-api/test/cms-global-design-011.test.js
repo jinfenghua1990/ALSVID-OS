@@ -33,4 +33,24 @@ test('WEB-011: storefront layout.tsx 集中管理 Header、Footer 与三语法�
   assert.ok(shellSrc.includes('agb'), '包含三语法定信息 (agb)');
 });
 
+test('WEB-011: G02 桌面保留三项主导航，辅助入口在移动菜单，语言与账户可访问', () => {
+  const headerSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'storefront', 'src', 'components', 'site-header.tsx'), 'utf-8');
+  const mobileMenuSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'storefront', 'src', 'components', 'mobile-site-menu.tsx'), 'utf-8');
+  const localeSwitcherSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'storefront', 'src', 'components', 'locale-switcher.tsx'), 'utf-8');
+  const desktopNav = headerSrc.match(/const navItems = \[([\s\S]*?)\n  \];/)?.[1] || '';
+  assert.equal((desktopNav.match(/\{ label:/g) || []).length, 3, '桌面主导航恰有三项');
+  assert.ok(desktopNav.includes("{ label: t.models, href: `/${locale}/e-bikes` }"), '车型入口指向整车列表');
+  assert.ok(desktopNav.includes("{ label: t.dealers, href: `/${locale}/dealers` }"), '桌面主导航包含全球经销商');
+  assert.ok(desktopNav.includes("{ label: t.story, href: `/${locale}/brand` }"), '桌面主导航包含品牌故事');
+  assert.ok(!desktopNav.includes('t.service'), '车主服务不作为第四个桌面主导航入口');
+  assert.ok(headerSrc.includes("{ label: t.service, href: `/${locale}/services` }"), '车主服务入口保留在移动菜单');
+  assert.ok(headerSrc.includes("{ label: t.ride, href: `/${locale}/test-ride` }"), '试骑预约入口保留在移动菜单');
+  assert.ok(mobileMenuSrc.includes('usePathname()') && mobileMenuSrc.includes("removeAttribute('open')"), '路由切换后移动菜单自动收起');
+  assert.ok(headerSrc.includes('className="site-header__account-link"'), '右侧包含消费者账户入口');
+  assert.ok(localeSwitcherSrc.includes('<summary aria-label={locale ==='), '语言切换按钮有可访问名称');
+  assert.ok(localeSwitcherSrc.includes('<Link key={lang} href={targetPath} lang={lang} aria-label={languageNames[lang]}'), '每个语言切换链接有可访问名称');
+  assert.ok(headerSrc.indexOf('className="locale-switch locale-switch--flags"') < headerSrc.indexOf('className="site-header__account-link"'), '右侧先显示语言入口');
+  assert.ok(headerSrc.indexOf('className="site-header__account-link"') < headerSrc.indexOf('<CartNavLink'), '右侧购物袋位于账户入口之后');
+});
+
 console.log('✅ WEB-011 验证通过');

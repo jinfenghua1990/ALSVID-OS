@@ -11,13 +11,17 @@ import { RegistrationForm } from './registration-form';
 type AccountUser = { id: string; username: string; role: string };
 type Status = 'loading' | 'guest' | 'forbidden' | 'owner';
 
-const NAV_ORDER = ['overview', 'orders', 'vehicles', 'service', 'repairs', 'security'] as const;
+const NAV_ORDER = ['overview', 'orders', 'vehicles', 'favorites', 'notifications', 'testRides', 'service', 'repairs', 'addresses', 'security'] as const;
 const NAV_PATH: Record<(typeof NAV_ORDER)[number], string> = {
   overview: '',
   orders: '/orders',
   vehicles: '/vehicles',
+  favorites: '/favorites',
+  notifications: '/notifications',
+  testRides: '/test-rides',
   service: '/service',
   repairs: '/repairs',
+  addresses: '/addresses',
   security: '/security',
 };
 

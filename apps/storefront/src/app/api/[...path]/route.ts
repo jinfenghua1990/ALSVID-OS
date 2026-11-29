@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiOrigin, siteIsHttps, siteOrigins } from '@/lib/origins';
+import { supportsApiProxyMethod } from '@/lib/api-proxy-methods.mjs';
 
 // 8091 → 8089 的受控同域代理。
 // 设计原则（对齐 access-policy.js）：默认拒绝、显式放行。
@@ -31,28 +32,32 @@ type Rule = { method: string; pattern: RegExp };
 // 匿名可访问：与 8089 的 publicCatalog / publicLocations / publicDealerApplication /
 // publicColourInterest / publicTestRide 配置一一对应。
 const PUBLIC_RULES: Rule[] = [
-  {method:'GET',pattern:/^\/api\/public\/store-appointments\/slots$/},
-  {method:'POST',pattern:/^\/api\/public\/store-appointments\/(book|lookup|cancel)$/},
-  { method: 'POST', pattern: /^\/api\/guest\/storefront\/orders\/(submit|lookup|respond|receive)$/ },
   { method: 'GET', pattern: /^\/api\/catalog\/homepage$/ },
   { method: 'GET', pattern: /^\/api\/catalog\/products$/ },
   { method: 'GET', pattern: /^\/api\/catalog\/products\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/catalog\/products\/[^/]+\/offers$/ },
   { method: 'GET', pattern: /^\/api\/catalog\/products\/[^/]+\/availability$/ },
   { method: 'GET', pattern: /^\/api\/catalog\/products\/[^/]+\/images\/[^/]+$/ },
+  { method: 'GET', pattern: /^\/api\/storefront\/listings\/release-review-preview$/ },
   { method: 'GET', pattern: /^\/api\/public\/catalog$/ },
   { method: 'GET', pattern: /^\/api\/public\/products\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/home-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/cms-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/sku-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/dealer-locations$/ },
+  { method: 'GET', pattern: /^\/api\/public\/store-appointments\/slots$/ },
+  { method: 'POST', pattern: /^\/api\/public\/store-appointments\/(book|lookup|cancel)$/ },
   { method: 'GET', pattern: /^\/api\/cms\/pages\/public$/ },
   { method: 'GET', pattern: /^\/api\/cms\/pages\/sitemap$/ },
+  { method: 'GET', pattern: /^\/api\/cms\/pages\/legal-paths$/ },
   { method: 'GET', pattern: /^\/api\/cms\/product-template$/ },
+  { method: 'GET', pattern: /^\/api\/cms\/home-review-preview$/ },
+  { method: 'GET', pattern: /^\/api\/cms\/content-review-preview$/ },
   { method: 'GET', pattern: /^\/api\/site\/reviews$/ },
   { method: 'GET', pattern: /^\/api\/site\/layout$/ },
   { method: 'GET', pattern: /^\/api\/site\/layout-draft\/release-review-preview$/ },
   { method: 'POST', pattern: /^\/api\/site\/layout-draft\/release-review-confirm$/ },
+  { method: 'POST', pattern: /^\/api\/guest\/storefront\/orders\/(submit|lookup|respond|receive)$/ },
   { method: 'POST', pattern: /^\/api\/dealer-applications$/ },
   { method: 'POST', pattern: /^\/api\/public\/fc1-reservation$/ },
   { method: 'POST', pattern: /^\/api\/public\/fc1-colour-interest$/ },
@@ -69,9 +74,22 @@ const CONSUMER_RULES: Rule[] = [
   { method: 'POST', pattern: /^\/api\/auth\/logout$/ },
   { method: 'GET', pattern: /^\/api\/portal\/storefront\/cart$/ },
   { method: 'PUT', pattern: /^\/api\/portal\/storefront\/cart$/ },
+  { method: 'GET', pattern: /^\/api\/portal\/storefront\/favorites$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/storefront\/favorites$/ },
+  { method: 'DELETE', pattern: /^\/api\/portal\/storefront\/favorites\/[^/]+$/ },
+  { method: 'GET', pattern: /^\/api\/portal\/consumer\/notifications$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/consumer\/notifications\/read-all$/ },
+  { method: 'PATCH', pattern: /^\/api\/portal\/consumer\/notifications\/[0-9a-fA-F-]{36}\/read$/ },
+  { method: 'GET', pattern: /^\/api\/portal\/consumer\/addresses$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/consumer\/addresses$/ },
+  { method: 'PUT', pattern: /^\/api\/portal\/consumer\/addresses\/[0-9a-fA-F-]{36}$/ },
+  { method: 'DELETE', pattern: /^\/api\/portal\/consumer\/addresses\/[0-9a-fA-F-]{36}$/ },
+  { method: 'GET', pattern: /^\/api\/portal\/consumer\/store-appointments$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/consumer\/store-appointments\/(claim|[0-9a-fA-F-]{36}\/cancel)$/ },
   { method: 'GET', pattern: /^\/api\/portal\/storefront\/orders$/ },
   { method: 'GET', pattern: /^\/api\/portal\/storefront\/orders\/[0-9a-fA-F-]{36}$/ },
   { method: 'POST', pattern: /^\/api\/portal\/storefront\/orders$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/storefront\/orders\/[0-9a-fA-F-]{36}\/claim$/ },
   { method: 'POST', pattern: /^\/api\/portal\/storefront\/orders\/[^/]+\/(respond|receive|returns|reviews)$/ },
   { method: 'GET', pattern: /^\/api\/portal\/vehicles$/ },
   { method: 'GET', pattern: /^\/api\/portal\/vehicle-requests$/ },
@@ -84,21 +102,10 @@ const CONSUMER_RULES: Rule[] = [
   { method: 'GET', pattern: /^\/api\/service-centers$/ },
 ];
 
-// Dedicated dealer workspace. Never proxy management or legacy dealer routes.
-const DEALER_RULES: Rule[] = [
- {method:'GET',pattern:/^\/api\/portal\/dealer\/center\/(resources|notices|benefits)$/},
- {method:'GET',pattern:/^\/api\/portal\/dealer\/center\/resources\/[0-9a-fA-F-]{36}\/file$/},
- {method:'POST',pattern:/^\/api\/portal\/dealer\/center\/store-appointments\/(slots|slots\/[0-9a-fA-F-]{36}\/close|[0-9a-fA-F-]{36}\/status)$/},
- {method:'GET',pattern:/^\/api\/portal\/dealer\/center\/(profile|catalog|orders|vehicles|vehicle-requests|service-requests|store-appointments)$/},
- {method:'POST',pattern:/^\/api\/portal\/dealer\/center\/(orders|vehicle-requests|service-requests)$/},
- {method:'POST',pattern:/^\/api\/portal\/dealer\/center\/orders\/[0-9a-fA-F-]{36}\/(respond|receive)$/},
-];
-const RULES: Rule[] = [...PUBLIC_RULES, ...CONSUMER_RULES, ...DEALER_RULES];
-
-const ALLOWED_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT']);
+const RULES: Rule[] = [...PUBLIC_RULES, ...CONSUMER_RULES];
 
 function isAllowed(method: string, pathname: string) {
-  if (!ALLOWED_METHODS.has(method)) return false;
+  if (!supportsApiProxyMethod(method)) return false;
   // 防路径穿越与编码绕过
   if (pathname.includes('..') || pathname.includes('%2e') || pathname.includes('%2E')) return false;
   if (pathname.includes('//')) return false;
@@ -246,5 +253,9 @@ export async function POST(request: NextRequest, context: Context) {
 }
 
 export async function PUT(request: NextRequest, context: Context) {
+  return proxy(request, await resolve(context));
+}
+
+export async function PATCH(request: NextRequest, context: Context) {
   return proxy(request, await resolve(context));
 }

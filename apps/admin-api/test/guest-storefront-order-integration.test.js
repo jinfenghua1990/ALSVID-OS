@@ -14,7 +14,8 @@ test('guest checkout: real prices, idempotency, isolation, admin visibility and 
  const pool=new Pool({connectionString:url,options:'-c search_path=alsvid_v2'});
  const orders=createStorefrontOrders(url),catalog=createCatalogStore(url),auth=createAuth(url);
  try{
-  const owner=await auth.createPortalUser({username:'guest-checkout-test-owner',password:'password123',role:'owner',reviewNote:'verified'},'test');
+  const owner=await auth.createPortalUser({username:'guest-checkout@example.test',password:'password123',role:'owner',reviewNote:'verified'},'test');
+  await pool.query('INSERT INTO consumer_registrations(user_id) VALUES($1)',[owner.id]);
   await pool.query("INSERT INTO colors(code,zh,hex) VALUES('GCT','Guest checkout','#000000')");
   await pool.query("INSERT INTO products(id,kind,name,model,product_type,ownership) VALUES('guest-checkout-product','vehicle','Guest bike','A1','EBI','A1')");
   await pool.query("INSERT INTO skus(code,product_id,spec,color_code) VALUES('A1-EBI-STD-GCT','guest-checkout-product','STD','GCT')");
@@ -38,6 +39,12 @@ test('guest checkout: real prices, idempotency, isolation, admin visibility and 
   assert.equal((await orders.respond(guest,input.id,{quoteId:quote.id,decision:'accept'})).status,'accepted');
   assert.equal((await orders.get(guest,input.id)).quote.totalMinor,'40900');
   assert.equal((await pool.query('SELECT responded_by FROM storefront_order_responses WHERE quote_id=$1',[quote.id])).rows[0].responded_by,null);
-  await assert.rejects(orders.receive(guest,input.id,{}),/已发运/);
+  assert.equal((await orders.claim(owner,input.id,guest.guestOrderToken)).id,input.id);
+  assert.equal((await orders.get(owner,input.id)).id,input.id);
+  await assert.rejects(orders.get(guest,input.id),/不存在或凭证无效/);
+  const claimed=(await pool.query('SELECT owner_user_uuid,guest_token_hash FROM storefront_orders WHERE id=$1',[input.id])).rows[0];
+  assert.notEqual(claimed.owner_user_uuid,null);assert.equal(claimed.guest_token_hash,null);
+  assert.equal((await pool.query("SELECT count(*)::int n FROM consumer_notifications WHERE reference_id=$1 AND event_type='order_claimed'",[input.id])).rows[0].n,1);
+  await assert.rejects(orders.receive(owner,input.id,{}),/已发运/);
  }finally{await Promise.all([orders.close(),catalog.close(),auth.close(),pool.end()]);}
 });

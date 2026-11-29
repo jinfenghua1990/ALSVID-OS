@@ -33,14 +33,16 @@ const CHANNELS = ['product', 'storefront'];
 // 产品素材的「用途」维度。用途以 folder 最后一段表达（兼容历史的「A1/主图」与新上传的「主图」），
 // 产品归属始终以 asset_links.target_id=products.id 为准，绝不从文件名或用途反推。
 const USAGES = [
-  ['hero', '主图'], ['detail', '详情页'], ['technical', '技术图'], ['part', '零部件'],
-  ['package', '包装'], ['manual', '说明书'], ['other', '其他'],
+  ['hero', '主图'], ['detail', '详情页'], ['scene', '场景图'], ['transparent', '透明底图'],
+  ['technical', '技术图'], ['part', '零部件'], ['package', '包装'], ['manual', '说明书'], ['other', '其他'],
 ];
 const USAGE_KEYS = USAGES.map(([key]) => key);
 const USAGE_LABELS = Object.fromEntries(USAGES);
 const USAGE_BY_LABEL = {
   '主图': 'hero', '首图': 'hero', '产品主图': 'hero', hero: 'hero',
   '详情页': 'detail', '详情': 'detail', '详情图': 'detail', detail: 'detail',
+  '场景图': 'scene', '场景': 'scene', scene: 'scene',
+  '透明底图': 'transparent', '透明底': 'transparent', transparent: 'transparent',
   '技术图': 'technical', '技术图纸': 'technical', '图纸': 'technical', technical: 'technical', drawing: 'technical',
   '零部件': 'part', '配件': 'part', '零配件': 'part', part: 'part',
   '包装': 'package', '包装图': 'package', package: 'package',
@@ -49,8 +51,71 @@ const USAGE_BY_LABEL = {
 };
 const ALL_USAGE_LABELS = Object.keys(USAGE_BY_LABEL);
 const SHARED_ROOT = '通用素材';
+const DEFAULT_VEHICLE_SUBFOLDERS = USAGES.map(([, label]) => label);
+const NORMAL_VEHICLE_SQL = "p.kind='vehicle' AND p.deleted_at IS NULL AND p.status='启用'";
+function sanitizeFolderSegment(text) {
+  return String(text || '')
+    .replace(/[\\/\u0000-\u001f\u007f]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+}
+function deriveVehicleFolderCandidate(product) {
+  const model = sanitizeFolderSegment(product?.model || '');
+  let name = sanitizeFolderSegment(product?.name || '');
+  if (!name) return model || sanitizeFolderSegment(String(product?.id || '').slice(0, 12)) || '未命名车型';
+  name = name.replace(/^ALSVID\s+/i, '').trim();
+  const stripped = name
+    .replace(/\s+\d+(?:\.\d+)?\s*(?:寸|英寸|W\b|V\b|Ah\b).*$/i, '')
+    .replace(/[\u4e00-\u9fff（(].*$/u, '')
+    .replace(/\b(?:e-?bike|ebike)\b/gi, '')
+    .replace(/[-_]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (stripped && /^[A-Za-z0-9]/.test(stripped) && stripped.length <= 32) {
+    return sanitizeFolderSegment(stripped);
+  }
+  return model || sanitizeFolderSegment(name);
+}
+function buildVehicleFolderMap(products = []) {
+  const counts = new Map();
+  const candidates = new Map();
+  for (const product of products) {
+    const base = deriveVehicleFolderCandidate(product);
+    candidates.set(product.id, base);
+    counts.set(base, (counts.get(base) || 0) + 1);
+  }
+  const map = new Map();
+  const used = new Set();
+  for (const product of products) {
+    const base = candidates.get(product.id);
+    let label = base;
+    if ((counts.get(base) || 0) > 1) {
+      const cleanedName = sanitizeFolderSegment(String(product.name || '').replace(/^ALSVID\s+/i, ''));
+      label = cleanedName && !used.has(cleanedName) ? cleanedName : `${base} (${String(product.id).slice(0, 6)})`;
+    }
+    while (used.has(label)) label = `${base} (${String(product.id).slice(0, 6)})`;
+    used.add(label);
+    map.set(product.id, label);
+  }
+  return map;
+}
+function folderPrefixSql(col, param) {
+  return `(${col}=${param} OR left(${col},length(${param})+1)=${param}||'/')`;
+}
+const brandCondition = (alias = '') => {
+  const col = alias ? `${alias}.` : '';
+  return `(${col}folder LIKE '品牌资产%' OR ${col}folder='品牌推广' OR ${col}folder='首页装修' OR (${col}category='page' AND NOT (${col}folder LIKE '资质证书%' OR ${col}folder LIKE '证书%')))`;
+};
+const certCondition = (alias = '') => {
+  const col = alias ? `${alias}.` : '';
+  return `(${col}kind='other' OR ${col}folder LIKE '资质证书%' OR ${col}folder LIKE '证书%')`;
+};
 // 用途 -> asset_links.role 的映射（role 枚举受数据库 CHECK 约束）
-const USAGE_ROLE = { hero: 'hero', detail: 'detail', technical: 'drawing', part: 'gallery', package: 'package', manual: 'gallery', other: 'gallery' };
+const USAGE_ROLE = {
+  hero: 'hero', detail: 'detail', scene: 'gallery', transparent: 'gallery',
+  technical: 'drawing', part: 'gallery', package: 'package', manual: 'gallery', other: 'gallery',
+};
 // 官网/商城把素材 id 直接写进 JSON 文本的表；用整行 ::text 扫描，自动覆盖后续新增列。
 const USAGE_TABLES = ['catalog_publications', 'storefront_listings', 'site_pages', 'site_page_versions', 'storefront_layout_drafts'];
 
@@ -151,21 +216,43 @@ function isSharedFolder(folder) {
   const text = String(folder || '').trim();
   return text === SHARED_ROOT || text.startsWith(`${SHARED_ROOT}/`);
 }
-// 上传/编辑时把结构化用途写回 folder；兼容直接传 folder 的旧调用。
-function resolveFolder(meta = {}, fallback = '') {
+// 上传/编辑时把结构化用途与归属车型写回 folder（如 A1/主图）；兼容直接传 folder 的旧调用。
+function resolveFolder(meta = {}, fallback = '', vehicleRoot = '') {
   const usage = meta.usage == null || meta.usage === '' ? '' : oneOf(meta.usage, USAGE_KEYS, '素材用途无效');
   const shared = meta.shared === true || meta.shared === '1' || meta.shared === 'true';
-  if (usage) return shared ? `${SHARED_ROOT}/${USAGE_LABELS[usage]}` : USAGE_LABELS[usage];
-  if (shared) return SHARED_ROOT;
-  return normalizeFolder(meta.folder === undefined ? fallback : meta.folder);
+  const cleanVehicleRoot = sanitizeFolderSegment(vehicleRoot);
+  const explicit = meta.folder === undefined ? '' : normalizeFolder(meta.folder);
+  if (shared) return usage ? `${SHARED_ROOT}/${USAGE_LABELS[usage]}` : SHARED_ROOT;
+  if (explicit) {
+    if (explicit.includes('/')) {
+      if (cleanVehicleRoot && (explicit === '原始素材' || explicit.startsWith('原始素材/'))) {
+        const tail = explicit === '原始素材' ? (usage ? USAGE_LABELS[usage] : '') : explicit.slice('原始素材/'.length);
+        return tail ? `${cleanVehicleRoot}/${tail}` : cleanVehicleRoot;
+      }
+      return explicit;
+    }
+    if (cleanVehicleRoot) return `${cleanVehicleRoot}/${usage ? USAGE_LABELS[usage] : explicit}`;
+    return explicit;
+  }
+  if (usage) {
+    if (cleanVehicleRoot) return `${cleanVehicleRoot}/${USAGE_LABELS[usage]}`;
+    if (meta.category === 'page') return `品牌资产/${USAGE_LABELS[usage]}`;
+    if (meta.category === 'marketing') return `营销推广/${USAGE_LABELS[usage]}`;
+    if (meta.category === 'other') return `资质证书/${USAGE_LABELS[usage]}`;
+    return `原始素材/${USAGE_LABELS[usage]}`;
+  }
+  if (cleanVehicleRoot) return cleanVehicleRoot;
+  return normalizeFolder(fallback);
 }
 
-// Logical business views: retain existing category contracts and original object keys.
+// 业务来源筛选：同时兼容历史「原始素材/*」与新版「<车型>/<用途>」（如 A1/主图）目录结构。
 function assetViewFilter(view) {
   if (!view) return '';
-  const original = "(category='product' AND (folder='原始素材' OR folder LIKE '原始素材/%'))";
+  const storefrontFolders = "(folder='首页装修' OR folder='品牌推广' OR folder='商城素材' OR folder LIKE '商城素材/%' OR folder='品牌资产' OR folder LIKE '品牌资产/%')";
+  const certFolders = "(folder='资质证书' OR folder LIKE '资质证书/%' OR folder='证书' OR folder LIKE '证书/%')";
+  const original = `(category='product' AND NOT ${storefrontFolders} AND NOT ${certFolders})`;
   if (view === 'original') return original;
-  if (view === 'storefront') return "(category='page' OR (category='product' AND NOT " + original + "))";
+  if (view === 'storefront') return `((category='page' OR ${storefrontFolders}) AND NOT ${certFolders})`;
   if (view === 'marketing') return "category='marketing'";
   fail('素材业务分类无效');
 }
@@ -194,7 +281,7 @@ function createAssetLibraryStore(url, objectStorage) {
   // explicitly approved current checksum can be downloaded; replacements require approval again.
   async function dealerCompany(user){
     if(user?.role!=='dealer'||!user.id)fail('经销商账号不可用',403);
-    const row=(await pool.query(`SELECT m.id,m.company_id AS "companyId" FROM dealer_company_memberships m JOIN app_users u ON u.entity_uuid=m.dealer_user_uuid WHERE u.id=$1 AND u.enabled AND u.role='dealer' AND m.ended_at IS NULL`,[user.id])).rows[0];
+    const row=(await pool.query(`SELECT m.id,m.company_id AS "companyId",m.dealer_user_uuid AS "dealerUserUuid",m.started_at AS "startedAt" FROM dealer_company_memberships m JOIN app_users u ON u.entity_uuid=m.dealer_user_uuid WHERE u.id=$1 AND u.enabled AND u.role='dealer' AND m.ended_at IS NULL`,[user.id])).rows[0];
     if(!row)fail('账号尚未关联有效企业',403);return row;
   }
   const dealerAssetFields='a.id::text AS id,a.label,a.file_name AS "fileName",a.content_type AS "contentType",a.size_bytes::text AS "sizeBytes",a.langs,a.markets,a.tags,a.folder,a.updated_at AS "updatedAt"';
@@ -259,65 +346,199 @@ function createAssetLibraryStore(url, objectStorage) {
     return counts;
   }
 
-  // 产品维度索引：车型列表直接读「产品研发」产品档案，新增产品自动出现，无需手工建目录。
+  async function fetchActiveVehicles(client = pool) {
+    const rows = (await client.query(`
+      SELECT p.id,p.name,p.model,p.kind,p.status
+      FROM products p
+      WHERE ${NORMAL_VEHICLE_SQL}
+      ORDER BY COALESCE(NULLIF(trim(p.model),''),p.name),p.name,p.id`)).rows;
+    const folderMap = buildVehicleFolderMap(rows);
+    return {
+      rows: rows.map(row => ({ ...row, folderRoot: folderMap.get(row.id) || '' })),
+      folderMap,
+    };
+  }
+  async function resolveVehicleFolderRoot(client, productId) {
+    const id = String(productId || '').trim();
+    if (!id) return '';
+    const { folderMap } = await fetchActiveVehicles(client);
+    return folderMap.get(id) || '';
+  }
+  async function inferLinkedVehicleRoot(client, assetId) {
+    const rows = (await client.query(`SELECT l.target_id AS "targetId" FROM asset_links l WHERE l.asset_id=$1 AND l.target_type='product'`, [assetId])).rows;
+    if (!rows.length) return '';
+    const { folderMap } = await fetchActiveVehicles(client);
+    const activeTargets = [...new Set(rows.map(r => r.targetId).filter(pid => folderMap.has(pid)))];
+    return activeTargets.length === 1 ? (folderMap.get(activeTargets[0]) || '') : '';
+  }
+
+  // 产品维度索引：严格从「产品研发」正常启用整车产品出发，自动构建各车型主文件夹与标准子目录。
   async function productIndex() {
-    const [products, categories, usageRows, special] = await Promise.all([
-      pool.query(`
-        SELECT p.id,p.name,p.model,p.status,count(DISTINCT a.id)::int AS total
-        FROM products p
-        LEFT JOIN asset_links l ON l.target_type='product' AND l.target_id=p.id
-        LEFT JOIN media_assets a ON a.id=l.asset_id AND a.category='product'
-        WHERE p.kind='vehicle'
-        GROUP BY p.id,p.name,p.model,p.status
-        ORDER BY p.name,p.id`),
+    const activeVehicles = await fetchActiveVehicles();
+    const vehicleIds = activeVehicles.rows.map(row => row.id);
+    const vehicleRoots = activeVehicles.rows.map(row => row.folderRoot);
+    const unclassifiedSql = `NOT EXISTS (SELECT 1 FROM asset_links l WHERE l.asset_id=a.id AND l.target_type='product')
+      AND NOT (a.folder='${SHARED_ROOT}' OR a.folder LIKE '${SHARED_ROOT}/%')
+      AND NOT ${brandCondition('a')}
+      AND NOT ${certCondition('a')}`;
+    const [categories, kinds, vehicleStats, allUsageRows, special] = await Promise.all([
       pool.query('SELECT category,count(*)::int AS total FROM media_assets GROUP BY category'),
-      pool.query(`
-        SELECT l.target_id AS "productId",${folderTail('a.folder')} AS label,count(*)::int AS total
-        FROM asset_links l JOIN media_assets a ON a.id=l.asset_id
-        WHERE l.target_type='product' AND a.category='product'
-        GROUP BY 1,2`),
+      pool.query('SELECT kind,count(*)::int AS total FROM media_assets GROUP BY kind'),
+      vehicleIds.length
+        ? pool.query(`
+            WITH vehicles AS (SELECT * FROM unnest($1::text[], $2::text[]) AS v(id, folder_root))
+            SELECT v.id AS "productId",
+                   a.folder,
+                   a.kind AS "assetKind",
+                   count(DISTINCT a.id)::int AS total
+            FROM vehicles v
+            JOIN media_assets a ON (
+              EXISTS (SELECT 1 FROM asset_links l WHERE l.asset_id=a.id AND l.target_type='product' AND l.target_id=v.id)
+              OR ${folderPrefixSql('a.folder', 'v.folder_root')}
+            )
+            GROUP BY 1,2,3`, [vehicleIds, vehicleRoots])
+        : Promise.resolve({ rows: [] }),
+      pool.query(`SELECT ${folderTail('folder')} AS label,count(*)::int AS total FROM media_assets GROUP BY 1`),
       pool.query(`
         SELECT
-          count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM asset_links l WHERE l.asset_id=a.id AND l.target_type='product')
-            AND NOT (a.folder='${SHARED_ROOT}' OR a.folder LIKE '${SHARED_ROOT}/%'))::int AS "unclassified",
-          count(*) FILTER (WHERE a.folder='${SHARED_ROOT}' OR a.folder LIKE '${SHARED_ROOT}/%')::int AS "shared"
-        FROM media_assets a WHERE a.category='product'`),
+          count(*)::int AS "allTotal",
+          count(*) FILTER (WHERE ${unclassifiedSql})::int AS "unclassified",
+          count(*) FILTER (WHERE a.folder='${SHARED_ROOT}' OR a.folder LIKE '${SHARED_ROOT}/%')::int AS "shared",
+          count(*) FILTER (WHERE ${brandCondition('a')})::int AS "brand",
+          count(*) FILTER (WHERE ${certCondition('a')})::int AS "cert"
+        FROM media_assets a`),
     ]);
-    const usageMap = {}, globalUsage = {};
-    for (const row of usageRows.rows) {
-      const key = USAGE_BY_LABEL[String(row.label || '').trim()] || 'uncategorized';
-      const count = Number(row.total);
-      if (row.productId) {
-        usageMap[row.productId] = usageMap[row.productId] || {};
-        usageMap[row.productId][key] = (usageMap[row.productId][key] || 0) + count;
+    const usageMap = {}, productTotals = {}, customFoldersByProduct = {}, globalUsage = {};
+    for (const row of vehicleStats.rows) {
+      const pid = row.productId;
+      if (!pid) continue;
+      const count = Number(row.total || 0);
+      const folder = String(row.folder || '').trim();
+      const tail = folder.split('/').map(s => s.trim()).filter(Boolean).pop() || '';
+      const key = USAGE_BY_LABEL[tail] || 'uncategorized';
+      productTotals[pid] = (productTotals[pid] || 0) + count;
+      usageMap[pid] = usageMap[pid] || {};
+      usageMap[pid][key] = (usageMap[pid][key] || 0) + count;
+      if (row.assetKind === 'video') usageMap[pid].video = (usageMap[pid].video || 0) + count;
+      if (row.assetKind === 'other') usageMap[pid].other_doc = (usageMap[pid].other_doc || 0) + count;
+      const folderRoot = activeVehicles.folderMap.get(pid) || '';
+      if (folderRoot && folder.startsWith(`${folderRoot}/`)) {
+        const subName = folder.slice(folderRoot.length + 1);
+        if (subName && !DEFAULT_VEHICLE_SUBFOLDERS.includes(subName)) {
+          customFoldersByProduct[pid] = customFoldersByProduct[pid] || new Map();
+          customFoldersByProduct[pid].set(folder, (customFoldersByProduct[pid].get(folder) || 0) + count);
+        }
       }
-      globalUsage[key] = (globalUsage[key] || 0) + count;
+    }
+    for (const row of allUsageRows.rows) {
+      const key = USAGE_BY_LABEL[String(row.label || '').trim()] || 'uncategorized';
+      globalUsage[key] = (globalUsage[key] || 0) + Number(row.total);
     }
     return {
-      products: products.rows.map(row => ({ ...row, usages: usageMap[row.id] || {} })),
+      total: Number(special.rows[0]?.allTotal || 0),
+      products: activeVehicles.rows.map(row => {
+        const usages = usageMap[row.id] || {};
+        const defaultSubfolders = USAGES.map(([key, label]) => ({
+          key,
+          label,
+          path: `${row.folderRoot}/${label}`,
+          total: Number(usages[key] || 0),
+          isDefault: true,
+        }));
+        const extraSubfolders = customFoldersByProduct[row.id]
+          ? [...customFoldersByProduct[row.id].entries()].map(([folderPath, count]) => ({
+              key: 'custom',
+              label: folderPath.slice(row.folderRoot.length + 1),
+              path: folderPath,
+              total: Number(count || 0),
+              isDefault: false,
+            }))
+          : [];
+        return {
+          ...row,
+          total: Number(productTotals[row.id] || 0),
+          usages,
+          subfolders: [...defaultSubfolders, ...extraSubfolders],
+        };
+      }),
       categories: Object.fromEntries(categories.rows.map(row => [row.category, Number(row.total)])),
+      kinds: Object.fromEntries(kinds.rows.map(row => [row.kind, Number(row.total)])),
       globalUsage,
       shared: Number(special.rows[0]?.shared || 0),
       unclassified: Number(special.rows[0]?.unclassified || 0),
+      brand: Number(special.rows[0]?.brand || 0),
+      cert: Number(special.rows[0]?.cert || 0),
       usages: USAGES.map(([key, label]) => ({ key, label })),
     };
   }
 
   return {
     productIndex,
+    async syncVehicleFolders() {
+      return tx(async client => {
+        const activeVehicles = await fetchActiveVehicles(client);
+        const { folderMap } = activeVehicles;
+        const rows = (await client.query(`
+          SELECT a.id::text AS id,a.folder,a.category,a.kind,a.label,
+                 COALESCE(array_agg(DISTINCT l.target_id) FILTER (WHERE l.target_type='product'),'{}'::text[]) AS "productIds"
+          FROM media_assets a
+          LEFT JOIN asset_links l ON l.asset_id=a.id AND l.target_type='product'
+          WHERE a.category='product'
+          GROUP BY a.id,a.folder,a.category,a.kind,a.label
+          ORDER BY a.id`)).rows;
+        const updated = [];
+        let skippedMultiVehicle = 0;
+        for (const row of rows) {
+          const current = String(row.folder || '').trim();
+          if (isSharedFolder(current)) continue;
+          if (/^(?:品牌资产|品牌推广|首页装修|资质证书|证书)(?:\/|$)/.test(current)) continue;
+          const activeTargets = (row.productIds || []).filter(pid => folderMap.has(pid));
+          if (activeTargets.length > 1) { skippedMultiVehicle += 1; continue; }
+          if (activeTargets.length !== 1) continue;
+          const targetRoot = folderMap.get(activeTargets[0]);
+          if (!targetRoot) continue;
+          if (current === targetRoot || current.startsWith(`${targetRoot}/`)) continue;
+          const usageKey = usageOfFolder(current) || (current.includes('透明') ? 'transparent' : '') || 'other';
+          const usageLabel = USAGE_LABELS[usageKey] || '其他';
+          const nextFolder = `${targetRoot}/${usageLabel}`;
+          if (nextFolder === current) continue;
+          await client.query('UPDATE media_assets SET folder=$2,updated_at=now() WHERE id=$1', [row.id, nextFolder]);
+          await audit(client, 'asset.sync-vehicle-folder', `assets/${row.id}`, { folder: current }, { folder: nextFolder, vehicleId: activeTargets[0], vehicleRoot: targetRoot });
+          updated.push({ id: row.id, label: row.label, before: current, after: nextFolder, vehicleRoot: targetRoot });
+        }
+        return {
+          syncedVehicles: activeVehicles.rows.map(v => ({
+            id: v.id, name: v.name, model: v.model, folderRoot: v.folderRoot,
+            subfolders: DEFAULT_VEHICLE_SUBFOLDERS.map(label => `${v.folderRoot}/${label}`),
+          })),
+          normalizedAssets: updated.length,
+          skippedMultiVehicle,
+          items: updated,
+        };
+      });
+    },
     async folders(query = {}) {
       const category = query.category ? oneOf(query.category, CATEGORIES, '素材分类无效') : '';
       const view = assetViewFilter(query.assetView);
       const values = category ? [category] : [];
       const filters = [category ? 'category=$1' : '', view].filter(Boolean);
       if (query.productId) {
-        values.push(String(query.productId).trim().slice(0,200));
-        // 必须写成占位符 $n；之前直接把 values.length 拼进 SQL，变成 target_id=1 与 text 列比较，
-        // PostgreSQL 直接报 "operator does not exist: text = integer"，整个目录接口 500。
-        filters.push(`EXISTS (SELECT 1 FROM asset_links pl WHERE pl.asset_id=media_assets.id AND pl.target_type='product' AND pl.target_id=$${values.length})`);
+        const pid = String(query.productId).trim().slice(0, 200);
+        const vehicleRoot = await resolveVehicleFolderRoot(pool, pid);
+        values.push(pid);
+        const pidIdx = values.length;
+        if (vehicleRoot) {
+          values.push(vehicleRoot);
+          const rootIdx = values.length;
+          filters.push(`(EXISTS (SELECT 1 FROM asset_links pl WHERE pl.asset_id=media_assets.id AND pl.target_type='product' AND pl.target_id=$${pidIdx}) OR ${folderPrefixSql('media_assets.folder', `$${rootIdx}`)})`);
+        } else {
+          filters.push(`EXISTS (SELECT 1 FROM asset_links pl WHERE pl.asset_id=media_assets.id AND pl.target_type='product' AND pl.target_id=$${pidIdx})`);
+        }
       }
       if (query.scope === 'shared') filters.push(`(folder='${SHARED_ROOT}' OR folder LIKE '${SHARED_ROOT}/%')`);
-      else if (query.scope === 'unclassified') filters.push(`NOT EXISTS (SELECT 1 FROM asset_links ul WHERE ul.asset_id=media_assets.id AND ul.target_type='product') AND NOT (folder='${SHARED_ROOT}' OR folder LIKE '${SHARED_ROOT}/%')`);
+      else if (query.scope === 'unclassified') filters.push(`NOT EXISTS (SELECT 1 FROM asset_links ul WHERE ul.asset_id=media_assets.id AND ul.target_type='product') AND NOT (folder='${SHARED_ROOT}' OR folder LIKE '${SHARED_ROOT}/%') AND NOT ${brandCondition()} AND NOT ${certCondition()}`);
+      else if (query.scope === 'brand') filters.push(brandCondition());
+      else if (query.scope === 'cert') filters.push(certCondition());
       const rows = (await pool.query(
         `SELECT folder,count(*)::int AS total FROM media_assets ${filters.length ? 'WHERE '+filters.join(' AND ') : ''} GROUP BY folder ORDER BY folder`,
         values
@@ -333,20 +554,31 @@ function createAssetLibraryStore(url, objectStorage) {
       if (query.category) { values.push(oneOf(query.category, CATEGORIES, '素材分类无效')); filters.push(`category=$${values.length}`); }
       if (query.folder) { values.push(normalizeFolder(query.folder)); filters.push(`folder=$${values.length}`); }
       if (query.unfiled === '1') filters.push(`folder=''`);
-      if (query.folderPrefix) { values.push(normalizeFolder(query.folderPrefix)); filters.push(`left(folder,length($${values.length}))=$${values.length}`); }
+      if (query.folderPrefix) { values.push(normalizeFolder(query.folderPrefix)); filters.push(folderPrefixSql('folder', `$${values.length}`)); }
       if (query.status) { values.push(oneOf(query.status, STATUSES, '素材状态无效')); filters.push(`status=$${values.length}`); }
       if (query.visibility) { values.push(oneOf(query.visibility, VISIBILITIES, '素材可见性无效')); filters.push(`visibility=$${values.length}`); }
       if (query.tag) { values.push(String(query.tag).trim()); filters.push(`$${values.length} = ANY(tags)`); }
       if (query.lang) { values.push(String(query.lang).trim().toLowerCase()); filters.push(`$${values.length} = ANY(langs)`); }
       if (query.market) { values.push(String(query.market).trim().toUpperCase()); filters.push(`$${values.length} = ANY(markets)`); }
-      // 按产品 ID 筛选（产品维度的主入口，不依赖文件名/标签/SKU）
+      // 按产品 ID 筛选（产品维度的主入口，支持 asset_links 或 <车型>/* 真实目录）
       if (query.productId) {
-        values.push(String(query.productId).trim().slice(0, 200));
-        filters.push(`EXISTS (SELECT 1 FROM asset_links pl WHERE pl.asset_id=media_assets.id AND pl.target_type='product' AND pl.target_id=$${values.length})`);
+        const pid = String(query.productId).trim().slice(0, 200);
+        const vehicleRoot = await resolveVehicleFolderRoot(pool, pid);
+        values.push(pid);
+        const pidIdx = values.length;
+        if (vehicleRoot) {
+          values.push(vehicleRoot);
+          const rootIdx = values.length;
+          filters.push(`(EXISTS (SELECT 1 FROM asset_links pl WHERE pl.asset_id=media_assets.id AND pl.target_type='product' AND pl.target_id=$${pidIdx}) OR ${folderPrefixSql('media_assets.folder', `$${rootIdx}`)})`);
+        } else {
+          filters.push(`EXISTS (SELECT 1 FROM asset_links pl WHERE pl.asset_id=media_assets.id AND pl.target_type='product' AND pl.target_id=$${pidIdx})`);
+        }
       }
-      // 归属范围：通用素材 / 待分类 / 已关联产品
+      // 归属范围：通用素材 / 待分类 / 已关联产品 / 品牌 / 证书
       if (query.scope === 'shared') filters.push(`(folder='${SHARED_ROOT}' OR folder LIKE '${SHARED_ROOT}/%')`);
-      else if (query.scope === 'unclassified') filters.push(`NOT EXISTS (SELECT 1 FROM asset_links ul WHERE ul.asset_id=media_assets.id AND ul.target_type='product') AND NOT (folder='${SHARED_ROOT}' OR folder LIKE '${SHARED_ROOT}/%')`);
+      else if (query.scope === 'unclassified') filters.push(`NOT EXISTS (SELECT 1 FROM asset_links ul WHERE ul.asset_id=media_assets.id AND ul.target_type='product') AND NOT (folder='${SHARED_ROOT}' OR folder LIKE '${SHARED_ROOT}/%') AND NOT ${brandCondition()} AND NOT ${certCondition()}`);
+      else if (query.scope === 'brand') filters.push(brandCondition());
+      else if (query.scope === 'cert') filters.push(certCondition());
       else if (query.scope === 'linked') filters.push(`EXISTS (SELECT 1 FROM asset_links ul WHERE ul.asset_id=media_assets.id AND ul.target_type='product')`);
       // 用途 TAB：folder 最后一段匹配；uncategorized 表示不在已知用途词表内
       if (query.usage === 'uncategorized') {
@@ -426,7 +658,8 @@ function createAssetLibraryStore(url, objectStorage) {
       const category = oneOf(meta.category, CATEGORIES, '素材分类无效');
       const status = meta.status == null ? 'draft' : oneOf(meta.status, STATUSES, '素材状态无效');
       const visibility = meta.visibility == null ? 'internal' : oneOf(meta.visibility, VISIBILITIES, '素材可见性无效');
-      const folder = resolveFolder(meta);
+      const vehicleRoot = meta.productId && category === 'product' ? await resolveVehicleFolderRoot(pool, meta.productId) : '';
+      const folder = resolveFolder(meta, '', vehicleRoot);
       const label = optionalText(meta.label, 200);
       const tags = textList(meta.tags);
       const langs = textList(meta.langs, { mode: 'lower' });
@@ -520,10 +753,14 @@ function createAssetLibraryStore(url, objectStorage) {
     async update(id, input = {}) {
       const before = await load(id);
       const label = input.label === undefined ? before.label : optionalText(input.label, 200);
-      const folder = input.usage !== undefined || input.shared !== undefined
-        ? resolveFolder(input, before.folder)
-        : (input.folder === undefined ? before.folder : normalizeFolder(input.folder));
       const category = input.category === undefined ? before.category : oneOf(input.category, CATEGORIES, '素材分类无效');
+      const useStructuredFolder = input.usage !== undefined || input.shared !== undefined || (input.folder !== undefined && input.productId !== undefined);
+      const vehicleRoot = useStructuredFolder && category === 'product'
+        ? (input.productId ? await resolveVehicleFolderRoot(pool, input.productId) : await inferLinkedVehicleRoot(pool, id))
+        : '';
+      const folder = useStructuredFolder
+        ? resolveFolder({ ...input, category }, before.folder, vehicleRoot)
+        : (input.folder === undefined ? before.folder : normalizeFolder(input.folder));
       const tags = input.tags === undefined ? before.tags : textList(input.tags);
       const langs = input.langs === undefined ? before.langs : textList(input.langs, { mode: 'lower' });
       const markets = input.markets === undefined ? before.markets : textList(input.markets, { mode: 'upper' });
@@ -631,8 +868,42 @@ function createAssetLibraryStore(url, objectStorage) {
     },
     async dealerNotices(user){
       const m=await dealerCompany(user);
-      const notices=(await pool.query(`SELECT n.id,n.kind,n.translations,n.created_at AS "createdAt" FROM dealer_notices n WHERE n.enabled AND (n.company_id IS NULL OR n.company_id=$3) AND ${dealerActorScope} ORDER BY n.created_at DESC LIMIT 100`,[m.id,user.id,m.companyId])).rows;
-      return {membershipId:m.id,notices};
+      const notices=(await pool.query(`SELECT n.id,n.kind,n.translations,n.created_at AS "createdAt",r.read_at AS "readAt" FROM dealer_notices n
+        LEFT JOIN dealer_notice_reads r ON r.notice_id=n.id AND r.dealer_user_uuid=(SELECT entity_uuid FROM app_users WHERE id=$2)
+        WHERE n.enabled AND (n.company_id IS NULL OR n.company_id=$3) AND ${dealerActorScope}
+        ORDER BY n.created_at DESC LIMIT 100`,[m.id,user.id,m.companyId])).rows;
+      const unreadCount=Number((await pool.query(`SELECT count(*)::int AS n FROM dealer_notices n
+        LEFT JOIN dealer_notice_reads r ON r.notice_id=n.id AND r.dealer_user_uuid=(SELECT entity_uuid FROM app_users WHERE id=$2)
+        WHERE n.enabled AND (n.company_id IS NULL OR n.company_id=$3) AND r.notice_id IS NULL AND ${dealerActorScope}`,[m.id,user.id,m.companyId])).rows[0].n);
+      return {membershipId:m.id,notices,unreadCount};
+    },
+    async markDealerNoticeRead(user,id){
+      if(!isUuidv7(id))fail('公告不存在',404);
+      const m=await dealerCompany(user);
+      const row=(await pool.query(`INSERT INTO dealer_notice_reads(notice_id,dealer_user_uuid,company_id)
+        SELECT n.id,u.entity_uuid,$1 FROM dealer_notices n JOIN app_users u ON u.id=$2
+        WHERE n.id=$3 AND n.enabled AND (n.company_id IS NULL OR n.company_id=$4) AND ${dealerActorScope}
+        ON CONFLICT(notice_id,dealer_user_uuid) DO UPDATE SET read_at=COALESCE(dealer_notice_reads.read_at,now())
+        RETURNING notice_id AS id,read_at AS "readAt"`,[m.id,user.id,id,m.companyId])).rows[0];
+      if(!row)fail('公告不存在',404);return row;
+    },
+    async dealerNotifications(user){
+      const m=await dealerCompany(user),uid=m.dealerUserUuid;
+      const scope=`n.dealer_user_uuid=$1 AND o.created_at >= $2 AND EXISTS(SELECT 1 FROM dealer_company_memberships m WHERE m.id=$3 AND m.dealer_user_uuid=$1 AND m.ended_at IS NULL)`;
+      const items=(await pool.query(`SELECT n.id,n.order_id AS "orderId",n.return_id AS "returnId",n.event_type AS "eventType",n.previous_status AS "previousStatus",n.current_status AS "currentStatus",n.created_at AS "createdAt",n.read_at AS "readAt"
+        FROM dealer_notifications n JOIN dealer_orders o ON o.id=n.order_id AND o.dealer_user_uuid=n.dealer_user_uuid
+        WHERE ${scope} ORDER BY n.created_at DESC,n.id DESC LIMIT 100`,[uid,m.startedAt,m.id])).rows;
+      const unreadCount=Number((await pool.query(`SELECT count(*)::int AS n FROM dealer_notifications n JOIN dealer_orders o ON o.id=n.order_id AND o.dealer_user_uuid=n.dealer_user_uuid WHERE ${scope} AND n.read_at IS NULL`,[uid,m.startedAt,m.id])).rows[0].n);
+      return {items,unreadCount};
+    },
+    async markDealerNotificationRead(user,id){
+      if(!isUuidv7(id))fail('通知不存在',404);
+      const m=await dealerCompany(user),uid=m.dealerUserUuid;
+      const row=(await pool.query(`UPDATE dealer_notifications n SET read_at=COALESCE(n.read_at,now())
+        FROM dealer_orders o WHERE n.id=$1 AND n.dealer_user_uuid=$2 AND o.id=n.order_id AND o.dealer_user_uuid=n.dealer_user_uuid AND o.created_at >= $3
+          AND EXISTS(SELECT 1 FROM dealer_company_memberships m WHERE m.id=$4 AND m.dealer_user_uuid=$2 AND m.ended_at IS NULL)
+        RETURNING n.id,n.read_at AS "readAt"`,[id,uid,m.startedAt,m.id])).rows[0];
+      if(!row)fail('通知不存在',404);return row;
     },
     async adminDealerNotices(){return (await pool.query('SELECT n.id,n.kind,n.translations,n.enabled,n.company_id AS "companyId",c.name AS "companyName",n.created_at AS "createdAt" FROM dealer_notices n LEFT JOIN dealer_companies c ON c.id=n.company_id ORDER BY n.created_at DESC LIMIT 200')).rows;},
     async createDealerNotice(input){
@@ -770,11 +1041,15 @@ function createAssetLibraryStore(url, objectStorage) {
     close: () => pool.end(),
   };
 
-  // 相同文件重复上传时只复用已有素材，并把新的标签合并进去。
+  // 相同文件重复上传时只复用已有素材，并把新的标签与整车目录合并进去。
   async function mergeReused(existing, { label, folder, tags, langs, markets }) {
+    const existingIsLegacyGeneric = !existing.folder || existing.folder === '原始素材' || existing.folder.startsWith('原始素材/');
+    const nextFolder = existingIsLegacyGeneric && folder && !String(folder).startsWith('原始素材/')
+      ? folder
+      : (existing.folder || (String(folder || '').startsWith('原始素材/') ? '' : (folder || '')));
     const merged = {
       label: existing.label || label,
-      folder: existing.folder || (String(folder || '').startsWith('原始素材/') ? '' : (folder || '')),
+      folder: nextFolder,
       tags: unique([...(existing.tags || []), ...tags]),
       langs: unique([...(existing.langs || []), ...langs]),
       markets: unique([...(existing.markets || []), ...markets]),
@@ -842,6 +1117,9 @@ function registerAssetLibraryRoutes(app, store) {
     return reply.header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Content-Disposition',contentDisposition('attachment',r.asset.fileName||r.asset.id,r.asset.contentType)).type(r.asset.contentType).send(r.object.Body);
   });
   dealerRoute('GET','/api/portal/dealer/center/notices',req=>store.dealerNotices(req.user));
+  dealerRoute('POST','/api/portal/dealer/center/notices/:id/read',req=>store.markDealerNoticeRead(req.user,req.params.id));
+  dealerRoute('GET','/api/portal/dealer/center/notifications',req=>store.dealerNotifications(req.user));
+  dealerRoute('POST','/api/portal/dealer/center/notifications/:id/read',req=>store.markDealerNotificationRead(req.user,req.params.id));
   const adminOnly=req=>{if(req.user?.role!=='admin')fail('仅管理员可管理经销商资源',403)};
   route('GET','/api/portal-management/dealer-resources',req=>{adminOnly(req);return store.dealerPublications()});
   route('POST','/api/portal-management/dealer-resources/:id',req=>{adminOnly(req);return store.setDealerPublication(req.params.id,req.body||{})});
@@ -851,6 +1129,7 @@ function registerAssetLibraryRoutes(app, store) {
   route('GET', '/api/assets', req => store.list(req.query || {}));
   route('GET', '/api/assets/folders', req => store.folders(req.query || {}));
   route('GET', '/api/assets/product-index', () => store.productIndex());
+  route('POST', '/api/assets/sync-vehicle-folders', req => { adminOnly(req); return store.syncVehicleFolders(); });
   route('GET', '/api/assets/:id', req => store.detail(req.params.id));
   route('GET', '/api/assets/:id/file', async (req, reply) => {
     const version = req.query.version == null ? null : integer(req.query.version, 0, 1, 100000);
@@ -898,4 +1177,4 @@ function registerAssetLibraryRoutes(app, store) {
   route('DELETE', '/api/assets/:id', req => store.remove(req.params.id));
 }
 
-module.exports = { createAssetLibraryStore, registerAssetLibraryRoutes };
+module.exports = { createAssetLibraryStore, registerAssetLibraryRoutes, deriveVehicleFolderCandidate, buildVehicleFolderMap };

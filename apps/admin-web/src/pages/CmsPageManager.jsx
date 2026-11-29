@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { createBlock, blockLabel, BlockRenderer, BlocksRenderer } from './cms-blocks.jsx';
+import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
 
 const LANGUAGES = [['zh', '中文'], ['en', '英文'], ['de', '德文']];
 const PAGE_TYPES = [['custom', '自定义页面'], ['product_template', '商品详情模板']];
@@ -69,10 +70,16 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   const [versions, setVersions] = useState(null), [createOpen, setCreateOpen] = useState(false);
   const [templates, setTemplates] = useState([]), [tplModalOpen, setTplModalOpen] = useState(false);
   const [leftTab, setLeftTab] = useState('palette');
+  const [reviewPage, setReviewPage] = useState(null);
   const [previewMaster, setPreviewMaster] = useState(null);
   const [form, setForm] = useState({ name: '', pageType: 'custom', locale: 'de', path: '', templateId: '' });
   const loadVersion = useRef(0);
   const canEdit = user?.role === 'admin';
+  const stableModuleIds = record?.pageType === 'custom' && path === '/brand'
+    ? ['ALSVID-B01', 'ALSVID-B02', 'ALSVID-B03', 'ALSVID-B04', 'ALSVID-B05', 'ALSVID-B06']
+    : record?.pageType === 'home' && path === '/'
+      ? ['ALSVID-G03-01', 'ALSVID-G03-02', 'ALSVID-G03-03', 'ALSVID-G03-04', 'ALSVID-G03-05']
+      : [];
 
   const notify = useCallback((text, isError = false) => { if (isError) { setError(text); setMessage(''); } else { setMessage(text); setError(''); } }, []);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -121,8 +128,8 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   }, [active, openPageId]);
   const loadAssets = useCallback(async () => {
     if (!active) return;
-    try { setMedia(await api.assetsAll({ category: 'page', kind: 'image' })); } catch (_) {}
-    try { const response = await fetch('/api/media-assets?category=page&kind=video', { cache: 'no-store' }); if (response.ok) setVideos(await response.json()); } catch (_) { setVideos([]); }
+    try { setMedia(await api.assetsAll({ kind: 'image' })); } catch (_) {}
+    try { setVideos(await api.assetsAll({ category: 'page', kind: 'video' })); } catch (_) { setVideos([]); }
     try { setFields(await api.fields()); } catch (_) { setFields([]); }
   }, [active]);
   const loadProducts = useCallback(async locale => { if (!active || !locale) return; try { const data = await api.catalogProducts(locale, 1); setProducts(data.items || []); } catch (_) { setProducts([]); } }, [active]);
@@ -142,7 +149,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     return () => { cancelled = true; };
   }, [active, previewProduct?.productId]);
   const renderBlock = block => {
-    if (block.componentKey === 'video' && block.props?.videoId) return { ...block, data: { ...block.data, videoUrl: block.data?.videoUrl || `/api/media-assets/${encodeURIComponent(block.props.videoId)}/file` } };
+    if (block.componentKey === 'video' && block.props?.videoId) return { ...block, data: { ...block.data, videoUrl: block.data?.videoUrl || api.assetUrl(block.props.videoId) } };
     if (!previewProduct) return block;
     if (block.componentKey === 'specs' && block.bindings?.productId === previewProductId) return { ...block, data: { specifications: previewProduct.specifications || [] } };
     if (block.componentKey === 'productGallery' && block.bindings?.productIds?.includes(previewProductId)) return { ...block, data: { products: [{ id: previewProduct.id, kind: previewProduct.kind, title: previewProduct.title, image: previewProduct.images?.[0] || null }] } };
@@ -202,7 +209,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     edit({ ...draft, blocks });
   };
   const addBlock = key => { const block = createBlock(key); edit({ ...draft, blocks: [...draft.blocks, block] }); setSelectedId(block.id); };
-  const duplicateBlock = block => { const copy = { ...structuredClone(block), id: createBlock(block.componentKey).id }; edit({ ...draft, blocks: [...draft.blocks, copy] }); setSelectedId(copy.id); };
+  const duplicateBlock = block => { const copy = { ...structuredClone(block), id: createBlock(block.componentKey).id, moduleId: '' }; edit({ ...draft, blocks: [...draft.blocks, copy] }); setSelectedId(copy.id); };
   const removeBlock = id => { edit({ ...draft, blocks: draft.blocks.filter(block => block.id !== id) }); if (selectedId === id) setSelectedId(draft.blocks.find(block => block.id !== id)?.id || ''); };
 
   const save = async () => {
@@ -214,6 +221,8 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     finally { setBusy(false); }
   };
   const publish = async () => {
+    if (record.pageType === 'home' || record.pageType === 'custom') { setReviewPage(record); return; }
+    if (record.pageType === 'product_template') { notify('请从统一商品装修工作台启动六项审核后发布。', true); return; }
     if (!window.confirm('将当前已保存的草稿发布为正式版本？旧版本会保留在历史记录中。')) return;
     setBusy(true);
     try {
@@ -229,9 +238,9 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     finally { setBusy(false); }
   };
   const rollback = async version => {
-    if (!window.confirm('将已发布内容回滚到该时间版本？会生成一个新的发布版本，旧版本记录不会被删除。')) return;
+    if (!window.confirm('将历史版本恢复为草稿？正式网站保持不变，保存后仍需完成六项预览审核才能发布。')) return;
     setBusy(true);
-    try { const next = await api.rollbackCmsPage(record.id, version, record.revision); setRecord(next); setVersions(await api.cmsVersions(record.id)); notify('已回滚到所选时间版本，并生成新的发布记录。'); }
+    try { await api.restoreCmsVersionDraft(record.id, version, record.revision); await openEditor({ id: record.id }); notify('历史版本已恢复为草稿；正式页面未改变。'); }
     catch (e) { notify(e.message, true); }
     finally { setBusy(false); }
   };
@@ -346,7 +355,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
           <button type="button" className="btn small" disabled={busy} onClick={saveAsTemplate}>存为模板</button>
           <button type="button" className="btn small" disabled={busy} onClick={openVersions}>历史</button>
           <button type="button" className="btn small" disabled={!dirty || busy} onClick={save}>{busy ? '处理中…' : '保存草稿'}</button>
-          <button type="button" className="btn primary small" disabled={dirty || busy || !record.draft} onClick={publish}>发布</button>
+          <button type="button" className="btn primary small" disabled={dirty || busy || !record.draft || record.pageType === 'product_template'} onClick={publish}>{record.pageType === 'product_template' ? '请从商品工作台发布' : '发布前审核'}</button>
         </div>
       </div>
       {error && <p className="error-text" role="alert">{error}</p>}
@@ -436,6 +445,12 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
           <h4>组件属性</h4>
           {!selected && <p className="hint">请在画布或结构树中选择一个组件进行编辑。</p>}
           {selected && <>
+            {stableModuleIds.length > 0 && <label>{path === '/brand' ? '品牌模块 ID' : '首页模块 ID'}
+              <select value={selected.moduleId || ''} onChange={e => patchBlock(selected.id, { moduleId: e.target.value })}>
+                <option value="">未绑定</option>
+                {stableModuleIds.map(id => <option key={id} value={id} disabled={draft.blocks.some(block => block.id !== selected.id && block.moduleId === id)}>{id}</option>)}
+              </select>
+            </label>}
             <div className="cms-shared-box">
               <strong>引用状态：{selected.sharedRef?.mode === 'follow' ? '共享模块（跟随最新）' : selected.sharedRef?.mode === 'pinned' ? `共享模块（固定 v${selected.sharedRef.pinnedVersion}）` : '页面独立模块'}</strong>
               <label>引用模式
@@ -475,9 +490,10 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
         </tbody></table>
       </div></div>}
       {versions && <div className="cms-modal" role="dialog" aria-label="历史版本"><div className="cms-modal-body"><div className="row" style={{ justifyContent: 'space-between' }}><h3>历史版本</h3><button type="button" className="btn small" onClick={() => setVersions(null)}>关闭</button></div>
-        <p className="hint">版本按时间标识，保留全部历史快照，不删除旧记录。</p>
+        <p className="hint">版本按时间标识，保留全部历史快照，不删除旧记录。载入历史版本只会更新草稿，发布前仍须通过六项预览审核。</p>
         <table className="table"><thead><tr><th>时间</th><th>类型</th><th>状态</th><th>操作人</th><th>操作</th></tr></thead><tbody>{versions.map(version => <tr key={version.version}><td className="pg-time">{fmtTime(version.createdAt)}</td><td>{version.version === record.publishedVersion ? '发布' : '草稿'}</td><td>{version.version === record.publishedVersion ? <span className="pg-pub">当前线上</span> : <span className="muted">历史版本</span>}</td><td>{version.createdBy || '—'}</td><td><button type="button" className="btn small" disabled={busy || dirty || version.version === record.publishedVersion} onClick={() => rollback(version.version)}>回滚到此版本</button></td></tr>)}</tbody></table>
       </div></div>}
+      {reviewPage && <CmsHomeReleaseReview key={`${reviewPage.id}:${reviewPage.revision}`} page={reviewPage} onClose={() => setReviewPage(null)} onPublished={updated => { setRecord(updated); setReviewPage(null); notify(updated.storefrontRevalidate?.ok ? '六项审核通过，页面已发布且前台缓存刷新成功。' : '页面已发布；前台缓存刷新尚未确认，请独立检查。'); }} />}
     </div>;
   }
 

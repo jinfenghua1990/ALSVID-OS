@@ -1,6 +1,5 @@
 import StorefrontOrdersAdmin from './StorefrontOrdersAdmin.jsx';
 import StorefrontReviewsAdmin from './StorefrontReviewsAdmin.jsx';
-import AssetLibrary from './AssetLibrary.jsx';
 import AssetWorkspaceV2 from './AssetWorkspaceV2.jsx';
 import CmsPageManager from './CmsPageManager.jsx';
 import PageManager from './PageManager.jsx';
@@ -18,7 +17,7 @@ import { api } from '../api.js';
 
 const StorefrontBuilderAdmin = lazy(() => import('./StorefrontBuilderAdmin.jsx'));
 
-export default function CatalogAdminPage({ user, active = true, workspaceKey, onWorkspaceDirtyChange, section = 'overview', pageQuery = '', pageId = '', productId = '', onSectionChange, onOpenProduct, onCreateProduct, onOpenDesignEditor }) {
+export default function CatalogAdminPage({ user, active = true, standalone = false, workspaceKey, onWorkspaceDirtyChange, section = 'overview', pageQuery = '', pageId = '', productId = '', onSectionChange, onOpenProduct, onCreateProduct, onOpenDesignEditor }) {
   const [publishedIds,setPublishedIds]=useState(()=>new Map());
   const [pageView,setPageView]=useState('list');
   const [editingPage,setEditingPage]=useState('');
@@ -47,7 +46,7 @@ export default function CatalogAdminPage({ user, active = true, workspaceKey, on
   if (section === 'seo-traffic') return <SeoTrafficCenter active={active} />;
   if (section === 'payments') return <PaymentProviders active={active} />;
   if (section === 'module-ledger') return <ModuleLedger />;
-  if (section === 'media' || section === 'assets-v2') return user?.role === 'admin' ? <AssetWorkspaceV2 embedded /> : <p>仅管理员可访问素材资产中心。</p>;
+  if (section === 'media' || section === 'assets-v2') return user?.role === 'admin' ? <AssetWorkspaceV2 active={active} user={user} embedded={!standalone} standalone={standalone} /> : <p>仅管理员可访问素材资产中心。</p>;
   if (section === 'pricing') return <ShopPricingPage/>;
   if (section === 'product-design') return <>
     <ShopPageHead actions={<button type="button" className="btn small" onClick={() => onSectionChange?.('design')}>← 返回店铺装修</button>} />
@@ -96,7 +95,7 @@ export default function CatalogAdminPage({ user, active = true, workspaceKey, on
   </>;
   return <div className="shop-work">
     <ShopPageHead actions={<>
-      <button type="button" className="btn small" onClick={()=>onSectionChange?.('media')}>上传图片</button>
+      <button type="button" className="btn small" onClick={()=>onSectionChange?.('assets-v2')}>上传图片</button>
       <a className="btn small" href="/www/zh/products" target="_blank" rel="noreferrer">查看官网商品目录 ↗</a>
       <details className="shop-newwrap">
         <summary className="btn small primary">＋ 新建商品</summary>
@@ -106,6 +105,6 @@ export default function CatalogAdminPage({ user, active = true, workspaceKey, on
         </div>
       </details>
     </>} />
-    <ShopProductList products={products} publishedIds={publishedIds} user={user} onOpenProduct={onOpenProduct} onOpenListing={id=>onSectionChange?.('product-design',{productId:id})} onGotoMedia={()=>onSectionChange?.('media')} onRefresh={reloadProducts}/>
+    <ShopProductList products={products} publishedIds={publishedIds} user={user} onOpenProduct={onOpenProduct} onOpenListing={id=>onSectionChange?.('product-design',{productId:id})} onGotoMedia={()=>onSectionChange?.('assets-v2')} onRefresh={reloadProducts}/>
   </div>;
 }

@@ -81,6 +81,8 @@ async function assetsAll(params = {}) {
 
 export const api = {
   startShellReview: (id,revision) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/release-review`,{revision}),
+  startCmsHomeReview: (id,revision) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/home-review`,{revision}),
+  startCmsContentReview: (id,revision) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/content-review`,{revision}),
   publishReviewedShell: (id,body) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/review-publish`,body),
   startProductTemplateReview: (id,body) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/product-template-review`,body),
   publishReviewedCmsPage: (id,body) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/review-publish`,body),
@@ -185,6 +187,7 @@ export const api = {
   publicReviews: (limit=20) => req('GET',`/api/site/reviews?limit=${limit}`),
   assets: (params = {}) => assetQuery(params),
   assetProductIndex: () => req('GET', '/api/assets/product-index'),
+  syncVehicleAssetFolders: () => req('POST', '/api/assets/sync-vehicle-folders', {}),
   assetFolders: (params = {}) => {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) if (value !== '' && value != null) search.set(key, String(value));
@@ -272,7 +275,8 @@ export const api = {
   // 渠道商品（官网 listing）：装修工作区按商品编辑主图与图文详情时复用发布流
   productListings: id => req('GET',`/api/products/${encodeURIComponent(id)}/listings`),
   saveListing: (id, body) => req('PUT',`/api/storefront/listings/${encodeURIComponent(id)}`,body),
-  publishListing: (id, revision) => req('POST',`/api/storefront/listings/${encodeURIComponent(id)}/publish`,{revision}),
+  startStorefrontListingReview: (id, locale, targetRevision = null) => req('POST',`/api/storefront/listings/${encodeURIComponent(id)}/release-review`,{locale,targetRevision}),
+  publishListing: (id, body) => req('POST',`/api/storefront/listings/${encodeURIComponent(id)}/publish`,typeof body==='number'?{revision:body}:body),
   listingVersions: id => req('GET',`/api/storefront/listings/${encodeURIComponent(id)}/versions`),
   listingVersion: (id, revision) => req('GET',`/api/storefront/listings/${encodeURIComponent(id)}/versions/${encodeURIComponent(revision)}`),
   rollbackListing: (id, revision, targetRevision) => req('POST',`/api/storefront/listings/${encodeURIComponent(id)}/rollback`,{revision,targetRevision}),

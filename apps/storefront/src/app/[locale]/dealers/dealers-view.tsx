@@ -45,11 +45,12 @@ const I18N = {
     filterAllCountries: '全部国家 / 地区',
     filterDE: '德国 🇩🇪 (Deutschland)',
     filterAT: '奥地利 🇦🇹 (Österreich)',
-    filterCH: '瑞士 🇨🇭 (Schweiz)',
-    filterFR: '法国 🇫🇷 (France)',
-    searchPlaceholder: '输入城市、地区或邮编搜索…',
+    searchPlaceholder: '输入城市或地址搜索…',
     noStoreNotice: '没有找到符合条件的网点。',
+    noLocationsNotice: '目前没有可公开查询的授权网点。欢迎通过合作申请与我们联系。',
     bookTestRide: '预约到店试骑',
+    showMap: '查看地图',
+    hideMap: '收起地图',
     directions: '地图导航',
     storeStatus: '官方认证体验店',
   },
@@ -87,11 +88,12 @@ const I18N = {
     filterAllCountries: 'Alle Länder / Regionen',
     filterDE: 'Deutschland 🇩🇪',
     filterAT: 'Österreich 🇦🇹',
-    filterCH: 'Schweiz 🇨🇭',
-    filterFR: 'Frankreich 🇫🇷',
-    searchPlaceholder: 'Stadt oder Postleitzahl eingeben…',
+    searchPlaceholder: 'Stadt oder Adresse eingeben…',
     noStoreNotice: 'Keine passenden Standorte gefunden.',
+    noLocationsNotice: 'Derzeit sind keine autorisierten Standorte veröffentlicht. Kontaktieren Sie uns gern über die Partnerschaftsanfrage.',
     bookTestRide: 'Probefahrt anfragen',
+    showMap: 'Karte anzeigen',
+    hideMap: 'Karte schließen',
     directions: 'Route planen',
     storeStatus: 'Zertifizierter Store',
   },
@@ -129,11 +131,12 @@ const I18N = {
     filterAllCountries: 'All Countries / Regions',
     filterDE: 'Germany 🇩🇪',
     filterAT: 'Austria 🇦🇹',
-    filterCH: 'Switzerland 🇨🇭',
-    filterFR: 'France 🇫🇷',
-    searchPlaceholder: 'Enter city or postal code…',
+    searchPlaceholder: 'Enter city or address…',
     noStoreNotice: 'No matching locations found.',
+    noLocationsNotice: 'No authorized locations are currently published. Contact us through the partnership application.',
     bookTestRide: 'Book Test Ride',
+    showMap: 'Show map',
+    hideMap: 'Hide map',
     directions: 'Directions',
     storeStatus: 'Certified Store',
   },
@@ -147,9 +150,12 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [locations, setLocations] = useState<PublicLocation[]>([]);
   const [locationsState, setLocationsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [mapLocationId, setMapLocationId] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
     Promise.all(['sales', 'service'].map(async capability => {
       const response = await fetch(`/api/public/dealer-locations?capability=${capability}`, { signal: controller.signal });
       if (!response.ok) throw new Error('Locations unavailable');
@@ -159,8 +165,8 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
     })).then(groups => {
       setLocations([...new Map(groups.flat().map(location => [location.id, location])).values()]);
       setLocationsState('ready');
-    }).catch(() => { if (!controller.signal.aborted) setLocationsState('error'); });
-    return () => controller.abort();
+    }).catch(() => { if (active) setLocationsState('error'); }).finally(() => window.clearTimeout(timeout));
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
   }, []);
 
   // D04 申请合作表单展开与提交状态
@@ -709,7 +715,24 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
           </div>
 
           {/* 门店网点平铺列表 */}
-          {locationsState !== 'ready' ? <p role="status">{locationsState === 'loading' ? (locale === 'zh' ? '正在加载网点…' : locale === 'de' ? 'Standorte werden geladen…' : 'Loading locations…') : (locale === 'zh' ? '暂时无法获取网点，请稍后重试。' : locale === 'de' ? 'Standorte sind vorübergehend nicht verfügbar.' : 'Locations are temporarily unavailable.')}</p> : filteredStores.length > 0 ? (
+          {locationsState !== 'ready' ? <p role="status">{locationsState === 'loading' ? (locale === 'zh' ? '正在加载网点…' : locale === 'de' ? 'Standorte werden geladen…' : 'Loading locations…') : (locale === 'zh' ? '暂时无法获取网点，请稍后重试。' : locale === 'de' ? 'Standorte sind vorübergehend nicht verfügbar.' : 'Locations are temporarily unavailable.')}</p> : locations.length === 0 ? (
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '64px 20px',
+                background: 'var(--color-background, #f9fafb)',
+                borderRadius: 16,
+                border: '1px dashed var(--color-border, #d1d5db)',
+              }}
+            >
+              <p style={{ fontSize: 16, color: 'var(--color-text-muted, #6b7280)', margin: '0 0 20px' }}>
+                {t.noLocationsNotice}
+              </p>
+              <a href="#dealer-partner" style={{ display: 'inline-block', background: '#111827', color: '#ffffff', padding: '12px 24px', borderRadius: 24, fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+                {t.applyBtn}
+              </a>
+            </div>
+          ) : filteredStores.length > 0 ? (
             <div
               style={{
                 display: 'grid',
@@ -752,13 +775,30 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
 
                     <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{store.name}</h3>
                     <p style={{ fontSize: 14, color: 'var(--color-text-muted, #4b5563)', lineHeight: 1.5, margin: '0 0 8px' }}>
+                      {store.city} · {store.country === 'DE' ? t.filterDE : store.country === 'AT' ? t.filterAT : store.country}
+                    </p>
+                    <p style={{ fontSize: 14, color: 'var(--color-text-muted, #4b5563)', lineHeight: 1.5, margin: '0 0 8px' }}>
                       📍 {store.address}
                     </p>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 10, paddingTop: 16, borderTop: '1px solid var(--color-border, #f3f4f6)' }}>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 16, borderTop: '1px solid var(--color-border, #f3f4f6)' }}>
+                    <Link
+                      href={`/${locale}/test-ride?locationId=${encodeURIComponent(store.id)}`}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 8,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        background: '#111827',
+                        color: '#ffffff',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      {t.bookTestRide}
+                    </Link>
                     <a
-                      href={`https://maps.google.com/?q=${encodeURIComponent(store.address)}`}
+                      href={`https://maps.google.com/?q=${encodeURIComponent(`${store.name}, ${store.address}, ${store.city}, ${store.country}`)}`}
                       target="_blank"
                       rel="noreferrer"
                       style={{
@@ -773,7 +813,31 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                     >
                       {t.directions} ↗
                     </a>
+                    <button
+                      type="button"
+                      aria-expanded={mapLocationId === store.id}
+                      onClick={() => setMapLocationId(current => current === store.id ? '' : store.id)}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 8,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        border: '1px solid var(--color-border, #d1d5db)',
+                        color: 'var(--color-text, #111827)',
+                        background: 'var(--color-surface, #ffffff)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {mapLocationId === store.id ? t.hideMap : t.showMap}
+                    </button>
                   </div>
+                  {mapLocationId === store.id && <iframe
+                    title={`${t.showMap}: ${store.name}`}
+                    src={`https://maps.google.com/maps?output=embed&q=${encodeURIComponent(`${store.name}, ${store.address}, ${store.city}, ${store.country}`)}`}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    style={{ width: '100%', height: 280, border: 0, borderRadius: 12, marginTop: 16 }}
+                  />}
                 </article>
               ))}
             </div>

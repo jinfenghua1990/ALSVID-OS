@@ -37,3 +37,17 @@ test('direct order recovery permits only owner role and delegates ownership to t
   assert.deepEqual(response.json(),{id,status:'submitted'});
   assert.deepEqual(seen,[['account-owner',id]]);
 });
+
+test('guest order claiming is restricted to owner accounts', async t => {
+  const id='018e6e58-3921-789a-bcde-1234567890ab',seen=[];
+  const app=Fastify();
+  app.addHook('onRequest',apiAccessHook({user:async role=>role?{role,id:'account-'+role}:null},req=>req.headers['test-role']));
+  registerStorefrontOrderRoutes(app,{async claim(user,requested,token){seen.push([user.id,requested,token]);return {id:requested,status:'submitted'}}});
+  t.after(()=>app.close());
+  const post=role=>app.inject({method:'POST',url:`/api/portal/storefront/orders/${id}/claim`,headers:role?{'test-role':role}:{},payload:{token:'ab'.repeat(32)}});
+  for(const role of [null,'admin','viewer','dealer','supplier'])assert.notEqual((await post(role)).statusCode,200);
+  const response=await post('owner');
+  assert.equal(response.statusCode,200);
+  assert.deepEqual(response.json(),{id,status:'submitted'});
+  assert.deepEqual(seen,[['account-owner',id,'ab'.repeat(32)]]);
+});

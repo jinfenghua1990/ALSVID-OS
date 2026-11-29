@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import { cookies, draftMode } from 'next/headers';
-import { getProducts, getPreviewLayout, getPublishedLayout, getCmsPage, getStorefrontLayoutReviewPreview, localeLabels, publicApiUrl, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { getProducts, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, publicApiUrl, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { prepareLayoutSnapshot } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { pageTitle } from '@/lib/seo';
 import {StorefrontLayoutReviewConfirm} from '@/components/storefront-layout-review-confirm';
+import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
 
 // 预览横幅：必须明确告诉运营「你现在看的不是线上内容」，否则极易误判发布结果。
 const PREVIEW_TEXT: Record<Locale, { label: string; hint: string; sourceMismatch: string; exit: string }> = {
@@ -95,12 +96,14 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   };
 }
 
-export default async function Home({ params, searchParams }: { params: Promise<{ locale: Locale }>; searchParams?:Promise<{reviewToken?:string;parent?:string;device?:string}> }) {
+export default async function Home({ params, searchParams }: { params: Promise<{ locale: Locale }>; searchParams?:Promise<{reviewToken?:string;cmsReviewToken?:string;parent?:string;device?:string}> }) {
   const { locale } = await params;
   if (!['de', 'en', 'zh'].includes(locale)) notFound();
   const query=(await searchParams)||{};
   const layoutReview=query.reviewToken?await getStorefrontLayoutReviewPreview(locale,query.reviewToken):null;
   if(query.reviewToken&&!layoutReview)return <main className="container"><h1>首页审核预览不可用</h1><p>预览凭证无效、已过期，或草稿已更新。请回到后台重新开始审核。</p></main>;
+  const cmsReview=query.cmsReviewToken?await getCmsHomeReviewPreview(locale,query.cmsReviewToken):null;
+  if(query.cmsReviewToken&&!cmsReview)return <main className="container"><h1>首页草稿预览不可用</h1><p>预览凭证无效、已过期，或草稿已更新。请回到装修工作台重新开始审核。</p></main>;
 
   // 草稿预览：Draft Mode 开启且持有令牌时读未发布草稿，否则一律读已发布版本。
   // 令牌存在 HttpOnly Cookie 里，不出现在 URL 与页面源码中。
@@ -126,10 +129,11 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale) : '';
 
   // 优先尝试读取 CMS 统一页面系统配置的首页（支持与内容页统一的模块化编排）
-  const cmsHome = layoutReview || preview ? null : await getCmsPage(locale, '/');
+  const cmsHome = cmsReview?.page || (layoutReview || preview ? null : await getCmsPage(locale, '/'));
   if (cmsHome?.blocks && cmsHome.blocks.length > 0) {
     return <main data-alsvid-layout-source="cms-page">
       <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}/>
+      {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }
 
@@ -142,6 +146,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
     </div>}
     {snapshotHtml ? <><style>{layout?.css}</style><div dangerouslySetInnerHTML={{ __html: snapshotHtml }} /></> : <section className="container hero" data-module-id="ALSVID-H01"><p className="eyebrow">ALSVID ELECTRIC MOBILITY</p><h1>{HERO[locale].title}</h1><p className="lede">{HERO[locale].lede}</p><Link className="button" href={`/${locale}/e-bikes`}>{HERO[locale].cta}</Link></section>}
     {layoutReview&&<StorefrontLayoutReviewConfirm confirmationToken={layoutReview.confirmationToken} session={layoutReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={layoutReview.draft} parentOrigin={query.parent||''}/>}
+    {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     {!snapshotHtml && <section className="container catalog" data-module-id="ALSVID-H02"><p className="eyebrow">{HERO[locale].selected}</p><div className="product-grid">{products.filter(product => product.kind === 'vehicle').slice(0, 4).map(product => <Link className="product-card" key={product.productId} href={`/${locale}/e-bikes/${encodeURIComponent(product.slug)}`}>{product.images[0] && <Image src={publicApiUrl(product.images[0].url)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 30vw" /> }<div className="product-copy"><h2>{product.title}</h2><p>{product.description}</p></div></Link>)}</div></section>}
   </main>;
 }

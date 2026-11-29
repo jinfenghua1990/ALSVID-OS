@@ -10,6 +10,7 @@ export function ProductTemplateReviewConfirm({
   device,
   draft,
   parentOrigin,
+  messageType = 'alsvid:product-template-review-confirm',
 }: {
   receipt: string;
   session: string;
@@ -17,6 +18,7 @@ export function ProductTemplateReviewConfirm({
   device: 'desktop' | 'mobile';
   draft: boolean;
   parentOrigin: string;
+  messageType?: string;
 }) {
   const [confirmed, setConfirmed] = useState(false);
   const confirm = () => {
@@ -27,7 +29,7 @@ export function ProductTemplateReviewConfirm({
     } catch (_) {}
     if (!origin || !window.parent || window.parent === window) return;
     window.parent.postMessage({
-      type: 'alsvid:product-template-review-confirm',
+      type: messageType,
       receipt,
       session,
       locale,

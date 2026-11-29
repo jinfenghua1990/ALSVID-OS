@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, shellState } from './design-module-registry.js';
 import FooterModuleEditor from './FooterModuleEditor.jsx';
 import ShellReleaseReview from './ShellReleaseReview.jsx';
+import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
 import './unified-design.css';
 
 const pages = [['home', '首页'], ['list', '商品列表'], ['detail', '商品详情'], ['transaction', '统一交易页']];
@@ -16,6 +17,10 @@ const MODULE_ICONS = {
   'ALSVID-G03-03': '⚡',
   'ALSVID-G03-04': '📊',
   'ALSVID-G03-05': '📖',
+  'ALSVID-H01': '⭐',
+  'ALSVID-H02': '🚲',
+  'ALSVID-H03': '📐',
+  'ALSVID-H04': '📖',
   'ALSVID-G04': '⚓',
   'ALSVID-L01': '🗂️',
   'ALSVID-L02': '🚲',
@@ -198,6 +203,28 @@ export const MODULE_SPECS = {
   }
 };
 
+Object.assign(MODULE_SPECS, {
+  'ALSVID-H01': { ...MODULE_SPECS['ALSVID-G03-01'], code: 'H01', title: '首页首屏', role: '保留现有 A1 ULTRA 首屏素材与文案。' },
+  'ALSVID-H02': {
+    code: 'H02', title: '四款车型', role: '从已发布产品目录读取四款车型、图片与详情链接。',
+    dimensions: [{ device: 'PC / mobile', size: '响应式商品卡片', ratio: '沿用商品素材' }],
+    format: '已发布商品主图', filesize: '以素材库记录为准', safetyZone: '不复制或手工改写商品主档内容。',
+    visualStyle: '使用现有 productGallery 前台组件。',
+  },
+  'ALSVID-H03': {
+    code: 'H03', title: '公开技术参数', role: '对比四款车型的公开参数，不增加未发布的技术文案。',
+    dimensions: [{ device: 'Desktop', size: '表格最小宽度 640 px', ratio: '窄屏横向滚动' }],
+    format: '公开产品规格数据', filesize: '不新增图片素材', safetyZone: '缺失参数按前台规则显示为短横线。',
+    visualStyle: '使用现有 comparison 参数表组件。',
+  },
+  'ALSVID-H04': {
+    code: 'H04', title: '场景与品牌故事', role: '保留旧第五区块的品牌主张，不补写未经确认的故事。',
+    dimensions: [{ device: 'PC / mobile', size: '响应式 CMS 内容区块', ratio: '按现有素材' }],
+    format: '保留现有 CMS 内容与素材', filesize: '以素材库记录为准', safetyZone: '不增加未经审核的场景事实。',
+    visualStyle: '保留旧品牌主张的现有表现形式。',
+  },
+});
+
 function getInitialStorefrontOrigin() {
   if (typeof window !== 'undefined' && window.location.hostname) {
     const host = window.location.hostname;
@@ -242,11 +269,11 @@ function formatStatus(row, module) {
   return { label: '线上生效 (默认)', dot: 'default' };
 }
 
-export default function UnifiedDesignWorkspace({ active, user }) {
+export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
   const [page, setPage] = useState('home');
   const [locale, setLocale] = useState('zh');
   const [device, setDevice] = useState('desktop');
-  const [selected, setSelected] = useState('ALSVID-G03-01');
+  const [selected, setSelected] = useState('ALSVID-H01');
   // G04 全站公共页脚用独立编辑器，不参与左侧其他模块的任何逻辑
   const [footerEditing, setFooterEditing] = useState(false);
   const [records, setRecords] = useState({});
@@ -264,11 +291,14 @@ export default function UnifiedDesignWorkspace({ active, user }) {
   const [publishing, setPublishing] = useState(false);
   const [publishNotice, setPublishNotice] = useState('');
   const [shellReviewPage, setShellReviewPage] = useState(null);
+  const [contentReviewPage, setContentReviewPage] = useState(null);
 
   const frame = useRef(null);
+  const focusRequest = useRef({ id: 0, targets: [], replies: new Set(), found: false });
   const request = useRef(0);
   const historyRequest = useRef(0);
   const modules = modulesFor(page);
+  const currentModule = modules.find(module => module.id === selected);
 
   const load = async () => {
     const seq = ++request.current;
@@ -343,19 +373,25 @@ export default function UnifiedDesignWorkspace({ active, user }) {
   }, [preview, reloadSeq]);
 
   const focusAliases = {
+    'ALSVID-H01': ['ALSVID-H01', 'ALSVID-G03-01'],
+    'ALSVID-H02': ['ALSVID-H02', 'ALSVID-G03-02', 'ALSVID-G03-03', 'ALSVID-G03-04'],
+    'ALSVID-H03': ['ALSVID-H03', 'ALSVID-G03-03'],
+    'ALSVID-H04': ['ALSVID-H04', 'ALSVID-G03-05'],
     'ALSVID-G03-01': ['ALSVID-G03-01', 'ALSVID-H01'],
-    'ALSVID-G03-02': ['ALSVID-G03-02', 'folding', 'ALSVID-H02'],
-    'ALSVID-G03-03': ['ALSVID-G03-03', 'ALSVID-H03', 'tech'],
-    'ALSVID-G03-04': ['ALSVID-G03-04', 'ALSVID-H02', 'platforms'],
-    'ALSVID-G03-05': ['ALSVID-G03-05', 'ALSVID-H04', 'about', 'dealer']
+    'ALSVID-G03-02': ['ALSVID-G03-02', 'ALSVID-H02'],
+    'ALSVID-G03-03': ['ALSVID-G03-03', 'ALSVID-H03'],
+    'ALSVID-G03-04': ['ALSVID-G03-04', 'ALSVID-H02'],
+    'ALSVID-G03-05': ['ALSVID-G03-05', 'ALSVID-H04']
   };
 
   const focus = id => {
     setFocusResult('');
     if (preview && frame.current?.contentWindow) {
       const targets = focusAliases[id] || [id];
+      const requestId = focusRequest.current.id + 1;
+      focusRequest.current = { id: requestId, targets, replies: new Set(), found: false };
       targets.forEach(targetId => {
-        frame.current.contentWindow.postMessage({ type: 'alsvid:design-focus', id: targetId }, origin);
+        frame.current.contentWindow.postMessage({ type: 'alsvid:design-focus', id: targetId, requestId }, origin);
       });
     }
   };
@@ -363,10 +399,18 @@ export default function UnifiedDesignWorkspace({ active, user }) {
   useEffect(() => {
     const handler = event => {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin || event.data?.type !== 'alsvid:design-focus-result') return;
-      const targets = focusAliases[selected] || [selected];
-      if (!targets.includes(event.data.id)) return;
+      const current = focusRequest.current;
+      if (event.data.requestId !== current.id || !current.targets.includes(event.data.id)) return;
       setPreviewStatus('ready');
-      setFocusResult(event.data.found ? '已定位当前模块' : '前台已连接，当前页面未找到此模块（可能隐藏或尚未接入）');
+      if (event.data.found) {
+        current.found = true;
+        setFocusResult('已定位当前模块');
+        return;
+      }
+      current.replies.add(event.data.id);
+      if (!current.found && current.targets.every(targetId => current.replies.has(targetId))) {
+        setFocusResult('前台已连接，当前页面未找到此模块（可能隐藏或尚未接入）');
+      }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
@@ -387,17 +431,10 @@ export default function UnifiedDesignWorkspace({ active, user }) {
     }
   };
 
-  // 核心：直接新建一个独立网页去进行图形化编辑！原页面不弹窗、不跳页
-  const openExternalGraphicalEditor = (moduleId) => {
+  const openModuleEditor = (moduleId) => {
     setSelected(moduleId);
     focus(moduleId);
-    const editUrl = `/?adminWindow=storefront-design&edit=home&module=${encodeURIComponent(moduleId)}&locale=${locale}`;
-    const opened = window.open(editUrl, '_blank');
-    if (!opened) {
-      setError('浏览器拦截了新建标签页，请允许浏览器弹出窗口后重试。');
-    } else {
-      setError('');
-    }
+    onOpenEditor?.(moduleId, locale, page === 'detail' ? slug : undefined);
   };
 
   // 只给 G04 全站公共页脚单独接一个编辑器入口；其余模块（G01/G02/页面模块）行为保持 19:57 版不变。
@@ -405,6 +442,10 @@ export default function UnifiedDesignWorkspace({ active, user }) {
   // 在编辑旁边提供直接发布功能：公共模块打开发布审查，页面模块直接发布草稿生效
   const handlePublishModule = async (module, row) => {
     if (!module) return;
+    if (module.editor) {
+      editModule(module);
+      return;
+    }
     const targetRow = row || (module.path ? records[module.path] : null);
     if (!targetRow) {
       alert("【" + module.name + "】目前未读取到独立草稿，当前前台已是默认生效版本。");
@@ -416,41 +457,24 @@ export default function UnifiedDesignWorkspace({ active, user }) {
       return;
     }
 
-    const hasDraft = Boolean(targetRow.draft || targetRow.hasDraft) &&
-      (!targetRow.publishedVersion || targetRow.revision !== targetRow.publishedRevision);
-
-    const msg = hasDraft
-      ? "确认将【" + module.name + "】的最新草稿发布到线上官网？\n发布后前台将立即同步生效。"
-      : "【" + module.name + "】当前已是线上最新版本（v" + (targetRow.publishedVersion || 1) + "）。\n是否重新强制同步刷新线上缓存？";
-
-    if (!window.confirm(msg)) return;
-
-    setPublishing(true);
-    setError("");
-    try {
-      const updated = await api.publishCmsPage(targetRow.id, targetRow.revision);
-      setPublishNotice("【" + module.name + "】已成功发布上线（v" + (updated.publishedVersion || targetRow.publishedVersion || 1) + "）！");
-      setTimeout(() => setPublishNotice(""), 4000);
-      await load();
-      setReloadSeq(s => s + 1);
-    } catch (e) {
-      setError(e.message || "发布失败，请检查网络或权限。");
-    } finally {
-      setPublishing(false);
+    if (targetRow.pageType !== 'home' && targetRow.pageType !== 'custom') {
+      setError('此页面类型请从对应商品或全局模块工作台启动六项发布审核。');
+      return;
     }
+    setContentReviewPage(targetRow);
   };
 
   const editModule = (module) => {
     if (!module) return;
     if (module.id === 'ALSVID-G04') { setSelected(module.id); setFooterEditing(true); return; }
-    openExternalGraphicalEditor(module.id);
+    openModuleEditor(module.id);
   };
 
   if (user?.role !== 'admin') return <p className="hint">仅管理员可管理装修。</p>;
 
   return (
     <div className="udw">
-      {/* 顶部主控栏：页面切换 + 直接新建网页去图形化编辑按钮 + 语言与设备 */}
+      {/* 顶部主控栏：页面切换、模块编辑、语言与设备 */}
       <header className="udw-top">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <nav className="udw-tabs" aria-label="页面">
@@ -460,7 +484,7 @@ export default function UnifiedDesignWorkspace({ active, user }) {
                 className={'btn small' + (page === key ? ' primary' : '')}
                 onClick={() => {
                   setPage(key);
-                  setSelected(key === 'home' ? 'ALSVID-G03-01' : 'ALSVID-G01');
+                  setSelected(key === 'home' ? 'ALSVID-H01' : 'ALSVID-G01');
                   setHistory(null);
                   historyRequest.current++;
                 }}
@@ -470,7 +494,6 @@ export default function UnifiedDesignWorkspace({ active, user }) {
             ))}
           </nav>
 
-          {/* 新建网页去图形化编辑大按钮 */}
           <button
             type="button"
             className="btn small primary"
@@ -478,21 +501,20 @@ export default function UnifiedDesignWorkspace({ active, user }) {
             onClick={() => editModule(modules.find(m => m.id === selected))}
             title="公共模块打开内容表单；页面模块在新标签页打开图形化编辑器"
           >
-            <span>新建网页编辑</span>
+            <span>编辑当前模块</span>
           </button>
           <button
             type="button"
             className="btn small"
             style={{ fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }}
-            disabled={loading || publishing}
+            disabled={loading || publishing || (!currentModule?.kind && !currentModule?.editor)}
             onClick={() => {
-              const currentMod = modules.find(m => m.id === selected);
-              const currentRow = currentMod?.path ? records[currentMod.path] : null;
-              handlePublishModule(currentMod, currentRow);
+              const currentRow = currentModule?.path ? records[currentModule.path] : null;
+              handlePublishModule(currentModule, currentRow);
             }}
-            title="直接将当前选中的模块发布到线上官网"
+            title={currentModule?.kind ? '对公共模块进行六项发布审核' : '进入当前模块编辑器进行六项发布审核'}
           >
-            <span>{publishing ? "正在发布…" : "发布当前模块"}</span>
+            <span>{publishing ? "正在发布…" : currentModule?.kind ? "发布当前模块" : "进入模块编辑"}</span>
           </button>
         </div>
 
@@ -544,7 +566,7 @@ export default function UnifiedDesignWorkspace({ active, user }) {
           <div className="udw-tree-nav">
             {modules.map(module => {
               const row = module.path ? records[module.path] : null;
-              const isChild = module.id.startsWith('ALSVID-G03-');
+              const isChild = module.id.startsWith('ALSVID-H0');
               const isSelected = selected === module.id;
               const icon = MODULE_ICONS[module.id] || '📄';
               const status = formatStatus(row, module);
@@ -582,7 +604,7 @@ export default function UnifiedDesignWorkspace({ active, user }) {
                           type="button"
                           className="udw-action-btn primary"
                           onClick={() => editModule(module)}
-                          title={module.kind ? '编辑该公共模块的内容' : '直接在新网页中打开图形化编辑器'}
+                          title={module.kind ? '编辑该公共模块的内容' : '进入该模块的二级编辑器'}
                         >
                           编辑
                         </button>
@@ -730,7 +752,7 @@ export default function UnifiedDesignWorkspace({ active, user }) {
             {/* 首页全套 KV 交付速查 */}
             <div style={{ marginTop: 4 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-                <strong style={{ fontSize: 12, color: "#243b2f" }}>首页全套 KV 交付速查</strong>
+                <strong style={{ fontSize: 12, color: "#243b2f" }}>旧版 G03 回退素材速查</strong>
                 <small style={{ color: "#688070", fontSize: 10 }}>点击行快速聚焦</small>
               </div>
 
@@ -822,6 +844,7 @@ export default function UnifiedDesignWorkspace({ active, user }) {
           }}
         />
       )}
+      {contentReviewPage && <CmsHomeReleaseReview key={`${contentReviewPage.id}:${contentReviewPage.revision}`} page={contentReviewPage} onClose={() => setContentReviewPage(null)} onPublished={async updated => { setContentReviewPage(null); setPublishNotice(updated.storefrontRevalidate?.ok ? '六项审核通过，页面已发布且前台缓存刷新成功。' : '页面已发布；前台缓存刷新尚未确认，请独立检查。'); await load(); setReloadSeq(value => value + 1); }}/>} 
 
       {footerEditing && (
         <FooterModuleEditor

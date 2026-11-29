@@ -5,6 +5,7 @@
 export const MAX_SHORT_NAME_LENGTH = 32;
 
 export function explicitShortName(product) {
+  if (product?.kind && product.kind !== 'vehicle') return '';
   const raw = product?.shortName !== undefined && product?.shortName !== null && String(product.shortName).trim() !== ''
     ? product.shortName
     : product?.specs?._shortName;
@@ -45,12 +46,12 @@ export function deriveVehicleShortName(product) {
 export function productShortName(product, fallback = '') {
   if (!product) return fallback;
   if (typeof product === 'string') return product;
+  if (product.kind && product.kind !== 'vehicle') {
+    return String(product.name || product.productName || product.model || fallback).trim();
+  }
   const explicit = explicitShortName(product);
   if (explicit) return explicit;
   if (product.displayName) return String(product.displayName).trim();
-  if (product.kind === 'part') {
-    return String(product.name || product.productName || product.model || fallback).trim();
-  }
   return deriveVehicleShortName(product) || String(product.name || product.model || product.id || fallback).trim();
 }
 

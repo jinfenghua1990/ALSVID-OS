@@ -33,6 +33,7 @@ function assertProductShortName(value) {
 }
 
 function explicitShortName(product) {
+  if (product?.kind && product.kind !== 'vehicle') return '';
   const raw = product?.shortName !== undefined && product?.shortName !== null && String(product.shortName).trim() !== ''
     ? product.shortName
     : product?.specs?._shortName;
@@ -67,9 +68,11 @@ function deriveVehicleShortName(product) {
 
 function productDisplayName(product) {
   if (!product) return '';
+  if (product.kind && product.kind !== 'vehicle') {
+    return String(product.name || product.productName || product.product_name || product.model || '').trim();
+  }
   const explicit = explicitShortName(product);
   if (explicit) return explicit;
-  if (product.kind === 'part') return String(product.name || product.productName || product.product_name || product.model || '').trim();
   return deriveVehicleShortName(product) || String(product.name || product.model || product.id || '').trim();
 }
 

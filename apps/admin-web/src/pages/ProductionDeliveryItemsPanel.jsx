@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
+import { productShortName } from '../product-name.js';
 
 export default function ProductionDeliveryItemsPanel({ order, products = [], user, onChanged }) {
   const [deliveries, setDeliveries] = useState([]);
@@ -7,7 +8,7 @@ export default function ProductionDeliveryItemsPanel({ order, products = [], use
   const [drafts, setDrafts] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState('');
-  const productNames = useMemo(() => Object.fromEntries(products.flatMap(product => (product.skus || []).map(sku => [sku.sku, product.name]))), [products]);
+  const productNames = useMemo(() => Object.fromEntries(products.flatMap(product => (product.skus || []).map(sku => [sku.sku, productShortName(product)]))), [products]);
   const defaultItems = delivery => {
     const orderItems = order.items || [];
     return orderItems.map(item => {

@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {api} from '../api.js';
 import {uuidv7} from '../uuidv7.js';
+import {productShortName} from '../product-name.js';
 
 // 统一出库单（G6）：销售出库 / 配件出库 / 其他出库。
 // 规则：出库单确认后才扣减实际库存并写 inventory_ledger（source_type='outbound_order'）；
@@ -157,7 +158,7 @@ export default function OutboundOrders({user}){
           </tr>)}
         </tbody>
       </table>
-      <datalist id="ob-sku-list">{products.flatMap(p=>(p.skus||[]).map(s=><option key={s.sku} value={s.sku}>{p.name}</option>))}</datalist>
+      <datalist id="ob-sku-list">{products.flatMap(p=>(p.skus||[]).map(s=><option key={s.sku} value={s.sku}>{productShortName(p)}</option>))}</datalist>
       <div className="ob-form__foot">
         <button type="button" className="btn small" onClick={()=>setForm(f=>({...f,items:[...f.items,{sku:'',quantity:1,note:''}]}))}>+ 添加明细</button>
         <button className="btn primary" disabled={busy}>{busy?'保存中…':'保存出库单'}</button>

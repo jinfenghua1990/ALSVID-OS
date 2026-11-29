@@ -4,6 +4,7 @@ import {createRequestIds} from '../request-ids.js';
 import ProductionAttachmentsPage from './ProductionAttachmentsPage.jsx';
 import DeliveryPage from './DeliveryPage.jsx';
 import ProductionDeliveryItemsPanel from './ProductionDeliveryItemsPanel.jsx';
+import { productFullName, productShortName } from '../product-name.js';
 
 const tabs = ['订单信息', '发运管理', '到货入库', '附件'];
 const DISPATCHED_DELIVERY_STATUSES = new Set(['已交运', '在途', '运输中', '已签收', '已入库', '异常']);
@@ -64,7 +65,8 @@ export default function ProductionOrderWorkspace({ user, order, products, factor
     return (product.skus || []).filter(sku => !sku.disabled && sku.enabled !== false).map(sku => ({
       value: sku.sku,
       label: sku.sku,
-      product: product.name,
+      product: productShortName(product),
+      fullName: productFullName(product),
       colorName: sku.colorName || sku.color || '',
       spec,
     }));
@@ -263,7 +265,7 @@ export default function ProductionOrderWorkspace({ user, order, products, factor
                       <td className="pow-col-no">{String(index + 1).padStart(2, '0')}</td>
                       <td>
                         {canEdit ? <select value={item.sku} onChange={e => updateItem(index, { sku: e.target.value })} required><option value="">选择整车 SKU</option>{skuOptions.map(x => <option key={x.value} value={x.value}>{x.label} · {x.product}</option>)}</select>
-                          : <><strong className="pow-sku">{item.sku || '—'}</strong><small>{[option?.product || item.productName, option?.colorName].filter(Boolean).join(' · ') || '—'}</small></>}
+                          : <><strong className="pow-sku">{item.sku || '—'}</strong><small title={option?.fullName}>{[option?.product || item.productName, option?.colorName].filter(Boolean).join(' · ') || '—'}</small></>}
                       </td>
                       <td className="pow-spec">{option?.spec || '—'}</td>
                       <td>{canEdit ? <input type="number" min="1" step="1" value={item.plannedQuantity} onChange={e => updateItem(index, { plannedQuantity: e.target.value })} required /> : `${item.plannedQuantity} 辆`}</td>
@@ -324,7 +326,7 @@ export default function ProductionOrderWorkspace({ user, order, products, factor
               const stat = itemStats[item.sku] || { shipped: 0, received: 0, allocated: false };
               const component = componentStats[item.sku] || {};
               return <React.Fragment key={item.sku}>
-                <tr className="pow-hierarchy__parent"><td><strong>{String(index + 1).padStart(2, '0')}　{item.sku}</strong><small>{[option?.product || item.productName, option?.colorName].filter(Boolean).join(' · ') || '整车 SKU'} · {item.plannedQuantity} 辆 · {form.currency} {amount(item.unitPrice)}/辆</small></td><td>{item.plannedQuantity} 辆</td><td>{stat.allocated ? `${stat.shipped} 辆` : '待拆分'}</td><td>{stat.allocated ? `${stat.received} 辆` : '待拆分'}</td><td>{stat.allocated ? `${Math.max(0, Number(item.plannedQuantity || 0) - stat.shipped)} 辆` : '待拆分'}</td><td><strong>{form.currency} {amount(itemTotal(item))}</strong></td></tr>
+                <tr className="pow-hierarchy__parent"><td><strong>{String(index + 1).padStart(2, '0')}　{item.sku}</strong><small title={option?.fullName}>{[option?.product || item.productName, option?.colorName].filter(Boolean).join(' · ') || '整车 SKU'} · {item.plannedQuantity} 辆 · {form.currency} {amount(item.unitPrice)}/辆</small></td><td>{item.plannedQuantity} 辆</td><td>{stat.allocated ? `${stat.shipped} 辆` : '待拆分'}</td><td>{stat.allocated ? `${stat.received} 辆` : '待拆分'}</td><td>{stat.allocated ? `${Math.max(0, Number(item.plannedQuantity || 0) - stat.shipped)} 辆` : '待拆分'}</td><td><strong>{form.currency} {amount(itemTotal(item))}</strong></td></tr>
                 {['车体', '电池'].map(label => {
                   const row = component[label];
                   return <tr className="pow-hierarchy__child" key={`${item.sku}-${label}`}><td><span>↳ {label}</span><small>{row?.hasData ? '包裹追踪' : '待登记包裹明细'}</small></td><td>{item.plannedQuantity} 件</td><td>{row?.hasData ? `${row.shipped} 件` : '—'}</td><td>{row?.hasData ? `${row.received} 件` : '—'}</td><td>{row?.hasData ? `${Math.max(0, Number(item.plannedQuantity || 0) - row.shipped)} 件` : '—'}</td><td>—</td></tr>;

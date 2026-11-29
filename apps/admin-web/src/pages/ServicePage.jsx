@@ -6,6 +6,7 @@ import { resolveFitments, fitmentError, fitmentPayload } from '../fitments.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {uuidv7} from '../uuidv7.js';
 import { api } from '../api.js';
+import { productFullName, productShortName } from '../product-name.js';
 
 const blankVin = { vin: '', model: '', sku: '', orderNo: '', factory: '', batch: '', bomVersion: '', installed: '', serials: '', producedAt: '', status: '在用' };
 const blankRepair = { vin: '', type: '质保维修', fault: '', sku: '', qty: 1, store: '', serviceCenterId: '', status: '待收货', oldPart: '' };
@@ -178,7 +179,7 @@ function FormPanel({ section, form, setForm, products, vins, skuOptions, service
   const bomStale=isVin&&Boolean(selectedVehicle)&&bomVehicleId!==selectedVehicle.id;
   const formReady=ready&&(!isVin||(ordersReady&&!ordersLoading&&!ordersError&&(!selectedVehicle||(!bomLoading&&!bomError&&!bomStale))));
   const sku = skuOptions.map(x => ({ value: x.sku, label: `${x.sku} · ${x.name}` }));
-  const vehicleSku = products.filter(p => p.kind === 'vehicle').flatMap(p => p.skus.map(s => ({ value: s.sku, label: `${s.sku} · ${p.name}` })));
+  const vehicleSku = products.filter(p => p.kind === 'vehicle').flatMap(p => p.skus.map(s => ({ value: s.sku, label: `${s.sku} · ${productShortName(p)}` })));
   return <div className="card form-panel"><div className="section-title" style={{ marginTop: 0 }}>填写{isVin ? '车辆档案' : isRepair ? '维修工单' : '替代关系'}</div><div className="form-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(180px, 1fr))' }}>
     {isVin && <>{f('vin','VIN 编码',{required:true,placeholder:'11–20 位 VIN'} )}{f('model','车型')}{f('sku','整车 SKU',{select: vehicleSku})}<div className="field"><label>生产订单</label><select disabled={ordersLoading||Boolean(ordersError)} value={form.orderNo||''} onChange={e=>{const o=orders.find(x=>x.orderNo===e.target.value);setForm({...form,orderNo:e.target.value,...(o?{sku:o.sku,bomVersion:o.bomVersion,factory:o.factory,batch:o.batch}:{})})}}><option value="">— 无订单 —</option>{orders.map(o=><option key={o.id} value={o.orderNo}>{o.orderNo} · {o.sku}</option>)}</select></div>{f('factory','生产工厂')}{f('batch','生产批次')}{f('bomVersion','BOM 版本',{select:bomVersions.map(x=>({value:x.version,label:`${x.version} · ${x.status}`})),disabled:bomLoading||Boolean(bomError)||bomStale})}{f('producedAt','生产日期',{type:'date'})}{f('status','状态',{select:['在用','停用','待交付']})}<div className="field fg-span">{f('installed','已装配件（简述）')}{f('serials','序列号记录')}</div></>}
     {isRepair && <>{f('vin','VIN 编码',{required:true,select:vins.map(v=>({value:v.vin,label:`${v.vin} · ${v.model || '未标车型'}`}))})}{f('type','工单类型',{select:['质保维修','付费维修','返厂检测','售后服务']})}{f('fault','故障描述',{required:true})}{f('sku','更换配件',{select:sku})}{f('qty','数量',{type:'number'})}{f('serviceCenterId','服务网点',{select:[...serviceCenters.filter(c=>c.status==='启用'||c.id===form.serviceCenterId).map(c=>({value:c.id,label:`${c.name} · ${c.city||c.country||c.code}`}))]})}{f('store','维修店名称（未关联网点时使用）')}{f('status','状态',{select:form.id?['待收货','维修中','待配件','已完成','已关闭']:['待收货','维修中','待配件']})}{f('oldPart','旧件处理')}</>}
@@ -214,8 +215,8 @@ function FitManager({ parts, vehicles, onSaved, onReconcile }) {
   return <div className="card"><div className="row mb12"><label>选择零配件 <select disabled={busy} value={partId} onChange={e => setPartId(e.target.value)}>{parts.map(p => <option key={p.id} value={p.id}>{p.name} · {p.productType}</option>)}</select></label>{msg && <span className="hint" />}</div>
     {part ? <table className="table"><thead><tr><th>适配</th><th>车型</th><th>整车产品</th><th>适配说明</th></tr></thead><tbody>{vehicles.map(v => {
       const index = fits.findIndex(f => f.vehicleId === v.id);
-      return <tr key={v.id}><td><input type="checkbox" disabled={busy} checked={index >= 0} onChange={() => toggle(v)} /></td><td>{v.model}</td><td>{v.name}</td><td>{index >= 0 ? <input disabled={busy} value={fits[index].note || ''} onChange={e => update(index, { note: e.target.value })} /> : '—'}</td></tr>;
+      return <tr key={v.id}><td><input type="checkbox" disabled={busy} checked={index >= 0} onChange={() => toggle(v)} /></td><td>{v.model}</td><td title={productFullName(v)}>{productShortName(v)}</td><td>{index >= 0 ? <input disabled={busy} value={fits[index].note || ''} onChange={e => update(index, { note: e.target.value })} /> : '—'}</td></tr>;
     })}</tbody></table> : <div className="hint" />}
-    {fits.map((f, i) => !f.vehicleId && <div className="row mt16" key={i}><span>待确认：{f.vehicleModel || '未知车型'}</span><select disabled={busy} value="" onChange={e => update(i, { vehicleId: e.target.value })}><option value="">选择实际整车</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.model} · {v.name}</option>)}</select><button className="btn small" disabled={busy} onClick={() => setFits(fs => fs.filter((_, n) => n !== i))}>移除</button></div>)}
+    {fits.map((f, i) => !f.vehicleId && <div className="row mt16" key={i}><span>待确认：{f.vehicleModel || '未知车型'}</span><select disabled={busy} value="" onChange={e => update(i, { vehicleId: e.target.value })}><option value="">选择实际整车</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.model} · {productShortName(v)}</option>)}</select><button className="btn small" disabled={busy} onClick={() => setFits(fs => fs.filter((_, n) => n !== i))}>移除</button></div>)}
     <div className="row mt16"><button className="btn primary" onClick={save} disabled={!part || busy}>{busy?'保存中…':'保存适配关系'}</button></div></div>;
 }

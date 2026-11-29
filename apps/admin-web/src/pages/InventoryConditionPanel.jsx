@@ -2,6 +2,7 @@ import { adminFetch } from '../api.js';
 import React,{useEffect,useMemo,useState} from 'react';
 import {uuidv7} from '../uuidv7.js';
 import {WarehouseLocationSelect} from './WarehouseLocations.jsx';
+import {productShortName} from '../product-name.js';
 
 const statusNames={available:'可用',quality_hold:'质检中',damaged:'不合格/报损'};
 async function request(url,method='GET',body){const response=await adminFetch(url,{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok)throw Error(data.error||'库存状态操作失败');return data}
@@ -11,7 +12,7 @@ export default function InventoryConditionPanel({refreshToken=0,canManage=false}
  const [balances,setBalances]=useState([]),[warehouses,setWarehouses]=useState([]),[products,setProducts]=useState([]),[form,setForm]=useState(fresh),[error,setError]=useState(''),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const load=async()=>{try{const [b,w,p]=await Promise.all([request('/api/stock/conditions'),request('/api/warehouses'),request('/api/products')]);setBalances(b);setWarehouses(w);setProducts(p);setLoadError('')}catch(e){setLoadError(e.message);throw e}};
  useEffect(()=>{load().catch(()=>{})},[refreshToken]);
- const skus=useMemo(()=>products.flatMap(product=>(product.skus||[]).map(item=>({sku:item.sku,name:product.name}))),[products]);
+ const skus=useMemo(()=>products.flatMap(product=>(product.skus||[]).map(item=>({sku:item.sku,name:productShortName(product)}))),[products]);
  const available=Number(balances.find(row=>row.locationId===form.locationId&&row.sku===form.sku&&row.condition===form.fromCondition)?.quantity||0);
  const submit=async event=>{event.preventDefault();if(busy)return;setBusy(true);setError('');setNotice('');try{await request('/api/stock/conditions','POST',{...form,quantity:Number(form.quantity)});setForm(fresh());setNotice('库存质量状态已保存。');try{await load()}catch(e){setNotice('库存质量状态已保存，但余额列表刷新失败。')}}catch(e){setError(e.message)}finally{setBusy(false)}};
  return <section className="card mt16"><h3>库存质量状态账本</h3><p className="hint" /><button type="button" className="btn" disabled={busy} onClick={()=>load().catch(()=>{})}>刷新库存状态</button>

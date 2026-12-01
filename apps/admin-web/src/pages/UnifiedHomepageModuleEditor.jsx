@@ -95,12 +95,13 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
   };
 
   const patchBlock = useCallback(patch => {
-    if (!doc || !block) return;
+    if (!doc || !block || busy || review) return;
+    setReview(false);
     setDoc(current => ({
       ...current,
       blocks: current.blocks.map(row => row.id === block.id ? { ...row, ...patch, moduleId } : row)
     }));
-  }, [doc, block, moduleId]);
+  }, [doc, block, moduleId, busy, review]);
 
   const patchProps = patch => patchBlock({ props: { ...block.props, ...patch } });
 
@@ -262,13 +263,16 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
   };
 
   const addBlock = key => {
+    if(busy||review||ambiguous||block)return;
     const next = { ...blankBlock(key, newId()), moduleId };
     setDoc(current => ({ ...current, blocks: [...(current?.blocks || []), next] }));
   };
 
   const changeType = key => {
+    if(!block||key===block.componentKey||!choices.some(([allowed])=>allowed===key))return;
+    if(!window.confirm('切换组件类型会替换当前模块内容，确认继续？'))return;
     const next = blankBlock(key, block.id);
-    patchBlock(next);
+    patchBlock({...next,visible:block.visible});
   };
 
   const select = ({ title, options, value, onChange, placeholder = '' }) => (
@@ -310,6 +314,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
         <p className="hint">首页数据尚未初始化。</p>
       ) : (
         <>
+          <fieldset disabled={busy||review} style={{border:0,padding:0,margin:0,minWidth:0}}>
           {canPrepareDraft && <section className="udw-group">
             <h3>首页结构调整</h3>
             <p>将旧五个 G03 宣传区转换为 H01—H04：保留首屏和品牌主张，绑定四款已发布车型，并以公开参数生成技术对比。旧区块会保存在草稿中并隐藏，正式首页不会改变。</p>
@@ -420,6 +425,19 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                 </>
               )}
 
+              {block.componentKey === 'carousel' && <>
+                <label className="udw-field">轮播标题<input maxLength={120} value={block.props.heading||''} onChange={e=>patchProps({heading:e.target.value})}/></label>
+                {(block.props.items||[]).map((slide,i)=><section className="udw-group" key={i}>
+                  {select({title:'轮播图片 '+(i+1),options:images,value:slide.imageId,onChange:imageId=>patchProps({items:block.props.items.map((s,j)=>i===j?{...s,imageId}:s)})})}
+                  <label className="udw-field">图片说明<input maxLength={160} value={slide.alt||''} onChange={e=>patchProps({items:block.props.items.map((s,j)=>i===j?{...s,alt:e.target.value}:s)})}/></label>
+                  <label className="udw-field">跳转链接<input maxLength={500} value={slide.href||''} onChange={e=>patchProps({items:block.props.items.map((s,j)=>i===j?{...s,href:e.target.value}:s)})}/></label>
+                  <button type="button" className="btn small" disabled={i===0} onClick={()=>{const n=[...block.props.items];[n[i-1],n[i]]=[n[i],n[i-1]];patchProps({items:n})}}>上移</button>
+                  <button type="button" className="btn small" disabled={i===block.props.items.length-1} onClick={()=>{const n=[...block.props.items];[n[i],n[i+1]]=[n[i+1],n[i]];patchProps({items:n})}}>下移</button>
+                  <button type="button" className="btn small" onClick={()=>patchProps({items:block.props.items.filter((_,j)=>i!==j)})}>删除</button>
+                </section>)}
+                <button type="button" className="btn small" disabled={!images.length||(block.props.items||[]).length>=8} onClick={()=>patchProps({items:[...(block.props.items||[]),{imageId:images[0].id,alt:'',caption:'',href:''}]})}>添加图片</button>
+              </>}
+
               {/* 2. TwoColumn 图文分屏拆解 */}
               {block.componentKey === 'twoColumn' && (
                 <>
@@ -451,7 +469,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                     <select
                       multiple
                       size={5}
-                      value={block.bindings.productIds || []}
+                      value={block.bindings?.productIds || []}
                       onChange={event => {
                         const ids = [...event.target.selectedOptions].map(o => o.value);
                         if (ids.length > 4) {
@@ -481,7 +499,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                     <select
                       multiple
                       size={5}
-                      value={block.bindings.productIds || []}
+                      value={block.bindings?.productIds || []}
                       onChange={event => {
                         const ids = [...event.target.selectedOptions].map(o => o.value);
                         if (ids.length > 4) {
@@ -557,12 +575,13 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
             </>
           )}
 
+          </fieldset>
           <section className="udw-review">
             <h3>首页历史版本回滚</h3>
             {versions.length ? versions.map(v => (
               <div className="udw-top" key={v.version}>
                 <span>v{v.version} · {v.label || '发布版本'} · {v.createdAt || ''}</span>
-                <button className="btn small" disabled={busy || dirty} onClick={() => void restore(v.version)}>载入此版本为草稿</button>
+                <button className="btn small" disabled={busy || dirty || review} onClick={() => void restore(v.version)}>载入此版本为草稿</button>
               </div>
             )) : <p className="hint">暂无发布版本历史</p>}
           </section>
@@ -571,6 +590,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
       {review && page && <CmsHomeReleaseReview key={page.id + ':' + page.revision} page={page} onClose={() => setReview(false)} onPublished={async updated => {
         setReview(false);
         setPage(updated);
+        const saved=updated.draft||updated.published||{blocks:[]};setDoc(JSON.parse(JSON.stringify(saved)));setBaseline(JSON.stringify(saved));
         setNotice(updated.storefrontRevalidate?.ok ? '首页草稿已发布，前台缓存刷新成功。' : '首页草稿已发布；前台缓存刷新尚未确认，请独立检查。');
         try { setVersions(await api.cmsVersions(updated.id)); } catch (e) { setError(e.message || '读取首页版本失败'); }
       }}/>} 

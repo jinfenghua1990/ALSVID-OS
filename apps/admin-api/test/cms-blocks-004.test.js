@@ -230,3 +230,11 @@ test('WEB-004: CmsPageManager PALETTE_GROUPS 注册四个组件', () => {
 });
 
 console.log('✅ WEB-004 全部验证完成');
+
+
+test('H01: selected hero KV and theme survive CMS normalization, including image-only layout',()=>{
+ const block=blockOf({componentKey:'hero',id:'hero-1',props:{imageId:VALID_UUID,theme:'light',title:''}});
+ assert.equal(block.props.imageId,VALID_UUID);assert.equal(block.props.theme,'light');assert.equal(block.props.title,'');
+ assert.throws(()=>blockOf({componentKey:'hero',id:'hero-2',props:{title:'',imageId:''}}),/必填/);
+ assert.throws(()=>blockOf({componentKey:'hero',id:'hero-3',props:{title:'title',imageId:'bad'}}),/素材编号/);
+});

@@ -257,7 +257,7 @@ function formatStatus(row, module) {
     return { label: s.draft !== '—' ? '草稿待发' : '未开启', dot: s.draft !== '—' ? 'draft' : 'idle' };
   }
   if (!row) {
-    return { label: '线上生效 (默认)', dot: 'default' };
+    return { label: '未核实 · 可能使用默认', dot: 'default' };
   }
   const hasDraft = Boolean(row.hasDraft) && (!row.publishedVersion || row.revision !== row.publishedRevision);
   if (hasDraft) {
@@ -266,7 +266,7 @@ function formatStatus(row, module) {
   if (row.publishedVersion) {
     return { label: `已发布 v${row.publishedVersion}`, dot: 'active' };
   }
-  return { label: '线上生效 (默认)', dot: 'default' };
+  return { label: '未核实 · 可能使用默认', dot: 'default' };
 }
 
 export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
@@ -448,7 +448,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
     }
     const targetRow = row || (module.path ? records[module.path] : null);
     if (!targetRow) {
-      alert("【" + module.name + "】目前未读取到独立草稿，当前前台已是默认生效版本。");
+      alert("【" + module.name + "】目前未读取到独立草稿，请先编辑并保存，不能确认正式生效。");
       return;
     }
 
@@ -818,7 +818,6 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
                   title="正式前台预览"
                   src={preview}
                   onLoad={() => {
-                    setPreviewStatus('ready');
                     focus(selected);
                   }}
                 />

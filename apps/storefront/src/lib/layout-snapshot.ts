@@ -12,6 +12,19 @@ const SITE_CHROME = /<(header|footer)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 // 并把语言段对齐到当前 locale。
 const PROD_HOST = /(?:https?:)?\/\/(?:www\.)?alsvidbike\.com/gi;
 
+// Preserve the legacy layout's explicit link colors when the site shell sets
+// a more specific inherited anchor color.
+export function snapshotAnchorColors(css: string): string {
+  const rules: string[] = [];
+  for (const block of css.split('}')) {
+    const match = /^\s*\.([A-Za-z0-9_-]+)\s*\{([\s\S]*)$/.exec(block);
+    if (!match) continue;
+    const color = /(?:^|;)\s*color\s*:\s*([^;}]+)/.exec(match[2]);
+    if (color) rules.push(`.home-route-layout a.${match[1]}{color:${color[1].trim()}}`);
+  }
+  return rules.join('');
+}
+
 export function stripSiteChrome(html: string): string {
   return html.replace(SITE_CHROME, '');
 }

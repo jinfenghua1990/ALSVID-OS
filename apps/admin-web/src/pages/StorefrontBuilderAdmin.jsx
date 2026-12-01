@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import grapesjs from 'grapesjs';
-import grapesjsZh from 'grapesjs/locale/zh';
-import 'grapesjs/dist/css/grapes.min.css';
 import { api } from '../api.js';
 import StorefrontLayoutVersions from './StorefrontLayoutVersions.jsx';
 import StorefrontLayoutReleaseReview from './StorefrontLayoutReleaseReview.jsx';
@@ -106,20 +103,20 @@ const applyDraftToEditor = (editor, draft) => {
   return false;
 };
 
-const I18N = {
+const buildI18n = (grapesjsZh = {}) => ({
   locale: 'zh', detectLocale: false, localeFallback: 'zh', messages: { zh: {
     ...grapesjsZh,
     general: { add: '添加', close: '关闭', cancel: '取消', confirm: '确认', delete: '删除', remove: '移除', move: '移动', copy: '复制', paste: '粘贴', settings: '设置', apply: '应用' },
     blockManager: { labels: { text: '文本', image: '图片', link: '链接', video: '视频' }, categories: { Basic: '基础模块', Layout: '布局模块' } },
-    domComponents: { ...grapesjsZh.domComponents, names: { ...grapesjsZh.domComponents.names, '': '容器', wrapper: '页面' } },
-    deviceManager: { ...grapesjsZh.deviceManager, devices: { ...grapesjsZh.deviceManager.devices, mobileLandscape: '横屏手机', mobilePortrait: '竖屏手机' } },
-    styleManager: { ...grapesjsZh.styleManager, empty: '请选择一个元素，然后编辑样式。', sectors: { ...grapesjsZh.styleManager.sectors, general: '常规', dimension: '尺寸', typography: '文字', decorations: '装饰', extra: '其他' } },
-    traitManager: { ...grapesjsZh.traitManager, traits: { ...grapesjsZh.traitManager.traits, attributes: { ...grapesjsZh.traitManager.traits.attributes, href: { placeholder: '例如 https://example.com' } } } },
+    domComponents: { ...grapesjsZh.domComponents, names: { ...grapesjsZh.domComponents?.names, '': '容器', wrapper: '页面' } },
+    deviceManager: { ...grapesjsZh.deviceManager, devices: { ...grapesjsZh.deviceManager?.devices, mobileLandscape: '横屏手机', mobilePortrait: '竖屏手机' } },
+    styleManager: { ...grapesjsZh.styleManager, empty: '请选择一个元素，然后编辑样式。', sectors: { ...grapesjsZh.styleManager?.sectors, general: '常规', dimension: '尺寸', typography: '文字', decorations: '装饰', extra: '其他' } },
+    traitManager: { ...grapesjsZh.traitManager, traits: { ...grapesjsZh.traitManager?.traits, attributes: { ...grapesjsZh.traitManager?.traits?.attributes, href: { placeholder: '例如 https://example.com' } } } },
     layerManager: { empty: '暂无图层', label: '图层' },
     selectorManager: { ...grapesjsZh.selectorManager, label: '样式类', selected: '已选', emptyState: '状态', states: { hover: '悬停', active: '点击', 'nth-of-type(2n)': '奇数/偶数' } },
     assetManager: { ...grapesjsZh.assetManager, addButton: '添加图片', inputPlh: '输入图片地址', modalTitle: '选择图片', uploadTitle: '点击或拖拽图片上传' },
   } },
-};
+});
 
 function downloadText(filename, content, type) {
   const link = document.createElement('a'), url = URL.createObjectURL(new Blob([content], { type }));
@@ -169,7 +166,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     if (!active || user?.role !== 'admin') return undefined;
     let cancelled = false;
     setRegistryState('loading');
-    api.products().then(rows => {
+    api.products(undefined, { lite: true }).then(rows => {
       if (cancelled) return;
       setRegistry((rows || []).filter(row => row.status !== '停用'));
       setRegistryState('ready');
@@ -204,56 +201,66 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   useEffect(() => {
     if (user?.role !== 'admin' || !canvasRef.current || !blocksRef.current || !layersRef.current || !stylesRef.current) return undefined;
     let disposed = false;
-    const editor = grapesjs.init({
-      container: canvasRef.current, height: '100%', width: 'auto', fromElement: false, storageManager: false, panels: { defaults: [] },
-      i18n: I18N,
-      deviceManager: { devices: [{ name: '桌面端', width: '' }, { name: '平板端', width: '768px' }, { name: '手机端', width: '390px' }] },
-      blockManager: { appendTo: blocksRef.current, blocks: [
-        { id: 'alsvid-hero', label: '主视觉横幅', category: '首页模块', content: '<section class="hero" data-alsvid-block="hero"><div class="hero-copy"><p class="eyebrow">ALSVID ELECTRIC MOBILITY</p><h1>编辑首页主标题</h1><p class="hero-subtitle">添加品牌介绍文字</p><a class="button" href="/www/zh/products">立即探索 →</a></div><div class="hero-visual"><div class="bike-placeholder">替换为整车主视觉图片</div></div></section>' },
-        { id: 'alsvid-product-grid', label: '商品展示区', category: '商品模块', content: '<section class="model-grid" data-alsvid-block="product-grid"><article class="model-card"><div class="product-image">商品图片</div><p class="eyebrow">MODEL SERIES</p><h3>车型名称</h3><p>使用已发布商品关联</p></article><article class="model-card"><div class="product-image">商品图片</div><p class="eyebrow">MODEL SERIES</p><h3>车型名称</h3><p>使用已发布商品关联</p></article></section>' },
-        { id: 'alsvid-image-text', label: '图文介绍', category: '内容模块', content: '<section class="editorial" data-alsvid-block="image-text"><div><p class="eyebrow">品牌故事</p><h2>编辑品牌故事</h2><p>在这里介绍产品设计、骑行体验或品牌理念。</p><a class="text-link" href="#">了解更多 →</a></div><div class="editorial-image">替换图片</div></section>' },
-        { id: 'alsvid-image', label: '单张图片', category: '内容模块', content: '<section class="editorial-image" data-alsvid-block="image">编辑元素属性以替换图片</section>' },
-        { id: 'alsvid-service', label: '服务保障', category: '内容模块', content: '<section class="service-row" data-alsvid-block="service"><div><strong>01</strong><h3>配送服务</h3><p>编辑配送说明。</p></div><div><strong>02</strong><h3>质保政策</h3><p>编辑质保信息。</p></div><div><strong>03</strong><h3>售后支持</h3><p>编辑售后支持。</p></div></section>' },
-        { id: 'alsvid-heading', label: '标题与正文', category: '基础模块', content: '<section style="padding:48px 8%;"><h2>在此输入标题</h2><p>双击文字即可编辑内容。</p></section>' },
-        { id: 'alsvid-button', label: '行动按钮', category: '基础模块', content: '<div style="padding:20px 8%;"><a class="button" href="#">编辑按钮文字与链接 →</a></div>' },
-        { id: 'alsvid-spacer', label: '留白间距', category: '基础模块', content: '<div style="height:64px;" data-alsvid-block="spacer"></div>' },
-        { id: 'alsvid-footer', label: '页脚信息', category: '页脚模块', content: '<footer class="storefront-footer" data-alsvid-block="footer"><a class="brand" href="/"><img src="/alsvid-logo.png" alt="ALSVID" style="display:block;width:140px;height:30px;object-fit:cover"></a><p>骑行自由，从这里开始。</p><span>帮助中心　配送政策　退货政策　联系我们</span></footer>' },
-      ] },
-      layerManager: { appendTo: layersRef.current },
-      styleManager: { appendTo: stylesRef.current, sectors: [
-        { name: '布局', open: true, buildProps: ['display', 'flex-direction', 'justify-content', 'align-items', 'gap'] },
-        { name: '尺寸与间距', open: true, buildProps: ['width', 'height', 'min-height', 'max-width', 'margin', 'padding'] },
-        { name: '文字样式', open: false, buildProps: ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'color'] },
-        { name: '背景与边框', open: false, buildProps: ['background-color', 'background', 'border', 'border-radius', 'box-shadow'] },
-        { name: '定位', open: false, buildProps: ['position', 'top', 'right', 'bottom', 'left'] },
-      ] },
-      selectorManager: { componentFirst: true }, components: INITIAL_HTML, style: INITIAL_CSS + '\n.alsvid-storefront{--alsvid-motion-library:1}\n' + MOTION_CSS,
-    });
-    editorRef.current = editor;
-    let initialLoadComplete = false;
-    editor.on('update', () => { if (initialLoadComplete) setDirty(true); });
-    editor.on('component:selected', comp => setSelectedInfo(comp?.getName?.() || comp?.get?.('tagName') || '元素'));
-    editor.on('component:deselected', () => setSelectedInfo(''));
-    setReady(false); setError(''); setVersion(null); setNotice('正在读取 V2 云端商城装修草稿…');
-    // 生产同步是否已配置：决定提示条说「会同步线上」还是「只发布本系统」
-    api.layoutProductionSyncStatus().then(r => { if (!disposed) setSyncStatus(r?.data || null); }).catch(() => {});
-    api.storefrontLayoutDraft().then(result => {
-      if (disposed) return;
-      const draft = result.data;
-      if (draft) { importedRef.current = applyDraftToEditor(editor, draft); ensureMotionCss(editor); setMotionEffects(motionIds(editor)); nameLayers(editor); setVersion(draft.version); setPublishedVersion(draft.publishedVersion || null); setPublishedAt(draft.publishedAt || ''); const adopted = adoptTranslations(editor, draft.translations); setDirty(adopted.migrated > 0); setNotice((isImportedLayout(draft.project) ? '已读取导入版式草稿（以 HTML/CSS 为准，可直接可视化编辑）。' : '已读取 V2 云端商城装修草稿。') + (adopted.migrated ? ' 已把 ' + adopted.migrated + ' 条旧格式译文升级为内容 ID 格式（原文未变，译文照常生效），请保存草稿固化。' : '')); }
-      else { setVersion(0); setPublishedVersion(null); setNotice('V2 云端尚无装修草稿；已按现有商品自动生成一版首页，确认后点「发布到官网首页」。'); }
-      initialLoadComplete = true;
-      setReady(true);
-    }).catch(reason => {
-      if (!disposed) {
+    let editor = null;
+    setReady(false); setError(''); setVersion(null); setNotice('正在加载可视化装修引擎与 V2 云端草稿…');
+    (async () => {
+      try {
+        const [{ default: grapesjs }, { default: grapesjsZh }] = await Promise.all([
+          import('grapesjs'),
+          import('grapesjs/locale/zh'),
+          import('grapesjs/dist/css/grapes.min.css'),
+        ]);
+        if (disposed || !canvasRef.current) return;
+        editor = grapesjs.init({
+          container: canvasRef.current, height: '100%', width: 'auto', fromElement: false, storageManager: false, panels: { defaults: [] },
+          i18n: buildI18n(grapesjsZh),
+          deviceManager: { devices: [{ name: '桌面端', width: '' }, { name: '平板端', width: '768px' }, { name: '手机端', width: '390px' }] },
+          blockManager: { appendTo: blocksRef.current, blocks: [
+            { id: 'alsvid-hero', label: '主视觉横幅', category: '首页模块', content: '<section class="hero" data-alsvid-block="hero"><div class="hero-copy"><p class="eyebrow">ALSVID ELECTRIC MOBILITY</p><h1>编辑首页主标题</h1><p class="hero-subtitle">添加品牌介绍文字</p><a class="button" href="/www/zh/products">立即探索 →</a></div><div class="hero-visual"><div class="bike-placeholder">替换为整车主视觉图片</div></div></section>' },
+            { id: 'alsvid-product-grid', label: '商品展示区', category: '商品模块', content: '<section class="model-grid" data-alsvid-block="product-grid"><article class="model-card"><div class="product-image">商品图片</div><p class="eyebrow">MODEL SERIES</p><h3>车型名称</h3><p>使用已发布商品关联</p></article><article class="model-card"><div class="product-image">商品图片</div><p class="eyebrow">MODEL SERIES</p><h3>车型名称</h3><p>使用已发布商品关联</p></article></section>' },
+            { id: 'alsvid-image-text', label: '图文介绍', category: '内容模块', content: '<section class="editorial" data-alsvid-block="image-text"><div><p class="eyebrow">品牌故事</p><h2>编辑品牌故事</h2><p>在这里介绍产品设计、骑行体验或品牌理念。</p><a class="text-link" href="#">了解更多 →</a></div><div class="editorial-image">替换图片</div></section>' },
+            { id: 'alsvid-image', label: '单张图片', category: '内容模块', content: '<section class="editorial-image" data-alsvid-block="image">编辑元素属性以替换图片</section>' },
+            { id: 'alsvid-service', label: '服务保障', category: '内容模块', content: '<section class="service-row" data-alsvid-block="service"><div><strong>01</strong><h3>配送服务</h3><p>编辑配送说明。</p></div><div><strong>02</strong><h3>质保政策</h3><p>编辑质保信息。</p></div><div><strong>03</strong><h3>售后支持</h3><p>编辑售后支持。</p></div></section>' },
+            { id: 'alsvid-heading', label: '标题与正文', category: '基础模块', content: '<section style="padding:48px 8%;"><h2>在此输入标题</h2><p>双击文字即可编辑内容。</p></section>' },
+            { id: 'alsvid-button', label: '行动按钮', category: '基础模块', content: '<div style="padding:20px 8%;"><a class="button" href="#">编辑按钮文字与链接 →</a></div>' },
+            { id: 'alsvid-spacer', label: '留白间距', category: '基础模块', content: '<div style="height:64px;" data-alsvid-block="spacer"></div>' },
+            { id: 'alsvid-footer', label: '页脚信息', category: '页脚模块', content: '<footer class="storefront-footer" data-alsvid-block="footer"><a class="brand" href="/"><img src="/alsvid-logo.png" alt="ALSVID" style="display:block;width:140px;height:30px;object-fit:cover"></a><p>骑行自由，从这里开始。</p><span>帮助中心　配送政策　退货政策　联系我们</span></footer>' },
+          ] },
+          layerManager: { appendTo: layersRef.current },
+          styleManager: { appendTo: stylesRef.current, sectors: [
+            { name: '布局', open: true, buildProps: ['display', 'flex-direction', 'justify-content', 'align-items', 'gap'] },
+            { name: '尺寸与间距', open: true, buildProps: ['width', 'height', 'min-height', 'max-width', 'margin', 'padding'] },
+            { name: '文字样式', open: false, buildProps: ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'color'] },
+            { name: '背景与边框', open: false, buildProps: ['background-color', 'background', 'border', 'border-radius', 'box-shadow'] },
+            { name: '定位', open: false, buildProps: ['position', 'top', 'right', 'bottom', 'left'] },
+          ] },
+          selectorManager: { componentFirst: true }, components: INITIAL_HTML, style: INITIAL_CSS + '\n.alsvid-storefront{--alsvid-motion-library:1}\n' + MOTION_CSS,
+        });
+        editorRef.current = editor;
+        let initialLoadComplete = false;
+        editor.on('update', () => { if (initialLoadComplete) setDirty(true); });
+        editor.on('component:selected', comp => setSelectedInfo(comp?.getName?.() || comp?.get?.('tagName') || '元素'));
+        editor.on('component:deselected', () => setSelectedInfo(''));
+        setNotice('正在读取 V2 云端商城装修草稿…');
+        // 生产同步是否已配置：决定提示条说「会同步线上」还是「只发布本系统」
+        api.layoutProductionSyncStatus().then(r => { if (!disposed) setSyncStatus(r?.data || null); }).catch(() => {});
+        const result = await api.storefrontLayoutDraft();
+        if (disposed) return;
+        const draft = result.data;
+        if (draft) { importedRef.current = applyDraftToEditor(editor, draft); ensureMotionCss(editor); setMotionEffects(motionIds(editor)); nameLayers(editor); setVersion(draft.version); setPublishedVersion(draft.publishedVersion || null); setPublishedAt(draft.publishedAt || ''); const adopted = adoptTranslations(editor, draft.translations); setDirty(adopted.migrated > 0); setNotice((isImportedLayout(draft.project) ? '已读取导入版式草稿（以 HTML/CSS 为准，可直接可视化编辑）。' : '已读取 V2 云端商城装修草稿。') + (adopted.migrated ? ' 已把 ' + adopted.migrated + ' 条旧格式译文升级为内容 ID 格式（原文未变，译文照常生效），请保存草稿固化。' : '')); }
+        else { setVersion(0); setPublishedVersion(null); setNotice('V2 云端尚无装修草稿；已按现有商品自动生成一版首页，确认后点「发布到官网首页」。'); }
         initialLoadComplete = true;
-        setError(reason.message);
-        setVersion(null);
-        setNotice('云端草稿读取失败。可重试读取，或先导出本地方案；读取成功前不能保存到云端。');
         setReady(true);
+      } catch (reason) {
+        if (!disposed) {
+          setError(reason?.message || '读取失败');
+          setVersion(null);
+          setNotice('云端草稿或装修引擎读取失败。可重试读取，或先导出本地方案；读取成功前不能保存到云端。');
+          setReady(true);
+        }
       }
-    });
-    return () => { disposed = true; editor.destroy(); editorRef.current = null; setReady(false); };
+    })();
+    return () => { disposed = true; editor?.destroy?.(); editorRef.current = null; setReady(false); };
   }, [user?.role]);
 
   useEffect(() => {

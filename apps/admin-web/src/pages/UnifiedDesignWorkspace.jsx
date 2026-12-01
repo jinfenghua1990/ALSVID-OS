@@ -229,9 +229,10 @@ function getInitialStorefrontOrigin() {
   if (typeof window !== 'undefined' && window.location.hostname) {
     const host = window.location.hostname;
     const proto = window.location.protocol;
-    return `${proto}//${host}:8091`;
+    const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local') || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+    if (proto === 'http:' && isLocalHost) return `${proto}//${host}:8091`;
   }
-  return 'http://127.0.0.1:8091';
+  return '';
 }
 
 function resolveStorefrontOrigin(url) {

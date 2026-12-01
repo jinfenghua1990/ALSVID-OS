@@ -180,3 +180,134 @@ test('sales-orders live lookup resolves vehicle product_name through productDisp
     assert.equal('live_product_specs' in row, false);
   }
 });
+
+test('postgres-products lite list skips bom_version_items and portal/dealer-returns attach shortName', async () => {
+  const prodPath = require.resolve('../postgres-products');
+  const portalPath = require.resolve('../portal');
+  const returnsPath = require.resolve('../dealer-returns');
+  const assetLibPath = require.resolve('../asset-library');
+  for (const p of [prodPath, portalPath, returnsPath, assetLibPath]) delete require.cache[p];
+
+  await withMockedPool(async (sql) => {
+    if (sql.includes('FROM products p WHERE')) {
+      return {
+        rows: [{
+          id: 'v-1',
+          entityUuid: 'uuid-v-1',
+          kind: 'vehicle',
+          name: 'ALSVID 城市折叠电助力超长中文全称',
+          model: 'A1',
+          productType: 'EBI',
+          platform: 'P1',
+          status: '启用',
+          ownership: 'A1',
+          deletedAt: null,
+          uses: [],
+          specs: { _shortName: 'A1 City' },
+          version: 1,
+          bomVersion: 'BOM-A1-V1.0',
+          createdAt: '2026-11-29T00:00:00Z',
+          catalogPublished: false,
+          storefrontPublished: false,
+          skus: [{ sku: 'A1-EBI-STD-BLK', color: 'BLK', disabled: false }],
+          fitments: [],
+          bomItems: [],
+          images: [],
+          coverImage: null,
+          linked: true,
+        }],
+      };
+    }
+    if (sql.includes('FROM media_assets')) {
+      return {
+        rows: [{
+          id: '01950000-0000-7000-8000-000000000010',
+          folder: 'A1 City/主图',
+          category: 'product',
+          kind: 'image',
+          label: '主图',
+          links: [{ id: 'lnk-1', targetType: 'product', targetId: 'v-1', channel: 'product', role: 'gallery' }],
+          total: 1,
+        }],
+      };
+    }
+    if (sql.includes('FROM dealer_orders o')) {
+      return {
+        rows: [{
+          id: '01950000-0000-7000-8000-000000000020',
+          status: 'submitted',
+          items: [{
+            id: 'item-1',
+            sku: 'A1-EBI-STD-BLK',
+            productName: 'ALSVID 城市折叠电助力超长中文全称',
+            quantity: 2,
+            liveKind: 'vehicle',
+            liveName: 'ALSVID 城市折叠电助力超长中文全称',
+            liveModel: 'A1',
+            liveSpecs: { _shortName: 'A1 City' },
+          }],
+          invoice: {
+            id: 'inv-1',
+            items: [{
+              sku: 'A1-EBI-STD-BLK',
+              productName: 'ALSVID 城市折叠电助力超长中文全称',
+              liveKind: 'vehicle',
+              liveName: 'ALSVID 城市折叠电助力超长中文全称',
+              liveModel: 'A1',
+              liveSpecs: { _shortName: 'A1 City' },
+            }],
+          },
+        }],
+      };
+    }
+    if (sql.includes('FROM dealer_order_return_requests r')) {
+      return {
+        rows: [{
+          id: '01950000-0000-7000-8000-000000000030',
+          status: 'pending',
+          items: [{
+            id: 'ret-1',
+            sku: 'A1-EBI-STD-BLK',
+            productName: 'ALSVID 城市折叠电助力超长中文全称',
+            quantity: 1,
+            liveKind: 'vehicle',
+            liveName: 'ALSVID 城市折叠电助力超长中文全称',
+            liveModel: 'A1',
+            liveSpecs: { _shortName: 'A1 City' },
+          }],
+        }],
+      };
+    }
+    return { rows: [], rowCount: 0 };
+  }, async (calls) => {
+    const { createProductStore } = require('../postgres-products');
+    const prodStore = createProductStore('postgres://unit-test');
+    const liteRows = await prodStore.list('vehicle', false, { lite: true });
+    assert.equal(liteRows[0].shortName, 'A1 City');
+    assert.equal(liteRows[0].displayName, 'A1 City');
+    assert.equal(liteRows[0].bom.version, 'BOM-A1-V1.0');
+    assert.equal('items' in liteRows[0].bom, false, 'lite list should omit bom.items');
+    const prodSql = calls.find(c => c.sql.includes('FROM products p WHERE')).sql;
+    assert.equal(prodSql.includes('bom_version_items'), false, 'lite SQL should skip bom_version_items subquery');
+
+    const { createAssetLibraryStore } = require('../asset-library');
+    const assetStore = createAssetLibraryStore('postgres://unit-test');
+    const listedAssets = await assetStore.list({});
+    assert.equal(listedAssets.items[0].links.length, 1, 'asset list should return inline links to avoid N+1 fetches');
+
+    const { createPortalStore } = require('../portal');
+    const portalStore = createPortalStore('postgres://unit-test');
+    const orders = await portalStore.dealerOrders();
+    assert.equal(orders[0].items[0].shortName, 'A1 City');
+    assert.equal('liveSpecs' in orders[0].items[0], false);
+    assert.equal(orders[0].invoice.items[0].shortName, 'A1 City');
+
+    const { createDealerReturns } = require('../dealer-returns');
+    const returnsStore = createDealerReturns('postgres://unit-test');
+    const returns = await returnsStore.listAdmin();
+    assert.equal(returns[0].items[0].shortName, 'A1 City');
+    assert.equal('liveSpecs' in returns[0].items[0], false);
+  });
+
+  for (const p of [prodPath, portalPath, returnsPath, assetLibPath]) delete require.cache[p];
+});

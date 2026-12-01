@@ -15,6 +15,8 @@ type ReturnRequest = { id: string; status: string; reason: string; reviewNote: s
 type Quote = { id: string; revision: number; shippingMinor: string; taxMinor: string; totalMinor: string; note: string; createdAt: string };
 type Shipment = { carrier: string; trackingNo: string; shippedAt: string | null };
 type Review = { id: string; rating: number; content: string; reply: string | null; repliedAt: string | null };
+type PaymentMethodOption = { provider: string; displayName: string; priority: string };
+type PaymentIntentResult = { intentId: string; providerIntentId: string; status: string; clientSecret?: string | null; approveUrl?: string | null };
 export type Order = {
   id: string;
   status: string;
@@ -56,14 +58,19 @@ export function OrdersPanel({ locale }: { locale: Locale }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodOption[]>([]);
 
   const load = useCallback(async (target: number) => {
     setBusy(true);
     setError('');
     try {
-      const result = await apiList<Order>(`/api/portal/storefront/orders?page=${target}`);
+      const [result, methodsRes] = await Promise.all([
+        apiList<Order>(`/api/portal/storefront/orders?page=${target}`),
+        target === 1 ? fetch('/api/public/payment/methods', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null),
+      ]);
       const rows = result.items.map(normalizeOrder);
       setOrders((current) => target === 1 ? rows : [...current, ...rows]);
+      if (methodsRes && Array.isArray(methodsRes.methods)) setPaymentMethods(methodsRes.methods);
       setHasMore(result.hasMore);
       setPage(target);
     } catch {
@@ -106,7 +113,7 @@ export function OrdersPanel({ locale }: { locale: Locale }) {
       <Link className="button" href={`/${locale}/e-bikes`}>{ORDERS.browse[locale]}</Link>
     </section>}
     <div className="account-list">
-      {orders.map((order) => <OrderCard key={order.id} locale={locale} order={order} onChanged={refresh} />)}
+      {orders.map((order) => <OrderCard key={order.id} locale={locale} order={order} paymentMethods={paymentMethods} onChanged={refresh} />)}
     </div>
     {hasMore && <div className="account-more">
       <button className="account-ghost" type="button" disabled={busy} onClick={() => void load(page + 1)}>{busy ? COMMON.loading[locale] : ORDERS.loadMore[locale]}</button>
@@ -114,13 +121,15 @@ export function OrdersPanel({ locale }: { locale: Locale }) {
   </>;
 }
 
-function OrderCard({ locale, order, onChanged }: { locale: Locale; order: Order; onChanged: () => Promise<void> }) {
+function OrderCard({ locale, order, paymentMethods, onChanged }: { locale: Locale; order: Order; paymentMethods: PaymentMethodOption[]; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [panel, setPanel] = useState<'return' | 'review' | null>(null);
+  const [panel, setPanel] = useState<'return' | 'review' | 'pay' | null>(null);
   const [reason, setReason] = useState('');
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [review, setReview] = useState({ rating: '5', content: '' });
+  const [selectedProvider, setSelectedProvider] = useState('');
+  const [paymentResult, setPaymentResult] = useState<PaymentIntentResult | null>(null);
 
   const run = async (action: () => Promise<unknown>, errorText: string) => {
     if (busy) return;
@@ -171,6 +180,7 @@ function OrderCard({ locale, order, onChanged }: { locale: Locale; order: Order;
   );
 
   const canRespond = order.status === 'quoted' && order.quote;
+  const canPayOnline = (order.status === 'allocated' || order.status === 'partially_paid') && Boolean(order.quote) && paymentMethods.length > 0;
   const canReceive = order.status === 'shipped';
   const canReturn = (order.status === 'shipped' || order.status === 'delivered')
     && !order.returns.some((request) => request.status === 'pending');
@@ -241,10 +251,45 @@ function OrderCard({ locale, order, onChanged }: { locale: Locale; order: Order;
     {error && <p className="account-error" role="alert">{error}</p>}
 
     <div className="account-actions">
+      {canPayOnline && <button className="button" type="button" disabled={busy} onClick={() => {
+        if (!selectedProvider && paymentMethods[0]) setSelectedProvider(paymentMethods[0].provider);
+        setPanel(panel === 'pay' ? null : 'pay');
+      }}>{ORDERS.payOnline[locale]}</button>}
       {canReceive && <button className="button" type="button" disabled={busy} onClick={() => void confirmReceipt()}>{ORDERS.confirmReceipt[locale]}</button>}
       {canReturn && <button className="account-ghost" type="button" disabled={busy} onClick={() => setPanel(panel === 'return' ? null : 'return')}>{ORDERS.requestReturn[locale]}</button>}
       {canReview && <button className="account-ghost" type="button" disabled={busy} onClick={() => setPanel(panel === 'review' ? null : 'review')}>{ORDERS.review[locale]}</button>}
     </div>
+
+    {panel === 'pay' && <section className="account-subpanel">
+      <h4>{ORDERS.payOnline[locale]}</h4>
+      <div className="account-form">
+        <label>{ORDERS.paymentMethod[locale]}
+          <select value={selectedProvider || paymentMethods[0]?.provider || ''} onChange={(event) => setSelectedProvider(event.target.value)}>
+            {paymentMethods.map((m) => <option key={m.provider} value={m.provider}>{m.displayName}</option>)}
+          </select>
+        </label>
+        <div className="account-actions">
+          <button className="button" type="button" disabled={busy} onClick={() => {
+            const provider = selectedProvider || paymentMethods[0]?.provider;
+            if (!provider || busy) return;
+            setBusy(true);
+            setError('');
+            void postJson('/api/payment/intent', { orderId: order.id, provider })
+              .then((res) => setPaymentResult(res as PaymentIntentResult))
+              .catch((cause) => setError(cause instanceof ApiError && cause.status === 409 ? cause.message : ORDERS.payFailed[locale]))
+              .finally(() => setBusy(false));
+          }}>{busy ? COMMON.submitting[locale] : ORDERS.paySubmit[locale]}</button>
+          <button className="account-ghost" type="button" disabled={busy} onClick={() => setPanel(null)}>{COMMON.cancel[locale]}</button>
+        </div>
+        {paymentResult && <div className="account-subpanel">
+          <p>{ORDERS.payCreated[locale]}</p>
+          <p className="account-muted">{ORDERS.payReference[locale]}: <code>{paymentResult.providerIntentId}</code></p>
+          {paymentResult.approveUrl && /^https?:\/\//i.test(paymentResult.approveUrl) && (
+            <a className="button" href={paymentResult.approveUrl} target="_blank" rel="noreferrer">{ORDERS.payRedirect[locale]} →</a>
+          )}
+        </div>}
+      </div>
+    </section>}
 
     {panel === 'return' && <section className="account-subpanel">
       <h4>{ORDERS.requestReturn[locale]}</h4>

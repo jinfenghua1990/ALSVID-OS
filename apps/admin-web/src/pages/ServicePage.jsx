@@ -27,7 +27,7 @@ export function ServicePage({ active = true, section = 'vin', onSectionChange, u
     const version = ++reloadVersion.current;
     setListsReady(false);
     try {
-      const [v, r, s, p, centers] = await Promise.all([api.vins(), api.repairs(), api.substitutes(), api.products(), api.serviceCenters()]);
+      const [v, r, s, p, centers] = await Promise.all([api.vins(), api.repairs(), api.substitutes(), api.products(undefined, { lite: true }), api.serviceCenters()]);
       if (version !== reloadVersion.current) return;
       setVins(v); setRepairs(r); setSubs(s); setProducts(p); setServiceCenters(centers); setListsReady(true); return {repairs:r};
     } catch (error) {

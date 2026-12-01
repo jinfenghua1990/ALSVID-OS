@@ -16,6 +16,7 @@
 const { createPool } = require('./db-pool.js');
 const { isUuidv7 } = require('./uuidv7.js');
 const { paymentAmount, settlementInput } = require('./payment-safety.js');
+const { registerPaymentAdapters } = require('./adapters/payments');
 
 let pool = null;
 function getPool() {
@@ -26,6 +27,7 @@ function getPool() {
   }
   return pool;
 }
+function setPool(customPool) { pool = customPool; }
 
 // 订单 store 由 index.js 创建后注入，避免循环依赖（storefront-orders 导出工厂而非实例）
 let orderStore = null;
@@ -35,12 +37,12 @@ function fail(message, status = 400) { const error = new Error(message); error.s
 
 // 支付方式元数据：优先级对齐需求文档（P0 信用卡+PayPal / P1 Apple Pay+Google Pay / P2 Klarna+SEPA）
 const PROVIDERS = [
-  { provider: 'stripe', displayName: '信用卡 / 借记卡（Visa · Mastercard）', priority: 'P0', required: ['secretKey', 'webhookSecret'], docs: 'Stripe 统一接入 Visa/Mastercard，Card Element 前端收集卡号不落本系统（PCI 合规）。' },
-  { provider: 'paypal', displayName: 'PayPal', priority: 'P0', required: ['clientId', 'clientSecret'], docs: 'PayPal Checkout，回调以 IPN / Webhook 确认，支付成功以 PayPal 通知为准。' },
-  { provider: 'apple_pay', displayName: 'Apple Pay', priority: 'P1', required: ['merchantId', 'paymentProcessingCertificate'], docs: '通常经 Stripe 等网关转发，需 Apple 商户注册与域名验证。' },
-  { provider: 'google_pay', displayName: 'Google Pay', priority: 'P1', required: ['merchantId', 'gateway'], docs: '通常经 Stripe 等网关转发，需 Google Pay 商户配置。' },
-  { provider: 'klarna', displayName: 'Klarna（先买后付）', priority: 'P2', required: ['username', 'password', 'region'], docs: '德国市场先买后付，需 Klarna 商户签约；接口按其 REST API 适配。' },
-  { provider: 'sepa', displayName: 'SEPA 直接借记', priority: 'P2', required: ['creditorId', 'iban'], docs: '欧元区银行直接借记，需债权人标识（Creditor ID）与 mandat 授权流程。' },
+  { provider: 'stripe', displayName: '信用卡 / 借记卡（Visa · Mastercard）', priority: 'P0', required: ['secretKey', 'webhookSecret'], optional: [], docs: 'Stripe 统一接入 Visa/Mastercard，Card Element 前端收集卡号不落本系统（PCI 合规）。' },
+  { provider: 'paypal', displayName: 'PayPal', priority: 'P0', required: ['clientId', 'clientSecret'], optional: ['webhookId', 'environment'], docs: 'PayPal Checkout，回调以 IPN / Webhook 确认，支付成功以 PayPal 通知为准（environment 可填 sandbox/live）。' },
+  { provider: 'apple_pay', displayName: 'Apple Pay', priority: 'P1', required: ['merchantId', 'paymentProcessingCertificate'], optional: ['gatewaySecretKey', 'gatewayWebhookSecret'], docs: '通常经 Stripe 等网关转发，需 Apple 商户注册与域名验证；留空网关密钥时自动复用 Stripe 配置。' },
+  { provider: 'google_pay', displayName: 'Google Pay', priority: 'P1', required: ['merchantId', 'gateway'], optional: ['gatewaySecretKey', 'gatewayWebhookSecret'], docs: '通常经 Stripe 等网关转发，需 Google Pay 商户配置；留空网关密钥时自动复用 Stripe 配置。' },
+  { provider: 'klarna', displayName: 'Klarna（先买后付）', priority: 'P2', required: ['username', 'password', 'region'], optional: ['webhookSecret', 'environment'], docs: '德国市场先买后付，需 Klarna 商户签约；region 填 eu/na/oc，environment 可选 sandbox/live。' },
+  { provider: 'sepa', displayName: 'SEPA 直接借记', priority: 'P2', required: ['creditorId', 'iban'], optional: ['gatewaySecretKey', 'gatewayWebhookSecret'], docs: '欧元区银行直接借记，需债权人标识与 IBAN（经 Stripe SEPA 网关转发时自动复用 Stripe 配置）。' },
 ];
 
 const SECRET_KEYS = new Set(['secretKey', 'webhookSecret', 'clientSecret', 'password', 'apiKey', 'token']);
@@ -83,15 +85,37 @@ async function listProviders() {
   const providers = PROVIDERS.map(meta => {
     const row = byProvider.get(meta.provider) || {};
     const registered = Boolean(ADAPTERS[meta.provider]);
-    const status = registered ? (row.enabled ? 'READY' : 'NOT_CONFIGURED') : 'NOT_IMPLEMENTED';
+    const configured = Boolean(row.credential_hint);
+    const status = !registered ? 'NOT_IMPLEMENTED' : !configured ? 'NOT_CONFIGURED' : row.enabled ? 'READY' : 'DISABLED';
     return {
       provider: meta.provider, displayName: meta.displayName, priority: meta.priority,
-      enabled: registered && Boolean(row.enabled), adapterStatus: status, configured: Boolean(row.credential_hint),
+      enabled: registered && configured && Boolean(row.enabled), adapterStatus: status, configured,
       credentialHint: row.credential_hint || null, lastTestAt: row.last_test_at || null,
-      lastTestResult: row.last_test_result || null, required: meta.required, docs: meta.docs,
+      lastTestResult: row.last_test_result || null, required: meta.required, optional: meta.optional || [], docs: meta.docs,
     };
   });
   return { providers, schemaReady };
+}
+
+async function listPublicMethods() {
+  const { providers, schemaReady } = await listProviders();
+  return {
+    schemaReady,
+    methods: providers
+      .filter(p => p.adapterStatus === 'READY' && p.enabled)
+      .map(p => ({ provider: p.provider, displayName: p.displayName, priority: p.priority })),
+  };
+}
+
+const GATEWAY_FORWARDED = new Set(['apple_pay', 'google_pay', 'sepa']);
+async function resolveEffectiveConfig(provider, config, db = getPool()) {
+  const copy = { ...(config || {}) };
+  if (!GATEWAY_FORWARDED.has(provider) || copy.secretKey || copy.gatewaySecretKey) return copy;
+  try {
+    const stripeRow = (await db.query("SELECT config FROM payment_providers WHERE provider='stripe'")).rows[0];
+    if (stripeRow?.config) copy.gatewayConfig = stripeRow.config;
+  } catch (_) {}
+  return copy;
 }
 
 function validateConfig(meta, config) {
@@ -113,9 +137,13 @@ async function saveProvider(provider, input) {
   const config = validateConfig(meta, input.config || {});
   const enabled = Boolean(input.enabled);
   if (enabled && !ADAPTERS[provider]) fail('该支付方式的适配器尚未接入，不能启用（避免误以为已支持线上支付）', 409);
-  const secrets = Object.keys(config).filter(key => SECRET_KEYS.has(key) && typeof config[key] === 'string');
-  const hint = secrets.length ? `已配置凭据（末 4 位 ····${String(config[secrets[0]]).slice(-4)}）` : null;
-  const status = ADAPTERS[provider] ? (enabled ? 'READY' : 'NOT_CONFIGURED') : 'NOT_IMPLEMENTED';
+  const secrets = Object.keys(config).filter(key => SECRET_KEYS.has(key) && typeof config[key] === 'string' && config[key]);
+  const hint = secrets.length
+    ? `已配置凭据（末 4 位 ····${String(config[secrets[0]]).slice(-4)}）`
+    : (meta.required.length && meta.required.every(k => config[k])
+      ? `已配置（末 4 位 ····${String(config[meta.required[meta.required.length - 1]]).slice(-4)}）`
+      : null);
+  const status = ADAPTERS[provider] ? (enabled ? 'READY' : (hint ? 'DISABLED' : 'NOT_CONFIGURED')) : 'NOT_IMPLEMENTED';
   await getPool().query(
     `INSERT INTO payment_providers(provider, display_name, priority, enabled, adapter_status, config, credential_hint, updated_at)
      VALUES($1,$2,$3,$4,$5,$6,$7,now())
@@ -133,9 +161,10 @@ async function testProvider(provider) {
   if (!meta) fail('支付方式不存在', 404);
   if (!ADAPTERS[provider]) return { ok: false, status: 'NOT_IMPLEMENTED', reason: `${meta.displayName} 适配器尚未接入，无法测试；请先实现适配器后再配置凭据` };
   const row = (await getPool().query('SELECT config, enabled FROM payment_providers WHERE provider=$1', [provider])).rows[0];
-  const config = row?.config || {};
-  const missing = meta.required.filter(key => !config[key]);
+  const rawConfig = row?.config || {};
+  const missing = meta.required.filter(key => !rawConfig[key]);
   if (missing.length) return { ok: false, status: 'NOT_CONFIGURED', reason: '缺少必填配置项：' + missing.join(', ') };
+  const config = await resolveEffectiveConfig(provider, rawConfig);
   // 适配器接入后：这里调用 adapter.verifyConfig(config) 做只读连通性测试
   let result;
   try {
@@ -178,21 +207,24 @@ async function createIntent(provider, input, user) {
     const idempotencyKey=[orderId,quote.id,provider,amountMinor,currency].join(':');
     const existing=(await c.query('SELECT id,status FROM payment_intents WHERE idempotency_key=$1',[idempotencyKey])).rows[0];
     if(existing)fail('该报价已有支付记录，请先核对支付状态',409);
-    const result=await adapter.createIntent({orderId,amountMinor,currency,metadata:{quoteId:quote.id},config:providerRow.config,idempotencyKey});
+    const effectiveConfig=await resolveEffectiveConfig(provider,providerRow.config,c);
+    const result=await adapter.createIntent({orderId,amountMinor,currency,metadata:{quoteId:quote.id},config:effectiveConfig,idempotencyKey});
     if(typeof result?.providerIntentId!=='string'||!result.providerIntentId||result.providerIntentId.length>300)fail('服务商未返回有效支付意图',502);
-    const created=(await c.query("INSERT INTO payment_intents(order_id,provider,provider_intent_id,amount_minor,currency,status,idempotency_key,metadata) VALUES($1,$2,$3,$4,$5,'pending',$6,$7) RETURNING id",[orderId,provider,result.providerIntentId,amountMinor,currency,idempotencyKey,JSON.stringify({quoteId:quote.id})])).rows[0];
+    const intentMeta={quoteId:quote.id,...(result.approveUrl?{approveUrl:result.approveUrl}:{})};
+    const created=(await c.query("INSERT INTO payment_intents(order_id,provider,provider_intent_id,amount_minor,currency,status,idempotency_key,metadata) VALUES($1,$2,$3,$4,$5,'pending',$6,$7) RETURNING id",[orderId,provider,result.providerIntentId,amountMinor,currency,idempotencyKey,JSON.stringify(intentMeta)])).rows[0];
     await c.query('COMMIT');
-    return {intentId:created.id,providerIntentId:result.providerIntentId,status:'pending',clientSecret:result.clientSecret||null,replayed:false};
+    return {intentId:created.id,providerIntentId:result.providerIntentId,status:'pending',clientSecret:result.clientSecret||null,approveUrl:result.approveUrl||null,replayed:false};
   }catch(error){await c.query('ROLLBACK').catch(()=>{});throw error}finally{c.release()}
 }
 
 // 回调：幂等落库 → 调用适配器验签与解析 → 只有确认成功才推进支付意图与订单
-async function handleWebhook(provider,payload,headers){
+async function handleWebhook(provider,payload,headers,rawBody){
   const meta=PROVIDERS.find(item=>item.provider===provider),adapter=ADAPTERS[provider];
   if(!meta)fail('支付方式不存在',404);
   if(!adapter)fail('支付适配器尚未接入',501);
-  const config=(await getPool().query('SELECT config FROM payment_providers WHERE provider=$1',[provider])).rows[0]?.config||{};
-  let parsed;try{parsed=await adapter.confirmWebhook({payload,headers,config})}catch(_){fail('回调验签失败',400)}
+  const rawConfig=(await getPool().query('SELECT config FROM payment_providers WHERE provider=$1',[provider])).rows[0]?.config||{};
+  const config=await resolveEffectiveConfig(provider,rawConfig);
+  let parsed;try{parsed=await adapter.confirmWebhook({payload,rawBody,headers,config})}catch(_){fail('回调验签失败',400)}
   if(typeof parsed?.eventId!=='string'||!parsed.eventId||parsed.eventId.length>300)fail('回调缺少有效事件 ID');
   const c=await getPool().connect();
   let intent,event,replayed=false;
@@ -213,7 +245,8 @@ async function handleWebhook(provider,payload,headers){
     if(!Number.isSafeInteger(Number(parsed.amountMinor))||Number(parsed.amountMinor)!==Number(intent.amount_minor)||String(parsed.currency||'').toUpperCase()!==intent.currency||!['created','pending','succeeded'].includes(intent.status)){
       await c.query("UPDATE payment_webhook_events SET status='failed',error='金额、币种或支付状态不匹配',processed_at=now() WHERE id=$1",[event.id]);await c.query('COMMIT');fail('金额、币种或支付状态不匹配',400);
     }
-    intent=(await c.query("UPDATE payment_intents SET status='succeeded',confirmed_at=COALESCE(confirmed_at,now()),updated_at=now() WHERE id=$1 RETURNING id,order_id,amount_minor,currency,confirmed_at",[intent.id])).rows[0];
+    const extraMeta=parsed.captureId?JSON.stringify({captureId:parsed.captureId}):'{}';
+    intent=(await c.query("UPDATE payment_intents SET status='succeeded',confirmed_at=COALESCE(confirmed_at,now()),metadata=COALESCE(metadata,'{}'::jsonb)||$2::jsonb,updated_at=now() WHERE id=$1 RETURNING id,order_id,amount_minor,currency,confirmed_at",[intent.id,extraMeta])).rows[0];
     await c.query('COMMIT');
   }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
   // Intents and events are durable before settlement. Repeated events use the same receipt ID,
@@ -230,9 +263,62 @@ async function handleWebhook(provider,payload,headers){
 }
 
 async function refund(provider,intentId,input){
-  if(!PROVIDERS.some(item=>item.provider===provider))fail('支付方式不存在',404);
-  // Until provider refund idempotency and return/cancellation ledger are connected, fail closed.
-  fail('线上退款与财务退款记录尚未完成联动，暂不可发起',501);
+  const meta=PROVIDERS.find(item=>item.provider===provider),adapter=ADAPTERS[provider];
+  if(!meta)fail('支付方式不存在',404);
+  if(!adapter||typeof adapter.refund!=='function')fail(meta.displayName+' 退款适配器未接入',501);
+  if(!isUuidv7(intentId)||!isUuidv7(input?.refundId)||input?.verified!==true)fail('线上退款请求资料无效');
+  const amountMinor=Number(input?.amountMinor);
+  const reason=typeof input?.reason==='string'?input.reason.trim():'';
+  const isCancel=input?.cancelRefund===true;
+  if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||!reason||reason.length>2000||(!isCancel&&!isUuidv7(input?.returnId)))fail('线上退款金额、原因或关联单据无效');
+  if(!orderStore||(isCancel?typeof orderStore.recordCancelRefund!=='function':typeof orderStore.recordRefund!=='function'))fail('订单服务未就绪',503);
+
+  const db=getPool();
+  const intent=(await db.query('SELECT id,order_id,provider,provider_intent_id,amount_minor,currency,status,metadata FROM payment_intents WHERE id=$1',[intentId])).rows[0];
+  if(!intent||intent.provider!==provider)fail('支付意图不存在',404);
+  if(intent.status!=='succeeded')fail('只有已确认收款的支付记录可以发起线上退款',409);
+  if(amountMinor>Number(intent.amount_minor))fail('线上退款金额不能超过该笔支付总额',409);
+
+  const order=(await db.query('SELECT id,status FROM storefront_orders WHERE id=$1',[intent.order_id])).rows[0];
+  if(!order)fail('关联订单不存在',404);
+  const ledger=(await db.query('SELECT COALESCE((SELECT sum(p.amount_minor) FROM storefront_order_payments p WHERE p.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_payment_reversals z WHERE z.payment_id=p.id)),0)::bigint AS paid,COALESCE((SELECT sum(f.amount_minor) FROM storefront_return_refunds f WHERE f.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_refund_reversals z WHERE z.refund_id=f.id)),0)::bigint AS refunded',[intent.order_id])).rows[0];
+  if(BigInt(ledger.refunded)+BigInt(amountMinor)>BigInt(ledger.paid))fail('累计退款将超过订单实收金额，已阻止退款',409);
+  if(isCancel&&order.status!=='cancelled')fail('只有已取消订单可发起线上取消退款',409);
+  if(!isCancel){
+    const ret=(await db.query('SELECT id,order_id,status FROM storefront_return_requests WHERE id=$1',[input.returnId])).rows[0];
+    if(!ret||ret.order_id!==intent.order_id||ret.status!=='approved')fail('仅已批准的退货申请可发起线上退款',409);
+    if(!(await db.query('SELECT 1 FROM storefront_return_receipts WHERE request_id=$1 LIMIT 1',[input.returnId])).rowCount)fail('请先登记实际退货收货再退款',409);
+  }
+
+  const rawConfig=(await db.query('SELECT config FROM payment_providers WHERE provider=$1',[provider])).rows[0]?.config||{};
+  const effectiveConfig=await resolveEffectiveConfig(provider,rawConfig,db);
+  const providerRes=await adapter.refund({
+    providerIntentId:intent.provider_intent_id,
+    captureId:intent.metadata?.captureId||null,
+    amountMinor,
+    currency:intent.currency,
+    reason,
+    config:effectiveConfig,
+    idempotencyKey:input.refundId,
+  });
+  if(!providerRes?.refundId)fail('支付服务商未返回退款单号',502);
+
+  const settlement={
+    id:input.refundId,
+    amount:(amountMinor/100).toFixed(2),
+    method:'other',
+    reference:`online-refund:${provider}:${providerRes.refundId}`,
+    refundedOn:new Date().toISOString().slice(0,10),
+    note:reason,
+    verified:true,
+  };
+  if(isCancel)await orderStore.recordCancelRefund(intent.order_id,settlement);
+  else await orderStore.recordRefund(input.returnId,settlement);
+
+  if(BigInt(ledger.refunded)+BigInt(amountMinor)>=BigInt(intent.amount_minor)){
+    await db.query("UPDATE payment_intents SET status='refunded',updated_at=now() WHERE id=$1",[intent.id]);
+  }
+  return {ok:true,refundId:input.refundId,providerRefundId:providerRes.refundId,status:providerRes.status||'succeeded'};
 }
 
 async function status(intentId) {
@@ -241,4 +327,6 @@ async function status(intentId) {
   return row;
 }
 
-module.exports = { PROVIDERS, ADAPTERS, registerAdapter, adapterStatus, setOrderStore, listProviders, saveProvider, testProvider, createIntent, handleWebhook, refund, status };
+registerPaymentAdapters(registerAdapter);
+
+module.exports = { PROVIDERS, ADAPTERS, registerAdapter, adapterStatus, setOrderStore, setPool, listProviders, listPublicMethods, saveProvider, testProvider, createIntent, handleWebhook, refund, status };

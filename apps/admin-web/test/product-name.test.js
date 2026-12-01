@@ -40,7 +40,7 @@ test('admin product, shop, pricing, publication, and asset views render shortNam
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   t.after(() => vite.close());
 
-  const [wizardMod, editorMod, listMod, shopMod, listingsMod, detailMod, priceMod, pubMod, assetMod] = await Promise.all([
+  const [wizardMod, editorMod, listMod, shopMod, listingsMod, detailMod, priceMod, pubMod, assetMod, boardMod] = await Promise.all([
     vite.ssrLoadModule('/src/pages/CreateVehicleWizard.jsx'),
     vite.ssrLoadModule('/src/pages/EditorPage.jsx'),
     vite.ssrLoadModule('/src/pages/ListPage.jsx'),
@@ -50,6 +50,7 @@ test('admin product, shop, pricing, publication, and asset views render shortNam
     vite.ssrLoadModule('/src/pages/ProductPriceDialog.jsx'),
     vite.ssrLoadModule('/src/pages/PublicationDialog.jsx'),
     vite.ssrLoadModule('/src/pages/AssetWorkspaceV2.jsx'),
+    vite.ssrLoadModule('/src/components/ProductionBoard.jsx'),
   ]);
 
   assert.ok(wizardMod.default && editorMod.EditorPage && listMod.ListPage);
@@ -117,4 +118,18 @@ test('admin product, shop, pricing, publication, and asset views render shortNam
     title: '车型原始素材库',
   }));
   assert.ok(scopedAssetHtml.includes('L1 City'));
+
+  const boardHtml = renderToStaticMarkup(React.createElement(boardMod.default, {
+    orders: [{
+      id: 'po-1',
+      orderNo: 'PO-20261129-001',
+      status: '生产中',
+      plannedQuantity: 10,
+      factory: '常州主厂',
+      orderTotal: 10000,
+      items: [{ sku: 'L1-EBI-STD-BLK', productName: 'ALSVID L1 城市低跨点碳纤维超长中文全称' }],
+    }],
+    onOpen() {},
+  }));
+  assert.ok(boardHtml.includes('L1 × 10') || boardHtml.includes('L1<!-- --> × <!-- -->10') || boardHtml.includes('>L1'), 'ProductionBoard should display concise short name');
 });

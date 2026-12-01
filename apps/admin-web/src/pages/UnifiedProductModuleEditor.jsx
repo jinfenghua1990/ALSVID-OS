@@ -8,7 +8,7 @@ export default function UnifiedProductModuleEditor({moduleId,locale,slug,onWorks
  const [products,setProducts]=useState([]),[published,setPublished]=useState([]),[selectedSlug,setSelectedSlug]=useState(slug||''),[listing,setListing]=useState(null),[versions,setVersions]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
  useEffect(()=>{if(slug)setSelectedSlug(slug)},[slug]);
  useEffect(()=>{let alive=true;setLoading(true);setError('');(async()=>{try{
-   const [allProducts,first]=await Promise.all([api.products(undefined,true),api.catalogProducts(locale,1)]);
+   const [allProducts,first]=await Promise.all([api.products(undefined,true,{lite:true}),api.catalogProducts(locale,1)]);
    const rows=[...(first.items||[])];let page=2,result=first;
    while(result.hasMore&&alive&&page<=50){result=await api.catalogProducts(locale,page++);rows.push(...(result.items||[]))}
    if(alive){setProducts(Array.isArray(allProducts)?allProducts:[]);setPublished(rows.filter(row=>row.kind==='vehicle'&&row.slug&&row.productId));setSelectedSlug(current=>current||rows.find(row=>row.kind==='vehicle'&&row.slug&&row.productId)?.slug||'')}

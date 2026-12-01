@@ -48,8 +48,10 @@ const { createPublicLocationsStore, registerPublicLocationRoutes } = require('./
 const { createTestRideStore, registerTestRideRoutes } = require('./test-rides');
 const { createTestRideAssignments, registerTestRideAssignmentRoutes } = require('./test-ride-assignments');
 const {createStoreAppointments,registerStoreAppointmentRoutes}=require('./store-appointments');
-const {createDealerBenefits,registerDealerBenefitsRoutes}=require('./dealer-benefits');
+const { createDealerBenefits, registerDealerBenefitsRoutes } = { createDealerBenefits: require('./dealer-benefits').createDealerBenefits, registerDealerBenefitsRoutes: require('./dealer-benefits').registerDealerBenefitsRoutes };
+const { withProductShortName } = require('./product-short-name');
 const { createProcurementStore, registerProcurementRoutes } = require('./procurement');
+const { createShopPricingStore, registerShopPricingRoutes } = require('./shop-pricing');
 
 const PORT = Number(process.env.PORT || 8089);
 const app = Fastify({ logger: false, bodyLimit: 30 * 1024 * 1024 });
@@ -95,11 +97,13 @@ function sendApiError(reply, e, fallback, defaultStatus = 400, logCode = 'API_ER
 // 审计页的主瓶颈（Neon 跨境拉取）由 listAudit 轻量化 + /api/audit/:id 按需详情解决。
 // 只压 >=4KB 的字符串响应；静态文件/图片走流，天然跳过。
 const zlib = require('node:zlib');
+const { promisify } = require('node:util');
+const gzipAsync = promisify(zlib.gzip);
 app.addHook('onSend', async (request, reply, payload) => {
   if (typeof payload !== 'string' || payload.length < 4096) return payload;
   if (reply.getHeader('content-encoding')) return payload;
   if (!/\bgzip\b/.test(String(request.headers['accept-encoding'] || ''))) return payload;
-  const buf = zlib.gzipSync(Buffer.from(payload), { level: 6 });
+  const buf = await gzipAsync(Buffer.from(payload), { level: 6 });
   reply.header('Content-Encoding', 'gzip');
   reply.header('Vary', 'Accept-Encoding');
   reply.header('Content-Length', buf.length);
@@ -177,6 +181,7 @@ registerTestRideRoutes(app, process.env.DATABASE_URL ? createTestRideStore(proce
 registerTestRideAssignmentRoutes(app, process.env.DATABASE_URL ? createTestRideAssignments(process.env.DATABASE_URL) : null);
 registerStoreAppointmentRoutes(app,process.env.DATABASE_URL?createStoreAppointments(process.env.DATABASE_URL):null);
 registerProcurementRoutes(app, process.env.DATABASE_URL ? createProcurementStore(process.env.DATABASE_URL) : null);
+registerShopPricingRoutes(app, process.env.DATABASE_URL ? createShopPricingStore(process.env.DATABASE_URL) : null);
 const objectStorage = createObjectStorage();
 const traffic = require('./traffic');
 const payments = require('./payments');
@@ -203,17 +208,35 @@ app.post('/api/payment/providers/:provider/test', async (req, reply) => {
   try { return await payments.testProvider(req.params.provider); }
   catch (error) { return reply.code(error.statusCode || 500).send({ error: error.statusCode ? error.message : '支付连通性测试失败' }); }
 });
+app.get('/api/public/payment/methods', { config: { publicCatalog: true } }, async (req, reply) => {
+  if (!trafficReady) return { schemaReady: false, methods: [] };
+  try { return await payments.listPublicMethods(); }
+  catch (_) { return { schemaReady: false, methods: [] }; }
+});
 app.post('/api/payment/intent', {config:{portalRoles:['owner']}}, async (req, reply) => {
   if (!req.user) return reply.code(401).send({ error: '请先登录' });
   if (!trafficReady) return reply.code(503).send({ error: '支付服务暂不可用' });
   try { return await payments.createIntent(req.body?.provider, req.body || {}, req.user); }
   catch (error) { return reply.code(error.statusCode || 500).send({ error: error.statusCode ? error.message : '发起支付失败' }); }
 });
-// 服务商回调：白名单放行匿名 POST，安全性由适配器验签保证
-app.post('/api/public/payment/webhook/:provider', { config: { publicPaymentWebhook: true }, bodyLimit: 1048576 }, async (req, reply) => {
+app.post('/api/payment/refund', async (req, reply) => {
+  if (req.user?.role !== 'admin') return reply.code(403).send({ error: '仅管理员可发起线上退款' });
   if (!trafficReady) return reply.code(503).send({ error: '支付服务暂不可用' });
-  try { return await payments.handleWebhook(req.params.provider, req.body || {}, req.headers); }
-  catch (error) { return reply.code(error.statusCode || 500).send({ error: error.statusCode ? error.message : '回调处理失败' }); }
+  try { return await payments.refund(req.body?.provider, req.body?.intentId, req.body || {}); }
+  catch (error) { return reply.code(error.statusCode || 500).send({ error: error.statusCode ? error.message : '线上退款失败' }); }
+});
+// 服务商回调：白名单放行匿名 POST，通过独立作用域保留 rawBody 供 HMAC 验签
+app.register(async function paymentWebhookScope(scoped) {
+  scoped.addContentTypeParser('application/json', { parseAs: 'buffer' }, (req, body, done) => {
+    req.rawBody = body;
+    try { done(null, body.length ? JSON.parse(body.toString('utf8')) : {}); }
+    catch (err) { err.statusCode = 400; done(err); }
+  });
+  scoped.post('/api/public/payment/webhook/:provider', { config: { publicPaymentWebhook: true }, bodyLimit: 1048576 }, async (req, reply) => {
+    if (!trafficReady) return reply.code(503).send({ error: '支付服务暂不可用' });
+    try { return await payments.handleWebhook(req.params.provider, req.body || {}, req.headers, req.rawBody); }
+    catch (error) { return reply.code(error.statusCode || 500).send({ error: error.statusCode ? error.message : '回调处理失败' }); }
+  });
 });
 
 // ── 电商转化事件采集（公开端点，面向 8091 商城前端）──
@@ -349,8 +372,21 @@ app.get('/api/products/:id/media/:mediaId', async (req,reply)=>{
 });
 
 // ---------- 静态前端 ----------
-const DIST = path.join(__dirname, '..', 'admin-web', 'dist');
-app.register(fastifyStatic, { root: DIST });
+const ADMIN_WEB_DIST = path.join(__dirname, '..', 'admin-web', 'dist');
+const CLIENT_DIST = path.join(__dirname, '..', 'client', 'dist');
+const DIST = fs.existsSync(ADMIN_WEB_DIST) ? ADMIN_WEB_DIST : CLIENT_DIST;
+const DIST_ASSETS = path.join(DIST, 'assets');
+app.register(fastifyStatic, {
+  root: DIST,
+  setHeaders(res, filePath) {
+    // 带内容哈希的构建产物长缓存；HTML 入口保持 no-cache，确保发布后立即可见新版本。
+    if (filePath.startsWith(DIST_ASSETS + path.sep)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (path.basename(filePath) === 'index.html') {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+  },
+});
 
 const publicSiteOrigin='https://www.alsvidbike.com';
 const seoLabels={
@@ -410,6 +446,12 @@ app.setNotFoundHandler(async(req, reply) => {
     reply.code(404).send({ error: '未找到对应接口' });
     return;
   }
+  const migrated = await require('./homepage-migration').handleHomepageMigration(req, reply, {
+    origin: process.env.ALSVID_STOREFRONT_PUBLIC_ORIGIN,
+    getUser: () => auth ? auth.user(sessionToken(req)) : null,
+    issueToken: input => catalog?.previewToken(input),
+  });
+  if (migrated) return reply;
   if (/^\/(?:catalog(?:\/|$)|mall\/?$)/.test(req.url) || /^\/(?:zh|en|de)\/?(?:\?|#|$)/.test(req.url) || /^\/(?:zh|en|de)\/(?:bikes|accessories|cart|checkout)\/?(?:\?|#|$)/.test(req.url)) {
     return reply.code(404).type('text/plain; charset=utf-8').send('页面不存在');
   }
@@ -661,7 +703,11 @@ app.delete('/api/products/:id/skus/:sku', async (req, reply) => {
 const KINDS = ['vehicle', 'part'];
 
 app.get('/api/products', async (req) => {
-  if (pgProducts) return pgProducts.list(req.query.kind, req.query.includeDeleted === 'true');
+  if (pgProducts) {
+    return pgProducts.list(req.query.kind, req.query.includeDeleted === 'true', {
+      lite: req.query.lite === '1' || req.query.lite === 'true',
+    });
+  }
   const kind = req.query.kind;
   let list = db.products.filter(p => req.query.includeDeleted === 'true' || !p.deletedAt);
   if (kind && KINDS.includes(kind)) list = list.filter(p => p.kind === kind);
@@ -818,7 +864,7 @@ function publicProduct(p) {
   const out = { ...p };
   out.skuCount = p.skus.length;
   out.colorCount = new Set(p.skus.map(s => s.color)).size;
-  return out;
+  return withProductShortName(out);
 }
 
 const customerError=(e,reply)=>{const known=['客户资料无效','客户不存在','车辆不存在','客户或当前归属无效','该客户已经是当前归属人','客户资料已更新，请重新载入','车辆归属已更新，请重新载入','查询日期无效','保修资料无效','撤销原因无效','保修记录不存在','保修记录已撤销','保修判定资料无效','维修工单不存在','保修记录不属于该车辆','沟通记录无效','车辆未关联该客户','记录编号已用于其他内容','回访完成说明无效','沟通记录不存在','该记录没有安排回访','回访已完成','回访变更资料无效','回访计划已更新，请重新载入','回访已结束'];return reply.code(e.code==='VERSION_CONFLICT'?409:known.includes(e.message)?400:500).send({error:known.includes(e.message)?e.message:'客户资料处理失败'});};
@@ -1076,8 +1122,9 @@ app.get('/api/search', async (req) => {
     const skuHit = p.skus.some(s => hit(s.sku, s.color) || Object.entries(s.attributes || {}).some(([code,value]) => { const f=db.fields.find(x=>x.code===code); return !!f?.searchable&&hit(value,code,f.nameZh,f.nameEn,f.nameDe); }));
     const fitHit = (p.fitments || []).some(f => hit(f.vehicleModel, f.note));
     const colorHit = db.colors.some(c => c.code && hit(c.zh, c.en, c.de, c.code) && p.skus.some(s => s.color === c.code));
-    if (hit(p.name, p.model, p.productType, p.ownership) || fieldHit || skuHit || fitHit || colorHit) {
-      results.push({ id: p.id, kind: p.kind, name: p.name, model: p.model, productType: p.productType, status: p.status, skuCount: p.skus.length });
+    if (hit(p.name, p.shortName, p.displayName, p.specs?._shortName, p.model, p.productType, p.ownership) || fieldHit || skuHit || fitHit || colorHit) {
+      const enriched = withProductShortName(p);
+      results.push({ id: p.id, kind: p.kind, name: p.name, shortName: enriched.shortName || '', displayName: enriched.displayName || p.name, model: p.model, productType: p.productType, status: p.status, skuCount: p.skus.length });
     }
   }
   return results;
@@ -1102,7 +1149,8 @@ process.on('unhandledRejection', (e) => logFatal('unhandledRejection', e));
 
 app.listen({ port: PORT, host: networkPolicy.bindHost }).then(() => {
   console.log(`ALSVID V2.0 内部管理系统已启动: http://localhost:${PORT}`);
-  console.log(`官网商品目录: http://localhost:${PORT}/www/zh/products`);
+  const storefrontUrl = String(process.env.ALSVID_STOREFRONT_PUBLIC_ORIGIN || process.env.ALSVID_STOREFRONT_ORIGIN || '').trim().replace(/\/+$/, '');
+  if (storefrontUrl) console.log(`独立商城前台: ${storefrontUrl}/zh/e-bikes`);
   // 后台预热首屏字典缓存：冷连接 + 跨境查询可能要 5s，
   // 提前跑掉这一次，用户第一次进系统就不用等（失败不影响服务，等用户请求时再取）。
   setTimeout(() => { metaSnapshotCached().catch(e => console.warn('元数据预热失败（不影响服务）：', e.message)); }, 800);

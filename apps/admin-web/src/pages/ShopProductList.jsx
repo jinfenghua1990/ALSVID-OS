@@ -54,7 +54,7 @@ function healthOf(product, price) {
 }
 
 export default function ShopProductList({
-  products = [], publishedIds, user, onOpenProduct, onOpenListing, onGotoMedia, onRefresh,
+  products = [], publishedIds, storefrontOrigin = '', user, onOpenProduct, onOpenListing, onGotoMedia, onRefresh,
 }) {
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
@@ -368,7 +368,7 @@ export default function ShopProductList({
                   <td className="shop-grid__time">{createdLabel(product.createdAt)}</td>
                   <td>
                     <div className="shop-grid__ops">
-                      {product._live && <a className="shop-link" href="/www/zh/products" target="_blank" rel="noreferrer">查看官网商品页</a>}
+                      {product._live && storefrontOrigin && <a className="shop-link" href={`${storefrontOrigin}/zh/${product.kind === 'part' ? 'products' : 'e-bikes'}${product._publishedSlug ? `/${encodeURIComponent(product._publishedSlug)}` : ''}`} target="_blank" rel="noreferrer">查看官网商品页</a>}
                       {product.deletedAt ? <>{canWrite && <><button type="button" className="shop-link" disabled={busy} onClick={() => restoreProduct(product)}>恢复</button><button type="button" className="shop-link" disabled={busy} onClick={() => deleteProduct(product)}>彻底删除</button></>}<span className="shop-grid__muted">旧版已删除记录</span></> : <>
                         {canWrite && <button type="button" className="shop-link" onClick={() => setPublishTarget(product)}>{product._live ? '发布设置' : '发布到官网'}</button>}
                         {canWrite && onOpenListing && <button type="button" className="shop-link" onClick={() => onOpenListing(product.id)}>商品装修</button>}

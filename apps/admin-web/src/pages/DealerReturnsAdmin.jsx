@@ -39,7 +39,7 @@ export default function DealerReturnsAdmin({ active = true }) {
       {row.reviewNote && <div>审核说明：{row.reviewNote}</div>}
     </div>
     <div className="ck-section">申请明细</div>
-    <table className="ck-table"><thead><tr><th>SKU</th><th className="num">申请数量</th><th className="num">单价</th></tr></thead><tbody>{row.items.map(item => <tr key={item.id}><td className="ck-mono">{item.sku} · {item.productName}</td><td className="num">{item.quantity}</td><td className="num">{row.currency} {item.unitPrice}</td></tr>)}</tbody></table>
+    <table className="ck-table"><thead><tr><th>SKU</th><th className="num">申请数量</th><th className="num">单价</th></tr></thead><tbody>{row.items.map(item => <tr key={item.id}><td className="ck-mono" title={item.productName}>{item.sku} · {item.shortName || item.productName}</td><td className="num">{item.quantity}</td><td className="num">{row.currency} {item.unitPrice}</td></tr>)}</tbody></table>
     {row.receipt && <>
       <div className="ck-section">收货记录</div>
       <div className="ck-kv"><div>收货说明：{row.receipt.note || '—'} · <span className="ck-dim">{new Date(row.receipt.receivedAt).toLocaleString('zh-CN')}</span></div></div>

@@ -28,7 +28,7 @@ export default function OutboundOrders({user}){
   const load=useCallback(async()=>{
     setLoading(true);
     try{
-      const [orders,warehouses,products]=await Promise.all([api.outboundOrders(),api.warehouses(),api.products()]);
+      const [orders,warehouses,products]=await Promise.all([api.outboundOrders(),api.warehouses(),api.products(undefined, { lite: true })]);
       setOrders(orders);setWarehouses(warehouses);setProducts(products);setError('');
     }catch(e){setError(e.message)}finally{setLoading(false)}
   },[]);

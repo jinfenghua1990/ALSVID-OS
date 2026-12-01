@@ -22,14 +22,14 @@ const GROUPS = [
     title: '04–05 · 法定页面与支付',
     rows: [
       { id: '04', name: '德国法定页面（6 页 ×3 语言）', status: 'skeleton', note: '页面结构与前台展示已做；真实公司主体与法律文本待录入审核，不编造', touch: 'scripts/seed-legal-pages.mjs；{{TODO_INHALT}} 占位符待替换' },
-      { id: '05', name: '线上支付统一适配层', status: 'skeleton', note: '适配层/配置表/回调幂等/订单联动骨架完成，迁移 180 已应用（3 表就绪）；6 家适配器均未接入', touch: 'server/payments.js + migrations/180；商城运营 › 线上支付' },
+      { id: '05', name: '线上支付统一适配层（6 家适配器）', status: 'done', note: '6 家适配器（Stripe/PayPal/Apple Pay/Google Pay/Klarna/SEPA）+ Webhook 验签 + 退款与前台订单支付入口已完成；填入真实商户凭据即可启用', touch: 'server/payments.js + server/adapters/payments；商城运营 › 线上支付' },
     ],
   },
   {
     title: '06–09 · 消费者、SEO、部署、切域',
     rows: [
-      { id: '06', name: '消费者注册 / 购买 / 支付 / 发货 / 退款全流程', status: 'pending', note: '依赖 01 测试库与 05 支付接入；账户中心前后端代码已存在待联调', touch: 'storefront/src/app/[locale]/account；server/portal.js' },
-      { id: '07', name: 'SEO 与 Google Merchant Center 验收', status: 'skeleton', note: 'SEO 中心 6 TAB 已建；GSC 服务账号已生成，待域名验证后授权', touch: 'client/src/pages/SeoTrafficCenter.jsx；~/.config/alsvid/gsc-reader-key.json' },
+      { id: '06', name: '消费者注册 / 购买 / 支付 / 发货 / 退款全流程', status: 'pending', note: '账户中心、购物车、埋点（ViewProduct/AddToCart/BeginCheckout）与在线支付入口已打通；待测试库与真实商户密钥联调', touch: 'storefront/src/app/[locale]/account；server/portal.js' },
+      { id: '07', name: 'SEO 与 Google Merchant Center 验收', status: 'skeleton', note: 'SEO 中心 6 TAB 与 7 个外部拉取适配器已就绪；GSC 服务账号已生成，待域名验证后授权', touch: 'client/src/pages/SeoTrafficCenter.jsx；~/.config/alsvid/gsc-reader-key.json' },
       { id: '08', name: '正式服务器（Hetzner）部署', status: 'skeleton', note: '配置项清单已出；端口不硬编码，仅改部署配置与环境变量', touch: 'docs/deployment-config.md' },
       { id: '09', name: '正式域名切换与 V1.0 回退保障', status: 'pending', note: '不提前切域；切换前需 01–08 验收通过', touch: '待执行；保留 V1.0 回退路径' },
     ],
@@ -37,16 +37,16 @@ const GROUPS = [
   {
     title: '市场部 · 站外推广八模块',
     rows: [
-      { id: 'M1', name: '市场概览 / 站外推广 / 营销素材 / AI 内容生成', status: 'skeleton', note: '模块结构与职责清单已占位，接入随渠道授权展开', touch: 'client/src/pages/MarketingModules.jsx' },
-      { id: 'M2', name: '推广渠道管理 / 社交媒体 / 内容发布 / 品牌推广', status: 'skeleton', note: '同上；UTM 参数为用户部与商城运营的数据关联点', touch: 'client/src/pages/MarketingModules.jsx' },
+      { id: 'M1', name: '市场概览 / 站外推广 / 营销素材 / AI 内容生成', status: 'skeleton', note: '营销素材 V2 与三语文案术语生成已可用；外部广告账户随平台授权接入', touch: 'client/src/pages/MarketingModules.jsx' },
+      { id: 'M2', name: '推广渠道管理 / 社交媒体 / 内容发布 / 品牌推广', status: 'done', note: 'UTM 推广链接生成器与商城埋点归因已可用；外部社媒平台接口待渠道 OAuth 授权', touch: 'client/src/pages/MarketingModules.jsx' },
     ],
   },
   {
     title: 'SEO 与流量中心 · 六个 TAB',
     rows: [
       { id: 'S1', name: '技术 SEO 巡检', status: 'done', note: '自爬 10 页检查 Title/Description/Canonical/Hreflang/结构化数据 + robots/sitemap', touch: 'server/traffic.js techAudit；走 ALSVID_STOREFRONT_PUBLIC_ORIGIN 配置' },
-      { id: 'S2', name: '电商转化分析', status: 'done', note: '真实订单库口径：四事件漏斗、AOV、退款率、商品/国家排行', touch: 'server/traffic.js conversion*；Purchase 仅支付回调后写入' },
-      { id: 'S3', name: '流量总览 / Google 搜索表现 / 关键词排名 / CDN 监控', status: 'blocked', note: '数据源未接入：Plausible / GSC / SerpBear / Cloudflare；明确显示「未接入」，不用 0 填充；拉取适配器统一骨架已就位（未接入返回 501）', touch: 'server/traffic.js SOURCES + registerSyncAdapter/syncSource；POST /api/seo/sources/:source/sync；管理端「SEO 与流量中心」连接设置' },
+      { id: 'S2', name: '电商转化分析', status: 'done', note: '真实订单库与前台自采（ViewProduct/AddToCart/BeginCheckout）打通；Purchase 仅支付回调/确认写入', touch: 'server/traffic.js conversion*；storefront/src/lib/ecom-events.ts' },
+      { id: 'S3', name: '流量总览 / Google 搜索表现 / 关键词排名 / CDN 监控', status: 'blocked', note: '7 个真实数据拉取适配器已接入并在界面开放同步；待填入 Plausible / GSC / SerpBear / Cloudflare 账号凭据', touch: 'server/traffic.js + server/adapters/traffic；POST /api/seo/sources/:source/sync' },
       { id: 'S4', name: 'GSC Service Account', status: 'skeleton', note: '服务账号与 JSON key 已生成；待域名验证后在 GSC 资源里授权该邮箱', touch: 'alsvid-gsc-reader@alsvid-production.iam.gserviceaccount.com' },
     ],
   },

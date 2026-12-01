@@ -3,6 +3,7 @@ const { createPool } = require('./db-pool');
 const { currentActor } = require('./audit-context');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
 const { createHash } = require('node:crypto');
+const { productDisplayName } = require('./product-short-name');
 
 function fail(message, statusCode = 400) { throw Object.assign(Error(message), { statusCode }); }
 function cents(value) {
@@ -33,11 +34,18 @@ function createDealerReturns(connectionString) {
     finally { c.release(); }
   }
   const selection = `r.id,r.order_id AS "orderId",o.currency,r.status,r.reason,r.review_note AS "reviewNote",r.created_at AS "createdAt",r.reviewed_at AS "reviewedAt",u.username,
-    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.id,'orderItemId',i.order_item_id,'sku',oi.sku_code,'productName',oi.product_name,'quantity',i.quantity,'unitPrice',oi.quoted_unit_price) ORDER BY i.id) FROM dealer_order_return_items i JOIN dealer_order_items oi ON oi.id=i.order_item_id WHERE i.request_id=r.id),'[]'::jsonb) AS items,
+    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',i.id,'orderItemId',i.order_item_id,'sku',oi.sku_code,'productName',oi.product_name,'quantity',i.quantity,'unitPrice',oi.quoted_unit_price,'liveKind',pr.kind,'liveName',pr.name,'liveModel',pr.model,'liveSpecs',pr.specs) ORDER BY i.id) FROM dealer_order_return_items i JOIN dealer_order_items oi ON oi.id=i.order_item_id LEFT JOIN skus sk ON sk.code=oi.sku_code LEFT JOIN products pr ON pr.id=sk.product_id WHERE i.request_id=r.id),'[]'::jsonb) AS items,
     (SELECT jsonb_build_object('note',rc.note,'receivedAt',rc.received_at,'items',(SELECT jsonb_agg(jsonb_build_object('returnItemId',ri.return_item_id,'quantity',ri.received_quantity,'disposition',ri.disposition,'warehouseUuid',ri.warehouse_uuid,'warehouseName',w.name,'movementUuid',ri.stock_movement_uuid,'note',ri.note) ORDER BY ri.id) FROM dealer_order_return_receipt_items ri LEFT JOIN warehouses w ON w.entity_uuid=ri.warehouse_uuid WHERE ri.receipt_id=rc.id)) FROM dealer_order_return_receipts rc WHERE rc.request_id=r.id) AS receipt,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',f.id,'amount',f.amount::text,'reference',f.reference,'note',f.note,'recordedBy',f.recorded_by,'refundedAt',f.refunded_at) ORDER BY f.refunded_at,f.id) FROM dealer_order_return_refunds f WHERE f.return_id=r.id),'[]'::jsonb) AS refunds`;
   async function list(userId = null) {
-    return (await pool.query(`SELECT ${selection} FROM dealer_order_return_requests r JOIN dealer_orders o ON o.id=r.order_id JOIN app_users u ON u.entity_uuid=r.dealer_user_uuid WHERE $1::text IS NULL OR u.id=$1 ORDER BY r.created_at DESC,r.id DESC`, [userId])).rows;
+    const rows = (await pool.query(`SELECT ${selection} FROM dealer_order_return_requests r JOIN dealer_orders o ON o.id=r.order_id JOIN app_users u ON u.entity_uuid=r.dealer_user_uuid WHERE $1::text IS NULL OR u.id=$1 ORDER BY r.created_at DESC,r.id DESC`, [userId])).rows;
+    return rows.map(row => ({
+      ...row,
+      items: (row.items || []).map(({ liveKind, liveName, liveModel, liveSpecs, ...item }) => {
+        const shortName = liveName ? productDisplayName({ kind: liveKind || 'vehicle', name: liveName, model: liveModel, specs: liveSpecs }) : '';
+        return shortName ? { ...item, shortName } : item;
+      }),
+    }));
   }
   return {
     listDealer: user => list(user.id),

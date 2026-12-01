@@ -40,6 +40,13 @@ const LEGACY_MODEL_TO_CATALOG = ['l1'];
 
 const nextConfig: NextConfig = {
   images: {
+    // Allow internal API media routes (including draft review tokens in query strings)
+    // alongside static files in public/ without query strings.
+    localPatterns: [
+      { pathname: '/api/public/**' },
+      { pathname: '/api/catalog/products/**' },
+      { pathname: '/**', search: '' },
+    ],
     remotePatterns: imageRemotePatterns(),
   },
   async redirects() {
@@ -60,6 +67,10 @@ const nextConfig: NextConfig = {
       // 旧官网通用前缀：具体规则必须排在上面，否则会被通配吃掉。
       { source: '/www/:locale', destination: '/:locale', permanent: true },
       { source: '/www/:locale/:path*', destination: '/:locale/:path*', permanent: true },
+
+      // ── 目录根路径 /:locale/products → /:locale/e-bikes（保留 /:locale/products/:slug 给配件详情） ──
+      { source: '/products', destination: '/de/e-bikes', permanent: true },
+      { source: '/:locale(de|en|zh)/products', destination: '/:locale/e-bikes', permanent: true },
 
       // ── 旧站经销商入口（后台门户）→ 站内招商/门店页 ──
       { source: '/dealer', destination: '/de/dealers', permanent: true },

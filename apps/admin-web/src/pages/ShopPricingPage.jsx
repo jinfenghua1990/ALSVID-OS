@@ -79,11 +79,41 @@ export default function ShopPricingPage() {
   const [priceTarget, setPriceTarget] = useState(null);
   const [couponDraft, setCouponDraft] = useState({ name: '', type: 'amount', value: '', threshold: '', start: '', end: '' });
   const [couponError, setCouponError] = useState('');
+  const [cloud, setCloud] = useState({ loading: true, schemaReady: false, revision: 0, saving: false, message: '', error: '' });
 
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch { /* 本地存储不可用时忽略 */ } }, [config]);
   useEffect(() => {
     let alive = true;
-    api.products().then(rows => { if (alive) { setProducts(Array.isArray(rows) ? rows : []); setProductsLoading(false); } })
+    api.shopPricing().then(res => {
+      if (!alive || !res) return;
+      if (res.schemaReady && res.revision > 0 && res.config) {
+        setConfig(current => ({
+          ...DEFAULT_CONFIG, ...res.config,
+          calculator: { ...DEFAULT_CONFIG.calculator, ...(res.config.calculator || {}) },
+          newcomer: { ...DEFAULT_CONFIG.newcomer, ...(res.config.newcomer || {}) },
+          coupons: Array.isArray(res.config.coupons) ? res.config.coupons : [],
+        }));
+      }
+      setCloud(c => ({ ...c, loading: false, schemaReady: Boolean(res.schemaReady), revision: Number(res.revision || 0) }));
+    }).catch(() => {
+      if (alive) setCloud(c => ({ ...c, loading: false }));
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const saveToCloud = async () => {
+    if (cloud.saving) return;
+    setCloud(c => ({ ...c, saving: true, error: '', message: '' }));
+    try {
+      const res = await api.saveShopPricing({ config, revision: cloud.revision });
+      setCloud(c => ({ ...c, saving: false, schemaReady: true, revision: Number(res.revision || c.revision + 1), message: '已同步至云端（多账号共享生效）' }));
+    } catch (e) {
+      setCloud(c => ({ ...c, saving: false, error: e.message || '云端保存失败' }));
+    }
+  };
+  useEffect(() => {
+    let alive = true;
+    api.products(undefined, { lite: true }).then(rows => { if (alive) { setProducts(Array.isArray(rows) ? rows : []); setProductsLoading(false); } })
       .catch(error => { if (alive) { setProductsError(error.message || '商品读取失败'); setProductsLoading(false); } });
     return () => { alive = false; };
   }, []);
@@ -167,8 +197,16 @@ export default function ShopPricingPage() {
 
   return <>
     <section className="card">
-      <div className="card-title with-tag">价格设置<span className="tag">EUR 报价 · RMB 核算</span></div>
+      <div className="card-title with-tag" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <span>价格设置<span className="tag" style={{ marginLeft: 8 }}>EUR 报价 · RMB 核算</span></span>
+        <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+          <span className="tag muted">{cloud.loading ? '正在检查云端状态…' : cloud.schemaReady ? `云端已同步 · 修订 ${cloud.revision}` : '迁移 201 未应用 · 本地暂存'}</span>
+          <button type="button" className="btn primary small" disabled={cloud.saving || !cloud.schemaReady} title={cloud.schemaReady ? '' : '需先应用迁移 201'} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>
+        </div>
+      </div>
       <p className="hint">价格录入与前台展示统一使用欧元（EUR），毛利与利润按汇率折算成人民币（RMB）核算。汇率由财务口径维护，仅用于测算，不改变商品档案。</p>
+      {cloud.message && <div className="notice ok">{cloud.message}</div>}
+      {cloud.error && <div className="notice warn" role="alert">{cloud.error}</div>}
       <div className="tabs">
         {[['price', '价格与毛利'], ['coupons', '优惠券'], ['newcomer', '新人有礼']].map(([key, label]) =>
           <button type="button" key={key} className={'tab' + (tab === key ? ' active' : '')} onClick={() => setTab(key)}>{label}</button>)}
@@ -196,7 +234,7 @@ export default function ShopPricingPage() {
         {warnings.map(text => <div className="notice warn" key={text}>⚠ {text}</div>)}
         <table className="table"><thead><tr><th>指标</th><th>数值</th></tr></thead><tbody>{resultRows.map(([label, value]) => <tr key={label}><td>{label}</td><td className="mono">{value}</td></tr>)}</tbody></table>
       </details>
-      {priceTarget && <ProductPriceDialog product={priceTarget} onClose={() => setPriceTarget(null)} onChanged={() => api.products().then(rows => setProducts(Array.isArray(rows) ? rows : []))} />}
+      {priceTarget && <ProductPriceDialog product={priceTarget} onClose={() => setPriceTarget(null)} onChanged={() => api.products(undefined, { lite: true }).then(rows => setProducts(Array.isArray(rows) ? rows : []))} />}
     </>}
 
     {tab === 'coupons' && <>

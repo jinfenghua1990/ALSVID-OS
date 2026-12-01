@@ -13,5 +13,5 @@
 **/backups
 **/logs
 **/*.log
-apps/admin-api/data
-apps/data
+server/data
+_backup-*

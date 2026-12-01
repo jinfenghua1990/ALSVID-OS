@@ -36,7 +36,7 @@ export default function PaymentProviders({ active }) {
     setBusy(true);
     try {
       const config = {};
-      for (const key of dialog.required) if (dialog.form[key]) config[key] = dialog.form[key];
+      for (const key of [...dialog.required, ...(dialog.optional || [])]) if (dialog.form[key]) config[key] = dialog.form[key];
       const result = await api.savePaymentProvider(dialog.provider, { config, enabled: dialog.form.enabled });
       setDialog(null);
       await load();
@@ -94,8 +94,8 @@ export default function PaymentProviders({ active }) {
               <button className="btn small" type="button" disabled={!schemaReady}
                 title={schemaReady ? '' : '迁移 180 未应用，暂不能保存配置'}
                 onClick={() => setDialog({
-                  provider: p.provider, required: p.required,
-                  form: Object.fromEntries(p.required.map(key => [key, ''])),
+                  provider: p.provider, required: p.required, optional: p.optional || [],
+                  form: Object.fromEntries([...p.required, ...(p.optional || [])].map(key => [key, ''])),
                 })}>{p.configured ? '更新配置' : '填写配置'}</button>
               <button className="btn small" type="button" disabled={busy || p.adapterStatus === 'NOT_IMPLEMENTED'}
                 title={p.adapterStatus === 'NOT_IMPLEMENTED' ? '适配器未接入，无法测试' : ''}
@@ -121,6 +121,11 @@ export default function PaymentProviders({ active }) {
         {dialog.required.map(key => <label key={key} className="field">
           <span className="mono">{key}</span>
           <input type="password" value={dialog.form[key] || ''} autoComplete="off"
+            onChange={e => setDialog({ ...dialog, form: { ...dialog.form, [key]: e.target.value } })} />
+        </label>)}
+        {(dialog.optional || []).map(key => <label key={key} className="field">
+          <span className="mono">{key}（选填）</span>
+          <input type={/secret|password|key|token/i.test(key) ? 'password' : 'text'} value={dialog.form[key] || ''} autoComplete="off"
             onChange={e => setDialog({ ...dialog, form: { ...dialog.form, [key]: e.target.value } })} />
         </label>)}
         <label className="field"><span>启用此支付方式</span>

@@ -9,6 +9,7 @@ import { defaultShippingAddress, deliveryFromSavedAddress, type SavedShippingAdd
 import { guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { openCartDrawerEvent } from './cart-drawer';
 import { uuidv7 } from '@/lib/uuid';
+import { trackEcomEvent } from '@/lib/ecom-events';
 
 const copy = {
   de: { add: 'In den Warenkorb', adding: 'Wird hinzugefügt…', view: 'Warenkorb ansehen', error: 'Der Warenkorb konnte nicht aktualisiert werden. Bitte erneut versuchen.', priceUpdated: 'Der Preis wurde aktualisiert. Bitte prüfen Sie den neuen Preis und versuchen Sie es erneut.', unavailable: 'Diese Konfiguration ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.', added: 'Zum Warenkorb hinzugefügt', configuration: 'Konfiguration auswählen', quantity: 'Menge', quantityLimit: 'Pro Konfiguration sind höchstens 100 Stück erlaubt.', limit: 'Der Warenkorb kann höchstens 50 verschiedene Artikel enthalten.' },
@@ -152,6 +153,7 @@ export function CartActions({ locale, productId, offers, availability, giftPrevi
         localStorage.setItem(guestCartKey,JSON.stringify(combined));
       }
       notifyCartChanged(); setMessage(t.added);
+      trackEcomEvent({ event: 'AddToCart', productId, sku: selectedOffer.sku, currency: selectedOffer.currency });
       if(direct)window.location.assign(cartHref+'?step=checkout');
       else if(serverCart)window.dispatchEvent(new Event(openCartDrawerEvent));
     } catch (error) { if(error instanceof Error&&error.message==='offer changed'){setMessage(t.priceUpdated);router.refresh()}else if(error instanceof Error&&error.message==='unavailable')setMessage(t.unavailable);else setMessage(error instanceof Error && error.message === 'maximum items' ? t.limit : error instanceof Error && error.message === 'maximum quantity' ? t.quantityLimit : t.error); }
@@ -324,6 +326,12 @@ export function CartPage({ locale, initialStep = 1, initialOrderId }: { locale: 
 
   useEffect(() => { void load(); }, [locale,initialOrderId]);
   useEffect(() => { setStep(initialOrderId?3:initialStep); }, [initialStep,initialOrderId]);
+  const trackedCheckoutRef = useRef(false);
+  useEffect(() => {
+    if (step !== 2 || !items.length || trackedCheckoutRef.current) return;
+    trackedCheckoutRef.current = true;
+    trackEcomEvent({ event: 'BeginCheckout', productId: items[0]?.productId, sku: items[0]?.sku, currency: items[0]?.currency });
+  }, [step, items]);
 
   const save = async (next: CartItem[]) => {
     setBusy(true); setError('');

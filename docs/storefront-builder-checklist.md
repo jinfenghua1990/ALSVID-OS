@@ -674,3 +674,7 @@ WEB-015 是整体官网验收占位任务，不代表其中每个子功能均未
 2026-11-29（P1 三语移动端横向溢出巡检）
 - 以本地无头 Chrome 390×844 视口逐页检查德英中首页、车型目录、服务页和购物车，共 12 个页面；每页 `document.documentElement.scrollWidth` 与 `innerWidth` 均为 390px，未发现页面级横向滚动。
 - 这是页面宽度冒烟检查，不等于逐个控件视觉或交互验收；未登录后台、下单、预约、读写 CMS/业务数据或部署。
+2026-11-30（L05 车型对比装修配置）
+- 统一装修工作台原本展示 L05，但未将其注册为可编辑模块；前台对比上限固定为 3 款、参数固定自动显示。现接入既有 `/products` CMS 草稿：启停对比、设置 2/3 款上限、按当前语言选择已发布车型公开参数；空选择继续自动展示全部公开参数。
+- 修改 `client/src/pages/design-module-registry.js`、`UnifiedCatalogModuleEditor.jsx`、`ProductDesignPanels.jsx`、`server/cms.js`、`storefront/src/lib/alsvid-api.ts`、`storefront/src/app/[locale]/e-bikes/page.tsx`、`storefront/src/components/collection-cards.tsx` 与本清单。CMS 对参数数目及长度、车型上限做服务端校验；沿用原 CMS 草稿及发布审核，没有新增数据库表、迁移或数据写入。
+- `node scripts/verify-v2.mjs` 通过：API 无数据库单测 263 项通过，静态检查与 Admin/商城构建通过；脚本按配置跳过数据库集成测试，未进行真实页面验收。当前 Neon 生产库额度超限，本轮不连接数据库。登录后编辑器、六项真实预览及正式发布仍待环境恢复后验收。

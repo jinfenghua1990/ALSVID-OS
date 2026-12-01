@@ -6,6 +6,7 @@ import { ProductPageNav } from '@/components/product-page-nav';
 import { ImmersiveScene } from '@/components/immersive-scene';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
 import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
+import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
 
@@ -37,17 +38,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const listingReview = query?.listingReviewToken ? await getStorefrontListingReviewPreview(query.listingReviewToken) : null;
   if (query?.listingReviewToken && (!listingReview || listingReview.slug !== slug || listingReview.locale !== locale || !listingReview.document?.languages?.[locale])) return <main role="alert" style={{ padding: 32 }}>商品审核凭证无效或草稿已更新，请回到装修工作台重新开始审核。</main>;
   if (listingReview) {
-    const content = listingReview.document.languages[locale];
-    const liveProduct=product;
-    const imageUrl = (id:string) => {
-      if(listingReview.draft)return `/api/catalog/products/${encodeURIComponent(listingReview.productId)}/images/${encodeURIComponent(id)}?reviewToken=${encodeURIComponent(query!.listingReviewToken!)}`;
-      const block=liveProduct?.detailBlocks?.find(item=>item.imageId===id||item.videoId===id||item.backgroundImageId===id);
-      const visual=liveProduct?.design?.visual;
-      return liveProduct?.images.find(image=>image.id===id)?.url || (block?.imageId===id||block?.videoId===id?block.url:block?.backgroundUrl) || (visual?.imageId===id||visual?.videoId===id?visual.url:visual?.backgroundUrl) || `/api/public/cms-media/${encodeURIComponent(id)}`;
-    };
-    const detailBlocks = (content.detailBlocks||[]).map((block:any)=>({...block,...(block.type==='image'||block.type==='video'?{url:imageUrl(block.type==='video'?block.videoId:block.imageId)}:{}),...(block.backgroundImageId?{backgroundUrl:imageUrl(block.backgroundImageId)}:{})}));
-    const design = content.design ? {...content.design,visual:content.design.visual?{...content.design.visual,...((content.design.visual.imageId||content.design.visual.videoId)?{url:imageUrl(content.design.visual.mediaType==='video'?content.design.visual.videoId:content.design.visual.imageId)}:{})}:undefined} : undefined;
-    product = { ...(product||{}), id:listingReview.slug, productId:listingReview.productId, slug:listingReview.slug, kind:'vehicle', model:listingReview.document.model||'', title:content.title, description:content.description, delivery:content.delivery||'', warranty:content.warranty||'', specifications:content.specifications||[], detailBlocks, design, languages:Object.keys(listingReview.document.languages||{}), images:(listingReview.document.mediaIds||[]).map((id:string)=>({id,url:imageUrl(id)})), prices:product?.prices||[], fitments:product?.fitments||[] };
+    product = buildListingReviewProduct({
+      locale,
+      reviewToken: query!.listingReviewToken!,
+      listingReview,
+      liveProduct: product,
+      kind: 'vehicle',
+    });
   }
   let staticData = isA1Ultra && !listingReview && !product ? getA1UltraStaticProduct(locale) : null;
   if (!product && staticData) {
@@ -95,7 +92,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       ] },
     ],
   };
-  const productContentKeys = new Set(['hero', 'twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'features', 'faq', 'cta', 'comparison', 'reviews', 'accessories', 'manuals']);
+  const productContentKeys = new Set(['hero', 'twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'features', 'faq', 'cta', 'promoBanner', 'comparison', 'reviews', 'accessories', 'manuals']);
   const templateBlocks = template?.blocks.filter(block => block.visible !== false && productContentKeys.has(block.componentKey)) || [];
   const specsModule = template?.blocks.find(block => block.componentKey === 'specs' && block.visible !== false);
   // 规格仍在原来的固定业务区，优先读取模板主档参数绑定；若未配置或过渡期，平滑回退至商品原规格

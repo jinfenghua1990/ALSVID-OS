@@ -18,6 +18,11 @@ export const COMPONENTS = [
   { key: 'reviews', label: '车主评价', description: '自动绑定真实已公开车主评价与品牌回复', defaults: { heading: 'Kundenbewertungen', limit: 10 } },
   { key: 'accessories', label: '适配配件', description: '自动从适配关系表匹配当前车型的正品配件', defaults: { heading: 'Passendes Zubehör', limit: 12 } },
   { key: 'manuals', label: '说明书与下载', description: '整车用户手册、证书或技术文档下载', defaults: { heading: 'Handbücher & Downloads', items: [] } },
+  { key: 'productList', label: '商品列表', description: '按类型展示当前语言已上架商品', defaults: { heading: 'Produkte', kind: 'all', limit: 12, emptyNotice: '' } },
+  { key: 'productCategory', label: '商品分类', description: '按品类聚合当前语言已上架商品', defaults: { heading: 'Kategorien', kind: 'all', emptyNotice: '' } },
+  { key: 'promoBanner', label: '活动 Banner', description: '营销活动横幅，支持配色、图片与转化按钮', defaults: { eyebrow: 'PROMO', title: '限时活动', text: '', buttonLabel: '查看详情', buttonHref: '/www/de/products', imageId: '', theme: 'dark' } },
+  { key: 'pageHeader', label: '页面标题', description: '统一页面顶部标题与导语区', defaults: { eyebrow: '', title: '页面标题', subtitle: '', align: 'left' } },
+  { key: 'pageFooter', label: '页脚', description: '页面底部链接与版权声明模块', defaults: { heading: 'ALSVID', text: '', links: [{ label: 'E-Bikes', href: '/www/de/products' }], copyright: '© ALSVID' } },
 ];
 
 export function createBlock(componentKey) {
@@ -162,6 +167,50 @@ export function BlockRenderer({ block, lang = 'zh' }) {
         {doc.downloadUrl && <a className="btn small" href={doc.downloadUrl} target="_blank" rel="noreferrer">下载文档</a>}
       </article>)}</div> : <p className="hint">暂无可下载文档或技术手册。</p>}
     </section>;
+  }
+  if (block.componentKey === 'productList') {
+    const products = data.products || [];
+    return <section id={blockId} className="cms-block">
+      {props.heading && <h2>{props.heading}</h2>}
+      {products.length ? <div className="catalog-grid">{products.map(p => <a className="catalog-card" key={p.id} href={`/www/${lang}/products/${encodeURIComponent(p.slug || p.id)}`}>
+        <div className="catalog-card-image">{p.image?.url ? <img src={p.image.url} alt={p.title} loading="lazy" /> : <div className="catalog-no-image">{p.title}</div>}</div>
+        <div className="catalog-card-copy"><p className="catalog-eyebrow">{p.productType || p.kind}</p><h3>{p.title}</h3>{p.prices?.[0] ? <small>{p.prices[0].currency} {p.prices[0].unitPrice}</small> : null}</div>
+      </a>)}</div> : <p className="hint">{props.emptyNotice || '当前筛选条件下暂无已上架商品。'}</p>}
+    </section>;
+  }
+  if (block.componentKey === 'productCategory') {
+    const categories = data.categories || [];
+    return <section id={blockId} className="cms-block">
+      {props.heading && <h2>{props.heading}</h2>}
+      {categories.length ? <div className="cms-features">{categories.map(cat => <article key={cat.name}>
+        <h3>{cat.name}</h3>
+        <p className="muted">{cat.count} 件已上架商品</p>
+      </article>)}</div> : <p className="hint">{props.emptyNotice || '暂无可用商品分类。'}</p>}
+    </section>;
+  }
+  if (block.componentKey === 'promoBanner') {
+    return <section id={blockId} className={'cms-block cms-cta' + (props.theme === 'dark' ? ' is-dark' : '')} style={props.theme === 'dark' ? { background: '#111827', color: '#fff', borderRadius: 12, padding: 24 } : { background: '#f4f4f1', borderRadius: 12, padding: 24 }}>
+      {props.eyebrow && <p className="catalog-eyebrow">{props.eyebrow}</p>}
+      <h2>{props.title || '活动标题'}</h2>
+      {props.text && <p>{props.text}</p>}
+      {props.imageId && <img src={api.assetUrl(props.imageId)} alt={props.title || ''} style={{ maxHeight: 220, borderRadius: 8, marginTop: 8 }} loading="lazy" />}
+      {props.buttonLabel && <div style={{ marginTop: 12 }}><a className="catalog-home-button" href={props.buttonHref || '/'}>{props.buttonLabel} →</a></div>}
+    </section>;
+  }
+  if (block.componentKey === 'pageHeader') {
+    return <header id={blockId} className="cms-block cms-hero" style={{ textAlign: props.align === 'center' ? 'center' : 'left' }}>
+      {props.eyebrow && <p className="catalog-eyebrow">{props.eyebrow}</p>}
+      <h1>{props.title || '页面标题'}</h1>
+      {props.subtitle && <p>{props.subtitle}</p>}
+    </header>;
+  }
+  if (block.componentKey === 'pageFooter') {
+    return <footer id={blockId} className="cms-block" style={{ borderTop: '1px solid #d7dcd7', paddingTop: 20 }}>
+      {props.heading && <strong>{props.heading}</strong>}
+      {props.text && <p className="muted">{props.text}</p>}
+      {Array.isArray(props.links) && props.links.length > 0 && <div className="row" style={{ gap: 16, flexWrap: 'wrap', marginTop: 8 }}>{props.links.map((item, idx) => <a key={idx} href={item.href || '/'}>{item.label}</a>)}</div>}
+      {props.copyright && <p className="hint" style={{ marginTop: 10 }}>{props.copyright}</p>}
+    </footer>;
   }
   return <section className="cms-block cms-warning">未知组件：{block.componentKey}，发布前请移除。</section>;
 }

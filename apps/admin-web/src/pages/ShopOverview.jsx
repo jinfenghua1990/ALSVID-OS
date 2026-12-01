@@ -39,7 +39,7 @@ export default function ShopOverview({ active = true, onNavigate }) {
       .then(r => r.ok ? r.json() : [])
       .catch(() => []);
     Promise.all([
-      safe(api.products(), []),
+      safe(api.products(undefined, { lite: true }), []),
       safe(api.assets({}), { items: [] }),
       safe(api.catalogProducts('zh'), { items: [] }),
       safe(orders, []),

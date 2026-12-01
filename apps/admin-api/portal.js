@@ -1,6 +1,7 @@
 const { uuidv7, isUuidv7 } = require('./uuidv7');
 const { createPool } = require('./db-pool');
 const { currentActor } = require('./audit-context');
+const { productDisplayName, PRODUCT_DISPLAY_NAME_SQL } = require('./product-short-name');
 
 function fail(message, statusCode = 400) { throw Object.assign(new Error(message), { statusCode }); }
 function noteOf(value) { if (typeof value !== 'string' || !value.trim() || value.length > 2000) fail('请填写说明，最多 2000 个字符'); return value.trim(); }
@@ -47,22 +48,33 @@ function createPortalStore(connectionString) {
     if(!row)fail('车辆不可用或尚未获得授权',403);return row;
   }
   async function fetchDealerOrders(userId = null,center=false) {
-    return (await pool.query(`SELECT o.id,o.status,o.note,o.admin_note AS "adminNote",o.dealer_response_note AS "dealerResponseNote",o.currency,dr.note AS "receiptNote",dr.received_at AS "receivedAt",sh.carrier AS "carrier",sh.tracking_no AS "trackingNo",sh.shipped_at AS "shippedAt",o.cancel_note AS "cancelNote",o.cancelled_by AS "cancelledBy",o.cancelled_at AS "cancelledAt",o.quoted_by AS "quotedBy",o.quoted_at AS "quotedAt",o.created_at AS "createdAt",u.username,
+    const rows = (await pool.query(`SELECT o.id,o.status,o.note,o.admin_note AS "adminNote",o.dealer_response_note AS "dealerResponseNote",o.currency,dr.note AS "receiptNote",dr.received_at AS "receivedAt",sh.carrier AS "carrier",sh.tracking_no AS "trackingNo",sh.shipped_at AS "shippedAt",o.cancel_note AS "cancelNote",o.cancelled_by AS "cancelledBy",o.cancelled_at AS "cancelledAt",o.quoted_by AS "quotedBy",o.quoted_at AS "quotedAt",o.created_at AS "createdAt",u.username,
       (SELECT COALESCE(sum(i.quantity*i.quoted_unit_price),0)::numeric(18,2)::text FROM dealer_order_items i WHERE i.order_id=o.id) AS "orderTotal",
       (SELECT COALESCE(sum(p.amount),0)::numeric(18,2)::text FROM dealer_order_payments p WHERE p.order_id=o.id AND NOT EXISTS(SELECT 1 FROM dealer_order_payment_reversals x WHERE x.payment_id=p.id)) AS "paidTotal",
       (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',p.id,'amount',p.amount::text,'reference',p.reference,'note',p.note,'recordedBy',p.recorded_by,'receivedAt',p.received_at,'reversed',x.id IS NOT NULL,'reversalReason',x.reason,'reversedBy',x.reversed_by,'reversedAt',x.created_at) ORDER BY p.received_at,p.id),'[]'::jsonb) FROM dealer_order_payments p LEFT JOIN dealer_order_payment_reversals x ON x.payment_id=p.id WHERE p.order_id=o.id) AS payments,
-      (SELECT jsonb_build_object('id',inv.id,'invoiceNumber',inv.invoice_number,'issuedOn',inv.issued_on,'dueOn',inv.due_on,'currency',inv.currency,'totalAmount',inv.total_amount::text,'note',inv.note,'recordedBy',inv.recorded_by,'createdAt',inv.created_at,'items',COALESCE((SELECT jsonb_agg(jsonb_build_object('sku',ii.sku_code,'productName',ii.product_name,'quantity',ii.quantity,'unitPrice',ii.unit_price::text,'lineTotal',ii.line_total::text) ORDER BY ii.id) FROM dealer_order_invoice_items ii WHERE ii.invoice_id=inv.id),'[]'::jsonb)) FROM dealer_order_invoices inv WHERE inv.order_id=o.id) AS invoice,
+      (SELECT jsonb_build_object('id',inv.id,'invoiceNumber',inv.invoice_number,'issuedOn',inv.issued_on,'dueOn',inv.due_on,'currency',inv.currency,'totalAmount',inv.total_amount::text,'note',inv.note,'recordedBy',inv.recorded_by,'createdAt',inv.created_at,'items',COALESCE((SELECT jsonb_agg(jsonb_build_object('sku',ii.sku_code,'productName',ii.product_name,'quantity',ii.quantity,'unitPrice',ii.unit_price::text,'lineTotal',ii.line_total::text,'liveKind',pr.kind,'liveName',pr.name,'liveModel',pr.model,'liveSpecs',pr.specs) ORDER BY ii.id) FROM dealer_order_invoice_items ii LEFT JOIN skus sk ON sk.code=ii.sku_code LEFT JOIN products pr ON pr.id=sk.product_id WHERE ii.invoice_id=inv.id),'[]'::jsonb)) FROM dealer_order_invoices inv WHERE inv.order_id=o.id) AS invoice,
       COALESCE((SELECT sum(ri.received_quantity*oi.quoted_unit_price) FROM dealer_order_return_receipt_items ri JOIN dealer_order_return_receipts rc ON rc.id=ri.receipt_id JOIN dealer_order_return_requests rr ON rr.id=rc.request_id JOIN dealer_order_return_items di ON di.id=ri.return_item_id JOIN dealer_order_items oi ON oi.id=di.order_item_id WHERE rr.order_id=o.id AND ri.disposition IN ('restocked','not_restocked')),0)::numeric(18,2)::text AS "returnCreditTotal",
       COALESCE((SELECT sum(f.amount) FROM dealer_order_return_refunds f JOIN dealer_order_return_requests rr ON rr.id=f.return_id WHERE rr.order_id=o.id),0)::numeric(18,2)::text AS "refundTotal",
-      COALESCE(jsonb_agg(jsonb_build_object('id',i.id,'sku',i.sku_code,'productName',i.product_name,'quantity',i.quantity,'quotedUnitPrice',i.quoted_unit_price,'quoteNote',i.quote_note,'warehouseName',w.name) ORDER BY i.id) FILTER(WHERE i.id IS NOT NULL),'[]'::jsonb) AS items
+      COALESCE(jsonb_agg(jsonb_build_object('id',i.id,'sku',i.sku_code,'productName',i.product_name,'quantity',i.quantity,'quotedUnitPrice',i.quoted_unit_price,'quoteNote',i.quote_note,'warehouseName',w.name,'liveKind',pr.kind,'liveName',pr.name,'liveModel',pr.model,'liveSpecs',pr.specs) ORDER BY i.id) FILTER(WHERE i.id IS NOT NULL),'[]'::jsonb) AS items
       FROM dealer_orders o JOIN app_users u ON u.entity_uuid=o.dealer_user_uuid
       LEFT JOIN dealer_order_receipts dr ON dr.order_id=o.id
       LEFT JOIN dealer_order_shipments sh ON sh.order_id=o.id
       LEFT JOIN dealer_order_items i ON i.order_id=o.id
+      LEFT JOIN skus sk ON sk.entity_uuid=i.sku_uuid
+      LEFT JOIN products pr ON pr.id=sk.product_id
       LEFT JOIN dealer_order_allocations a ON a.item_id=i.id
       LEFT JOIN warehouses w ON w.entity_uuid=a.warehouse_uuid
       WHERE ($1::text IS NULL OR u.id=$1) AND (NOT $2::boolean OR EXISTS(SELECT 1 FROM dealer_company_memberships m WHERE m.dealer_user_uuid=o.dealer_user_uuid AND m.ended_at IS NULL AND o.created_at>=m.started_at))
       GROUP BY o.id,u.username,sh.id,dr.id ORDER BY o.created_at DESC`, [userId,center])).rows;
+    const withShortName = ({ liveKind, liveName, liveModel, liveSpecs, ...item }) => {
+      const shortName = liveName ? productDisplayName({ kind: liveKind || 'vehicle', name: liveName, model: liveModel, specs: liveSpecs }) : '';
+      return shortName ? { ...item, shortName } : item;
+    };
+    return rows.map(row => ({
+      ...row,
+      items: (row.items || []).map(withShortName),
+      invoice: row.invoice ? { ...row.invoice, items: (row.invoice.items || []).map(withShortName) } : row.invoice,
+    }));
   }
   return {
     async accounts() {
@@ -268,7 +280,7 @@ function createPortalStore(connectionString) {
       // 价格只能读取当前账号关联企业；不接受客户端传入的企业 ID。
       await centerMembership(pool,user);
       return (await pool.query(`SELECT s.code AS sku,s.spec,s.color_code AS color,c.en AS "colorEn",c.de AS "colorDe",p.kind,
-        COALESCE(web.published->'languages'->'en'->>'title',cp.published->'languages'->'en'->>'title',cp.published->'languages'->'de'->>'title',p.name) AS "productName",
+        COALESCE(web.published->'languages'->'en'->>'title',cp.published->'languages'->'en'->>'title',cp.published->'languages'->'de'->>'title',${PRODUCT_DISPLAY_NAME_SQL('p')}) AS "productName",
         COALESCE((SELECT jsonb_agg(jsonb_build_object('currency',pr.currency,'unitPrice',pr.unit_price::text) ORDER BY pr.currency) FROM dealer_company_prices pr WHERE pr.company_id=m.company_id AND pr.sku_uuid=s.entity_uuid AND pr.enabled),'[]'::jsonb) AS prices
         FROM app_users u JOIN dealer_company_memberships m ON m.dealer_user_uuid=u.entity_uuid AND m.ended_at IS NULL
         CROSS JOIN skus s JOIN products p ON p.id=s.product_id JOIN colors c ON c.code=s.color_code
@@ -280,7 +292,7 @@ function createPortalStore(connectionString) {
     },
     async dealerCatalog(user) {
       return (await pool.query(`SELECT s.code AS sku,s.spec,s.color_code AS color,c.en AS "colorEn",c.de AS "colorDe",p.kind,
-        COALESCE(cp.published->'languages'->'en'->>'title',cp.published->'languages'->'de'->>'title',cp.published->'languages'->'zh'->>'title',p.name) AS "productName",
+        COALESCE(cp.published->'languages'->'en'->>'title',cp.published->'languages'->'de'->>'title',cp.published->'languages'->'zh'->>'title',${PRODUCT_DISPLAY_NAME_SQL('p')}) AS "productName",
         COALESCE((SELECT jsonb_agg(jsonb_build_object('currency',pr.currency,'unitPrice',pr.unit_price::text) ORDER BY pr.currency) FROM dealer_company_prices pr JOIN dealer_company_memberships m ON m.company_id=pr.company_id JOIN app_users u ON u.entity_uuid=m.dealer_user_uuid WHERE u.id=$1 AND u.role='dealer' AND u.enabled AND m.ended_at IS NULL AND pr.sku_uuid=s.entity_uuid AND pr.enabled),'[]'::jsonb) AS prices
         FROM skus s JOIN products p ON p.id=s.product_id JOIN colors c ON c.code=s.color_code
         JOIN catalog_publications cp ON cp.product_id=p.id
@@ -389,7 +401,7 @@ function createPortalStore(connectionString) {
           return{before:null,after:{id:orderId,status:prior.status,itemCount:priorItems.length},replayed:true};
         }
         const rows=(await c.query(`SELECT s.code,s.entity_uuid AS "skuUuid",p.kind,
-          COALESCE(cp.published->'languages'->'en'->>'title',cp.published->'languages'->'de'->>'title',cp.published->'languages'->'zh'->>'title',p.name) AS "productName"
+          COALESCE(cp.published->'languages'->'en'->>'title',cp.published->'languages'->'de'->>'title',cp.published->'languages'->'zh'->>'title',${PRODUCT_DISPLAY_NAME_SQL('p')}) AS "productName"
           FROM skus s JOIN products p ON p.id=s.product_id LEFT JOIN catalog_publications cp ON cp.product_id=p.id
           WHERE s.code=ANY($1::text[]) AND p.status='启用' AND p.deleted_at IS NULL AND NOT s.disabled AND
           (EXISTS(SELECT 1 FROM storefront_listings l JOIN storefront_listing_skus ls ON ls.listing_id=l.id AND ls.sku_uuid=s.entity_uuid WHERE l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL)

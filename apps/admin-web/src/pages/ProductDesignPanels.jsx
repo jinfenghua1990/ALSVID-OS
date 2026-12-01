@@ -203,7 +203,7 @@ function CopyEditor({ title, value, onChange, defaultTitle }) {
   </section>;
 }
 
-export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedMap, onPublished, notify, publishEnabled = true, onDirtyChange, onReview }) {
+export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedMap, comparisonFields = [], onPublished, notify, publishEnabled = true, onDirtyChange, onReview }) {
   const { page, doc, setDoc, dirty, busy, error, save } = useCmsDocument(row);
   useEffect(()=>{onDirtyChange?.(dirty||busy);return()=>onDirtyChange?.(false)},[dirty,busy,onDirtyChange]);
   if (!doc) return <p className="sdw__tip">{error || '正在读取版式配置…'}</p>;
@@ -217,11 +217,22 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
     service: { title: { zh: '维修与服务申请', en: 'Repair and service', de: 'Reparatur und Service' }, description: { zh: '登录后提交车辆服务申请并跟进处理状态。', en: 'Sign in to request vehicle service and track its status.', de: 'Melden Sie sich an, um Service anzufragen und den Status zu verfolgen.' }, buttonText: { zh: '进入服务中心', en: 'Open service center', de: 'Servicebereich öffnen' } },
   };
   const serviceEntries = layout.services || [];
+  const comparison = { enabled: true, maxProducts: 3, specLabels: [], ...(layout.comparison || {}) };
+  const availableComparisonFields = [...new Set([...comparisonFields, ...comparison.specLabels])].slice(0, 40);
+  const patchComparison = next => patch({ ...layout, comparison: { ...comparison, ...next } });
   const doSave = async () => { if (await save()) notify('列表页版式草稿已保存'); };
   const doPublish = () => { if (page?.draft) onReview?.(page); };
   return <div className="sdp">
     <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishedVersion={row.publishedVersion} publishEnabled={publishEnabled && !!onReview && !!page?.draft} publishLabel="发布前检查" hint={onReview ? '发布前将核对三种语言和两种设备的真实列表页。' : '该模块须接入六项审核后才能发布。'}/>
-    {moduleId === 'ALSVID-L02' ? <section className="sdp__module" data-module-id="ALSVID-L02">
+    {moduleId === 'ALSVID-L05' ? <section className="sdp__module" data-module-id="ALSVID-L05">
+      <header><strong>车型对比</strong><span className="hint">使用公开商品参数，不复制商品资料</span></header>
+      <label className="sdp__check"><input type="checkbox" checked={comparison.enabled} onChange={e => patchComparison({ enabled: e.target.checked })}/> 启用车型对比</label>
+      <label className="sdp__field">最多对比车型数<select value={comparison.maxProducts} disabled={!comparison.enabled} onChange={e => patchComparison({ maxProducts: Number(e.target.value) })}><option value={2}>2 款</option><option value={3}>3 款</option></select></label>
+      <div className="sdp__field"><strong>对比参数</strong><p className="hint">未勾选具体参数时，自动展示当前所选车型的公开参数；选择后只展示勾选的参数。</p>
+        {availableComparisonFields.length ? availableComparisonFields.map(label => <label className="sdp__check" key={label}><input type="checkbox" checked={comparison.specLabels.includes(label)} disabled={!comparison.enabled} onChange={e => patchComparison({ specLabels: e.target.checked ? [...comparison.specLabels, label] : comparison.specLabels.filter(item => item !== label) })}/> {label}</label>) : <p className="hint">当前没有可配置的已发布车型参数；发布车型后可在此选择。</p>}
+        {comparison.specLabels.length > 0 && <button type="button" className="btn small" disabled={!comparison.enabled} onClick={() => patchComparison({ specLabels: [] })}>恢复自动展示全部参数</button>}
+      </div>
+    </section> : moduleId === 'ALSVID-L02' ? <section className="sdp__module" data-module-id="ALSVID-L02">
       <header><strong>整车展示顺序</strong><span className="hint">商品与报价实时读取现有商品资料</span></header>
       <label className="sdp__field">默认排序<select value={layout.sort} onChange={e => patch({ ...layout, sort: e.target.value })}><option value="sales">按销量</option><option value="default">按商品默认顺序</option></select></label>
       <p className="hint">列表、型号、图片、SKU、库存、价格和快速购买使用现有商品及交易数据；装修器不复制这些资料。</p>

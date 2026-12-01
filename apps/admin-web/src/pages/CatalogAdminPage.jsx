@@ -19,6 +19,7 @@ const StorefrontBuilderAdmin = lazy(() => import('./StorefrontBuilderAdmin.jsx')
 
 export default function CatalogAdminPage({ user, active = true, standalone = false, workspaceKey, onWorkspaceDirtyChange, section = 'overview', pageQuery = '', pageId = '', productId = '', onSectionChange, onOpenProduct, onCreateProduct, onOpenDesignEditor }) {
   const [publishedIds,setPublishedIds]=useState(()=>new Map());
+  const [storefrontOrigin,setStorefrontOrigin]=useState('');
   const [pageView,setPageView]=useState('list');
   const [editingPage,setEditingPage]=useState('');
   const [products, setProducts] = useState([]);
@@ -32,9 +33,9 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   // 关闭类操作统一放进编辑器自己的顶栏（导入 / 导出右侧），这里只保留标题栏
   const editorHeader = <ShopPageHead />;
   useEffect(()=>{reportWorkspaceDirty(builderDirty||cmsDirty||ordersDirty||reviewsDirty||homepageDirty)},[builderDirty,cmsDirty,ordersDirty,reviewsDirty,homepageDirty,reportWorkspaceDirty]);
-  const reloadProducts=useCallback(()=>{const version=++productsLoadVersion.current;return api.products(undefined,true).then(rows=>{if(version===productsLoadVersion.current)setProducts(rows);return rows}).catch(()=>[])},[]);
-  useEffect(() => { if(!active)return;const version=++productsLoadVersion.current;api.products(undefined,true).then(rows=>{if(version===productsLoadVersion.current)setProducts(rows)}).catch(()=>{});return()=>{productsLoadVersion.current++}; }, [active]);
-  useEffect(() => { if(!active||section!=='products')return;let cancelled=false;(async()=>{const items=[];let page=1,result;do{result=await api.catalogProducts('zh',page++);items.push(...(result.items||[]))}while(result.hasMore&&!cancelled);if(!cancelled)setPublishedIds(new Map(items.filter(item=>item.productId&&item.slug).map(item=>[String(item.productId),item.slug])));})().catch(()=>{});return()=>{cancelled=true}; }, [active,section,products]);
+  const reloadProducts=useCallback(()=>{const version=++productsLoadVersion.current;return api.products(undefined,true,{lite:true}).then(rows=>{if(version===productsLoadVersion.current)setProducts(rows);return rows}).catch(()=>[])},[]);
+  useEffect(() => { if(!active)return;const version=++productsLoadVersion.current;api.products(undefined,true,{lite:true}).then(rows=>{if(version===productsLoadVersion.current)setProducts(rows)}).catch(()=>{});return()=>{productsLoadVersion.current++}; }, [active]);
+  useEffect(() => { if(!active||section!=='products')return;let cancelled=false;(async()=>{const [status,first]=await Promise.all([api.layoutStorefrontRevalidateStatus().catch(()=>null),api.catalogProducts('zh',1)]);if(cancelled)return;setStorefrontOrigin(String(status?.data?.storefrontPublicOrigin||'').replace(/\/+$/,''));const items=[...(first.items||[])];let page=2,result=first;while(result.hasMore&&!cancelled){result=await api.catalogProducts('zh',page++);items.push(...(result.items||[]))}if(!cancelled)setPublishedIds(new Map(items.filter(item=>item.productId&&item.slug).map(item=>[String(item.productId),item.slug])));})().catch(()=>{});return()=>{cancelled=true}; }, [active,section,products]);
   // 平铺入口：切换 section 时重置内部子视图，避免从 design hub 遗留的 builder/cms 状态串味
   useEffect(() => { setPageView('list'); setEditingPage(''); }, [section]);
   // 版本总览直达：带 pageId 进入 pages 时直接打开该页面的 CMS 编辑器
@@ -96,7 +97,7 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   return <div className="shop-work">
     <ShopPageHead actions={<>
       <button type="button" className="btn small" onClick={()=>onSectionChange?.('assets-v2')}>上传图片</button>
-      <a className="btn small" href="/www/zh/products" target="_blank" rel="noreferrer">查看官网商品目录 ↗</a>
+      {storefrontOrigin && <a className="btn small" href={`${storefrontOrigin}/zh/e-bikes`} target="_blank" rel="noreferrer">查看官网商品目录 ↗</a>}
       <details className="shop-newwrap">
         <summary className="btn small primary">＋ 新建商品</summary>
         <div className="shop-menu">
@@ -105,6 +106,6 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
         </div>
       </details>
     </>} />
-    <ShopProductList products={products} publishedIds={publishedIds} user={user} onOpenProduct={onOpenProduct} onOpenListing={id=>onSectionChange?.('product-design',{productId:id})} onGotoMedia={()=>onSectionChange?.('assets-v2')} onRefresh={reloadProducts}/>
+    <ShopProductList products={products} publishedIds={publishedIds} storefrontOrigin={storefrontOrigin} user={user} onOpenProduct={onOpenProduct} onOpenListing={id=>onSectionChange?.('product-design',{productId:id})} onGotoMedia={()=>onSectionChange?.('assets-v2')} onRefresh={reloadProducts}/>
   </div>;
 }

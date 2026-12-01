@@ -1,5 +1,6 @@
 import React from 'react';
 import {openOrderOnDoubleClick} from '../orderInteractions.js';
+import {productShortName} from '../product-name.js';
 
 /*
  * 生产看板（对齐 8090 PRODUCTION & DELIVERY · 生产看板）
@@ -31,7 +32,7 @@ function BoardCard({ o, onOpen }) {
   const col = columnOf(o);
   const direct = !!o.sourceOrderNo; // 有来源销售单 = 客户直发；无 = 仓库备货
   const item = (o.items || []).find(x => x.sku) || {};
-  const productName = item.productName || item.sku || '';
+  const productName = item.shortName || productShortName({ kind: 'vehicle', name: item.productName, model: item.model, specs: item.specs }) || item.sku || '';
   const qty = Number(o.plannedQuantity || 0);
   const eta = o.expectedDeliveryDate ? String(o.expectedDeliveryDate).slice(0, 10) : '';
   return (
@@ -41,7 +42,7 @@ function BoardCard({ o, onOpen }) {
         <span className={'pb-tag' + (direct ? '' : ' is-stock')}>{direct ? '客户直发 · B2B' : '仓库备货 · B2C'}</span>
         <span className="pb-card__target">{direct ? `目标客户：${o.soCustomerName || o.b2bCustomerCode || '—'}` : `目标仓库：${o.targetWarehouse || '未指定入库仓'}`}</span>
       </div>
-      <div className="pb-card__item">{productName}{qty ? ` × ${qty}` : ''}</div>
+      <div className="pb-card__item" title={item.productName || productName}>{productName}{qty ? ` × ${qty}` : ''}</div>
       <div className="pb-card__row"><span>{o.factory}</span><b className="pb-card__amount">{money(o.orderTotal)}</b></div>
       <div className="pb-card__row pb-card__meta">
         <span>{direct ? `来源订单 ${o.sourceOrderNo}` : '备货采购（无销售单）'}</span>

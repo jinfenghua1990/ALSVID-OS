@@ -72,6 +72,15 @@ const USAGE_TABS = [
   { key: 'other_doc', label: '文档', kind: 'other' },
 ];
 
+// 引用位置：素材被「谁」取用。链路是 整车产品信息 → 素材库 → 首页/商品详情页，
+// 所以这里筛的是取用方，不是素材的出身（出身看左侧车型树）。
+const REF_VIEWS = [
+  { key: '', label: '全部' },
+  { key: 'home', label: '首页' },
+  { key: 'detail', label: '商品详情页' },
+  { key: 'none', label: '未被引用' },
+];
+
 const SOURCE_VIEWS = [
   { key: 'all', label: '全部来源' },
   { key: 'original', label: '原始素材' },
@@ -317,6 +326,7 @@ export default function AssetWorkspaceV2({
   const [activeTree, setActiveTree] = useState(fixedProductId ? `product:${fixedProductId}` : 'all');
   const [activeUsage, setActiveUsage] = useState('all');
   const [sourceView, setSourceView] = useState(initialView || 'all');
+  const [refView, setRefView] = useState('');
   const [marketFilter, setMarketFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -449,7 +459,7 @@ export default function AssetWorkspaceV2({
     try {
       const [idx, prods, folderRes] = await Promise.all([
         api.assetProductIndex().catch(() => null),
-        api.products().catch(() => []),
+        api.products(undefined, { lite: true }).catch(() => []),
         api.assetFolders({}).catch(() => ({ items: [] })),
       ]);
       if (idx) setProductIndex(idx);
@@ -478,6 +488,7 @@ export default function AssetWorkspaceV2({
         page,
         pageSize,
         assetView: sourceView === 'all' || sourceView === 'ai' ? '' : sourceView,
+        ref: refView,
         tag: sourceView === 'ai' ? AI_TAG : (isReworkFilter ? REWORK_TAG : ''),
         kind: forcedVehicleUsage ? '' : (usageMeta?.kind || ''),
         usage: forcedVehicleUsage || (!usageMeta?.kind && activeUsage !== 'all' ? activeUsage : ''),
@@ -499,7 +510,7 @@ export default function AssetWorkspaceV2({
     } finally {
       setLoading(false);
     }
-  }, [active, page, pageSize, sourceView, activeScope, activeUsage, statusFilter, marketFilter, debouncedQuery]);
+  }, [active, page, pageSize, sourceView, refView, activeScope, activeUsage, statusFilter, marketFilter, debouncedQuery]);
 
   const refreshAll = useCallback(async () => {
     await Promise.all([loadMetadata(), loadAssets(), loadStorageHealth()]);
@@ -1240,7 +1251,7 @@ export default function AssetWorkspaceV2({
               )}
             </div>
 
-            <div className="aw2-source-segments" role="group" aria-label="来源视角">
+            <div className="aw2-source-segments" role="group" aria-label="素材来源">
               {SOURCE_VIEWS.map(item => (
                 <button
                   key={item.key}
@@ -1251,6 +1262,15 @@ export default function AssetWorkspaceV2({
                   {item.label}
                 </button>
               ))}
+            </div>
+
+            {/* 引用位置：首页/商品详情页从素材库取图，这里反查它们引用了哪些素材 */}
+            <div className="aw2-select-wrapper">
+              <select aria-label="按引用位置筛选" value={refView} onChange={e => { setRefView(e.target.value); setPage(1); }}>
+                {REF_VIEWS.map(item => (
+                  <option key={item.key || 'all'} value={item.key}>引用: {item.label}</option>
+                ))}
+              </select>
             </div>
 
             <div className="aw2-select-wrapper">
@@ -1335,7 +1355,10 @@ export default function AssetWorkspaceV2({
                 const selected = selectedIds.includes(asset.id);
                 const transparent = isTransparentAsset(asset);
                 const rework = isReworkAsset(asset);
-                const refTotal = Number(asset.linkCount || 0) + Number(asset.legacyRefCount || 0);
+                // 引用位置：首页 / 商品详情页 是否取用了这张素材（由服务端反查发布记录得出）
+                const refPlaces = [];
+                if (Number(asset.refs?.home) > 0) refPlaces.push('首页');
+                if (Number(asset.refs?.detail) > 0) refPlaces.push('详情页');
                 const isPhoto = asset.kind === 'image' && !transparent;
                 return (
                   <article
@@ -1393,7 +1416,9 @@ export default function AssetWorkspaceV2({
                               <span>回炉</span>
                             </button>
                           )}
-                          <span className="aw2-ref-count">引用 {refTotal} 处</span>
+                          <span className="aw2-ref-count" title="取用方：商品首页 / 商品详情页；素材归属车型来自整车产品信息">
+                            {refPlaces.length ? `引用：${refPlaces.join(' · ')}` : '未被引用'}
+                          </span>
                         </div>
                       </div>
                     </div>

@@ -8,7 +8,8 @@ try {
   const url=process.env.TEST_DATABASE_URL;
   process.env.ALSVID_TEST_MODE='1';
   require('./db-pool').assertApplicationDatabase(url);
-  if(!fs.existsSync(path.join(__dirname,'../admin-web/dist/index.html'))) throw new Error('请先构建管理后台');
+  const distIndex = ['../admin-web/dist/index.html', '../client/dist/index.html'].find(rel => fs.existsSync(path.join(__dirname, rel)));
+  if (!distIndex) throw new Error('请先构建管理后台');
   const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(PATH|HOME|USERPROFILE|SYSTEMROOT|WINDIR|TEMP|TMP|TMPDIR|LANG|LC_ALL)$/i.test(k)));
   const port=process.env.PORT||'18089';
   const storefrontOrigin=process.env.ALSVID_STOREFRONT_ORIGIN||'http://127.0.0.1:18091';

@@ -42,6 +42,8 @@ test('obsolete V1 AssetLibrary.jsx is removed and V2 matches visual layout with 
   assert.ok(html.includes('全部来源'));
   assert.ok(html.includes('原始素材'));
   assert.ok(html.includes('AI 生成'));
+  assert.ok(html.includes('按引用位置筛选'));
+  assert.ok(html.includes('未被引用'));
   assert.ok(html.includes('aw2-root--standalone'));
   assert.equal(html.includes('数据库真实目录'), false, 'should not clutter sidebar with raw flat folders list');
   assert.equal(html.includes('德国ABE/欧盟EN15194'), false, 'should not contain hardcoded mockup cert description');

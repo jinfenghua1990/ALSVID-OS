@@ -51,7 +51,7 @@ export type ProductTemplateModules = {
   other: ProductModuleCopy;
 };
 // 「全部产品」列表页版式：分类导航 + 自动展示（按销量）。null = 未装修，维持系统默认渲染。
-export type CatalogLayout = { sort: 'sales' | 'default'; categories: { name: string; productIds: string[] }[]; partProductIds: string[]; services: { key: 'test-ride' | 'service'; enabled: boolean; title: string; description: string; buttonText: string }[] } | null;
+export type CatalogLayout = { sort: 'sales' | 'default'; categories: { name: string; productIds: string[] }[]; partProductIds: string[]; services: { key: 'test-ride' | 'service'; enabled: boolean; title: string; description: string; buttonText: string }[]; comparison: { enabled: boolean; maxProducts: 2 | 3; specLabels: string[] } } | null;
 
 export type Offer = { sku: string; spec: string; color: string; currency: string; unitPrice: string; referencePrice?:string|null; promotionEndsAt?:string|null; images?: {id:string;url:string}[] };
 export type ProductAvailability = { available: boolean | null; items?: { sku: string; available: boolean }[] };
@@ -135,6 +135,11 @@ export async function getProducts(locale: Locale, sort?: 'sales', kind?: 'vehicl
     if (!result.hasMore) break;
   }
   return items;
+}
+
+// Legacy homepage content is retained as a fallback until its editor is migrated.
+export async function getLegacyHomepage(locale: Locale) {
+  return getJsonLive<{ eyebrow?: string; title?: string; intro?: string; browse?: string; products?: CatalogProduct[] }>(`/api/catalog/homepage?lang=${locale}`);
 }
 
 export async function searchProducts(locale: Locale, query: string) {

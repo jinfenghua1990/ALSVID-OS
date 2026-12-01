@@ -422,7 +422,7 @@ export function BomTab({ p, meta, onChanged, notify, onDirtyChange }) {
   const dirty=JSON.stringify(bom)!==(savedDraft||bomBaseline);
   useEffect(()=>{onDirtyChange?.(dirty)},[dirty,onDirtyChange]);
 
-  useEffect(() => { api.products('part').then(setParts); }, []);
+  useEffect(() => { api.products('part', { lite: true }).then(setParts); }, []);
   useEffect(() => { api.bomVersions(p.id).then(setVersions).catch(e => notify(e.message, true)); }, [p.id]);
   const loadVersion = async (version) => { const request=++versionLoadRef.current;setSelectedVersion(version);setSavedDraft('');if(!version)return;try{const historical=await api.bomVersion(p.id,version);if(request!==versionLoadRef.current)return;const loaded={version:historical.status==='draft'?historical.version:'',draftRevision:historical.status==='draft'?historical.draftRevision:undefined,changeReason:historical.changeReason,effectiveAt:historical.effectiveAt,items:historical.items.map(x=>({...x}))};const snapshot=JSON.stringify(loaded);setBom(loaded);setBomBaseline(snapshot);if(historical.status==='draft')setSavedDraft(snapshot);notify(historical.status==='draft'?'已载入草稿，可直接修改':'已载入历史版本，请填写新的版本号后保存');}catch(e){if(request===versionLoadRef.current)notify(e.message,true);} };
   const publish = async () => {
@@ -536,7 +536,7 @@ function FitTab({ p, onChanged, notify, onDirtyChange }) {
   const normalize=fits=>fits.map(f=>{const vehicle=vehicles.find(v=>v.id===f.vehicleId);return{vehicleId:f.vehicleId||'',vehicleUuid:f.vehicleUuid||vehicle?.entityUuid||'',vehicleModel:f.vehicleModel||vehicle?.model||'',note:f.note||''}});
   const dirty=loaded&&JSON.stringify(normalize(fits))!==JSON.stringify(normalize(resolveFitments(p.fitments||[],vehicles)));
   useEffect(()=>{onDirtyChange?.(dirty)},[dirty,onDirtyChange]);
-  useEffect(() => { let active = true; api.products('vehicle').then(rows => { if (active) { setVehicles(rows); setFits(resolveFitments(p.fitments || [], rows)); setLoaded(true); } }).catch(e => notify(e.message, true)); return () => { active = false; }; }, [p.id]);
+  useEffect(() => { let active = true; api.products('vehicle', { lite: true }).then(rows => { if (active) { setVehicles(rows); setFits(resolveFitments(p.fitments || [], rows)); setLoaded(true); } }).catch(e => notify(e.message, true)); return () => { active = false; }; }, [p.id]);
   const has = id => fits.some(f => f.vehicleId === id);
   const toggle = v => setFits(fs => fs.some(f => f.vehicleId === v.id) ? fs.filter(f => f.vehicleId !== v.id) : [...fs, { vehicleId: v.id, note: '' }]);
   const update = (index, patch) => setFits(fs => fs.map((f, i) => i === index ? { ...f, ...patch } : f));
@@ -566,7 +566,7 @@ function AssetTab({ p, notify }) {
     try {
       const data = await api.assets({ targetType, targetId: p.id, channel: 'product', pageSize: 100 });
       const items = data.items || [];
-      const detailed = await Promise.all(items.map(item => api.asset(item.id).catch(() => ({ ...item, links: [] }))));
+      const detailed = await Promise.all(items.map(item => Array.isArray(item.links) ? item : api.asset(item.id).catch(() => ({ ...item, links: [] }))));
       setRows(detailed); setError('');
     } catch (e) { setError(e.message); }
     finally { setLoading(false); }

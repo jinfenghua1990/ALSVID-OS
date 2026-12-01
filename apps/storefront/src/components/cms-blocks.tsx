@@ -5,7 +5,9 @@ import { publicApiUrl, publicAssetUrl } from '@/lib/alsvid-api';
 import { A1UltraShowcase } from './a1-ultra-showcase';
 
 function siteHref(href: string, locale: Locale) {
-  return href.replace(/^\/www\/(de|en)\/products(?:\/|$)/, (_, lang: Locale) => `/${lang}/e-bikes/`);
+  return href
+    .replace(/^\/www\/(de|en|zh)\/products(?:\/|$)/, (_, lang: Locale) => `/${lang}/e-bikes/`)
+    .replace(/^\/www\/(de|en|zh)(\/|$)/, (_, lang: Locale, sep: string) => `/${lang}${sep}`);
 }
 
 function CtaLink({ href, children, locale }: { href: string; children: React.ReactNode; locale: Locale }) {
@@ -141,7 +143,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
       );
     }
     if (block.componentKey === 'twoColumn') return <section className="container cms-two-column" key={block.id} data-module-id={moduleId}>{props.imageId && <Image src={publicAssetUrl(props.imageId)} alt={props.imageAlt || ''} width={1000} height={760} sizes="(max-width:720px) 90vw, 45vw"/>}<div><h2>{props.title}</h2>{String(props.body || '').split('\n').filter(Boolean).map((line: string, i: number) => <p key={i}>{line}</p>)}</div></section>;
-    if (block.componentKey === 'image') return props.imageId ? <section className="container cms-image" key={block.id}>
+    if (block.componentKey === 'image') return props.imageId ? <section className="container cms-image" key={block.id} data-module-id={moduleId}>
       {props.href ? <CtaLink locale={locale} href={props.href}><Image src={publicAssetUrl(props.imageId)} alt={props.alt || ''} width={1600} height={1000} sizes="(max-width:900px) 94vw, 1200px"/></CtaLink> : <Image src={publicAssetUrl(props.imageId)} alt={props.alt || ''} width={1600} height={1000} sizes="(max-width:900px) 94vw, 1200px"/>}
       {props.caption && <p>{props.caption}</p>}
     </section> : null;
@@ -155,11 +157,11 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
     if (block.componentKey === 'divider') return <hr className={'container cms-divider is-' + (props.style === 'soft' ? 'soft' : 'line')} key={block.id}/>;
     if (block.componentKey === 'spacer') return <div className="cms-spacer" style={{ height: Number(props.height) || 48 }} aria-hidden="true" key={block.id}/>;
     if (block.componentKey === 'video') return <section className="container cms-video" key={block.id} data-module-id={moduleId}>{props.title && <h2>{props.title}</h2>}{data.videoUrl && <video controls playsInline preload="metadata" src={publicApiUrl(data.videoUrl)} />}{props.caption && <p>{props.caption}</p>}</section>;
-    if (block.componentKey === 'productGallery') return <section className="container catalog" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><div className="product-grid">{(data.products || []).map((product: any) => <Link className="product-card" key={product.id} href={`/${locale}/e-bikes/${encodeURIComponent(product.slug || product.id)}`}>{product.image?.url && <Image src={publicApiUrl(product.image.url)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 30vw"/>}<div className="product-copy"><h3>{product.title}</h3></div></Link>)}</div></section>;
-    if (block.componentKey === 'specs') return <section className="container cms-specs" key={block.id}><h2>{props.heading}</h2><ul className="spec-list">{(data.specifications || []).map((item: any, i: number) => <li key={i}><span>{item.label}</span><strong>{item.value}{item.unit ? ` ${item.unit}` : ''}</strong></li>)}</ul></section>;
+    if (block.componentKey === 'productGallery') return <section className="container catalog" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><div className="product-grid">{(data.products || []).map((product: any) => <Link className="product-card" key={product.id} href={`/${locale}/${product.kind === 'part' ? 'products' : 'e-bikes'}/${encodeURIComponent(product.slug || product.id)}`}>{product.image?.url && <Image src={publicApiUrl(product.image.url)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 30vw"/>}<div className="product-copy"><h3>{product.title}</h3></div></Link>)}</div></section>;
+    if (block.componentKey === 'specs') return <section className="container cms-specs" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><ul className="spec-list">{(data.specifications || []).map((item: any, i: number) => <li key={i}><span>{item.label}</span><strong>{item.value}{item.unit ? ` ${item.unit}` : ''}</strong></li>)}</ul></section>;
     if (block.componentKey === 'features') return <section className="container cms-features" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><div className="product-grid">{(props.items || []).map((item: any, i: number) => <article className="product-copy" key={i}><h3>{item.title}</h3><p>{item.text}</p></article>)}</div></section>;
-    if (block.componentKey === 'faq') return <section className="container cms-faq" key={block.id}><h2>{props.heading}</h2>{(props.items || []).map((item: any, i: number) => <details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
-    if (block.componentKey === 'cta') return <section className="container cms-cta" key={block.id}><h2>{props.title}</h2><p>{props.text}</p>{props.buttonLabel && <CtaLink locale={locale} href={props.buttonHref}>{props.buttonLabel} →</CtaLink>}</section>;
+    if (block.componentKey === 'faq') return <section className="container cms-faq" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2>{(props.items || []).map((item: any, i: number) => <details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
+    if (block.componentKey === 'cta') return <section className="container cms-cta" key={block.id} data-module-id={moduleId}><h2>{props.title}</h2><p>{props.text}</p>{props.buttonLabel && <CtaLink locale={locale} href={props.buttonHref}>{props.buttonLabel} →</CtaLink>}</section>;
     if (block.componentKey === 'article') return <article className="container cms-article" key={block.id} data-module-id={moduleId}>
       {props.heading && <h1>{props.heading}</h1>}
       {props.intro && <p className="lede">{props.intro}</p>}
@@ -173,7 +175,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
     if (block.componentKey === 'comparison') {
       const comp = data.comparison || { products: [], specLabels: [] };
       const products = comp.products || [];
-      return <section className="container cms-comparison" key={block.id}>
+      return <section className="container cms-comparison" key={block.id} data-module-id={moduleId}>
         {props.heading && <h2>{props.heading}</h2>}
         {products.length > 0 ? <div className="cms-comparison__table-wrap">
           <table>
@@ -204,7 +206,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
     }
     if (block.componentKey === 'reviews') {
       const rev = data.reviews || { summary: { total: 0, average: '0', goodRate: 0 }, items: [] };
-      return <section className="container cms-reviews-box" key={block.id}>
+      return <section className="container cms-reviews-box" key={block.id} data-module-id={moduleId}>
         {props.heading && <h2>{props.heading}</h2>}
         <div className="cms-reviews-summary">
           <span className="cms-reviews-score">{rev.summary.average} / 5</span>
@@ -228,10 +230,10 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
     }
     if (block.componentKey === 'accessories') {
       const accs = data.accessories || [];
-      return <section className="container product-related" key={block.id}>
+      return <section className="container product-related" key={block.id} data-module-id={moduleId}>
         {props.heading && <h2>{props.heading}</h2>}
         {accs.length > 0 ? <div className="product-related__grid">
-          {accs.map((item: any) => <Link key={item.id} href={`/${locale}/e-bikes/${encodeURIComponent(item.slug || item.id)}`}>
+          {accs.map((item: any) => <Link key={item.id} href={`/${locale}/products/${encodeURIComponent(item.slug || item.id)}`}>
             <div>{item.image?.url ? <Image src={publicApiUrl(item.image.url)} alt={item.title} width={360} height={260} sizes="(max-width:720px) 45vw, 240px"/> : <span>{item.title}</span>}</div>
             <strong>{item.title}</strong>
             {item.prices?.length > 0 && <small>{item.prices.map((p: any) => `${p.currency} ${p.unitPrice}`).join(' · ')}</small>}
@@ -241,7 +243,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
     }
     if (block.componentKey === 'manuals') {
       const docs = data.manuals || [];
-      return <section className="container cms-manuals" key={block.id}>
+      return <section className="container cms-manuals" key={block.id} data-module-id={moduleId}>
         {props.heading && <h2>{props.heading}</h2>}
         {docs.length > 0 ? <div className="cms-manuals-grid">
           {docs.map((doc: any) => <a key={doc.id || doc.title} className="cms-manual-card" href={doc.downloadUrl ? publicApiUrl(doc.downloadUrl) : '#'} download target="_blank" rel="noreferrer">
@@ -254,6 +256,67 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
           </a>)}
         </div> : <p className="empty-state">{locale === 'de' ? 'Derzeit keine technischen Dokumente oder Handbücher verfügbar.' : locale === 'zh' ? '当前车型暂无相关说明书或技术文档。' : 'No technical documents or manuals available.'}</p>}
       </section>;
+    }
+    if (block.componentKey === 'productList') {
+      const products = data.products || [];
+      return <section className="container catalog" key={block.id} data-module-id={moduleId}>
+        {props.heading && <h2>{props.heading}</h2>}
+        {products.length > 0 ? <div className="product-grid">
+          {products.map((product: any) => <Link className="product-card" key={product.id} href={`/${locale}/${product.kind === 'part' ? 'products' : 'e-bikes'}/${encodeURIComponent(product.slug || product.id)}`}>
+            {product.image?.url && <Image src={publicApiUrl(product.image.url)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 30vw"/>}
+            <div className="product-copy">
+              {product.productType && <p className="eyebrow">{product.productType}</p>}
+              <h3>{product.title}</h3>
+              {product.prices?.[0] && <small>{product.prices[0].currency} {product.prices[0].unitPrice}</small>}
+            </div>
+          </Link>)}
+        </div> : <p className="empty-state">{props.emptyNotice || (locale === 'de' ? 'Derzeit sind keine Produkte verfügbar.' : locale === 'zh' ? '当前暂无已上架商品。' : 'No published products currently available.')}</p>}
+      </section>;
+    }
+    if (block.componentKey === 'productCategory') {
+      const categories = data.categories || [];
+      return <section className="container cms-features" key={block.id} data-module-id={moduleId}>
+        {props.heading && <h2>{props.heading}</h2>}
+        {categories.length > 0 ? <div className="product-grid">
+          {categories.map((cat: any) => <Link key={cat.name} className="product-card" href={`/${locale}/${cat.kind === 'part' ? 'accessories' : 'e-bikes'}`}>
+            {cat.image?.url && <Image src={publicApiUrl(cat.image.url)} alt={cat.name} width={900} height={600} sizes="(max-width:720px) 90vw, 30vw"/>}
+            <div className="product-copy">
+              <h3>{cat.name}</h3>
+              <p>{locale === 'de' ? `${cat.count} Produkte` : locale === 'zh' ? `${cat.count} 款商品` : `${cat.count} products`}</p>
+            </div>
+          </Link>)}
+        </div> : <p className="empty-state">{props.emptyNotice || (locale === 'de' ? 'Derzeit keine Kategorien verfügbar.' : locale === 'zh' ? '暂无已上架商品分类。' : 'No categories currently available.')}</p>}
+      </section>;
+    }
+    if (block.componentKey === 'promoBanner') {
+      const dark = props.theme === 'dark';
+      const accent = props.theme === 'accent';
+      const bg = dark ? '#111827' : accent ? '#1f4d3a' : '#efefeb';
+      const fg = dark || accent ? '#ffffff' : '#111827';
+      return <section className="container cms-cta" key={block.id} data-module-id={moduleId} style={{ background: bg, color: fg, borderRadius: 12, padding: '32px clamp(20px, 4vw, 48px)' }}>
+        {props.eyebrow && <p className="eyebrow" style={{ color: 'inherit', opacity: 0.85 }}>{props.eyebrow}</p>}
+        <h2 style={{ color: 'inherit' }}>{props.title}</h2>
+        {props.text && <p style={{ color: 'inherit', opacity: 0.9 }}>{props.text}</p>}
+        {props.imageId && <Image src={publicAssetUrl(props.imageId)} alt={props.title || ''} width={1400} height={640} sizes="(max-width:900px) 92vw, 1100px" style={{ marginTop: 12, borderRadius: 8 }}/>}
+        {props.buttonLabel && <div style={{ marginTop: 16 }}><CtaLink locale={locale} href={props.buttonHref}>{props.buttonLabel} →</CtaLink></div>}
+      </section>;
+    }
+    if (block.componentKey === 'pageHeader') {
+      return <header className="container hero" key={block.id} data-module-id={moduleId} style={{ textAlign: props.align === 'center' ? 'center' : 'left' }}>
+        {props.eyebrow && <p className="eyebrow">{props.eyebrow}</p>}
+        <h1>{props.title}</h1>
+        {props.subtitle && <p className="lede">{props.subtitle}</p>}
+      </header>;
+    }
+    if (block.componentKey === 'pageFooter') {
+      return <footer className="container" key={block.id} data-module-id={moduleId} style={{ borderTop: '1px solid #d7dcd7', paddingTop: 28, paddingBottom: 28 }}>
+        {props.heading && <h3>{props.heading}</h3>}
+        {props.text && <p className="muted">{props.text}</p>}
+        {Array.isArray(props.links) && props.links.length > 0 && <nav style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 12 }}>
+          {props.links.map((item: any, idx: number) => <CtaLink key={idx} locale={locale} href={item.href}>{item.label}</CtaLink>)}
+        </nav>}
+        {props.copyright && <p className="muted" style={{ marginTop: 14 }}><small>{props.copyright}</small></p>}
+      </footer>;
     }
     return null;
   })}</div>;

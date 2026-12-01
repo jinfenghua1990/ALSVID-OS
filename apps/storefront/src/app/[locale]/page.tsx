@@ -1,14 +1,13 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import Image from 'next/image';
 import { cookies, draftMode } from 'next/headers';
-import { getProducts, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, publicApiUrl, type Locale, siteUrl } from '@/lib/alsvid-api';
-import { prepareLayoutSnapshot } from '@/lib/layout-snapshot';
+import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { pageTitle } from '@/lib/seo';
 import {StorefrontLayoutReviewConfirm} from '@/components/storefront-layout-review-confirm';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
+import { HomePage as LegacyHomepageFallback } from '@/website/_components/home/home-page';
 
 // 预览横幅：必须明确告诉运营「你现在看的不是线上内容」，否则极易误判发布结果。
 const PREVIEW_TEXT: Record<Locale, { label: string; hint: string; sourceMismatch: string; exit: string }> = {
@@ -38,28 +37,6 @@ const HOME_DESCRIPTION: Record<Locale, string> = {
   zh: '探索 ALSVID 电动自行车与城市出行解决方案。',
 };
 
-// 无装修内容时的兜底文案（三语独立，不做二选一回退）
-const HERO: Record<Locale, { title: string; lede: string; cta: string; selected: string }> = {
-  de: {
-    title: 'Für jede Fahrt gemacht.',
-    lede: 'Entdecke elektrische Mobilität mit durchdachtem Design und klarer Funktion.',
-    cta: 'E-Bikes entdecken',
-    selected: 'Ausgewählte Modelle',
-  },
-  en: {
-    title: 'Made for every journey.',
-    lede: 'Explore electric mobility with considered design and purposeful function.',
-    cta: 'Explore E-Bikes',
-    selected: 'Selected models',
-  },
-  zh: {
-    title: '为每一段旅程而造。',
-    lede: '以克制的设计与清晰的功能，重新理解电动出行。',
-    cta: '浏览整车',
-    selected: '精选车型',
-  },
-};
-
 function homepageModuleIds(blocks: { id: string; componentKey: string; moduleId?: string; visible?: boolean }[]) {
   const ids: Record<string, string> = {};
   const activeBlocks = blocks.filter(b => b.visible !== false);
@@ -74,10 +51,11 @@ function homepageModuleIds(blocks: { id: string; componentKey: string; moduleId?
   return ids;
 }
 
-export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: Locale }>; searchParams?:Promise<{reviewToken?:string}> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: Locale }>; searchParams?:Promise<{reviewToken?:string;cmsReviewToken?:string}> }): Promise<Metadata> {
   const { locale } = await params;
   if (!['de', 'en', 'zh'].includes(locale)) notFound();
-  if((await searchParams)?.reviewToken)return {title:localeLabels[locale].tagline,robots:{index:false,follow:false,nocache:true}};
+  const query = await searchParams;
+  if(query?.reviewToken || query?.cmsReviewToken)return {title:localeLabels[locale].tagline,robots:{index:false,follow:false,nocache:true}};
   const cmsHome = await getCmsPage(locale, '/');
   const text = localeLabels[locale];
   const title = cmsHome?.seo?.title ? pageTitle(cmsHome.seo.title) : text.tagline;
@@ -129,24 +107,26 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale) : '';
 
   // 优先尝试读取 CMS 统一页面系统配置的首页（支持与内容页统一的模块化编排）
-  const cmsHome = cmsReview?.page || (layoutReview || preview ? null : await getCmsPage(locale, '/'));
-  if (cmsHome?.blocks && cmsHome.blocks.length > 0) {
+  const cmsHome = cmsReview ? cmsReview.page : (layoutReview || preview ? null : await getCmsPage(locale, '/'));
+  // An empty reviewed draft is still the exact draft: falling back to a
+  // published layout would let an operator confirm the wrong content.
+  if (cmsHome?.blocks && (cmsReview || cmsHome.blocks.length > 0)) {
     return <main data-alsvid-layout-source="cms-page">
       <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }
 
-  const products = await getProducts(locale);
+  const legacyHome = snapshotHtml ? null : await getLegacyHomepage(locale);
   return <main data-alsvid-layout-version={layoutReview?.revision??layout?.version??'unpublished'} data-alsvid-preview={preview?'draft':layoutReview?'release-review':'live'}>
     {preview && <div className="preview-banner" role="status">
       <strong>{PREVIEW_TEXT[locale].label}</strong>
       <span>{previewSourceMismatch ? PREVIEW_TEXT[locale].sourceMismatch : PREVIEW_TEXT[locale].hint}</span>
       <a href={`/api/preview/exit?locale=${locale}`}>{PREVIEW_TEXT[locale].exit}</a>
     </div>}
-    {snapshotHtml ? <><style>{layout?.css}</style><div dangerouslySetInnerHTML={{ __html: snapshotHtml }} /></> : <section className="container hero" data-module-id="ALSVID-H01"><p className="eyebrow">ALSVID ELECTRIC MOBILITY</p><h1>{HERO[locale].title}</h1><p className="lede">{HERO[locale].lede}</p><Link className="button" href={`/${locale}/e-bikes`}>{HERO[locale].cta}</Link></section>}
+    {snapshotHtml ? <><style>{(layout?.css || '') + snapshotAnchorColors(layout?.css || '')}</style><div className="home-route-layout" dangerouslySetInnerHTML={{ __html: snapshotHtml }} /></> : <LegacyHomepageFallback locale={locale} myUrl={`/${locale}/account`} dealerUrl={`/${locale}/dealers`} content={legacyHome} />}
     {layoutReview&&<StorefrontLayoutReviewConfirm confirmationToken={layoutReview.confirmationToken} session={layoutReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={layoutReview.draft} parentOrigin={query.parent||''}/>}
     {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
-    {!snapshotHtml && <section className="container catalog" data-module-id="ALSVID-H02"><p className="eyebrow">{HERO[locale].selected}</p><div className="product-grid">{products.filter(product => product.kind === 'vehicle').slice(0, 4).map(product => <Link className="product-card" key={product.productId} href={`/${locale}/e-bikes/${encodeURIComponent(product.slug)}`}>{product.images[0] && <Image src={publicApiUrl(product.images[0].url)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 30vw" /> }<div className="product-copy"><h2>{product.title}</h2><p>{product.description}</p></div></Link>)}</div></section>}
+
   </main>;
 }

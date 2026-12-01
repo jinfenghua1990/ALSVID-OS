@@ -20,7 +20,7 @@ export default function ShippingRateTemplates({active=true,user}){
  }catch(e){setError(e.message)}finally{setBusy(false)}};
  if(user?.role!=='admin')return <p className="hint">仅管理员可维护运费模板。</p>;
  return <div className="prod">
-   <div className="prod-head"><div><div className="prod-head__eyebrow">SHIPPING RATES</div><h2>运费模板</h2><p className="hint">按发货仓库、配送地址和配送方式独立计费。当前为模板管理及计费规则，尚未接入正式结算。</p></div><div className="prod-head__actions"><button className="btn" onClick={load} disabled={busy}>刷新</button><button className="btn primary" onClick={()=>{setForm(initial());setHistory(null);setError('')}} disabled={busy}>新增模板</button></div></div>
+   <div className="prod-head"><div><div className="prod-head__eyebrow">SHIPPING RATES</div><h2>运费模板</h2><p className="hint">按发货仓库、配送地址和配送方式独立计费；已接入商城「订单管理 › 报价」自动测算。</p></div><div className="prod-head__actions"><button className="btn" onClick={load} disabled={busy}>刷新</button><button className="btn primary" onClick={()=>{setForm(initial());setHistory(null);setError('')}} disabled={busy}>新增模板</button></div></div>
    {error&&<p role="alert" className="error-text">{error}</p>}
    {form&&<form onSubmit={save} className="card" style={{padding:20}}>
      <h3>{form.id?'编辑模板 · 当前版本 '+form.revision:'新增运费模板'}</h3>

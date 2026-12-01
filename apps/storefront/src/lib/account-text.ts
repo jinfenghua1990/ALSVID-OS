@@ -150,6 +150,13 @@ export const ORDERS = {
   reviewFailed: { de: 'Die Bewertung konnte nicht gesendet werden.', en: 'The review could not be submitted.', zh: '评价提交失败。' },
   alreadyReviewed: { de: 'Sie haben diese Bestellung bereits bewertet.', en: 'You have already reviewed this order.', zh: '该订单已评价。' },
   cancelReason: { de: 'Stornogrund', en: 'Cancellation reason', zh: '取消原因' },
+  payOnline: { de: 'Online bezahlen', en: 'Pay online', zh: '线上支付' },
+  paymentMethod: { de: 'Zahlungsart', en: 'Payment method', zh: '支付方式' },
+  paySubmit: { de: 'Zahlung starten', en: 'Proceed to payment', zh: '发起支付' },
+  payFailed: { de: 'Die Zahlung konnte nicht gestartet werden.', en: 'Payment could not be initiated.', zh: '发起支付失败。' },
+  payRedirect: { de: 'Weiter zur Zahlungsfreigabe', en: 'Continue to authorize payment', zh: '前往完成授权支付' },
+  payCreated: { de: 'Zahlungsvorgang erstellt. Der Bestellstatus wird nach Bestätigung automatisch aktualisiert.', en: 'Payment session created. Order status updates automatically once confirmed.', zh: '支付单已创建，支付商回调确认后订单状态将自动更新。' },
+  payReference: { de: 'Zahlungsvorgangs-ID', en: 'Payment reference', zh: '支付单号' },
 };
 
 export const VEHICLES = {

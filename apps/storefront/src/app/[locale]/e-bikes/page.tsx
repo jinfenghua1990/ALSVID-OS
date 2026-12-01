@@ -50,7 +50,7 @@ export default async function EbikeListing({ params, searchParams }: { params: P
     <h1>{UI.catalogTitle[locale]}</h1>
     <CatalogCategoryNav locale={locale} categories={categories} activeCategory={active} accessories={true} services={true}/>
     <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey!=='faq'&&block.componentKey!=='productGallery')} locale={locale}/>
-    <div id="ALSVID-L02" data-module-id="ALSVID-L02"><CollectionCards products={shown} locale={locale} initialSearch={q||''}/></div>
+    <div id="ALSVID-L02" data-module-id="ALSVID-L02"><CollectionCards products={shown} locale={locale} initialSearch={q||''} comparisonConfig={catalogLayout?.comparison}/></div>
     <section id="ALSVID-L03" className="container" data-module-id="ALSVID-L03">
       <h2>{accessoriesCopy[locale].title}</h2>
       {accessories.length>0?<CollectionCards products={accessories} locale={locale} allowCompare={false} productType="part"/>:<p className="catalog-category-empty" role="status">{accessoriesCopy[locale].empty} <Link href={`/${locale}/accessories`}>{accessoriesCopy[locale].browse}</Link></p>}

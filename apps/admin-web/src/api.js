@@ -168,6 +168,8 @@ export const api = {
   paymentProviders: () => req('GET','/api/payment/providers'),
   savePaymentProvider: (provider, body) => req('PUT','/api/payment/providers/'+encodeURIComponent(provider),body),
   testPaymentProvider: (provider) => req('POST','/api/payment/providers/'+encodeURIComponent(provider)+'/test',{}),
+  shopPricing: () => req('GET','/api/shop/pricing'),
+  saveShopPricing: (body) => req('PUT','/api/shop/pricing',body),
   layoutProductionSyncStatus: () => req('GET','/api/site/layout-draft/production-sync'),
   // 发布版本：列表 / 单版本快照（对比用）/ 回滚
   layoutVersions: (limit=20) => req('GET','/api/site/layout-draft/versions?limit='+encodeURIComponent(limit)),
@@ -289,7 +291,15 @@ export const api = {
   colors: () => req('GET', '/api/colors'),
   addColor: (c) => req('POST', '/api/colors', c),
   updateColor: (code, c) => req('PUT', `/api/colors/${code}`, c),
-  products: (kind, includeDeleted = false) => { const query = new URLSearchParams(); if (kind) query.set('kind', kind); if (includeDeleted) query.set('includeDeleted', 'true'); return req('GET', `/api/products${query.size ? `?${query}` : ''}`); },
+  products: (kind, includeDeletedOrOpts = false, maybeOpts = {}) => {
+    const opts = includeDeletedOrOpts && typeof includeDeletedOrOpts === 'object' ? includeDeletedOrOpts : (maybeOpts || {});
+    const includeDeleted = includeDeletedOrOpts === true || Boolean(opts.includeDeleted);
+    const query = new URLSearchParams();
+    if (kind) query.set('kind', kind);
+    if (includeDeleted) query.set('includeDeleted', 'true');
+    if (opts.lite) query.set('lite', '1');
+    return req('GET', `/api/products${query.size ? `?${query}` : ''}`);
+  },
   product: (id) => req('GET', `/api/products/${id}`),
   productExternalLinks: id => req('GET',`/api/products/${encodeURIComponent(id)}/external-links`),
   saveProductExternalLinks: (id,links) => req('PUT',`/api/products/${encodeURIComponent(id)}/external-links`,{links}),
@@ -324,7 +334,7 @@ export const api = {
   updateFactory: (id,patch) => req('PATCH',`/api/factories/${encodeURIComponent(id)}`,patch),
   inTransitDeliveries: () => req('GET','/api/production-deliveries/in-transit'),
   deliveries: ({status=''}={}) => req('GET',`/api/production-deliveries?status=${encodeURIComponent(status)}`),
-  warehouseLocations: warehouseId => req('GET',`/api/warehouse-locations?warehouseId=${encodeURIComponent(warehouseId)}`),
+  warehouseLocations: warehouseId => req('GET', warehouseId ? `/api/warehouse-locations?warehouseId=${encodeURIComponent(warehouseId)}` : '/api/warehouse-locations'),
   inventoryStocktakes: () => req('GET','/api/stocktakes'),
   inventoryStocktakeItems: () => req('GET','/api/stocktakes/items'),
   postInventoryNonSkuMovement: body => req('POST','/api/inventory/non-sku-movements',body),
@@ -432,6 +442,7 @@ export const api = {
   shippingRateTemplates: () => req('GET','/api/shipping-rate-templates'),
   shippingRateTemplateHistory: id => req('GET',`/api/shipping-rate-templates/${encodeURIComponent(id)}/history`),
   saveShippingRateTemplate: (id,body) => id ? req('PUT',`/api/shipping-rate-templates/${encodeURIComponent(id)}`,body) : req('POST','/api/shipping-rate-templates',body),
+  previewShippingRate: body => req('POST','/api/shipping-rate-templates/preview',body),
   warehouses: () => req('GET','/api/warehouses'),
   stock: () => req('GET','/api/stock'),
   stockValuation: () => req('GET','/api/stock/valuation'),

@@ -36,7 +36,7 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
   const load = () => {
     const version = ++loadVersion.current;
     setSummaryError('');
-    Promise.all([api.summary(), api.products()]).then(([s, p]) => { if (version === loadVersion.current) { setSummary(s); setProducts(p); setSummaryError(''); } }).catch(e => { if (version === loadVersion.current) setSummaryError(e.message); });
+    Promise.all([api.summary(), api.products(undefined, { lite: true })]).then(([s, p]) => { if (version === loadVersion.current) { setSummary(s); setProducts(p); setSummaryError(''); } }).catch(e => { if (version === loadVersion.current) setSummaryError(e.message); });
     if (user?.role === 'admin') { setFollowupError(''); api.pendingCustomerFollowups().then(rows => { if (version === loadVersion.current) setFollowups(rows); }).catch(e => { if (version === loadVersion.current) setFollowupError(e.message); }); }
     if (user?.role === 'admin') {
       setTodoError('');

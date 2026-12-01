@@ -4,7 +4,7 @@ import './unified-design.css';
 
 const LANG = { zh: '中文', en: '英文', de: '德文' };
 
-export default function StorefrontListingReleaseReview({ listing, locale, targetRevision = null, onPublished, onClose }) {
+export default function StorefrontListingReleaseReview({ listing, productKind = null, locale, targetRevision = null, onPublished, onClose }) {
   const [session,setSession]=useState(null),[origin,setOrigin]=useState(''),[active,setActive]=useState(0),[receipts,setReceipts]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[reload,setReload]=useState(0);
   const frame=useRef(null);
   const start=async()=>{setBusy(true);setError('');setSession(null);setReceipts({});setActive(0);try{
@@ -22,7 +22,9 @@ export default function StorefrontListingReleaseReview({ listing, locale, target
   const publish=async()=>{if(!session||busy||session.slots.some(item=>!receipts[`${item.locale}:${item.device}`]))return;if(!window.confirm('确认将本次商品内容发布到正式网站？'))return;setBusy(true);setError('');try{
     const updated=await api.publishListing(listing.id,{revision:listing.revision,targetRevision,session:session.session,receipts:session.slots.map(item=>receipts[`${item.locale}:${item.device}`])});onPublished?.(updated);
   }catch(e){setError(e.message||'发布失败')}finally{setBusy(false)}};
-  const src=slot&&origin?`${origin}/${slot.locale}/e-bikes/${encodeURIComponent(listing.slug)}?listingReviewToken=${encodeURIComponent(slot.token)}&parent=${encodeURIComponent(window.location.origin)}`:'';
+  const resolvedKind = productKind || listing?.productKind || listing?.kind;
+  const routeSegment = resolvedKind === 'part' ? 'products' : 'e-bikes';
+  const src=slot&&origin?`${origin}/${slot.locale}/${routeSegment}/${encodeURIComponent(listing.slug)}?listingReviewToken=${encodeURIComponent(slot.token)}&parent=${encodeURIComponent(window.location.origin)}`:'';
   const completed=Object.keys(receipts).length;
   return <div style={{position:'fixed',zIndex:10000,inset:0,overflow:'auto',padding:'2vh 2vw',background:'#172019a8'}}><section className="udw-review" role="dialog" aria-modal="true" aria-label="商品发布审核" style={{maxWidth:1500,margin:'0 auto',background:'#fff'}}>
     <div className="udw-top"><h3>商品发布审核 · {completed}/6</h3><div className="udw-tabs"><button className="btn" disabled={busy} onClick={onClose}>关闭</button><button className="btn" disabled={busy} onClick={start}>{session?'重新开始':'加载六项预览'}</button><button className="btn primary" disabled={busy||completed!==6} onClick={publish}>确认发布</button></div></div>

@@ -103,13 +103,15 @@ const USAGE_ROLE = {
 const USAGE_TABLES = ['catalog_publications', 'storefront_listings', 'site_pages', 'site_page_versions', 'storefront_layout_drafts'];
 
 const ASSET_COLUMNS = 'id::text AS id,object_key AS "objectKey",checksum,file_name AS "fileName",content_type AS "contentType",kind,category,folder,size_bytes::bigint AS "sizeBytes",label,tags,langs,markets,visibility,status,created_by AS "createdBy",created_at AS "createdAt",updated_at AS "updatedAt"';
-// 列表页附加字段：一次 SQL 带出产品关联与引用状态，避免前端 N+1 请求。
+// 列表页附加字段：一次 SQL 带出产品关联、链接列表与引用状态，避免前端 N+1 请求。
 const LIST_EXTRA = `
  (SELECT count(*)::int FROM asset_links al WHERE al.asset_id=media_assets.id) AS "linkCount",
  (SELECT count(*)::int FROM asset_links al WHERE al.asset_id=media_assets.id AND al.target_type='product') AS "productLinkCount",
  COALESCE((SELECT json_agg(json_build_object('id',p.id,'name',p.name,'model',p.model,'kind',p.kind,'shortName',${PRODUCT_SHORT_NAME_SQL('p')}) ORDER BY p.name,p.id)
    FROM asset_links al JOIN products p ON p.id=al.target_id
-   WHERE al.asset_id=media_assets.id AND al.target_type='product'), '[]'::json) AS "linkedProducts"
+   WHERE al.asset_id=media_assets.id AND al.target_type='product'), '[]'::json) AS "linkedProducts",
+ COALESCE((SELECT json_agg(json_build_object('id',al.id::text,'assetId',al.asset_id::text,'targetType',al.target_type,'targetId',al.target_id,'role',al.role,'channel',al.channel,'sortOrder',al.sort_order,'createdBy',al.created_by,'createdAt',al.created_at) ORDER BY al.channel,al.target_type,al.sort_order,al.created_at)
+   FROM asset_links al WHERE al.asset_id=media_assets.id), '[]'::json) AS links
 `;
 const VERSION_COLUMNS = 'id::text AS id,asset_id::text AS "assetId",version,object_key AS "objectKey",checksum,file_name AS "fileName",content_type AS "contentType",size_bytes::bigint AS "sizeBytes",is_current AS "isCurrent",note,created_by AS "createdBy",created_at AS "createdAt"';
 const LINK_COLUMNS = 'id::text AS id,asset_id::text AS "assetId",target_type AS "targetType",target_id AS "targetId",role,channel,sort_order AS "sortOrder",created_by AS "createdBy",created_at AS "createdAt"';
@@ -332,6 +334,41 @@ function createAssetLibraryStore(url, objectStorage) {
     )).rows;
     for (const row of rows) if (Number(row.n) > 0) counts.set(row.id, Number(row.n));
     return counts;
+  }
+
+  // 引用位置统计：素材被「谁」取用。
+  // 链路是 整车产品信息 → 素材库 → 商品首页 / 商品详情页，
+  // 首页与详情页通过 imageId / mediaIds 引用 media_assets.id，所以引用只能从这两类发布记录里反查：
+  //   home   = site_pages.page_type='home'（首页装修草稿 + 已发布）
+  //   detail = 商品详情模板 + 商品列表发布记录 + 商品发布记录
+  async function referenceCounts(ids) {
+    const map = new Map();
+    if (!ids.length) return map;
+    const rows = (await pool.query(
+      `WITH docs AS (
+         SELECT 'home' AS loc, coalesce(draft::text,'') || ' ' || coalesce(published::text,'') AS txt
+           FROM site_pages WHERE page_type='home'
+         UNION ALL
+         SELECT 'detail', coalesce(draft::text,'') || ' ' || coalesce(published::text,'')
+           FROM site_pages WHERE page_type='product_template'
+         UNION ALL
+         SELECT 'detail', coalesce(draft::text,'') || ' ' || coalesce(published::text,'')
+           FROM storefront_listings
+         UNION ALL
+         SELECT 'detail', coalesce(draft::text,'') || ' ' || coalesce(published::text,'')
+           FROM catalog_publications
+       )
+       SELECT u.id AS id, d.loc AS loc, count(*)::int AS n
+         FROM unnest($1::text[]) u(id) JOIN docs d ON position(u.id in d.txt) > 0
+        GROUP BY 1,2`,
+      [ids]
+    )).rows;
+    for (const row of rows) {
+      const entry = map.get(row.id) || { home: 0, detail: 0 };
+      entry[row.loc] = (entry[row.loc] || 0) + Number(row.n);
+      map.set(row.id, entry);
+    }
+    return map;
   }
 
   async function fetchActiveVehicles(client = pool) {
@@ -603,6 +640,20 @@ function createAssetLibraryStore(url, objectStorage) {
           OR EXISTS (SELECT 1 FROM unnest(tags) t WHERE position($${index} in lower(t))>0)
           OR EXISTS (SELECT 1 FROM asset_links l WHERE l.asset_id=media_assets.id AND position($${index} in lower(l.target_id))>0))`);
       }
+      // 引用位置筛选：首页 / 商品详情页 / 未被引用。
+      // 这两个位置都是「取用方」，素材本身的车型归属看 asset_links（来自整车产品信息）。
+      const refView = ['home', 'detail', 'none'].includes(String(query.ref || '')) ? String(query.ref) : '';
+      if (refView) {
+        const allIds = (await pool.query('SELECT id::text AS id FROM media_assets')).rows.map(row => row.id);
+        const refMap = await referenceCounts(allIds);
+        const allow = allIds.filter(id => {
+          const entry = refMap.get(id) || { home: 0, detail: 0 };
+          if (refView === 'none') return !entry.home && !entry.detail;
+          return Number(entry[refView] || 0) > 0;
+        });
+        values.push(allow);
+        filters.push(`id::text = ANY($${values.length}::text[])`);
+      }
       const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
       const page = integer(query.page, 1, 1, 100000);
       const pageSize = integer(query.pageSize, 50, 1, 100);
@@ -614,15 +665,18 @@ function createAssetLibraryStore(url, objectStorage) {
       )).rows;
       const total = rows.length ? rows[0].total : 0;
       const legacy = await legacyUsageCounts(rows.map(row => row.id));
+      const refs = await referenceCounts(rows.map(row => row.id));
       return {
         items: rows.map(({ total: _total, ...row }) => {
           const usage = usageOfFolder(row.folder);
           return {
             ...row,
+            links: Array.isArray(row.links) ? row.links : [],
             usage,
             usageLabel: USAGE_LABELS[usage] || '未分类',
             shared: isSharedFolder(row.folder),
             legacyRefCount: legacy.get(row.id) || 0,
+            refs: refs.get(row.id) || { home: 0, detail: 0 },
           };
         }),
         total, page, pageSize,
@@ -634,12 +688,14 @@ function createAssetLibraryStore(url, objectStorage) {
       const links = (await pool.query(`SELECT ${LINK_COLUMNS} FROM asset_links WHERE asset_id=$1 ORDER BY channel,target_type,sort_order,created_at`, [id])).rows;
       const versions = (await pool.query(`SELECT ${VERSION_COLUMNS} FROM asset_versions WHERE asset_id=$1 ORDER BY version DESC`, [id])).rows;
       const legacy = await legacyUsageCounts([id]);
+      const refs = await referenceCounts([id]);
       return {
         ...asset,
         usage: usageOfFolder(asset.folder),
         usageLabel: USAGE_LABELS[usageOfFolder(asset.folder)] || '未分类',
         shared: isSharedFolder(asset.folder),
         legacyRefCount: legacy.get(id) || 0,
+        refs: refs.get(id) || { home: 0, detail: 0 },
         links: await enrichLinks(links), versions,
       };
     },

@@ -325,7 +325,7 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
 
   const platformName = code => (meta.platforms || []).find(item => item.code === code)?.name || '';
 
-  const refresh = async () => { const version=++loadVersion.current;setLoading(true);try{const rows=await api.products(kind);if(version===loadVersion.current){setList(rows);setError('')}}catch(e){if(version===loadVersion.current)setError(e.message)}finally{if(version===loadVersion.current)setLoading(false)} };
+  const refresh = async () => { const version=++loadVersion.current;setLoading(true);try{const rows=await api.products(kind, { lite: true });if(version===loadVersion.current){setList(rows);setError('')}}catch(e){if(version===loadVersion.current)setError(e.message)}finally{if(version===loadVersion.current)setLoading(false)} };
   useEffect(() => { if(active)refresh();else {loadVersion.current++;setLoading(false)} }, [kind,active]);
   useEffect(()=>{try{localStorage.setItem(filterKey,kw)}catch{}try{sessionStorage.setItem(filterKey,kw)}catch{}},[filterKey,kw]);
 

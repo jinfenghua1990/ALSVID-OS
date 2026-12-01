@@ -10,6 +10,7 @@
 // 4. 密钥只写不读：对外接口里的 config 永远剥掉 secret 字段。
 const { createPool } = require('./db-pool.js');
 const { productDisplayName } = require('./product-short-name');
+const { registerTrafficAdapters } = require('./adapters/traffic');
 
 // 连接池按 DATABASE_URL 惰性创建（与其他模块同模式：模块加载时不连库，首个查询前建池）
 let pool = null;
@@ -21,6 +22,7 @@ function getPool() {
   }
   return pool;
 }
+function setPool(customPool) { pool = customPool; }
 
 const SOURCES = [
   { source: 'plausible', displayName: 'Plausible Analytics（网站访问统计）', required: ['baseUrl', 'siteId', 'apiToken'], docs: '自托管 Plausible 的站点访问数据，提供 UV/PV/来源/设备/落地页。' },
@@ -153,9 +155,9 @@ async function syncSource(source, range = {}) {
   const adapter = SYNC_ADAPTERS[source];
   if (!adapter) fail(`${meta.displayName} 的拉取适配器尚未接入（NOT_IMPLEMENTED），暂时无法同步`, 501);
   const row = (await getPool().query('SELECT config, enabled FROM seo_traffic_sources WHERE source=$1', [source])).rows[0];
-  if (!row) fail('该数据源尚未配置，请先保存连接信息', 404);
-  if (!row.enabled) fail('该数据源已配置但未启用', 409);
-  const config = row.config || {};
+  if (!row && meta.required.length > 0) fail('该数据源尚未配置，请先保存连接信息', 404);
+  if (row && !row.enabled && meta.required.length > 0) fail('该数据源已配置但未启用', 409);
+  const config = row?.config || {};
   const missing = meta.required.filter((key) => !config[key]);
   if (missing.length) fail('缺少必填配置项：' + missing.join(', '));
   const windowStart = range.start ? new Date(range.start).toISOString().slice(0, 10) : null;
@@ -169,7 +171,7 @@ async function syncSource(source, range = {}) {
   } catch (error) {
     const message = `同步失败：${error?.message || error}`.slice(0, 2000);
     await logSync(source, 'error', { windowStart, windowEnd, message });
-    return fail(message, 502);
+    return fail(message, error?.statusCode || 502);
   }
 }
 
@@ -413,8 +415,10 @@ async function recordPurchase({ orderIdSafe, productId, sku, amount, currency, c
   return { ok: true };
 }
 
+registerTrafficAdapters(registerSyncAdapter);
+
 module.exports = {
-  SOURCES, listSources, saveSource, testSource, logSync, syncStatus,
+  SOURCES, listSources, saveSource, testSource, logSync, syncStatus, setPool,
   SYNC_METRICS, registerSyncAdapter, syncSource,
   normalizeRange, conversionOverview, conversionByProduct, conversionByCountry,
   techAudit, recordEvent, recordPurchase, ALLOWED_EVENTS,

@@ -24,8 +24,8 @@
 > 内部地址与对外地址必须分开配：`ALSVID_STOREFRONT_ORIGIN` 走内网，浏览器访问不到；
 > `ALSVID_STOREFRONT_PUBLIC_ORIGIN` 是对外域名。混用会导致「预览打不开」或「刷新连不上」。
 
-**启动方式**：`npm start` 走 `secret-bootstrap.js`（先取运行时配置再拉起 `index.js`），
-这是唯一正确的生产方式 —— 直接用 `node index.js` 会绕过密钥加载，起不来或跑在缺配置状态。
+**启动方式**：`npm run start:production` 走 `secret-bootstrap.js`（先取运行时配置再拉起 `index.js`），
+这是唯一正确的生产方式 —— 直接用 `node index.js` 会绕过密钥加载，起不来或跑在缺配置状态；`npm start` 仅用于本地隔离测试（`start-local.js`）。
 调试时若环境变量已备齐，可用 `npm run start:direct` 跳过 bootstrap，**不要用于部署**。
 
 ## 二、8091（Next.js 独立商城）

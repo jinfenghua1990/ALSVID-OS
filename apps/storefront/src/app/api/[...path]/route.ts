@@ -61,6 +61,8 @@ const PUBLIC_RULES: Rule[] = [
   { method: 'POST', pattern: /^\/api\/dealer-applications$/ },
   { method: 'POST', pattern: /^\/api\/public\/fc1-reservation$/ },
   { method: 'POST', pattern: /^\/api\/public\/fc1-colour-interest$/ },
+  { method: 'POST', pattern: /^\/api\/public\/ecom-event$/ },
+  { method: 'GET', pattern: /^\/api\/public\/payment\/methods$/ },
 ];
 
 // 消费者（owner）接口：用户身份与数据归属由 8089 侧的 portalRoles:['owner'] 再校验。
@@ -98,6 +100,7 @@ const CONSUMER_RULES: Rule[] = [
   { method: 'POST', pattern: /^\/api\/portal\/service-requests$/ },
   { method: 'GET', pattern: /^\/api\/portal\/repair-history$/ },
   { method: 'POST', pattern: /^\/api\/portal\/repairs\/[^/]+\/quotes\/[^/]+\/decision$/ },
+  { method: 'POST', pattern: /^\/api\/payment\/intent$/ },
   { method: 'POST', pattern: /^\/api\/portal\/password$/ },
   { method: 'GET', pattern: /^\/api\/service-centers$/ },
 ];
@@ -257,5 +260,9 @@ export async function PUT(request: NextRequest, context: Context) {
 }
 
 export async function PATCH(request: NextRequest, context: Context) {
+  return proxy(request, await resolve(context));
+}
+
+export async function DELETE(request: NextRequest, context: Context) {
   return proxy(request, await resolve(context));
 }

@@ -11,7 +11,7 @@ const { isUuidv7, uuidv7 } = require('./uuidv7');
 
 const LANGUAGES = ['zh', 'en', 'de'];
 const PAGE_TYPES = ['custom', 'product_template', 'shared_module', 'page_template'];
-const COMPONENTS = ['hero', 'twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'productGallery', 'specs', 'features', 'faq', 'cta', 'article', 'comparison', 'reviews', 'accessories', 'manuals'];
+const COMPONENTS = ['hero', 'twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'productGallery', 'productList', 'productCategory', 'specs', 'features', 'faq', 'cta', 'promoBanner', 'pageHeader', 'pageFooter', 'article', 'comparison', 'reviews', 'accessories', 'manuals'];
 const RESERVED_PATHS = ['www', 'catalog', 'api', 'my', 'dealer', 'login'];
 
 const DEFAULT_PAGE_TEMPLATES = [
@@ -181,6 +181,50 @@ function blockOf(input) {
       })).filter(m => m.downloadUrl || m.assetId || m.title)
     };
     cleanBindings = { productId: text(bindings.productId, 80) };
+  } else if (componentKey === 'productList') {
+    const limit = Number(props.limit ?? 12);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 24) fail('商品列表数量需在 1-24 之间');
+    cleanProps = {
+      heading: text(props.heading, 120),
+      kind: ['all', 'vehicle', 'part'].includes(props.kind) ? props.kind : 'all',
+      limit,
+      emptyNotice: text(props.emptyNotice, 200),
+    };
+  } else if (componentKey === 'productCategory') {
+    cleanProps = {
+      heading: text(props.heading, 120),
+      kind: ['all', 'vehicle', 'part'].includes(props.kind) ? props.kind : 'all',
+      emptyNotice: text(props.emptyNotice, 200),
+    };
+  } else if (componentKey === 'promoBanner') {
+    cleanProps = {
+      eyebrow: text(props.eyebrow, 80),
+      title: text(props.title, 180, true),
+      text: text(props.text, 600),
+      buttonLabel: text(props.buttonLabel, 60),
+      buttonHref: link(props.buttonHref),
+      imageId: assetId(props.imageId),
+      theme: ['soft', 'dark', 'accent'].includes(props.theme) ? props.theme : 'dark',
+    };
+  } else if (componentKey === 'pageHeader') {
+    cleanProps = {
+      eyebrow: text(props.eyebrow, 100),
+      title: text(props.title, 180, true),
+      subtitle: text(props.subtitle, 600),
+      align: props.align === 'center' ? 'center' : 'left',
+    };
+  } else if (componentKey === 'pageFooter') {
+    const rawLinks = Array.isArray(props.links) ? props.links : [];
+    if (rawLinks.length > 8) fail('页脚链接最多 8 项');
+    cleanProps = {
+      heading: text(props.heading, 120),
+      text: text(props.text, 600),
+      links: rawLinks.map(row => {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) fail('页脚链接格式无效');
+        return { label: text(row.label, 60, true), href: link(row.href) };
+      }).filter(row => row.label),
+      copyright: text(props.copyright, 200),
+    };
   } else cleanProps = { title: text(props.title, 180, true), text: text(props.text, 600), buttonLabel: text(props.buttonLabel, 60), buttonHref: link(props.buttonHref) };
   let sharedRef = null;
   if (input.sharedRef && typeof input.sharedRef === 'object' && !Array.isArray(input.sharedRef)) {
@@ -293,7 +337,14 @@ function catalogLayoutOf(input) {
   if (services.length > 2 || services.some(item => !item || typeof item !== 'object' || !['test-ride','service'].includes(item.key))) fail('服务入口配置无效');
   if (new Set(services.map(item => item.key)).size !== services.length) fail('服务入口不能重复');
   const cleanServices = services.map(item => ({ key: item.key, enabled: item.enabled === true, title: text(item.title, 120, true), description: text(item.description, 500), buttonText: text(item.buttonText, 60, true) }));
-  return { sort: value.sort === 'default' ? 'default' : 'sales', categories: cleanCategories, partProductIds: [...new Set(partProductIds.map(id => id.trim()))], services: cleanServices };
+  const comparison = value.comparison == null ? {} : value.comparison;
+  if (typeof comparison !== 'object' || Array.isArray(comparison)) fail('车型对比配置无效');
+  const maxProducts = comparison.maxProducts == null ? 3 : comparison.maxProducts;
+  if (!Number.isSafeInteger(maxProducts) || maxProducts < 2 || maxProducts > 3) fail('最多对比车型数须为 2 或 3');
+  const specLabels = Array.isArray(comparison.specLabels) ? comparison.specLabels : [];
+  if (specLabels.length > 40 || specLabels.some(label => typeof label !== 'string' || !label.trim() || label.length > 120)) fail('车型对比参数无效（最多 40 项）');
+  const cleanSpecLabels = [...new Set(specLabels.map(label => text(label.trim(), 120, true)))];
+  return { sort: value.sort === 'default' ? 'default' : 'sales', categories: cleanCategories, partProductIds: [...new Set(partProductIds.map(id => id.trim()))], services: cleanServices, comparison: { enabled: comparison.enabled !== false, maxProducts, specLabels: cleanSpecLabels } };
 }
 const SITE_SHELL_PATHS = ['/site-shell/announcement','/site-shell/header','/site-shell/footer'];
 const CMS_STATIC_PAGE_CONFLICTS = new Set(['/dealers','/services']);
@@ -529,6 +580,29 @@ function createCmsStore(connectionString) {
     const reviewsBlocks = resolvedBlocks.filter(block => block.componentKey === 'reviews');
     const accessoryBlocks = resolvedBlocks.filter(block => block.componentKey === 'accessories');
     const manualBlocks = resolvedBlocks.filter(block => block.componentKey === 'manuals');
+    const listBlocks = resolvedBlocks.filter(block => block.componentKey === 'productList' || block.componentKey === 'productCategory');
+
+    let catalogProducts = [];
+    if (listBlocks.length) {
+      try {
+        const listRows = (await pool.query(`SELECT p.id::text AS id,p.kind,p.name,p.product_type AS "productType",l.published,l.slug,COALESCE(price.rows,'[]'::jsonb) AS prices
+          FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL
+          LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('currency',offers.currency,'unitPrice',offers.unit_price,'referencePrice',offers.reference_price) ORDER BY offers.currency) AS rows FROM (SELECT DISTINCT ON (lp.currency) lp.currency,lp.unit_price::text AS unit_price,lp.reference_price::text AS reference_price FROM storefront_effective_listing_prices lp JOIN storefront_listing_skus ls ON ls.listing_id=lp.listing_id AND ls.sku_uuid=lp.sku_uuid JOIN skus s ON s.entity_uuid=ls.sku_uuid AND NOT s.disabled WHERE lp.listing_id=l.id AND lp.published ORDER BY lp.currency,lp.unit_price,lp.sku_uuid) offers) price ON true
+          WHERE p.status='启用' AND p.deleted_at IS NULL AND l.published->'languages' ? $1
+          ORDER BY p.kind,p.name,p.id LIMIT 60`, [locale])).rows;
+        catalogProducts = listRows.map(r => ({
+          id: r.id,
+          slug: r.slug,
+          kind: r.kind,
+          productType: r.productType || '',
+          title: r.published?.languages?.[locale]?.title || r.name,
+          image: r.published?.mediaIds?.[0] ? { url: `/api/catalog/products/${encodeURIComponent(r.id)}/images/${encodeURIComponent(r.published.mediaIds[0])}` } : null,
+          prices: r.prices || [],
+        }));
+      } catch (_) {
+        catalogProducts = [];
+      }
+    }
 
     const galleryIds = blocks.filter(block => block.componentKey === 'productGallery').flatMap(block => block.bindings?.productIds || []);
     // 商品详情模板未绑定固定商品时，使用当前访问的商品 ID/SEO slug，做到一套模板服务所有车型。
@@ -708,6 +782,25 @@ function createCmsStore(connectionString) {
         }));
         return { ...block, data: { manuals: [...dbManuals, ...propManuals].slice(0, 20) } };
       }
+      if (block.componentKey === 'productList') {
+        const kind = block.props?.kind || 'all';
+        const limit = Number(block.props?.limit) || 12;
+        const filtered = catalogProducts.filter(p => kind === 'all' || p.kind === kind).slice(0, limit);
+        return { ...block, data: { products: filtered } };
+      }
+      if (block.componentKey === 'productCategory') {
+        const kind = block.props?.kind || 'all';
+        const byCat = new Map();
+        for (const p of catalogProducts) {
+          if (kind !== 'all' && p.kind !== kind) continue;
+          const label = p.productType || (p.kind === 'vehicle' ? 'E-Bikes' : 'Accessories');
+          const entry = byCat.get(label) || { name: label, kind: p.kind, count: 0, image: p.image };
+          entry.count += 1;
+          if (!entry.image && p.image) entry.image = p.image;
+          byCat.set(label, entry);
+        }
+        return { ...block, data: { categories: [...byCat.values()] } };
+      }
       if (block.componentKey === 'video') return { ...block, data: { videoUrl: block.props.videoId ? `/api/public/cms-media/${encodeURIComponent(block.props.videoId)}` : '' } };
       return block;
     });
@@ -727,10 +820,11 @@ function createCmsStore(connectionString) {
       return { ...data, versionCount: versions.n };
     },
     async create(input = {}) {
-      if (!PAGE_TYPES.includes(input.pageType)) fail('页面类型无效');
+      if (!['home', ...PAGE_TYPES].includes(input.pageType)) fail('页面类型无效');
       const locale = input.locale;
       if (!LANGUAGES.includes(locale)) fail('语言无效');
       const path = normalizePath(input.path), name = text(input.name, 120, true), document = documentOf(input.draft || { blocks: [] }), seo = seoOf(input.seo);
+      if (input.pageType === 'home' && path !== '/') fail('官网首页路径必须为 /');
       assertShellDocument(path,input.pageType,document);
       const c = await pool.connect();
       try {
@@ -1319,4 +1413,4 @@ function registerCmsRoutes(app, cms) {
   }, true);
 }
 
-module.exports = { createCmsStore, registerCmsRoutes, publicProductSpecifications, siteShellOf, assertShellDocument, assertPublishedLegalLinks, performanceOf, performanceSpecifications, catalogLayoutOf };
+module.exports = { createCmsStore, registerCmsRoutes, blockOf, publicProductSpecifications, siteShellOf, assertShellDocument, assertPublishedLegalLinks, performanceOf, performanceSpecifications, catalogLayoutOf };

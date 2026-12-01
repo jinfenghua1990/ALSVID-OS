@@ -272,7 +272,14 @@ function createProductStore(connectionString) {
         return { before, after: links };
       });
     },
-    async list(kind, includeDeleted = false) {
+    async list(kind, includeDeleted = false, options = {}) {
+      const lite = Boolean(options?.lite);
+      const bomSql = lite
+        ? `'[]'::json AS "bomItems"`
+        : `COALESCE((SELECT json_agg(json_build_object('id',b.id::text,'parentItemId',b.parent_item_id::text,
+          'drawingMediaId',b.drawing_media_id,'drawingX',b.drawing_x,'drawingY',b.drawing_y,'section',b.section,
+          'drawingNo',b.drawing_no,'sku',b.sku_code,'qty',b.quantity::text,'unit',b.unit,'position',b.position,'supplier',b.supplier,'specRequirement',b.spec_requirement,'keyControl',b.key_control) ORDER BY b.id)
+          FROM bom_version_items b WHERE b.bom_version_id=(SELECT id FROM bom_versions WHERE vehicle_id=p.id AND version=p.bom_version)),'[]'::json) AS "bomItems"`;
       // 列表一次性取回产品及其 SKU/适配/BOM 物料/图片，避免逐个产品再查 4 次（跨区数据库下单次请求可省数秒）。
       const r = await pool.query(`SELECT p.id,p.entity_uuid AS "entityUuid",p.kind,p.name,
         p.model,p.product_type AS "productType",p.platform,p.status,p.ownership,p.deleted_at AS "deletedAt",
@@ -287,10 +294,7 @@ function createProductStore(connectionString) {
           FROM skus s LEFT JOIN colors c ON c.code=s.color_code LEFT JOIN config_kits k ON k.code=s.spec WHERE s.product_uuid=p.entity_uuid),'[]'::json) AS skus,
         COALESCE((SELECT json_agg(json_build_object('vehicleUuid',v.entity_uuid,'vehicleModel',v.model,'note',f.note) ORDER BY v.model,v.id)
           FROM fits f JOIN products v ON v.entity_uuid=f.vehicle_product_uuid WHERE f.part_product_uuid=p.entity_uuid),'[]'::json) AS fitments,
-        COALESCE((SELECT json_agg(json_build_object('id',b.id::text,'parentItemId',b.parent_item_id::text,
-          'drawingMediaId',b.drawing_media_id,'drawingX',b.drawing_x,'drawingY',b.drawing_y,'section',b.section,
-          'drawingNo',b.drawing_no,'sku',b.sku_code,'qty',b.quantity::text,'unit',b.unit,'position',b.position,'supplier',b.supplier,'specRequirement',b.spec_requirement,'keyControl',b.key_control) ORDER BY b.id)
-          FROM bom_version_items b WHERE b.bom_version_id=(SELECT id FROM bom_versions WHERE vehicle_id=p.id AND version=p.bom_version)),'[]'::json) AS "bomItems",
+        ${bomSql},
         COALESCE((SELECT json_agg(json_build_object('id',m.id,'key',m.object_key,'contentType',m.content_type,
           'label',m.label,'createdAt',m.created_at) ORDER BY m.created_at DESC)
           FROM product_media m WHERE m.product_id=p.id),'[]'::json) AS images,
@@ -305,7 +309,7 @@ function createProductStore(connectionString) {
         const skus = row.skus || [];
         const active = skus.filter(s => !s.disabled);
         return withProductShortName({ ...product, skus, fitments: row.fitments || [], images: row.images || [],
-          bom: row.kind === 'vehicle' ? { version: row.bomVersion || '', items: bomItems || [] } : undefined,
+          bom: row.kind === 'vehicle' ? (lite ? { version: row.bomVersion || '' } : { version: row.bomVersion || '', items: bomItems || [] }) : undefined,
           modelLocked: skus.length > 0 || (row.kind === 'vehicle' && Boolean(linked)),
           skuCount: active.length, colorCount: new Set(active.map(s => s.color)).size, disabledSkuCount: skus.length - active.length });
       });

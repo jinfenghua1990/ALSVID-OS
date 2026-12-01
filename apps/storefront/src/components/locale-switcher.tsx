@@ -21,7 +21,7 @@ function LanguageFlag({ locale }: { locale: Locale }) {
       <polygon key={i} fill="#FFDE00" points={Array.from({ length: 10 }, (_, j) => {
         const a = ((j * 36 - 90 + angle) * Math.PI) / 180;
         const d = j % 2 ? r * 0.382 : r;
-        return x + d * Math.cos(a) + ',' + (y + d * Math.sin(a));
+        return (x + d * Math.cos(a)).toFixed(4) + ',' + (y + d * Math.sin(a)).toFixed(4);
       }).join(' ')}/>
     ))}
   </svg>;

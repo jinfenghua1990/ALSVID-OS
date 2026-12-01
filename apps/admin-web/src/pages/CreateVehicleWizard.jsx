@@ -129,12 +129,12 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
   useEffect(()=>{
     let active=true;
     if(editing){
-      Promise.all([api.product(productId),api.fields(),api.colors(),api.products('vehicle')])
+      Promise.all([api.product(productId),api.fields(),api.colors(),api.products('vehicle', { lite: true })])
         .then(([product,f,c,vehicles])=>{if(!active)return;const initial=hydrateFromProduct(product);setDraft(initial);setBaseline(initial);setFields(f);setColors(c);setVehicles(vehicles);setServerSkuKeys(skuKeysOf(product));setSourceProduct(product)})
         .catch(e=>{if(active)setError('加载失败：'+e.message)});
       return()=>{active=false};
     }
-    Promise.all([api.productDraft('vehicle'),api.fields(),api.colors(),api.products('vehicle')])
+    Promise.all([api.productDraft('vehicle'),api.fields(),api.colors(),api.products('vehicle', { lite: true })])
       .then(async([saved,f,c,vehicles])=>{
         let current=saved;
         if(current){
@@ -730,7 +730,7 @@ function VehicleBomPanel({p,meta,onChanged,notify}){
   const [bom,setBom]=useState(()=>({version:p.bom?.version||defaultVersion,draftRevision:undefined,items:(p.bom?.items||[]).map(x=>({...x}))}));
   const [savedSnapshot,setSavedSnapshot]=useState('');
   const [busy,setBusy]=useState(false);
-  useEffect(()=>{api.products('part').then(setParts).catch(()=>{})},[]);
+  useEffect(()=>{api.products('part', { lite: true }).then(setParts).catch(()=>{})},[]);
   useEffect(()=>{api.bomVersions(p.id).then(setVersions).catch(e=>notify(e.message,true))},[p.id]);
   const partOptions=useMemo(()=>parts.flatMap(x=>(x.skus||[]).map(s=>({sku:s.sku,name:x.name}))),[parts]);
   const dirty=JSON.stringify(bom)!==savedSnapshot;

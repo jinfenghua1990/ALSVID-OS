@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { api } from '../api.js';
 
 // 市场部（原「营销中心」）：站外推广与品牌运营。
 // 职责边界：市场部负责站外，商城运营 › SEO 与流量中心负责站内；
 // 双方通过 UTM 参数（推广链接来源追踪参数）关联，不重复建设统计功能。
-// 本页先落「模块结构与职责清单」，具体接入随各渠道授权逐步展开。
 
 const MODULES = {
   overview: {
@@ -13,7 +13,7 @@ const MODULES = {
       { title: '内容发布情况', items: ['内容发布管理中的状态汇总：草稿 / 待审核 / 已审核 / 已发布 / 发布失败'] },
       { title: '品牌曝光情况', items: ['社交媒体粉丝与互动（接入平台授权后展示）', '品牌搜索热度（接入后展示）'] },
     ],
-    note: '概览页只做汇总展示，不重复建设统计功能；所有数据标注来源与更新时间。',
+    note: '概览页只做汇总展示，不重复建设统计功能；外部渠道未授权时不填写占位数字。',
   },
   ads: {
     title: '站外推广', sub: '广告渠道投放与效果',
@@ -34,21 +34,19 @@ const MODULES = {
     note: '素材文件继续使用统一对象存储（R2），市场部只做素材的组织与审批，不另建文件系统。',
   },
   ai: {
-    title: 'AI 内容生成', sub: '文案 · 图片 · 视频 · 多语言',
+    title: 'AI 内容生成', sub: '多语言营销文案 · 术语保护 · 人工确认',
     cards: [
-      { title: 'AI 营销文案', items: ['德语营销文案（面向德国市场优先）', '英语 / 中文文案', '社交媒体短文案'] },
-      { title: 'AI 图片 / 视频生成', items: ['产品场景图、活动图', '短视频素材', '生成结果进入素材审核库，人工确认后才能使用'] },
-      { title: '多语言内容生成', items: ['同一内容的三语版本对齐', '术语表约束（品牌词不翻译）'] },
+      { title: '多语言内容生成', items: ['支持中文原文一键生成英文（EN-US）与德文（DE）草稿', '品牌词/型号自动命中术语保护库，不被误翻译'] },
+      { title: '人工审核闸门', items: ['当 TRANSLATE_PROVIDER 未接入真实引擎时仅产出占位对照文本，须人工审核校对'] },
     ],
-    note: 'AI 生成内容必须经过人工审核才可发布；自动发布流水线（AI 生成 → 图片审核库 → 人工审核 → 自动发布）为后续阶段。',
+    note: '三语营销文案直接复用服务端翻译记忆与术语保护能力，不把机翻未校对内容直接发布上线。',
   },
   channels: {
-    title: '推广渠道管理', sub: '渠道资料 · 账号 · 授权 · UTM',
+    title: '推广渠道管理', sub: '统一 UTM 推广链接规范 · 与商城转化漏斗自动串联',
     cards: [
-      { title: '渠道资料与账号', items: ['渠道名称 / 类型 / 负责人 / 状态', '账号与授权状态（授权过期提前提醒）'] },
-      { title: '推广链接与 UTM 参数管理', items: ['统一 UTM 生成器：utm_source / utm_medium / utm_campaign', '命名规范约束，避免同一渠道多种写法', '链接与商城转化数据自动关联'] },
+      { title: 'UTM 参数与渠道归因规范', items: ['商城前台（ViewProduct / AddToCart / BeginCheckout）已支持自动抓取并记忆 UTM 参数', '所有外部渠道链接统一按小写连字符规范生成，防止同一渠道统计分裂'] },
     ],
-    note: 'UTM（推广链接来源追踪参数）是市场部与商城运营的数据关联点：市场部生成链接，商城运营侧看转化。',
+    note: '市场部负责按规范生成带 UTM 的推广链接；商城「SEO 与流量中心 › 电商转化分析」自动归因统计。',
   },
   social: {
     title: '社交媒体管理', sub: 'Facebook · Instagram · YouTube',
@@ -64,7 +62,7 @@ const MODULES = {
       { title: '发布状态机', items: ['内容草稿 / 待审核 / 已审核 / 定时发布 / 已发布 / 发布失败 / 发布记录', '每次状态变化留操作人与时间'] },
       { title: '定时发布', items: ['按平台最佳时间排队发布', '失败自动重试并记录原因'] },
     ],
-    note: '发布通道按平台逐个接入；审核是硬门槛——没有人工审核通过的内容不能进入发布队列。',
+    note: '站内官网专题页与活动 Banner 请直接使用「商城运营 › 页面管理」发布；外部社媒通道按授权逐个接入。',
   },
   brand: {
     title: '品牌推广', sub: '品牌资料 · 故事 · 活动 · 媒体',
@@ -72,9 +70,105 @@ const MODULES = {
       { title: '品牌资料', items: ['品牌故事（德语 / 英语 / 中文）、视觉规范、FAQ'] },
       { title: '品牌活动与媒体合作', items: ['活动档案与效果回顾', '媒体报道与合作记录'] },
     ],
-    note: '品牌资料同时供 AI 内容生成引用，保证对外口径一致。',
+    note: '品牌页线上发布统一走「商城运营 › 页面管理（/brand）」。',
   },
 };
+
+function cleanUtmToken(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9._-]/g, '').slice(0, 100);
+}
+
+function UtmBuilderCard() {
+  const [baseUrl, setBaseUrl] = useState('https://www.alsvidbike.com/de/e-bikes');
+  const [source, setSource] = useState('google');
+  const [medium, setMedium] = useState('cpc');
+  const [campaign, setCampaign] = useState('de_spring_launch');
+  const [content, setContent] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const builtUrl = (() => {
+    try {
+      const u = new URL(baseUrl);
+      const s = cleanUtmToken(source);
+      const m = cleanUtmToken(medium);
+      const c = cleanUtmToken(campaign);
+      const t = cleanUtmToken(content);
+      if (s) u.searchParams.set('utm_source', s);
+      if (m) u.searchParams.set('utm_medium', m);
+      if (c) u.searchParams.set('utm_campaign', c);
+      if (t) u.searchParams.set('utm_content', t);
+      return u.toString();
+    } catch {
+      return '';
+    }
+  })();
+
+  const copy = () => {
+    if (!builtUrl || !navigator.clipboard) return;
+    navigator.clipboard.writeText(builtUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => {});
+  };
+
+  return <section className="card">
+    <div className="card-title">UTM 推广链接生成器<span className="card-sub">可用工具 · 自动规范大小写并兼容商城埋点</span></div>
+    <div className="form-grid">
+      <label className="field"><span>目标落地页 URL</span><input value={baseUrl} onChange={e => setBaseUrl(e.target.value)} placeholder="https://www.alsvidbike.com/de/e-bikes" /></label>
+      <label className="field"><span>utm_source（渠道）</span><input value={source} onChange={e => setSource(e.target.value)} placeholder="google / meta / youtube / newsletter" /></label>
+      <label className="field"><span>utm_medium（媒介）</span><input value={medium} onChange={e => setMedium(e.target.value)} placeholder="cpc / social / video / email" /></label>
+      <label className="field"><span>utm_campaign（活动名）</span><input value={campaign} onChange={e => setCampaign(e.target.value)} placeholder="de_launch_2026" /></label>
+      <label className="field"><span>utm_content（素材位，选填）</span><input value={content} onChange={e => setContent(e.target.value)} placeholder="hero_video_v1" /></label>
+    </div>
+    <div className="row mt16" style={{ gap: 10, alignItems: 'center' }}>
+      <code style={{ flex: 1, padding: '8px 10px', background: '#f4f4f1', borderRadius: 6, wordBreak: 'break-all' }}>{builtUrl || '请输入完整 http(s) 落地页链接'}</code>
+      <button type="button" className="btn primary small" disabled={!builtUrl} onClick={copy}>{copied ? '已复制 ✓' : '复制推广链接'}</button>
+    </div>
+  </section>;
+}
+
+function MarketingCopyStudio() {
+  const [status, setStatus] = useState(null);
+  const [inputText, setInputText] = useState('超轻折叠碳纤维电助力自行车，适合城市通勤与周末郊游。');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [translations, setTranslations] = useState(null);
+
+  useEffect(() => {
+    api.layoutTranslateStatus().then(res => setStatus(res.data || res)).catch(() => {});
+  }, []);
+
+  const translate = async () => {
+    const lines = inputText.split('\n').map(s => s.trim()).filter(Boolean);
+    if (!lines.length || busy) return;
+    setBusy(true); setError('');
+    try {
+      const res = await api.autoTranslateLayout({ strings: lines, targets: ['en', 'de'], existing: {} });
+      setTranslations(res.data || res);
+    } catch (e) {
+      setError(e.message || '文案生成失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <section className="card">
+    <div className="card-title">三语营销文案生成与术语校验<span className="card-sub">引擎：{status?.provider || 'mock'}{status?.placeholder ? '（占位模式，需配 DEEPL/OPENAI 密钥）' : ''}</span></div>
+    <label className="field">
+      <span>输入中文营销文案（每行一条）</span>
+      <textarea rows={3} value={inputText} onChange={e => setInputText(e.target.value)} />
+    </label>
+    <div className="row mt16">
+      <button type="button" className="btn primary small" disabled={busy || !inputText.trim()} onClick={translate}>{busy ? '生成中…' : '生成英文 / 德文草稿'}</button>
+    </div>
+    {error && <p className="error-text mt16">{error}</p>}
+    {translations?.translations && <table className="table mt16">
+      <thead><tr><th>中文原文</th><th>英文（EN-US）</th><th>德文（DE）</th></tr></thead>
+      <tbody>{inputText.split('\n').map(s => s.trim()).filter(Boolean).map(line => <tr key={line}>
+        <td>{line}</td>
+        <td>{translations.translations.en?.[line] || '—'}</td>
+        <td>{translations.translations.de?.[line] || '—'}</td>
+      </tr>)}</tbody>
+    </table>}
+  </section>;
+}
 
 export default function MarketingModule({ section }) {
   const meta = MODULES[section];
@@ -90,5 +184,7 @@ export default function MarketingModule({ section }) {
       ))}
       <p className="hint">{meta.note}</p>
     </section>
+    {section === 'channels' && <UtmBuilderCard />}
+    {section === 'ai' && <MarketingCopyStudio />}
   </div>;
 }

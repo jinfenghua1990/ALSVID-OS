@@ -16,7 +16,32 @@ function createMockPool() {
   const pages = new Map();
   return {
     pages,
-    async connect() { return { release() {} }; },
+    async connect() {
+      return {
+        async query(sql, params = []) {
+          const s = sql.trim();
+          if (s === 'BEGIN' || s === 'COMMIT' || s === 'ROLLBACK') return { rows: [], rowCount: 0 };
+          if (s.includes('SELECT 1 FROM site_pages WHERE slug=$1')) return { rows: [], rowCount: 0 };
+          if (s.startsWith('INSERT INTO site_pages')) {
+            return {
+              rows: [{
+                id: '01966a1b-c8d0-7000-8000-000000000099',
+                pageType: params[1],
+                locale: params[2],
+                path: params[3],
+                name: params[4],
+                status: 'active',
+                revision: 1,
+                draft: JSON.parse(params[5]),
+              }],
+              rowCount: 1,
+            };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() {},
+      };
+    },
     async query(sql, params = []) {
       const s = sql.trim();
       if (s.includes("SELECT") && s.includes("site_pages") && s.includes("path=$2") && s.includes("published IS NOT NULL")) {
@@ -102,6 +127,25 @@ test('WEB-010: 品牌 CMS 页面保留稳定模块 ID 并支持无发布内容�
   const editor = fs.readFileSync(path.join(appDir('client'), 'src', 'pages', 'CmsPageManager.jsx'), 'utf-8');
   assert.ok(editor.includes("record?.pageType === 'home' && path === '/'") && editor.includes("'ALSVID-G03-05'"), '首页 CMS 区块可显式绑定稳定 G03 模块 ID');
   assert.ok(editor.includes("{ ...structuredClone(block), id: createBlock(block.componentKey).id, moduleId: '' }"), '复制 CMS 区块时必须清除原模块 ID，避免两个区块共用同一稳定定位');
+});
+
+test('WEB-010: cms.create 支持创建各语言独立 home 首页草稿，并校验首页路径及区块联动', async () => {
+  const cms = createCmsStore('mock');
+  await assert.rejects(
+    () => cms.create({ pageType: 'home', locale: 'zh', path: '/not-home', name: '错误首页', draft: { blocks: [] }, seo: {} }),
+    /官网首页路径必须为 \//
+  );
+  const created = await cms.create({ pageType: 'home', locale: 'zh', path: '/', name: '官网首页', draft: { blocks: [] }, seo: {} });
+  assert.equal(created.pageType, 'home');
+  assert.equal(created.locale, 'zh');
+  assert.equal(created.path, '/');
+
+  const blocksSrc = readApp('storefront', 'src', 'components', 'cms-blocks.tsx');
+  assert.ok(blocksSrc.includes('de|en|zh') && blocksSrc.includes('/${locale}/products/${encodeURIComponent(item.slug || item.id)}'), 'CMS 区块链接改写需覆盖 zh 且配件跳转到 /products/');
+  const homePageSrc = readApp('storefront', 'src', 'website', '_components', 'home', 'home-page.tsx');
+  assert.ok(homePageSrc.includes('data-module-id="ALSVID-H03"') && homePageSrc.includes('data-module-id="ALSVID-H04"'), '首页兜底页需暴露 H03/H04 模块定位 ID');
+  const pageSrc = readApp('storefront', 'src', 'app', '[locale]', 'page.tsx');
+  assert.ok(pageSrc.includes('const cmsHome = cmsReview ? cmsReview.page :'), '审核预览态必须严格使用实时 cmsReview.page，不回退缓存');
 });
 
 console.log('✅ WEB-010 验证通过');

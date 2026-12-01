@@ -1779,7 +1779,7 @@
 }
 
 .aw2-filter-bar {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 10px;
 }
 

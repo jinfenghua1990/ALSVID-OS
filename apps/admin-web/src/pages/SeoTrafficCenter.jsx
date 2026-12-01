@@ -42,9 +42,64 @@ function NotConfigured({ name, steps }) {
   </div>;
 }
 
-function AdapterPending({ name }) {
-  return <div className="padmin-empty"><strong>{name}已连接，数据适配器开发中</strong>
-    <p>连接与凭据已保存，数据同步适配器将在下一步接入；接入前本页不显示数据。</p>
+function SyncedSourcePanel({ meta, status, days, onConfigure, onSynced }) {
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
+  const [synced, setSynced] = useState(null);
+  const ready = Boolean(status?.configured && status?.enabled);
+
+  const runSync = async () => {
+    setSyncing(true); setSyncError('');
+    try {
+      const res = await api.syncSeoSource(meta.source, days);
+      setSynced(res.data || res);
+      onSynced?.();
+    } catch (e) {
+      setSyncError(e.message || '同步失败');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const m = synced?.metrics;
+  return <div className="shop-work">
+    <SourceBanner source={meta.source} sources={status ? [status] : []} onConfigure={onConfigure} />
+    <section className="card">
+      <div className="card-title">{meta.title}<span className="card-sub">{ready ? '已就绪 · 点击拉取实时同步' : '规划指标清单'}</span></div>
+      {ready ? <>
+        <div className="filter-row" style={{ marginBottom: 12 }}>
+          <button className="btn primary small" type="button" disabled={syncing} onClick={runSync}>{syncing ? '正在拉取…' : '立即拉取数据'}</button>
+          {synced && <span className="hint">窗口：{synced.windowStart || '—'} ~ {synced.windowEnd || '—'} · 耗时 {synced.ms}ms</span>}
+        </div>
+        {syncError && <p className="error-text" role="alert">{syncError}</p>}
+        {m ? <div className="stat-row">
+          {m.uv !== undefined && <div className="stat"><span>独立访客 (UV)</span><strong>{m.uv}</strong></div>}
+          {m.pv !== undefined && <div className="stat"><span>浏览量 (PV)</span><strong>{m.pv}</strong></div>}
+          {m.sessions !== undefined && <div className="stat"><span>访问次数</span><strong>{m.sessions}</strong></div>}
+          {m.bounceRate !== undefined && <div className="stat"><span>跳出率</span><strong>{m.bounceRate}%</strong></div>}
+          {m.clicks !== undefined && <div className="stat"><span>搜索点击</span><strong>{m.clicks}</strong></div>}
+          {m.impressions !== undefined && <div className="stat"><span>搜索展现</span><strong>{m.impressions}</strong></div>}
+          {m.position !== undefined && <div className="stat"><span>平均排名</span><strong>{Number(m.position || 0).toFixed(1)}</strong></div>}
+          {m.rank !== undefined && <div className="stat"><span>追踪词平均排名</span><strong>{m.rank ?? '—'}</strong></div>}
+          {m.requests !== undefined && <div className="stat"><span>总请求数</span><strong>{m.requests}</strong></div>}
+          {m.cacheHitRate !== undefined && <div className="stat"><span>CDN 缓存命中率</span><strong>{m.cacheHitRate}%</strong></div>}
+          {m.blocked !== undefined && <div className="stat"><span>安全拦截</span><strong>{m.blocked}</strong></div>}
+        </div> : <p className="hint">点击「立即拉取数据」从已配置的 {meta.source} 数据源拉取最近 {days} 天的真实指标（绝不伪造 0 值）。</p>}
+        {Array.isArray(m?.queries) && m.queries.length > 0 && <table className="grid" style={{ marginTop: 12 }}>
+          <thead><tr><th>搜索词</th><th>点击</th><th>展现</th><th>平均排名</th></tr></thead>
+          <tbody>{m.queries.slice(0, 15).map((q, i) => <tr key={i}><td className="mono">{q.keys?.[0] || '—'}</td><td>{q.clicks}</td><td>{q.impressions}</td><td>{Number(q.position || 0).toFixed(1)}</td></tr>)}</tbody>
+        </table>}
+        {Array.isArray(m?.keywords) && m.keywords.length > 0 && <table className="grid" style={{ marginTop: 12 }}>
+          <thead><tr><th>关键词</th><th>排名</th><th>国家</th><th>设备</th></tr></thead>
+          <tbody>{m.keywords.slice(0, 20).map((k, i) => <tr key={i}><td>{k.keyword}</td><td>{k.position ?? '—'}</td><td>{k.country}</td><td>{k.device}</td></tr>)}</tbody>
+        </table>}
+      </> : <>
+        {meta.warn && <p className="hint">{meta.warn}</p>}
+        <ol className="term-list">{meta.steps.map(item => <li key={item}>{item}</li>)}</ol>
+        <ul className="term-list">{meta.metrics.map(item => <li key={item}>{item}</li>)}</ul>
+      </>}
+    </section>
+    <Explain lines={meta.terms || [['数据来源', 'Data Source', '本页数据来自外部系统，接入后按实际授权实时拉取']]} />
   </div>;
 }
 
@@ -215,7 +270,7 @@ function Conversion({ days }) {
     <section className="card">
       <div className="card-title">商品转化排行（按商品访问量）</div>
       {data.products.length === 0
-        ? <div className="padmin-empty"><strong>暂无商品事件数据</strong><p>商城前端尚未接入事件采集（ViewProduct / AddToCart / BeginCheckout），接入后这里展示真实数据。</p></div>
+        ? <div className="padmin-empty"><strong>暂无商品事件数据</strong><p>商城前端已接入事件采集（ViewProduct / AddToCart / BeginCheckout），当前时间窗口内暂无访客事件记录。</p></div>
         : <table className="grid">
           <thead><tr><th>商品</th><th>SKU</th><th>访问量</th><th>加购</th><th>结账</th><th>转化率</th></tr></thead>
           <tbody>{data.products.map(item => (
@@ -278,11 +333,14 @@ export default function SeoTrafficCenter({ active }) {
   const [tab, setTab] = useState('overview');
   const [days, setDays] = useState(30);
   const [sources, setSources] = useState([]);
+  const [syncLogs, setSyncLogs] = useState([]);
   const [dialog, setDialog] = useState(null);
-  const loadSources = useCallback(() => { api.seoSources().then(result => setSources(result.data || result)).catch(() => setSources([])); }, []);
+  const loadSources = useCallback(() => {
+    api.seoSources().then(result => setSources(result.data || result)).catch(() => setSources([]));
+    api.seoSyncLog(20).then(result => setSyncLogs(result.data || result || [])).catch(() => setSyncLogs([]));
+  }, []);
   useEffect(() => { if (active) loadSources(); }, [active, loadSources]);
-  const pendingMeta = { gsc: PENDING_TABS.gsc, keywords: PENDING_TABS.serpbear, cdn: PENDING_TABS.cloudflare };
-  const plausible = sources.find(item => item.source === 'plausible');
+  const bySource = Object.fromEntries(sources.map(item => [item.source, item]));
   return <div className="shop-work">
     <ShopHead sources={sources} onSaved={loadSources} />
     <div className="tabs" role="tablist">
@@ -299,14 +357,25 @@ export default function SeoTrafficCenter({ active }) {
         ))}
       </div>
     )}
-    {tab === 'overview' && (plausible?.configured && plausible?.enabled
-      ? <AdapterPending name="Plausible Analytics" />
-      : <PendingTab meta={PENDING_TABS.plausible} sources={sources} onConfigure={setDialog} />)}
-    {tab === 'gsc' && <PendingTab meta={pendingMeta.gsc} sources={sources} onConfigure={setDialog} />}
-    {tab === 'keywords' && <PendingTab meta={pendingMeta.keywords} sources={sources} onConfigure={setDialog} />}
-    {tab === 'cdn' && <PendingTab meta={pendingMeta.cdn} sources={sources} onConfigure={setDialog} />}
+    {tab === 'overview' && <SyncedSourcePanel meta={PENDING_TABS.plausible} status={bySource.plausible} days={days} onConfigure={setDialog} onSynced={loadSources} />}
+    {tab === 'gsc' && <SyncedSourcePanel meta={PENDING_TABS.gsc} status={bySource.gsc} days={days} onConfigure={setDialog} onSynced={loadSources} />}
+    {tab === 'keywords' && <SyncedSourcePanel meta={PENDING_TABS.serpbear} status={bySource.serpbear} days={days} onConfigure={setDialog} onSynced={loadSources} />}
+    {tab === 'cdn' && <SyncedSourcePanel meta={PENDING_TABS.cloudflare} status={bySource.cloudflare} days={days} onConfigure={setDialog} onSynced={loadSources} />}
     {tab === 'tech' && <TechAudit />}
     {tab === 'conversion' && <Conversion days={days} />}
+    {syncLogs.length > 0 && <section className="card">
+      <div className="card-title">最近数据源同步记录</div>
+      <table className="grid">
+        <thead><tr><th>数据源</th><th>状态</th><th>条数</th><th>说明</th><th>时间</th></tr></thead>
+        <tbody>{syncLogs.slice(0, 10).map((row, idx) => <tr key={idx}>
+          <td className="mono">{row.source}</td>
+          <td><span className={row.status === 'ok' ? 'ok-tag' : 'warn-tag'}>{row.status}</span></td>
+          <td>{row.rowsSynced ?? '—'}</td>
+          <td>{row.message || '—'}</td>
+          <td>{row.createdAt ? new Date(row.createdAt).toLocaleString('zh-CN') : '—'}</td>
+        </tr>)}</tbody>
+      </table>
+    </section>}
     {dialog && <SourceDialog status={dialog} onClose={() => setDialog(null)} onSaved={loadSources} />}
   </div>;
 }

@@ -15,12 +15,13 @@ const API_ORIGIN = apiOrigin();
 const SITE_IS_HTTPS = siteIsHttps();
 
 function page(title: string, message: string, status: number) {
+  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>${title}</title>
 <style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#f8f8f6;color:#202725;font-family:Arial,Helvetica,sans-serif}
 main{max-width:520px;padding:32px;border:1px solid #e1e5e1;background:#fff}h1{margin:0 0 12px;font-size:20px;font-weight:600}
 p{margin:0;color:#5e6963;font-size:14px;line-height:1.7}</style></head>
-<body><main><h1>${title}</h1><p>${message}</p></main></body></html>`;
+<body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p></main></body></html>`;
   return new NextResponse(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } });
 }
 

@@ -476,8 +476,9 @@ function createSalesOrderStore(url) {
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text,0))',[idempotencyKey]);
       const prior=(await client.query("SELECT before_json FROM audit_log WHERE action='sales.order.create' AND target='sales/orders' AND after_json->>'id'=$1 ORDER BY created_at DESC LIMIT 1",[idempotencyKey])).rows[0];
       if(prior){const before=typeof prior.before_json==='string'?JSON.parse(prior.before_json):prior.before_json;if(before?.idempotencyKey!==idempotencyKey||before?.requestHash!==requestHash)fail('销售订单编号已用于不同内容',409);const saved=(await client.query(`${selectOrder} WHERE o.id::text=$1 LIMIT 1`,[idempotencyKey])).rows[0];if(!saved)fail('销售订单请求已记录但订单不存在',409);return Object.assign({...saved,poNo:saved.po_no,replayed:true},{[TX_META]:{replayed:true}})}
-      const sku = (await client.query("SELECT sku.code,sku.entity_uuid,p.name AS product_name FROM skus sku JOIN products p ON p.id=sku.product_id WHERE sku.code=$1 AND sku.disabled=false AND p.status='启用' AND p.kind='vehicle' FOR SHARE OF p,sku", [skuCode])).rows[0];
+      const sku = (await client.query("SELECT sku.code,sku.entity_uuid,p.kind,p.model,p.specs,p.name AS product_name FROM skus sku JOIN products p ON p.id=sku.product_id WHERE sku.code=$1 AND sku.disabled=false AND p.status='启用' AND p.kind='vehicle' FOR SHARE OF p,sku", [skuCode])).rows[0];
       if (!sku) fail('车型 SKU 不存在', 404);
+      const resolvedProductName = productDisplayName({ kind: sku.kind || 'vehicle', name: sku.product_name || '', model: sku.model, specs: sku.specs });
 
       let customer = null;
       if (text(input.customerId, 64)) {
@@ -532,7 +533,7 @@ function createSalesOrderStore(url) {
           text(input.consigneeAddress, 300) || (customer ? customer.address : ''),
           text(input.consigneePhone, 60) || (customer ? customer.phone : ''),
           text(input.consigneeEmail, 120) || (customer ? customer.email : ''),
-          sku.entity_uuid, skuCode, sku.product_name || '',
+          sku.entity_uuid, skuCode, resolvedProductName,
           quantity, unitPrice, currency, saleAmount,
           routeInfo.type, routeInfo.reason,
           routeInfo.type === 'WAREHOUSE_PICK' ? 'WAIT_WAREHOUSE_PICK' : 'WAIT_PRODUCTION',
@@ -600,6 +601,8 @@ function createSalesOrderStore(url) {
       if((warehousePick&&order.status!=='WAIT_WAREHOUSE_PICK')||(!warehousePick&&order.status!=='IN_PRODUCTION'))fail('当前订单不处于可登记 VIN 的履约阶段',409);
       if(vins.length!==Number(order.quantity))fail(`请登记完整的 ${order.quantity} 台 VIN`);
       const po=order.production_order_uuid?(await client.query('SELECT order_no,factory,batch FROM production_orders WHERE entity_uuid=$1',[order.production_order_uuid])).rows[0]:null;
+      const liveProd=(await client.query('SELECT p.kind,p.name,p.model,p.specs FROM skus s JOIN products p ON p.id=s.product_id WHERE s.code=$1',[order.sku_code])).rows[0];
+      const vinModel=productDisplayName({kind:liveProd?.kind||'vehicle',name:liveProd?.name||order.product_name||'',model:liveProd?.model,specs:liveProd?.specs})||liveProd?.model||'';
       const assets=[];
       for(const [index,vin] of vins.entries()){
         const existing=(await client.query('SELECT id,entity_uuid AS "vinUuid",sku_code AS sku,asset_status AS "assetStatus",owner_state AS "ownerState",current_warehouse_uuid AS "warehouseUuid",sales_order_uuid AS "salesOrderUuid" FROM vins WHERE vin=$1 FOR UPDATE',[vin])).rows[0];
@@ -612,7 +615,7 @@ function createSalesOrderStore(url) {
           if(existing)fail(`VIN ${vin} 已存在，不能覆盖其他车辆档案`,409);
           const inserted=(await client.query(`INSERT INTO vins(id,vin,model,sku_code,order_no,factory,batch,status,asset_status,owner_state,current_warehouse_uuid,sales_order_uuid,produced_at,asset_note)
             VALUES($1,$2,$3,$4,$5,$6,$7,'在用','预占','VIRTUAL',$8,$9,now(),$10) RETURNING id,entity_uuid AS "vinUuid",vin,sku_code AS sku,asset_status AS "assetStatus",owner_state AS "ownerState",current_warehouse_uuid AS "warehouseUuid",sales_order_uuid AS "salesOrderUuid"`,[
-              uuidv7(),vin,order.product_name||'',order.sku_code,po?.order_no||order.order_no,po?.factory||'',po?.batch||order.order_no,order.warehouse_uuid||null,order.id,`销售订单 ${order.order_no} 完工交货`
+              uuidv7(),vin,vinModel,order.sku_code,po?.order_no||order.order_no,po?.factory||'',po?.batch||order.order_no,order.warehouse_uuid||null,order.id,`销售订单 ${order.order_no} 完工交货`
             ])).rows[0];
           await client.query("INSERT INTO vehicle_asset_ledger(event_key,vin_uuid,sku_uuid,to_warehouse_uuid,movement_type,source_type,source_id,occurred_at,actor,note,raw) VALUES($1,$2,$3,$4,'VIRTUAL_IN','sales_order',$5,now(),$6,$7,$8)",[`${order.id}:virtual-in:${inserted.vinUuid}`,inserted.vinUuid,order.sku_uuid,order.warehouse_uuid||null,order.id,currentActor(),`订单 ${order.order_no} 工厂完工交货`,JSON.stringify({vin})]);
           assets.push(inserted);

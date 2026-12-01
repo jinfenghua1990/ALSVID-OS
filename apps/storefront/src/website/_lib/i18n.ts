@@ -16,6 +16,9 @@ import fc1De from './i18n/fc1/de.json';
 import cupZh from './i18n/cup-holder/zh.json';
 import cupEn from './i18n/cup-holder/en.json';
 import cupDe from './i18n/cup-holder/de.json';
+import catalogZh from './i18n/catalog/zh.json';
+import catalogEn from './i18n/catalog/en.json';
+import catalogDe from './i18n/catalog/de.json';
 
 export type Locale = 'zh' | 'en' | 'de';
 export type TranslationKey = string;
@@ -28,6 +31,9 @@ const catalogs: Record<Locale, Record<string, string>> = {
 Object.assign(catalogs.zh, cupZh);
 Object.assign(catalogs.en, cupEn);
 Object.assign(catalogs.de, cupDe);
+Object.assign(catalogs.zh, catalogZh);
+Object.assign(catalogs.en, catalogEn);
+Object.assign(catalogs.de, catalogDe);
 
 export function translator(locale: Locale) {
   return (key: string, values: Record<string, string | number> = {}) =>

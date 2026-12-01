@@ -13,7 +13,7 @@ export default function InventoryNonSkuMovements({warehouses=[],active=true,canM
  const options=useMemo(()=>itemKind==='PART'?items.parts:items.vehicles,[itemKind,items]);
  const reserveOptions=useMemo(()=>reserveKind==='PART'?items.parts:items.vehicles,[reserveKind,items]);
  const selected=options.find(row=>row.id===itemId),reserveSelected=reserveOptions.find(row=>row.id===reserveItemId);
- const load=useCallback(async()=>{const [catalog,reservationRows,...groups]=await Promise.all([api.inventoryStocktakeItems(),api.inventoryNonSkuReservations(),...warehouses.map(w=>api.warehouseLocations(w.id))]);setItems(catalog);setReservations(reservationRows);setLocations(groups.flat().filter(row=>row.status==='启用').map(row=>({...row,warehouseName:warehouses.find(w=>w.id===row.warehouseId)?.name||''})))},[warehouses]);
+ const load=useCallback(async()=>{const [catalog,reservationRows,allLocations]=await Promise.all([api.inventoryStocktakeItems(),api.inventoryNonSkuReservations(),api.warehouseLocations()]);setItems(catalog);setReservations(reservationRows);setLocations(allLocations.filter(row=>row.status==='启用').map(row=>({...row,warehouseName:row.warehouse||warehouses.find(w=>w.id===row.warehouseId)?.name||''})))},[warehouses]);
  useEffect(()=>{if(!active||!canManage)return;let live=true;load().catch(e=>{if(live)setError(e.message||'库存对象、预留或库位读取失败')});return()=>{live=false}},[active,canManage,load]);
  if(!canManage)return null;
  const usesSource=movementType==='TRANSFER'||movementType==='ISSUE'||movementType==='ADJUSTMENT'&&adjustmentDirection==='OUT';

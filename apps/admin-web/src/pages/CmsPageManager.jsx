@@ -8,7 +8,7 @@ const PAGE_TYPES = [['custom', '自定义页面'], ['product_template', '商品�
 const TYPE_LABELS = { home: '官网首页', custom: '自定义页面', product_template: '商品详情模板' };
 const STATE_LABELS = { active: '启用', disabled: '已停用' };
 const LANG_LABEL = { zh: '中文', en: '英文', de: '德文', '*': '多语言' };
-const PRODUCT_CONTENT_BLOCKS = new Set(['twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'features', 'faq', 'cta', 'comparison', 'reviews', 'accessories', 'manuals']);
+const PRODUCT_CONTENT_BLOCKS = new Set(['twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'features', 'faq', 'cta', 'promoBanner', 'comparison', 'reviews', 'accessories', 'manuals']);
 const DEFAULT_PRODUCT_LAYOUT = { gallery: 'standard', specifications: 'list', reviews: 'list' };
 const emptyDraft = () => ({ blocks: [], seo: { title: '', description: '' }, productLayout: DEFAULT_PRODUCT_LAYOUT });
 
@@ -32,8 +32,8 @@ const PALETTE_GROUPS = [
     { key: 'productGallery', label: '精选商品', ready: true },
     { key: 'comparison', label: '车型对比', ready: true },
     { key: 'accessories', label: '适配配件', ready: true },
-    { key: null, label: '商品列表', ready: false },
-    { key: null, label: '商品分类', ready: false },
+    { key: 'productList', label: '商品列表', ready: true },
+    { key: 'productCategory', label: '商品分类', ready: true },
   ] },
   { title: '业务数据', items: [
     { key: 'reviews', label: '车主评价', ready: true },
@@ -48,13 +48,13 @@ const PALETTE_GROUPS = [
   ] },
   { title: '营销模块', items: [
     { key: 'cta', label: '行动按钮', ready: true },
-    { key: null, label: '活动 Banner', ready: false },
+    { key: 'promoBanner', label: '活动 Banner', ready: true },
   ] },
   { title: '基础模块', items: [
-    { key: null, label: '页面标题', ready: false },
+    { key: 'pageHeader', label: '页面标题', ready: true },
     { key: 'divider', label: '分隔区域', ready: true },
     { key: 'spacer', label: '留白区域', ready: true },
-    { key: null, label: '页脚', ready: false },
+    { key: 'pageFooter', label: '页脚', ready: true },
   ] },
 ];
 
@@ -72,6 +72,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   const [leftTab, setLeftTab] = useState('palette');
   const [reviewPage, setReviewPage] = useState(null);
   const [previewMaster, setPreviewMaster] = useState(null);
+  const [storefrontOrigin, setStorefrontOrigin] = useState('');
   const [form, setForm] = useState({ name: '', pageType: 'custom', locale: 'de', path: '', templateId: '' });
   const loadVersion = useRef(0);
   const canEdit = user?.role === 'admin';
@@ -92,7 +93,15 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     catch (e) { if (version === loadVersion.current) setError(e.message); }
     finally { if (version === loadVersion.current) setLoading(false); }
   }, [filters]);
-  useEffect(() => { if (active && mode === 'list') loadRows(); }, [active, mode, loadRows]);
+  useEffect(() => {
+    if (!active || mode !== 'list') return;
+    loadRows();
+    let alive = true;
+    api.layoutStorefrontRevalidateStatus().then(res => {
+      if (alive) setStorefrontOrigin(String(res?.data?.storefrontPublicOrigin || '').replace(/\/+$/, ''));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [active, mode, loadRows]);
 
   const [hist, setHist] = useState({ canUndo: false, canRedo: false });
   const histRef = useRef({ stack: [], index: -1 });
@@ -519,15 +528,15 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
       {rows.map(row => <tr key={row.id}>
         <td>{row.name || '未命名页面'}</td>
         <td><TypeBadge type={row.pageType}/></td>
-        <td>{row.pageType === 'home' ? '多语言' : row.locale}</td>
-        <td>{row.pageType === 'home' ? '/' : `/www/${row.locale}${row.path}`}</td>
+        <td>{row.pageType === 'home' ? (row.locale === '*' ? '多语言' : row.locale) : row.locale}</td>
+        <td>{row.pageType === 'home' ? '/' : `/${row.locale}${row.path}`}</td>
         <td>{STATE_LABELS[row.status] || row.status}</td>
         <td>{row.hasDraft ? `修订 ${row.revision}` : '—'}</td>
         <td>{row.publishedVersion ? '已发布' : '未发布'}</td>
         <td>{row.updatedAt ? new Date(row.updatedAt).toLocaleString() : '—'}</td>
         <td className="row">
           <button type="button" className="btn small" onClick={() => openEditor(row)}>编辑</button>
-          {row.publishedVersion ? <a className="btn small" href={row.pageType === 'home' ? `/www/${row.locale === '*' ? 'zh' : row.locale}` : `/www/${row.locale}${row.path}`} target="_blank" rel="noreferrer">查看</a> : null}
+          {row.publishedVersion && storefrontOrigin ? <a className="btn small" href={`${storefrontOrigin}/${row.locale === '*' ? 'zh' : row.locale}${row.pageType === 'home' ? '' : row.path}`} target="_blank" rel="noreferrer">查看</a> : null}
           {row.pageType !== 'home' && <button type="button" className="btn small" onClick={() => toggleStatus(row)}>{row.status === 'active' ? '停用' : '启用'}</button>}
           {row.pageType !== 'home' && !row.publishedVersion && <button type="button" className="btn small" onClick={() => remove(row)}>删除</button>}
         </td>
@@ -701,6 +710,50 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
           </div>
         </div>)}
         <button type="button" className="btn small" disabled={docs.length >= 10} onClick={() => onProps({ items: [...docs, { title: '', downloadUrl: '', format: 'PDF' }] })}>+ 添加文档项目</button>
+      </div>
+    </div>;
+  }
+  if (componentKey === 'productList') return <div className="cms-fields">
+    <label>标题<input value={props.heading || ''} maxLength={120} onChange={e => onProps({ heading: e.target.value })}/></label>
+    <label>商品范围<select value={props.kind || 'all'} onChange={e => onProps({ kind: e.target.value })}><option value="all">全部已上架商品</option><option value="vehicle">仅整车</option><option value="part">仅零配件</option></select></label>
+    <label>最多展示数量 (1-24)<input type="number" min={1} max={24} value={props.limit || 12} onChange={e => onProps({ limit: Number(e.target.value) || 12 })}/></label>
+    <label>无数据提示<input value={props.emptyNotice || ''} maxLength={200} onChange={e => onProps({ emptyNotice: e.target.value })}/></label>
+  </div>;
+  if (componentKey === 'productCategory') return <div className="cms-fields">
+    <label>标题<input value={props.heading || ''} maxLength={120} onChange={e => onProps({ heading: e.target.value })}/></label>
+    <label>统计范围<select value={props.kind || 'all'} onChange={e => onProps({ kind: e.target.value })}><option value="all">全部品类</option><option value="vehicle">整车品类</option><option value="part">配件品类</option></select></label>
+    <label>空状态提示<input value={props.emptyNotice || ''} maxLength={200} onChange={e => onProps({ emptyNotice: e.target.value })}/></label>
+  </div>;
+  if (componentKey === 'promoBanner') return <div className="cms-fields">
+    <label>眉题<input value={props.eyebrow || ''} maxLength={80} onChange={e => onProps({ eyebrow: e.target.value })}/></label>
+    <label>活动标题<input value={props.title || ''} maxLength={180} onChange={e => onProps({ title: e.target.value })}/></label>
+    <label>活动说明<textarea rows={3} maxLength={600} value={props.text || ''} onChange={e => onProps({ text: e.target.value })}/></label>
+    <label>配图素材<select value={props.imageId || ''} onChange={e => onProps({ imageId: e.target.value })}><option value="">不选图片</option>{media.map(asset => <option key={asset.id} value={asset.id}>{asset.label || asset.fileName || asset.id}</option>)}</select></label>
+    <label>主题配色<select value={props.theme || 'dark'} onChange={e => onProps({ theme: e.target.value })}><option value="dark">深色横幅</option><option value="soft">浅灰横幅</option><option value="accent">强调色横幅</option></select></label>
+    <label>按钮文字<input value={props.buttonLabel || ''} maxLength={60} onChange={e => onProps({ buttonLabel: e.target.value })}/></label>
+    <label>按钮链接<input value={props.buttonHref || ''} maxLength={500} onChange={e => onProps({ buttonHref: e.target.value })}/></label>
+  </div>;
+  if (componentKey === 'pageHeader') return <div className="cms-fields">
+    <label>眉题<input value={props.eyebrow || ''} maxLength={100} onChange={e => onProps({ eyebrow: e.target.value })}/></label>
+    <label>页面标题<input value={props.title || ''} maxLength={180} onChange={e => onProps({ title: e.target.value })}/></label>
+    <label>副标题<textarea rows={2} maxLength={600} value={props.subtitle || ''} onChange={e => onProps({ subtitle: e.target.value })}/></label>
+    <label>对齐方式<select value={props.align || 'left'} onChange={e => onProps({ align: e.target.value })}><option value="left">左对齐</option><option value="center">居中对齐</option></select></label>
+  </div>;
+  if (componentKey === 'pageFooter') {
+    const links = Array.isArray(props.links) ? props.links : [];
+    const patchLink = (idx, patch) => onProps({ links: links.map((l, i) => i === idx ? { ...l, ...patch } : l) });
+    return <div className="cms-fields">
+      <label>页脚标题<input value={props.heading || ''} maxLength={120} onChange={e => onProps({ heading: e.target.value })}/></label>
+      <label>说明文字<textarea rows={2} maxLength={600} value={props.text || ''} onChange={e => onProps({ text: e.target.value })}/></label>
+      <label>版权信息<input value={props.copyright || ''} maxLength={200} onChange={e => onProps({ copyright: e.target.value })}/></label>
+      <div>
+        <strong>导航链接（最多 8 个）</strong>
+        {links.map((item, idx) => <div key={idx} className="cms-subitem">
+          <input value={item.label || ''} maxLength={60} placeholder="链接名称" onChange={e => patchLink(idx, { label: e.target.value })}/>
+          <input value={item.href || ''} maxLength={500} placeholder="/www/de/products 或 https://" onChange={e => patchLink(idx, { href: e.target.value })}/>
+          <button type="button" className="btn small" onClick={() => onProps({ links: links.filter((_, i) => i !== idx) })}>删除</button>
+        </div>)}
+        <button type="button" className="btn small" disabled={links.length >= 8} onClick={() => onProps({ links: [...links, { label: '', href: '/' }] })}>+ 添加链接</button>
       </div>
     </div>;
   }

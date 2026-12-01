@@ -80,6 +80,8 @@ async function assetsAll(params = {}) {
 }
 
 export const api = {
+  projectHub: () => req('GET', '/api/project-hub'),
+  updateProjectIssue: (code, body) => req('PATCH', '/api/project-hub/'+encodeURIComponent(code), body),
   startShellReview: (id,revision) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/release-review`,{revision}),
   startCmsHomeReview: (id,revision) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/home-review`,{revision}),
   startCmsContentReview: (id,revision) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/content-review`,{revision}),

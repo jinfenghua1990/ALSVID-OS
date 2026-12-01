@@ -108,8 +108,9 @@ test('WEB-010: publicPage 正确解析首页统一装修底座', async () => {
 
 test('WEB-010: Next.js 前台首页支持 CMS blocks 统一渲染与 SEO 自动适配', () => {
   const pageSrc = readApp('storefront', 'src', 'app', '[locale]', 'page.tsx');
+  const moduleIdsSrc = readApp('storefront', 'src', 'lib', 'homepage-module-ids.ts');
   assert.ok(pageSrc.includes("getCmsPage(locale, '/')"), '首页应调用 getCmsPage 获取统一底座配置');
-  assert.ok(pageSrc.includes('<CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}') && pageSrc.includes('block.moduleId') && pageSrc.includes("'ALSVID-G03-01'") && pageSrc.includes("'ALSVID-G03-05'"), 'CMS blocks 统一渲染并映射首页模块定位 ID');
+  assert.ok(pageSrc.includes('orderHomepageBlocks(cmsHome.blocks)') && pageSrc.includes('moduleIds={homepageModuleIds(homepageBlocks)}') && moduleIdsSrc.includes('HOME_ORDER') && !moduleIdsSrc.includes('ALSVID-G03-03'), 'CMS blocks 统一渲染、按明确绑定的 H01-H04 排序，不猜测旧 G03 序号');
   assert.ok(pageSrc.includes("snapshotHtml ?"), '保留旧版 layoutSnapshot 平滑兜底');
 });
 
@@ -125,7 +126,7 @@ test('WEB-010: 品牌 CMS 页面保留稳定模块 ID 并支持无发布内容�
   const route = fs.readFileSync(path.join(appDir('storefront'), 'src', 'app', '[locale]', 'brand', 'page.tsx'), 'utf-8');
   assert.ok(route.includes("getCmsPage(lang, '/brand')") && route.includes('<BrandView locale={locale as Locale} />'), '品牌 CMS 发布页可用，未发布时仍回退到现有静态页');
   const editor = fs.readFileSync(path.join(appDir('client'), 'src', 'pages', 'CmsPageManager.jsx'), 'utf-8');
-  assert.ok(editor.includes("record?.pageType === 'home' && path === '/'") && editor.includes("'ALSVID-G03-05'"), '首页 CMS 区块可显式绑定稳定 G03 模块 ID');
+  assert.ok(editor.includes("record.pageType === 'home' && path === '/'") && editor.includes('homepageModuleIdsForComponent') && !editor.includes("'ALSVID-G03-05'"), '首页 CMS 区块使用统一的稳定编号规则');
   assert.ok(editor.includes("{ ...structuredClone(block), id: createBlock(block.componentKey).id, moduleId: '' }"), '复制 CMS 区块时必须清除原模块 ID，避免两个区块共用同一稳定定位');
 });
 

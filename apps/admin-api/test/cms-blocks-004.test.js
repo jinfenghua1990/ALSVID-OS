@@ -4,7 +4,7 @@
  *   1. blockOf 校验 — 合法输入返回正确 cleanProps，非法输入抛出
  *   2. 前台 cms-blocks.tsx 存在对应组件渲染分支（静态验证已通过 grep）
  *   3. Admin PALETTE_GROUPS 注册且 ready:true（静态验证已通过 grep）
- *   4. validateAssets 覆盖 image/carousel 的 imageId 校验
+ *   4. validateAssets 覆盖 image/carousel/article 的 imageId 校验
  */
 
 // 复用 cms.js 的纯函数进行测试。
@@ -88,6 +88,21 @@ const sandbox = createBlockOfSandbox();
 const blockOf = (...args) => runInContext(`exports.blockOf(${JSON.stringify(args[0])})`, sandbox);
 
 const VALID_UUID = '01966a1b-c8d0-7000-8000-000000000001';
+
+test('WEB-004: hero — 保存时保留 KV 素材与主题', () => {
+  const result = blockOf({
+    componentKey: 'hero',
+    id: 'hero-1',
+    props: { title: '首页主标题', imageId: VALID_UUID, theme: 'light' },
+  });
+  assert.equal(result.props.imageId, VALID_UUID);
+  assert.equal(result.props.theme, 'light');
+});
+
+test('WEB-004: hero — 非法图片主题回退为 dark', () => {
+  const result = blockOf({ componentKey: 'hero', id: 'hero-2', props: { title: '首页主标题', theme: 'unknown' } });
+  assert.equal(result.props.theme, 'dark');
+});
 
 // ========== image ==========
 test('WEB-004: image — 合法输入返回正确 cleanProps', () => {
@@ -227,6 +242,12 @@ test('WEB-004: CmsPageManager PALETTE_GROUPS 注册四个组件', () => {
     const regex = new RegExp(`key:\\s*'${key}'[^}]*ready:\\s*true`);
     assert.ok(regex.test(src), `Admin ${key} 组件应为 ready: true`);
   }
+});
+
+test('WEB-004: API 保存与素材校验保留 Hero 图片引用', () => {
+  assert.match(cmsSource, /componentKey === 'hero'[^\n]*imageId: assetId\(props\.imageId\)/);
+  assert.match(cmsSource, /componentKey === 'hero' && block\.props\.imageId\) images\.push\(block\.props\.imageId\)/);
+  assert.match(cmsSource, /for \(const section of block\.props\.sections \|\| \[\]\) if \(section\.imageId\) images\.push\(section\.imageId\)/);
 });
 
 console.log('✅ WEB-004 全部验证完成');

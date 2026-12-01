@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef,
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { api } from './api.js';
 import { StorageBadge } from './cloud.jsx';
+import { workspaceViewKey } from './workspace-view-key.js';
 
 const CustomersPage = lazy(() => import('./pages/CustomersPage.jsx'));
 const B2BCustomersPage = lazy(() => import('./pages/B2BCustomersPage.jsx'));
@@ -121,10 +122,6 @@ const SIDE_ICONS = {
 };
 const sideIcon = (label) => <span className="side__icon">{SIDE_ICONS[label] || SIDE_ICONS.__default}</span>;
 
-function viewKey(domain, view) {
-  return `${domain}:${view.type}:${view.kind || view.id || view.orderId || view.section || view.domain || ''}`;
-}
-
 function viewTitle(view) {
   if (view.type === 'list') return view.kind === 'part' ? '零配件' : '整车产品';
   if (view.type === 'create') return view.kind === 'part' ? '新建配件' : '新建整车';
@@ -133,7 +130,7 @@ function viewTitle(view) {
   if (view.type === 'service') return ({customers:'车主档案',vin:'车辆绑定与归属',repair:'维修工单',fit:'配件适配',substitute:'配件替代',centers:'服务网点'})[view.section] || '售后服务';
   if (view.type === 'owner-leads') return '试骑与线索';
   if (view.type === 'marketing-center') return (Object.fromEntries(MARKETING_SECTIONS)[view.section || 'overview']) || '市场部';
-  if (view.type === 'design-module-editor') return (view.moduleId||'装修模块')+' · '+(view.locale||'');
+  if (view.type === 'design-module-editor') return (view.moduleId||'装修模块')+' · '+(view.locale||'')+(view.slug?' · '+view.slug:'');
   if (view.type === 'catalog') return SHOP_SECTION_TITLES[view.section || 'overview'] || '商城';
   if (view.type === 'test-rides') return '试骑意向';
   if (view.type === 'colour-interest') return '颜色偏好';
@@ -153,7 +150,7 @@ function restoreWorkspaces(storageKey) {
     try {
       const saved=JSON.parse(read()||'null');
       if(!Array.isArray(saved?.workspaces))continue;
-      const workspaces=saved.workspaces.filter(item=>item&&DOMAINS.some(domain=>domain.key===normalizeDomain(item.domain))&&item.view&&typeof item.view.type==='string').map(item=>({key:viewKey(normalizeDomain(item.domain),item.view),domain:normalizeDomain(item.domain),view:item.view,title:viewTitle(item.view)}));
+      const workspaces=saved.workspaces.filter(item=>item&&DOMAINS.some(domain=>domain.key===normalizeDomain(item.domain))&&item.view&&typeof item.view.type==='string').map(item=>({key:workspaceViewKey(normalizeDomain(item.domain),item.view),domain:normalizeDomain(item.domain),view:item.view,title:viewTitle(item.view)}));
       const unique=[...new Map(workspaces.map(item=>[item.key,item])).values()];
       if(!unique.length)continue;
       const active=unique.find(item=>item.key===saved.activeKey)||unique[0];
@@ -184,7 +181,7 @@ export default function App({ user, onLogout }) {
   const [metaError, setMetaError] = useState('');
   const [metaAttempt, setMetaAttempt] = useState(0);
   const [view, setView] = useState(()=>standaloneInitialView || restoredWorkspaces?.view||{type:'list',kind:'vehicle'});
-  const [workspaces, setWorkspaces] = useState(()=>standaloneInitialView ? [{key:viewKey('mall',standaloneInitialView),domain:'mall',view:standaloneInitialView,title:viewTitle(standaloneInitialView)}] : restoredWorkspaces?.workspaces||[{key:'product:list:vehicle',domain:'product',view:{type:'list',kind:'vehicle'},title:'整车产品'}]);
+  const [workspaces, setWorkspaces] = useState(()=>standaloneInitialView ? [{key:workspaceViewKey('mall',standaloneInitialView),domain:'mall',view:standaloneInitialView,title:viewTitle(standaloneInitialView)}] : restoredWorkspaces?.workspaces||[{key:'product:list:vehicle',domain:'product',view:{type:'list',kind:'vehicle'},title:'整车产品'}]);
   const [dirtyWorkspaces, setDirtyWorkspaces] = useState({});
   // 全局操作反馈：顶部居中浮层，保存/新建等关键操作后明确告知成功或失败。
   const [toast, setToast] = useState(null);
@@ -215,7 +212,7 @@ export default function App({ user, onLogout }) {
   const pillRef = useRef(null);
   const timer = useRef(null);
   const searchVersion = useRef(0);
-  const activeViewKey = viewKey(domain, view);
+  const activeViewKey = workspaceViewKey(domain, view);
   const updateWorkspaceDirty = useCallback((key, dirty) => setDirtyWorkspaces(current => {
     if (Boolean(current[key]) === dirty) return current;
     const next = { ...current };

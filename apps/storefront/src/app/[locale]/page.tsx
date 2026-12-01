@@ -4,6 +4,7 @@ import { cookies, draftMode } from 'next/headers';
 import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
+import { homepageModuleIds, orderHomepageBlocks } from '@/lib/homepage-module-ids';
 import { pageTitle } from '@/lib/seo';
 import {StorefrontLayoutReviewConfirm} from '@/components/storefront-layout-review-confirm';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
@@ -36,20 +37,6 @@ const HOME_DESCRIPTION: Record<Locale, string> = {
   en: 'Explore ALSVID electric bikes and mobility.',
   zh: '探索 ALSVID 电动自行车与城市出行解决方案。',
 };
-
-function homepageModuleIds(blocks: { id: string; componentKey: string; moduleId?: string; visible?: boolean }[]) {
-  const ids: Record<string, string> = {};
-  const activeBlocks = blocks.filter(b => b.visible !== false);
-  const slots = ['ALSVID-G03-01', 'ALSVID-G03-02', 'ALSVID-G03-03', 'ALSVID-G03-04', 'ALSVID-G03-05'];
-  activeBlocks.forEach((block, idx) => {
-    if (block.moduleId) {
-      ids[block.id] = block.moduleId;
-    } else if (idx < slots.length) {
-      ids[block.id] = slots[idx];
-    }
-  });
-  return ids;
-}
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: Locale }>; searchParams?:Promise<{reviewToken?:string;cmsReviewToken?:string}> }): Promise<Metadata> {
   const { locale } = await params;
@@ -111,8 +98,9 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   // An empty reviewed draft is still the exact draft: falling back to a
   // published layout would let an operator confirm the wrong content.
   if (cmsHome?.blocks && (cmsReview || cmsHome.blocks.length > 0)) {
+    const homepageBlocks = orderHomepageBlocks(cmsHome.blocks);
     return <main data-alsvid-layout-source="cms-page">
-      <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}/>
+      <CmsBlocks blocks={homepageBlocks} locale={locale} moduleIds={homepageModuleIds(homepageBlocks)} homeReviewToken={cmsReview?.draft ? query.cmsReviewToken : undefined}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }

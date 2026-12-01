@@ -6,7 +6,7 @@ export const PAGE_MODULES={
  home:[
    item('H01','首页首屏'),
    item('H02','四款车型'),
-   item('H03','技术参数'),
+   item('H03','核心技术'),
    item('H04','场景与品牌故事')
  ],
  list:[item('L01','分类导航'),item('L02','整车展示与快速购买'),item('L03','配件与增值服务商品'),item('L04','服务与支持'),item('L05','车型对比')],
@@ -43,4 +43,12 @@ export function shellState(page){
  const published=page.published?.siteShell;
  const enabled=page.status!=='active'?'停用':!page.publishedVersion?'未发布':published?.kind==='announcement'?(published.enabled?'启用':'关闭'):'已发布';
  return {published:page.publishedVersion?'v'+page.publishedVersion:'未发布',draft:hasDraft?'待发布':'—',enabled};
+}
+export function homepageFocusAliases(id){return [id]}
+export function pageModulePublicationState(row){
+ if(!row)return {label:'无发布记录（前台内容状态待核实）',dot:'unknown'};
+ const hasDraft=Boolean(row.hasDraft)&&(!row.publishedVersion||row.revision!==row.publishedRevision);
+ if(hasDraft)return {label:'草稿待发布',dot:'draft'};
+ if(row.publishedVersion)return {label:`已发布 v${row.publishedVersion}`,dot:'active'};
+ return {label:'未发布（无正式版本）',dot:'idle'};
 }

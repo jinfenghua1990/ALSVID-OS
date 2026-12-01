@@ -14,8 +14,8 @@ test('homepage redirects retain locale and query, other routes do not redirect',
     assert.deepEqual(await resolveHomepageMigration({ ...options, rawUrl: `/www/${lang}?source=menu` }), { status: 302, location: `https://shop.example/${lang}?source=menu` });
   }
   assert.equal(await resolveHomepageMigration({ ...options, rawUrl: '/www/zh/products' }), null);
-  assert.equal(await resolveHomepageMigration({ ...options, rawUrl: '/www/zh', origin: '' }), null);
-  assert.equal(await resolveHomepageMigration({ ...options, rawUrl: '/www/zh', origin: 'https://evil.example/path' }), null);
+  assert.deepEqual(await resolveHomepageMigration({ ...options, rawUrl: '/www/zh', origin: '' }), { status: 503, message: '官网首页尚未配置商城前台地址，请联系管理员' });
+  assert.deepEqual(await resolveHomepageMigration({ ...options, rawUrl: '/www/zh', origin: 'https://evil.example/path' }), { status: 503, message: '官网首页尚未配置商城前台地址，请联系管理员' });
 });
 
 test('Fastify sends the migration result and preserves legacy fallback for unrelated paths', async t => {
@@ -83,4 +83,16 @@ test('migration runs after the same static plugin used by the application', asyn
   const product = await app.inject('/www/de/products');
   assert.equal(product.statusCode, 200);
   assert.equal(product.body, 'legacy index');
+});
+
+test('homepage without a configured storefront never falls back to the old admin page', async t => {
+  const app = Fastify();
+  t.after(() => app.close());
+  app.setNotFoundHandler(async (req, reply) => {
+    if (await handleHomepageMigration(req, reply, { ...options, origin: '' })) return reply;
+    return reply.code(404).send('not homepage');
+  });
+  const response = await app.inject('/www/en');
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.body, '官网首页尚未配置商城前台地址，请联系管理员');
 });

@@ -47,6 +47,7 @@ const UI_TEXT: Record<Locale, {
   unfoldedSize: string;
   foldedSize: string;
   hint: string;
+  imageUnavailable: string;
 }> = {
   zh: {
     modes: {
@@ -60,6 +61,7 @@ const UI_TEXT: Record<Locale, {
     unfoldedSize: '150 × 65 × 110 cm',
     foldedSize: '85 × 69 × 48 cm',
     hint: '点击车身光点查看工程参数',
+    imageUnavailable: '此状态的车辆图片暂不可用。',
   },
   de: {
     modes: {
@@ -73,6 +75,7 @@ const UI_TEXT: Record<Locale, {
     unfoldedSize: '150 × 65 × 110 cm',
     foldedSize: '85 × 69 × 48 cm',
     hint: 'Punkte für Technik-Details antippen',
+    imageUnavailable: 'Das Bild für diesen Zustand ist derzeit nicht verfügbar.',
   },
   en: {
     modes: {
@@ -86,6 +89,7 @@ const UI_TEXT: Record<Locale, {
     unfoldedSize: '150 × 65 × 110 cm',
     foldedSize: '85 × 69 × 48 cm',
     hint: 'Select hotspots to inspect engineering',
+    imageUnavailable: 'The bike image for this view is currently unavailable.',
   },
 };
 
@@ -159,6 +163,8 @@ export function A1UltraShowcase({
   intro,
   ctaLabel,
   ctaHref,
+  background,
+  theme,
 }: {
   locale: Locale;
   moduleId?: string;
@@ -167,14 +173,22 @@ export function A1UltraShowcase({
   intro?: string;
   ctaLabel?: string;
   ctaHref?: string;
+  background?: { src: string; unoptimized?: boolean };
+  theme?: 'light' | 'dark';
 }) {
   const [mode, setMode] = useState<ViewMode>('tech-beam');
   const [bikeState, setBikeState] = useState<BikeState>('unfolded');
   const [activeSpot, setActiveSpot] = useState<string>('carbon-frame');
+  const [loadedBikeImage, setLoadedBikeImage] = useState('');
+  const [failedBikeImage, setFailedBikeImage] = useState('');
 
   const t = UI_TEXT[locale];
   const hotspots = bikeState === 'unfolded' ? UNFOLDED_HOTSPOTS : FOLDED_HOTSPOTS;
   const currentSpot = hotspots.find(h => h.id === activeSpot) || hotspots[0];
+  const bikeImage = getAssetSrc(bikeState === 'unfolded' ? ASSET_IDS.sideTransparent : ASSET_IDS.foldedTransparent);
+  const imageFailed = failedBikeImage === bikeImage;
+  const showHotspots = !imageFailed && loadedBikeImage === bikeImage;
+  const light = mode === 'tech-beam' && theme === 'light';
 
   const bgImageId =
     mode === 'tech-beam'
@@ -196,7 +210,7 @@ export function A1UltraShowcase({
         justifyContent: 'space-between',
         padding: '88px clamp(24px, 6vw, 120px) 42px',
         overflow: 'hidden',
-        color: '#ffffff',
+        color: light ? '#111827' : '#ffffff',
         background:
           mode === 'interactive'
             ? 'radial-gradient(circle at 68% 52%, #1d2824 0%, #0d1210 62%, #070a09 100%)'
@@ -209,7 +223,7 @@ export function A1UltraShowcase({
         <div style={{ position: 'absolute', inset: 0, zIndex: 1 }}>
           <Image
             key={bgImageId}
-            src={getAssetSrc(bgImageId)}
+            {...(mode === 'tech-beam' && background ? background : { src: getAssetSrc(bgImageId) })}
             alt={title || 'A1 ULTRA'}
             fill
             priority
@@ -221,7 +235,9 @@ export function A1UltraShowcase({
               position: 'absolute',
               inset: 0,
               background:
-                mode === 'europe-street'
+                light
+                  ? 'linear-gradient(to right, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.4) 55%, transparent 100%)'
+                  : mode === 'europe-street'
                   ? 'linear-gradient(to right, rgba(10,14,12,0.82) 0%, rgba(10,14,12,0.35) 52%, transparent 100%)'
                   : 'linear-gradient(to right, rgba(8,10,9,0.84) 0%, rgba(8,10,9,0.32) 48%, transparent 100%)',
             }}
@@ -248,7 +264,7 @@ export function A1UltraShowcase({
           position: 'relative',
           zIndex: 2,
           display: 'grid',
-          gridTemplateColumns: mode === 'interactive' ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
+          gridTemplateColumns: mode === 'interactive' ? 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))' : '1fr',
           alignItems: 'center',
           gap: 36,
           flex: 1,
@@ -258,7 +274,7 @@ export function A1UltraShowcase({
           {eyebrow && (
             <p
               style={{
-                color: '#34d399',
+                color: light ? '#065f46' : '#34d399',
                 fontSize: 13,
                 fontWeight: 600,
                 letterSpacing: '0.2em',
@@ -284,7 +300,7 @@ export function A1UltraShowcase({
           {intro && (
             <p
               style={{
-                color: 'rgba(255,255,255,0.84)',
+                color: light ? '#374151' : 'rgba(255,255,255,0.84)',
                 fontSize: 'clamp(16px, 1.8vw, 20px)',
                 lineHeight: 1.6,
                 margin: '0 0 28px',
@@ -340,7 +356,7 @@ export function A1UltraShowcase({
                 </button>
               </div>
 
-              {currentSpot && (
+              {currentSpot && showHotspots && (
                 <div
                   style={{
                     background: 'rgba(16, 24, 20, 0.78)',
@@ -373,8 +389,8 @@ export function A1UltraShowcase({
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 8,
-                    background: '#ffffff',
-                    color: '#111827',
+                    background: light ? '#111827' : '#ffffff',
+                    color: light ? '#ffffff' : '#111827',
                     padding: '14px 28px',
                     borderRadius: 30,
                     fontSize: 15,
@@ -393,8 +409,13 @@ export function A1UltraShowcase({
         {/* 右侧：透明去底真实车辆 + 热点标注 */}
         {mode === 'interactive' && (
           <div style={{ position: 'relative', width: '100%', maxWidth: 680, margin: '0 auto', aspectRatio: bikeState === 'unfolded' ? '980 / 768' : '925 / 862', maxHeight: '62vh' }}>
-            <img
-              src={getAssetSrc(bikeState === 'unfolded' ? ASSET_IDS.sideTransparent : ASSET_IDS.foldedTransparent)}
+            {imageFailed ? (
+              <p role="status" style={{ textAlign: 'center', margin: '1rem 0' }}>{t.imageUnavailable}</p>
+            ) : <img
+              key={bikeImage}
+              src={bikeImage}
+              onLoad={() => setLoadedBikeImage(bikeImage)}
+              onError={() => setFailedBikeImage(bikeImage)}
               alt={`A1 Ultra ${bikeState}`}
               style={{
                 width: '100%',
@@ -403,8 +424,8 @@ export function A1UltraShowcase({
                 filter: 'drop-shadow(0 28px 34px rgba(0, 0, 0, 0.72))',
                 transition: 'transform 0.35s ease',
               }}
-            />
-            {hotspots.map(spot => {
+            />}
+            {showHotspots && hotspots.map(spot => {
               const active = spot.id === currentSpot?.id;
               return (
                 <button

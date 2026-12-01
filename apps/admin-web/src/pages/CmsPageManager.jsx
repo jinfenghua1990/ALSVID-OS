@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { createBlock, blockLabel, BlockRenderer, BlocksRenderer } from './cms-blocks.jsx';
 import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
+import { moveListItem } from './list-items.js';
+import { homepageModuleIdsForComponent } from './homepage-block-selection.js';
 
 const LANGUAGES = [['zh', '中文'], ['en', '英文'], ['de', '德文']];
 const PAGE_TYPES = [['custom', '自定义页面'], ['product_template', '商品详情模板']];
@@ -76,11 +78,6 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   const [form, setForm] = useState({ name: '', pageType: 'custom', locale: 'de', path: '', templateId: '' });
   const loadVersion = useRef(0);
   const canEdit = user?.role === 'admin';
-  const stableModuleIds = record?.pageType === 'custom' && path === '/brand'
-    ? ['ALSVID-B01', 'ALSVID-B02', 'ALSVID-B03', 'ALSVID-B04', 'ALSVID-B05', 'ALSVID-B06']
-    : record?.pageType === 'home' && path === '/'
-      ? ['ALSVID-G03-01', 'ALSVID-G03-02', 'ALSVID-G03-03', 'ALSVID-G03-04', 'ALSVID-G03-05']
-      : [];
 
   const notify = useCallback((text, isError = false) => { if (isError) { setError(text); setMessage(''); } else { setMessage(text); setError(''); } }, []);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -111,16 +108,19 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     setHist({ canUndo: h.index > 0, canRedo: h.index < h.stack.length - 1 });
   };
 
+  const loadEditorRecord = data => {
+    const loaded = data.draft || emptyDraft();
+    const next = { ...loaded, blocks: loaded.blocks || [], seo: data.draftSeo || loaded.seo || { title: '', description: '' }, productLayout: { ...DEFAULT_PRODUCT_LAYOUT, ...(loaded.productLayout || {}) } };
+    setRecord(data); setName(data.name || ''); setPath(data.path || '');
+    setDraft(next);
+    histRef.current = { stack: [next], index: 0 }; syncHist();
+    setDirty(false); setSelectedId(loaded.blocks?.[0]?.id || ''); setPreview(false); setMode('editor'); setVersions(null);
+  };
+
   const openEditor = async page => {
     setBusy(true); setError(''); setMessage('');
     try {
-      const data = await api.cmsPage(page.id);
-      const loaded = data.draft || emptyDraft();
-      const next = { ...loaded, blocks: loaded.blocks || [], seo: data.draftSeo || loaded.seo || { title: '', description: '' }, productLayout: { ...DEFAULT_PRODUCT_LAYOUT, ...(loaded.productLayout || {}) } };
-      setRecord(data); setName(data.name || ''); setPath(data.path || '');
-      setDraft(next);
-      histRef.current = { stack: [next], index: 0 }; syncHist();
-      setDirty(false); setSelectedId(loaded.blocks?.[0]?.id || ''); setPreview(false); setMode('editor'); setVersions(null);
+      loadEditorRecord(await api.cmsPage(page.id));
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   };
@@ -249,7 +249,11 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   const rollback = async version => {
     if (!window.confirm('将历史版本恢复为草稿？正式网站保持不变，保存后仍需完成六项预览审核才能发布。')) return;
     setBusy(true);
-    try { await api.restoreCmsVersionDraft(record.id, version, record.revision); await openEditor({ id: record.id }); notify('历史版本已恢复为草稿；正式页面未改变。'); }
+    try {
+      const restored = await api.restoreCmsVersionDraft(record.id, version, record.revision);
+      loadEditorRecord(restored);
+      notify('历史版本已恢复为草稿；正式页面未改变。');
+    }
     catch (e) { notify(e.message, true); }
     finally { setBusy(false); }
   };
@@ -333,6 +337,10 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
 
   if (mode === 'editor' && record) {
     const selected = draft.blocks.find(block => block.id === selectedId) || null;
+    const isHome = record.pageType === 'home' && path === '/';
+    const stableModuleIds = isHome ? homepageModuleIdsForComponent(selected?.componentKey)
+      : record.pageType === 'custom' && path === '/brand'
+        ? ['ALSVID-B01', 'ALSVID-B02', 'ALSVID-B03', 'ALSVID-B04', 'ALSVID-B05', 'ALSVID-B06'] : [];
     const paletteGroups = record.pageType === 'product_template'
       ? PALETTE_GROUPS.map(group => ({ ...group, items: group.items.filter(item => item.key && PRODUCT_CONTENT_BLOCKS.has(item.key)) })).filter(group => group.items.length)
       : PALETTE_GROUPS;
@@ -454,9 +462,10 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
           <h4>组件属性</h4>
           {!selected && <p className="hint">请在画布或结构树中选择一个组件进行编辑。</p>}
           {selected && <>
-            {stableModuleIds.length > 0 && <label>{path === '/brand' ? '品牌模块 ID' : '首页模块 ID'}
+            {(stableModuleIds.length > 0 || (isHome && selected.moduleId)) && <label>{path === '/brand' ? '品牌模块 ID' : '首页模块 ID'}
               <select value={selected.moduleId || ''} onChange={e => patchBlock(selected.id, { moduleId: e.target.value })}>
                 <option value="">未绑定</option>
+                {isHome && selected.moduleId && !stableModuleIds.includes(selected.moduleId) && <option value={selected.moduleId}>{selected.moduleId}（当前绑定）</option>}
                 {stableModuleIds.map(id => <option key={id} value={id} disabled={draft.blocks.some(block => block.id !== selected.id && block.moduleId === id)}>{id}</option>)}
               </select>
             </label>}
@@ -579,7 +588,11 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
         <input value={slide.alt || ''} placeholder="替代文字" onChange={e => patchSlide(index, { alt: e.target.value })}/>
         <input value={slide.caption || ''} placeholder="图片说明" onChange={e => patchSlide(index, { caption: e.target.value })}/>
         <input value={slide.href || ''} placeholder="点击链接（可选）" onChange={e => patchSlide(index, { href: e.target.value })}/>
-        <button type="button" className="btn small" onClick={() => onProps({ items: slides.filter((_, i) => i !== index) })}>删除图片</button>
+        <div className="row">
+          <button type="button" className="btn small" disabled={index === 0} onClick={() => onProps({ items: moveListItem(slides, index, -1) })}>上移</button>
+          <button type="button" className="btn small" disabled={index === slides.length - 1} onClick={() => onProps({ items: moveListItem(slides, index, 1) })}>下移</button>
+          <button type="button" className="btn small" onClick={() => onProps({ items: slides.filter((_, i) => i !== index) })}>删除图片</button>
+        </div>
       </div>)}
       <button type="button" className="btn small" disabled={slides.length >= 8} onClick={() => onProps({ items: [...slides, { imageId: '', alt: '', caption: '', href: '' }] })}>＋ 添加轮播图片</button>
       {!media.length && <p className="hint">请先在素材库上传页面图片。</p>}

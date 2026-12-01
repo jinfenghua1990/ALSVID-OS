@@ -205,3 +205,75 @@ test('asset-library normal vehicle productIndex, auto subfolders, vehicle upload
   });
   delete require.cache[assetLibPath];
 });
+
+test('public CMS media includes published carousel and article section images', async () => {
+  const assetLibPath = require.resolve('../asset-library');
+  delete require.cache[assetLibPath];
+  await withMockedPool(async sql => {
+    if (sql.includes('SELECT ma.object_key AS key') && sql.includes('FROM site_pages p')) {
+      return { rows: [{ key: 'homepage/image.webp', contentType: 'image/webp' }] };
+    }
+    return { rows: [] };
+  }, async calls => {
+    const { createAssetLibraryStore } = require('../asset-library');
+    const store = createAssetLibraryStore('postgres://unit-test', {
+      async get(key) { return { Body: Buffer.from(key) }; },
+    });
+    const asset = await store.publicCmsFile('01950000-0000-7000-8000-000000000001');
+    assert.equal(asset.asset.contentType, 'image/webp');
+
+    const sql = calls.find(call => call.sql.includes('SELECT ma.object_key AS key') && call.sql.includes('FROM site_pages p'))?.sql;
+    assert.ok(sql, 'public CMS media lookup is issued');
+    assert.match(sql, /b->'props'->>'imageId'=ma\.id::text/);
+    assert.match(sql, /jsonb_array_elements\(COALESCE\(b->'props'->'items'/);
+    assert.match(sql, /jsonb_array_elements\(COALESCE\(b->'props'->'sections'/);
+  });
+  delete require.cache[assetLibPath];
+});
+
+test('homepage review media is scoped to a visible asset on the exact draft revision', async t => {
+  const id = '01950000-0000-7000-8000-000000000001';
+  const page = { id: 'homepage', pageType: 'home', path: '/', locale: 'de', revision: 5, draft: {} };
+  const assetLibPath = require.resolve('../asset-library');
+  const { start } = require('../cms-home-review');
+  const previous = process.env.ALSVID_PREVIEW_SECRET;
+  process.env.ALSVID_PREVIEW_SECRET = 'test-secret-for-home-review-media-123456';
+  t.after(() => {
+    if (previous === undefined) delete process.env.ALSVID_PREVIEW_SECRET;
+    else process.env.ALSVID_PREVIEW_SECRET = previous;
+    delete require.cache[assetLibPath];
+  });
+  delete require.cache[assetLibPath];
+  const slots = start(page, 'admin').slots;
+  const draft = slots.find(slot => slot.draft).token;
+  const published = slots.find(slot => !slot.draft).token;
+  const stale = start({ ...page, revision: 4 }, 'admin').slots.find(slot => slot.draft).token;
+  const reads = [];
+  await withMockedPool(async (sql, params) => {
+    assert.match(sql, /p\.id::text=\$2 AND p\.revision=\$3 AND p\.locale=\$4/);
+    assert.match(sql, /b->>'visible' IS DISTINCT FROM 'false'/);
+    assert.match(sql, /b->'props'->>'videoId'/);
+    assert.match(sql, /b->'props'->'items'/);
+    assert.match(sql, /b->'props'->'sections'/);
+    return { rows: params.join(':') === [id, 'homepage', 5, 'de'].join(':') ? [{ key: 'draft.webp', contentType: 'image/webp' }] : [] };
+  }, async calls => {
+    const { createAssetLibraryStore, registerAssetLibraryRoutes } = require('../asset-library');
+    const app = require('fastify')();
+    t.after(() => app.close());
+    registerAssetLibraryRoutes(app, createAssetLibraryStore('postgres://unit-test', {
+      async get(key) { reads.push(key); return { Body: Buffer.from('image fixture') }; },
+    }));
+    const get = (token, asset = id) => app.inject({ method: 'GET', url: '/api/public/cms-home-review-media/' + asset + (token ? '?token=' + encodeURIComponent(token) : '') });
+    assert.ok((await get()).statusCode >= 400);
+    assert.ok((await get(draft + 'a')).statusCode >= 400);
+    assert.equal((await get(published)).statusCode, 403);
+    assert.equal(calls.length, 0);
+    assert.equal((await get(stale)).statusCode, 404);
+    assert.equal((await get(draft, '01950000-0000-7000-8000-000000000002')).statusCode, 404);
+    const response = await get(draft);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+    assert.equal(response.headers['x-robots-tag'], 'noindex, nofollow');
+    assert.deepEqual(reads, ['draft.webp']);
+  });
+});

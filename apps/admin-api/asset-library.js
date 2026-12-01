@@ -10,6 +10,7 @@ const { findLegacyUsages } = require('./media-assets');
 const { thumbnailKey, makeThumbnail } = require('./asset-thumbnail');
 const { buildZip } = require('./asset-zip');
 const { readZipBody, createZipGate } = require('./asset-zip-guard');
+const cmsHomeReview = require('./cms-home-review');
 const {
   sanitizeShortNameSegment,
   deriveVehicleShortName,
@@ -1059,6 +1060,32 @@ function createAssetLibraryStore(url, objectStorage) {
       if(!objectStorage)fail('对象存储尚未配置',503);
       return {asset,object:await objectStorage.get(asset.key)};
     },
+    async cmsHomeReviewFile(id, token) {
+      if (!isUuidv7(id)) fail('素材不存在', 404);
+      const ticket = cmsHomeReview.read(token);
+      if (!ticket.draft || ticket.path !== '/' || ticket.locale !== ticket.sourceLocale) fail('素材预览凭证与首页草稿不匹配', 403);
+      const asset = (await pool.query(`
+        SELECT ma.object_key AS key, ma.content_type AS "contentType"
+        FROM media_assets ma
+        WHERE ma.id=$1 AND EXISTS (
+          SELECT 1 FROM site_pages p
+          CROSS JOIN LATERAL jsonb_array_elements(p.draft->'blocks') b
+          WHERE p.id::text=$2 AND p.revision=$3 AND p.locale=$4
+            AND p.page_type='home' AND p.path='/' AND p.status='active'
+            AND b->>'visible' IS DISTINCT FROM 'false'
+            AND (
+              (ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif') AND (
+                b->'props'->>'imageId'=ma.id::text
+                OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(b->'props'->'items','[]'::jsonb)) item WHERE item->>'imageId'=ma.id::text)
+                OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(b->'props'->'sections','[]'::jsonb)) section WHERE section->>'imageId'=ma.id::text)
+              ))
+              OR (ma.content_type IN ('video/mp4','video/webm') AND b->'props'->>'videoId'=ma.id::text)
+            )
+        )`, [id, ticket.id, ticket.revision, ticket.locale])).rows[0];
+      if (!asset) fail('素材不属于当前首页草稿', 404);
+      if (!objectStorage) fail('对象存储尚未配置', 503);
+      return { asset, object: await objectStorage.get(asset.key) };
+    },
     async publicCmsFile(id) {
       if (!isUuidv7(id)) fail('素材不存在', 404);
       const asset = (await pool.query(`SELECT ma.object_key AS key,ma.content_type AS "contentType" FROM media_assets ma
@@ -1078,7 +1105,17 @@ function createAssetLibraryStore(url, objectStorage) {
           )) OR
           (ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif','image/svg+xml') AND EXISTS (
             SELECT 1 FROM site_pages p,jsonb_array_elements(p.published->'blocks') b
-            WHERE p.status='active' AND p.published IS NOT NULL AND b->'props'->>'imageId'=ma.id::text
+            WHERE p.status='active' AND p.published IS NOT NULL AND (
+              b->'props'->>'imageId'=ma.id::text
+              OR EXISTS (
+                SELECT 1 FROM jsonb_array_elements(COALESCE(b->'props'->'items','[]'::jsonb)) item
+                WHERE item->>'imageId'=ma.id::text
+              )
+              OR EXISTS (
+                SELECT 1 FROM jsonb_array_elements(COALESCE(b->'props'->'sections','[]'::jsonb)) section
+                WHERE section->>'imageId'=ma.id::text
+              )
+            )
           )) OR
           (ma.category='page' AND ma.content_type IN ('video/mp4','video/webm') AND EXISTS (
             SELECT 1 FROM site_pages p,jsonb_array_elements(p.published->'blocks') b
@@ -1142,6 +1179,14 @@ function registerAssetLibraryRoutes(app, store) {
     try {
       const result = await store.publicCmsFile(req.params.id);
       return reply.header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Cache-Control','public, max-age=3600').type(result.asset.contentType).send(result.object.Body);
+    } catch (error) { return reply.code(error.statusCode || 502).send({error:error.statusCode ? error.message : '素材读取失败'}); }
+  });
+  app.get('/api/public/cms-home-review-media/:id', {config:{publicCatalog:true}}, async (req, reply) => {
+    reply.header('Cache-Control', 'private, no-store').header('X-Robots-Tag', 'noindex, nofollow');
+    if (!store) return reply.code(503).send({error:'素材库服务暂不可用'});
+    try {
+      const result = await store.cmsHomeReviewFile(req.params.id, req.query.token);
+      return reply.header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; sandbox").type(result.asset.contentType).send(result.object.Body);
     } catch (error) { return reply.code(error.statusCode || 502).send({error:error.statusCode ? error.message : '素材读取失败'}); }
   });
   function route(method, url, handler) {

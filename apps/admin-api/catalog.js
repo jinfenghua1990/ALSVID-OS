@@ -7,7 +7,7 @@ const { translateLayoutStrings, translateStatus } = require('./storefront-transl
 const { loadGlossary, lookupMemory, saveMemory, glossarySummary } = require('./translation-memory');
 const { signPreviewToken, verifyPreviewToken } = require('./layout-preview-token');
 const storefrontLayoutReview = require('./storefront-layout-review');
-const { HOME_PUBLICATION_LOCK, assertLegacyHomepageWritable } = require('./homepage-publication-source');
+const { HOME_PUBLICATION_LOCK, cmsHomepageOwners, assertLegacyHomepageWritable } = require('./homepage-publication-source');
 const storefrontListingReview = require('./storefront-listing-review');
 const traffic = require('./traffic');
 const { productDisplayName } = require('./product-short-name');
@@ -629,7 +629,9 @@ function createCatalogStore(connectionString) {
       version:Number(len||0)>0?(Number(version)||globalVersion):null,
       publishedAt:Number(len||0)>0?(publishedAt||null):null,
     });
+    const cmsOwners = await cmsHomepageOwners(pool);
     return {
+      cmsOwners: ['zh','en','de'].filter(locale => cmsOwners.includes('*') || cmsOwners.includes(locale)),
       publishedVersion:globalVersion,
       zh:localeOf(row?.zhLen,globalVersion,null),
       en:localeOf(row?.enLen,row?.enVersion,row?.enPublishedAt),

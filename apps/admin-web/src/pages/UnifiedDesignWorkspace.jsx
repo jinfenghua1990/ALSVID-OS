@@ -838,8 +838,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
           onClose={() => setShellReviewPage(null)}
           onPublished={async (updated) => {
             setShellReviewPage(null);
-            setPublishNotice("公共模块已成功发布上线！前台缓存已刷新。");
-            setTimeout(() => setPublishNotice(""), 4000);
+            setPublishNotice(updated?.storefrontRevalidate?.ok ? '公共模块已发布，前台缓存已刷新；实际页面仍需核验。' : '公共模块已发布，但前台缓存刷新尚未确认，请检查正式页面。');
             await load();
             setReloadSeq(s => s + 1);
           }}

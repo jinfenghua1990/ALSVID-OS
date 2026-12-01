@@ -882,6 +882,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     {showVersions && <div style={{ padding: '0 16px 16px' }}>
       <StorefrontLayoutVersions
         currentVersion={publishedVersion}
+        cmsOwned={cmsOwners.length > 0}
         onRolledBack={(data) => {
           // 回滚后线上版本号变了，顶部提示条的「已发布 vN」必须同步
           setPublishedVersion(data?.publishedVersion ?? null);

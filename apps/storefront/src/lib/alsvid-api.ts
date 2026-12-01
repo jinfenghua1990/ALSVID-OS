@@ -1,4 +1,5 @@
 import { apiUrl as buildApiUrl, isApiConfigurationError, siteUrl as canonicalSiteUrl } from './origins';
+import { readPublishedResponse } from './published-response';
 
 export type Locale = 'de' | 'en' | 'zh';
 
@@ -119,11 +120,7 @@ async function getPublishedJson<T>(path: string, tags: string[]): Promise<T | nu
   const url = resolveUrl(path);
   if (!url) throw new Error('Published content API URL unavailable');
   const response = await fetch(url, { next: { revalidate: 60, tags } });
-  if (response.status === 404 || response.status === 204) return null;
-  if (!response.ok) throw new Error(`Published content API returned HTTP ${response.status}`);
-  // Fastify may serialize an absent published record as an empty body or JSON null.
-  const body = await response.text();
-  return body.trim() ? JSON.parse(body) as T | null : null;
+  return readPublishedResponse<T>(response);
 }
 
 export async function getPublishedProduct(slug: string, locale: Locale) {
@@ -204,20 +201,6 @@ export type StorefrontLayout = { html: string; css: string; version: number | nu
 // 装修版式统一挂同一个 tag：发布一次就要让三种语言一起失效，
 // 因此不按语言拆 tag，避免 8089 发布后还要知道该刷哪几个。
 export const LAYOUT_CACHE_TAG = 'storefront-layout';
-
-async function getJsonTagged<T>(path: string, tag: string): Promise<T | null> {
-  const url = resolveUrl(path);
-  if (!url) return null;
-  try {
-    // revalidate 只作为兜底（1 小时）；真正的失效靠 /api/revalidate 主动触发，
-    // 这样「后台点发布 → 前台立刻新」，不必等 TTL。
-    const response = await fetch(url, { next: { tags: [tag], revalidate: 3600 } });
-    if (!response.ok) return null;
-    return await response.json() as T;
-  } catch {
-    return null;
-  }
-}
 
 export async function getPublishedLayout(locale: Locale) {
   return getPublishedJson<StorefrontLayout>(`/api/site/layout?locale=${locale}`, [LAYOUT_CACHE_TAG]);

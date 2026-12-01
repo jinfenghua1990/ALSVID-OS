@@ -177,6 +177,7 @@ registerTestRideRoutes(app, process.env.DATABASE_URL ? createTestRideStore(proce
 registerTestRideAssignmentRoutes(app, process.env.DATABASE_URL ? createTestRideAssignments(process.env.DATABASE_URL) : null);
 registerStoreAppointmentRoutes(app,process.env.DATABASE_URL?createStoreAppointments(process.env.DATABASE_URL):null);
 registerProcurementRoutes(app, process.env.DATABASE_URL ? createProcurementStore(process.env.DATABASE_URL) : null);
+require('./project-hub').registerProjectHubRoutes(app, process.env.DATABASE_URL ? require('./db-pool').createPool(process.env.DATABASE_URL) : null);
 const objectStorage = createObjectStorage();
 const traffic = require('./traffic');
 const payments = require('./payments');

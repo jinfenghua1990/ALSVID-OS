@@ -9,6 +9,7 @@ const ListPage = lazy(() => import('./pages/ListPage.jsx').then(module => ({ def
 const CreateProductPage = lazy(() => import('./pages/CreateProductPage.jsx'));
 const CreateVehicleWizard = lazy(() => import('./pages/CreateVehicleWizard.jsx'));
 const EditorPage = lazy(() => import('./pages/EditorPage.jsx').then(module => ({ default: module.EditorPage })));
+const ProjectHubPage = lazy(() => import('./pages/ProjectHubPage.jsx'));
 const WorkbenchPage = lazy(() => import('./pages/WorkbenchPage.jsx').then(module => ({ default: module.WorkbenchPage })));
 const ServicePage = lazy(() => import('./pages/ServicePage.jsx').then(module => ({ default: module.ServicePage })));
 const ShippingRateTemplates = lazy(() => import('./pages/ShippingRateTemplates.jsx'));
@@ -126,6 +127,7 @@ function viewKey(domain, view) {
 }
 
 function viewTitle(view) {
+  if (view.type === 'project-hub') return '项目管理中心';
   if (view.type === 'list') return view.kind === 'part' ? '零配件' : '整车产品';
   if (view.type === 'create') return view.kind === 'part' ? '新建配件' : '新建整车';
   if (view.type === 'editor') return '产品详情';
@@ -441,7 +443,7 @@ export default function App({ user, onLogout }) {
         : domain === 'b2b' ? <>
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'dealer' ? ' is-active' : '')} onClick={() => setView({ type: 'dealer', section: 'companies' })}>{sideIcon('渠道与经销')}B2B 分销运营</button>}
           </>
-        : domain === 'operations' ? <div className="side__item is-active">{sideIcon('经营概览')}经营概览</div>
+        : domain === 'operations' ? <><button className={'side__item'+(view.type==='workbench'?' is-active':'')} onClick={()=>setView({type:'workbench'})}>{sideIcon('经营概览')}经营概览</button><button className={'side__item'+(view.type==='project-hub'?' is-active':'')} onClick={()=>setView({type:'project-hub'})}>{sideIcon('项目管理中心')}项目管理中心</button></>
         : domain === 'settings' ? <>
             {[['accounts','账号与权限'],['portal-admin','门户账号与车辆授权'],['audit','操作审计'],['system-connections','连接状态'],['rules','规则与接口']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label === '门户账号与车辆授权' ? '门户账号审核' : label)}{label}</button>)}
           </>
@@ -463,6 +465,7 @@ export default function App({ user, onLogout }) {
               :<EditorPage id={page.id} meta={meta} canEdit={user.role==='admin'} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'list',kind:page.fromKind||'vehicle'})}/>)}
             {page.type==='editor-advanced'&&<EditorPage id={page.id} meta={meta} initialTab={page.tab} canEdit={user.role==='admin'} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'editor',id:page.id,fromKind:'vehicle'})}/>}
             {page.type==='create'&&user.role!=='admin'&&<div className="card">只读账号无法新建产品。</div>}
+            {page.type==='project-hub'&&<ProjectHubPage user={user}/>}
             {page.type==='workbench'&&<WorkbenchPage active={item.key===activeViewKey} user={user} onOpen={openWorkbenchItem}/>}
             {page.type==='service'&&page.section==='customers'&&<CustomersPage active={item.key===activeViewKey} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty}/>}
             {page.type==='b2b-customers'&&<B2BCustomersPage active={item.key===activeViewKey} user={user}/>}

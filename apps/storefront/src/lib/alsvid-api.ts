@@ -114,6 +114,22 @@ async function getJson<T>(path: string): Promise<T | null> {
   }
 }
 
+// Authoritative published content: absence is not an upstream outage.
+async function getPublishedJson<T>(path: string, tags: string[]): Promise<T | null> {
+  const url = resolveUrl(path);
+  if (!url) throw new Error('Published content API URL unavailable');
+  const response = await fetch(url, { next: { revalidate: 60, tags } });
+  if (response.status === 404 || response.status === 204) return null;
+  if (!response.ok) throw new Error(`Published content API returned HTTP ${response.status}`);
+  // Fastify may serialize an absent published record as an empty body or JSON null.
+  const body = await response.text();
+  return body.trim() ? JSON.parse(body) as T | null : null;
+}
+
+export async function getPublishedProduct(slug: string, locale: Locale) {
+  return getPublishedJson<CatalogProduct>(`/api/catalog/products/${encodeURIComponent(slug)}?lang=${locale}`, ['storefront-products','storefront-cms']);
+}
+
 async function getJsonLive<T>(path: string): Promise<T | null> {
   const url = resolveUrl(path);
   if (!url) return null;
@@ -204,7 +220,7 @@ async function getJsonTagged<T>(path: string, tag: string): Promise<T | null> {
 }
 
 export async function getPublishedLayout(locale: Locale) {
-  return getJsonTagged<StorefrontLayout>(`/api/site/layout?locale=${locale}`, LAYOUT_CACHE_TAG);
+  return getPublishedJson<StorefrontLayout>(`/api/site/layout?locale=${locale}`, [LAYOUT_CACHE_TAG]);
 }
 
 // 草稿预览：凭 8089 签发的短时效令牌读取未发布内容。
@@ -233,7 +249,9 @@ export async function getSiteShell(locale:Locale){
   return {announcement:a?.siteShell?.kind==='announcement'?a.siteShell:null,header:h?.siteShell?.kind==='header'?h.siteShell:null,footer:f?.siteShell?.kind==='footer'?f.siteShell:null};
 }
 export async function getCmsPage(locale: Locale, path: string) {
-  return getJson<{ id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] }>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`);
+  type Page = { id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] };
+  const endpoint = `/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`;
+  return path === '/' ? getPublishedJson<Page>(endpoint, ['storefront-cms','storefront-layout']) : getJson<Page>(endpoint);
 }
 
 export type CmsHomeReviewPreview = { page: NonNullable<Awaited<ReturnType<typeof getCmsPage>>>; receipt: string; session: string; locale: Locale; device: 'desktop'|'mobile'; draft: boolean };

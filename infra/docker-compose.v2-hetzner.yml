@@ -1,0 +1,49 @@
+# Explicit V2 production candidate. No migration, seed or deployment automation.
+name: alsvid-v2-hetzner
+services:
+  admin:
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile.v2-api
+    ports: ["127.0.0.1:8089:8089"]
+    environment:
+      NODE_ENV: production
+      ALSVID_PUBLIC_ORIGINS: https://admin.alsvidbike.com
+      ALSVID_LAN_ORIGINS: http://admin:8089,http://127.0.0.1:8089
+      DATABASE_URL: ${DATABASE_URL:?Neon runtime connection required}
+      OBJECT_STORAGE_ENDPOINT: ${OBJECT_STORAGE_ENDPOINT:?R2 HTTPS origin required}
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:?R2 bucket required}
+      OBJECT_STORAGE_REGION: auto
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:?R2 access key required}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:?R2 secret key required}
+      ALSVID_STOREFRONT_ORIGIN: http://storefront:8091
+      ALSVID_STOREFRONT_PUBLIC_ORIGIN: https://www.alsvidbike.com
+      ALSVID_PREVIEW_SECRET: ${ALSVID_PREVIEW_SECRET:?preview secret required}
+      ALSVID_REVALIDATE_TOKEN: ${ALSVID_REVALIDATE_TOKEN:?revalidate token required}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8089/api/health',{signal:AbortSignal.timeout(8000)}).then(async r=>process.exit(r.ok&&(await r.json()).ok===true?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+  storefront:
+    build:
+      context: ..
+      dockerfile: infra/docker/Dockerfile.v2-storefront
+    ports: ["127.0.0.1:8091:8091"]
+    environment:
+      ALSVID_API_ORIGIN: http://admin:8089
+      SITE_ORIGINS: https://www.alsvidbike.com
+      SITE_URL: https://www.alsvidbike.com
+      ALSVID_REVALIDATE_TOKEN: ${ALSVID_REVALIDATE_TOKEN:?revalidate token required}
+    depends_on:
+      admin:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8091/de',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped

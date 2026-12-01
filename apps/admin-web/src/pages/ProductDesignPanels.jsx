@@ -319,6 +319,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [notice,setNotice]=useState('');
   const [assets, setAssets] = useState([]);
   const [productAssets, setProductAssets] = useState([]);
   const [videos,setVideos]=useState([]);
@@ -357,7 +358,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   }, [doc, baseline, busy, onDirtyChange]);
   if (!productId) return <p className="sdw__tip">先在左侧选择要装修的商品。</p>;
   if (loading) return <p className="sdw__tip">正在读取商品发布内容…</p>;
-  if (error) return <p className="error-text" role="alert">{error}</p>;
+  if (error && (!listing || !doc)) return <p className="error-text" role="alert">{error}</p>;
   if (!listing) return <p className="sdw__tip">该商品还没有官网发布记录，请先在「商品列表」发布。</p>;
   if (!doc) return <p className="sdw__tip">该商品还没有内容草稿，请先在「商品列表」完善。</p>;
   const dirty = JSON.stringify(doc) !== baseline;
@@ -369,15 +370,15 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const patchDesign=next=>setDoc({...doc,languages:{...doc.languages,[locale]:{...localeDoc,design:{...design,...next}}}});
   const toggleVisibility=(id,checked)=>patchDesign({visibility:{...design.visibility,[id]:checked}});
   const doSave = async () => {
-    setBusy(true); setError('');
-    try { const updated = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision }); setRevision(updated.revision); setBaseline(JSON.stringify(doc)); }
+    if(busy||reviewOpen||!dirty)return;
+    setBusy(true); setError('');setNotice('');
+    try { const updated = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision }); setRevision(updated.revision);setListing(updated);const saved=updated.draft||doc;setDoc(saved);setBaseline(JSON.stringify(saved));setNotice('草稿已保存，正式内容未改变。'); }
     catch (e) { setError(e.message || '保存失败'); } finally { setBusy(false); }
   };
   const doPublish = async () => {
-    setBusy(true); setError('');
+    if(busy||reviewOpen||dirty)return;
+    setBusy(true); setError('');setNotice('');
     try {
-      let current = listing;
-      if (dirty) { current = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision }); setRevision(current.revision); setBaseline(JSON.stringify(doc)); setListing(current); }
       setReviewOpen(true);
     } catch (e) { setError(e.message || '发布失败'); } finally { setBusy(false); }
   };
@@ -421,7 +422,9 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const showP04 = showAll || moduleId === 'ALSVID-P04';
   const showOther = id => showAll || moduleId === `ALSVID-${id}`;
   return <div className="sdp">
-    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishEnabled={publishEnabled && !!listing.draft} publishedVersion={listing.published ? 1 : null} publishLabel="发布前检查"/>
+    <SaveBar dirty={dirty} busy={busy||reviewOpen} error={error} onSave={doSave} onPublish={doPublish} publishEnabled={publishEnabled && !!listing.draft} publishedVersion={listing.publishedRevision||null} publishLabel="发布前检查"/>
+    {notice&&<p role="status">{notice}</p>}
+    <fieldset disabled={busy||reviewOpen} style={{border:0,padding:0,margin:0,minWidth:0}}>
     {showP02 && <section className="sdp__module sdp__gallery">
       <header className="sdg__head">
         <div className="sdg__head-main">
@@ -487,7 +490,8 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
       </section>)}
     </>}
 
-    {reviewOpen&&<StorefrontListingReleaseReview listing={{...listing,revision}} locale={locale} onClose={()=>setReviewOpen(false)} onPublished={async()=>{setReviewOpen(false);const rows=await api.productListings(productId);const website=(rows||[]).find(row=>row.channel==='website');if(website){setListing(website);setRevision(website.revision);const clone=JSON.parse(JSON.stringify(website.draft||website.published||{}));setDoc(clone);setBaseline(JSON.stringify(clone));}}}/>}
+    </fieldset>
+    {reviewOpen&&<StorefrontListingReleaseReview listing={{...listing,revision}} locale={locale} onClose={()=>setReviewOpen(false)} onPublished={updated=>{setReviewOpen(false);setListing(updated);setRevision(updated.revision);const clone=JSON.parse(JSON.stringify(updated.draft||updated.published||{}));setDoc(clone);setBaseline(JSON.stringify(clone));setNotice(updated.storefrontRevalidate?.ok?'商品已发布，前台缓存刷新已确认；仍需实际页面验收。':'商品已发布；前台缓存刷新尚未确认。')}}/>}
   </div>;
 }
 

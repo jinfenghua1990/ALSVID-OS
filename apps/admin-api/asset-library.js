@@ -1022,7 +1022,11 @@ function createAssetLibraryStore(url, objectStorage) {
           )) OR
           (ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif','image/svg+xml') AND EXISTS (
             SELECT 1 FROM site_pages p,jsonb_array_elements(p.published->'blocks') b
-            WHERE p.status='active' AND p.published IS NOT NULL AND b->'props'->>'imageId'=ma.id::text
+            WHERE p.status='active' AND p.published IS NOT NULL AND (
+              b->'props'->>'imageId'=ma.id::text OR
+              (b->>'componentKey'='carousel' AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(b->'props'->'items')='array' THEN b->'props'->'items' ELSE '[]'::jsonb END) slide WHERE slide->>'imageId'=ma.id::text)) OR
+              (b->>'componentKey'='article' AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(b->'props'->'sections')='array' THEN b->'props'->'sections' ELSE '[]'::jsonb END) section WHERE section->>'imageId'=ma.id::text))
+            )
           )) OR
           (ma.category='page' AND ma.content_type IN ('video/mp4','video/webm') AND EXISTS (
             SELECT 1 FROM site_pages p,jsonb_array_elements(p.published->'blocks') b

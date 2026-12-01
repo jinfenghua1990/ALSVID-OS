@@ -122,6 +122,7 @@ const SIDE_ICONS = {
 const sideIcon = (label) => <span className="side__icon">{SIDE_ICONS[label] || SIDE_ICONS.__default}</span>;
 
 function viewKey(domain, view) {
+  if(view.type==='design-module-editor'&&view.slug&&/^ALSVID-P/.test(view.moduleId||''))return `${domain}:${view.type}:${view.moduleId}:${view.locale}:${encodeURIComponent(view.slug)}`;
   return `${domain}:${view.type}:${view.kind || view.id || view.orderId || view.section || view.domain || ''}`;
 }
 
@@ -133,7 +134,7 @@ function viewTitle(view) {
   if (view.type === 'service') return ({customers:'车主档案',vin:'车辆绑定与归属',repair:'维修工单',fit:'配件适配',substitute:'配件替代',centers:'服务网点'})[view.section] || '售后服务';
   if (view.type === 'owner-leads') return '试骑与线索';
   if (view.type === 'marketing-center') return (Object.fromEntries(MARKETING_SECTIONS)[view.section || 'overview']) || '市场部';
-  if (view.type === 'design-module-editor') return (view.moduleId||'装修模块')+' · '+(view.locale||'');
+  if (view.type === 'design-module-editor') return (view.moduleId||'装修模块')+' · '+(view.locale||'')+(view.slug&&/^ALSVID-P/.test(view.moduleId||'')?' · '+view.slug:'');
   if (view.type === 'catalog') return SHOP_SECTION_TITLES[view.section || 'overview'] || '商城';
   if (view.type === 'test-rides') return '试骑意向';
   if (view.type === 'colour-interest') return '颜色偏好';
@@ -156,7 +157,8 @@ function restoreWorkspaces(storageKey) {
       const workspaces=saved.workspaces.filter(item=>item&&DOMAINS.some(domain=>domain.key===normalizeDomain(item.domain))&&item.view&&typeof item.view.type==='string').map(item=>({key:viewKey(normalizeDomain(item.domain),item.view),domain:normalizeDomain(item.domain),view:item.view,title:viewTitle(item.view)}));
       const unique=[...new Map(workspaces.map(item=>[item.key,item])).values()];
       if(!unique.length)continue;
-      const active=unique.find(item=>item.key===saved.activeKey)||unique[0];
+      const oldActive=saved.workspaces.find(item=>item?.key===saved.activeKey);const migratedKey=oldActive?.view?viewKey(normalizeDomain(oldActive.domain),oldActive.view):saved.activeKey;
+      const active=unique.find(item=>item.key===migratedKey)||unique[0];
       return {workspaces:unique,domain:active.domain,view:active.view};
     } catch {}
   }

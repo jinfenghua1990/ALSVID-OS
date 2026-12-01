@@ -19,7 +19,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
     const { props = {}, data = {} } = block;
     const moduleId=moduleIds[block.id]||moduleIds[block.componentKey]||block.moduleId;
     if (block.componentKey === 'hero') {
-      if (block.id === 'b-home-a1-ultra') {
+      if (block.id === 'b-home-a1-ultra' && !props.imageId) {
         return (
           <A1UltraShowcase
             key={block.id}
@@ -70,7 +70,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
               style={{ objectFit: 'cover', objectPosition: 'center' }}
               sizes="100vw"
             />
-            <div
+            {(props.eyebrow||props.title||props.intro||props.ctaLabel)&&<div
               style={{
                 position: 'absolute',
                 inset: 0,
@@ -78,7 +78,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
                   ? 'linear-gradient(to right, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.4) 55%, transparent 100%)'
                   : 'linear-gradient(to right, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)'
               }}
-            />
+            />}
           </div>
           <div style={{ position: 'relative', zIndex: 2, maxWidth: 640 }}>
             {props.eyebrow && (

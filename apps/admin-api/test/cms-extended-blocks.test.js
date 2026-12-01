@@ -5,6 +5,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { blockOf } = require('../cms');
+const { readApp } = require('./_layout');
 
 test('CMS 5 previously unready blocks validate cleanly in blockOf', () => {
   const b1 = blockOf({ componentKey: 'productList', props: { heading: 'E-Bikes', kind: 'vehicle', limit: 6 } });
@@ -27,12 +28,12 @@ test('CMS 5 previously unready blocks validate cleanly in blockOf', () => {
 });
 
 test('Admin PALETTE_GROUPS has zero remaining ready: false and Storefront renders all 5 new blocks', () => {
-  const mgrSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'client', 'src', 'pages', 'CmsPageManager.jsx'), 'utf8');
+  const mgrSrc = readApp('client', 'src', 'pages', 'CmsPageManager.jsx');
   assert.equal(/ready:\s*false/.test(mgrSrc), false, 'CmsPageManager PALETTE_GROUPS should not contain ready: false');
   for (const key of ['productList', 'productCategory', 'promoBanner', 'pageHeader', 'pageFooter']) {
     assert.ok(mgrSrc.includes(`key: '${key}'`), `CmsPageManager missing ${key}`);
   }
-  const sfSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'storefront', 'src', 'components', 'cms-blocks.tsx'), 'utf8');
+  const sfSrc = readApp('storefront', 'src', 'components', 'cms-blocks.tsx');
   for (const key of ['productList', 'productCategory', 'promoBanner', 'pageHeader', 'pageFooter']) {
     assert.ok(sfSrc.includes(`block.componentKey === '${key}'`), `storefront cms-blocks.tsx missing ${key}`);
   }

@@ -55,15 +55,11 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   const { locale } = await params;
   if (!['de', 'en', 'zh'].includes(locale)) notFound();
   const query = await searchParams;
-  if(query?.reviewToken || query?.cmsReviewToken)return {title:localeLabels[locale].tagline,robots:{index:false,follow:false,nocache:true}};
+  if(query?.reviewToken || query?.cmsReviewToken || (await draftMode()).isEnabled)return {title:localeLabels[locale].tagline,robots:{index:false,follow:false,nocache:true}};
   const cmsHome = await getCmsPage(locale, '/');
   const text = localeLabels[locale];
   const title = cmsHome?.seo?.title ? pageTitle(cmsHome.seo.title) : text.tagline;
   const description = cmsHome?.seo?.description || HOME_DESCRIPTION[locale];
-  // 预览态绝不能进搜索引擎：即使运营误把预览链接分享出去，也不会污染索引。
-  if ((await draftMode()).isEnabled) {
-    return { title, description, robots: { index: false, follow: false, nocache: true } };
-  }
   return {
     title,
     description,
@@ -78,6 +74,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   const { locale } = await params;
   if (!['de', 'en', 'zh'].includes(locale)) notFound();
   const query=(await searchParams)||{};
+  if (query.reviewToken && query.cmsReviewToken) return <main role="alert">装修审核凭证冲突，请返回工作台重新打开。</main>;
   const layoutReview=query.reviewToken?await getStorefrontLayoutReviewPreview(locale,query.reviewToken):null;
   if(query.reviewToken&&!layoutReview)return <main className="container"><h1>首页审核预览不可用</h1><p>预览凭证无效、已过期，或草稿已更新。请回到后台重新开始审核。</p></main>;
   const cmsReview=query.cmsReviewToken?await getCmsHomeReviewPreview(locale,query.cmsReviewToken):null;
@@ -122,7 +119,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
     return <main role="alert" data-alsvid-layout-source="empty-preview">装修预览没有可显示的内容，请返回装修工作台检查草稿。</main>;
   }
   const legacyHome = snapshotHtml ? null : await getLegacyHomepage(locale);
-  return <main data-alsvid-layout-version={layoutReview?.revision??layout?.version??'unpublished'} data-alsvid-preview={preview?'draft':layoutReview?'release-review':'live'}>
+  return <main data-alsvid-layout-source={snapshotHtml?'layout-snapshot':'legacy-home'} data-alsvid-layout-version={layoutReview?.revision??layout?.version??'unpublished'} data-alsvid-preview={preview?'draft':layoutReview?'release-review':'live'}>
     {preview && <div className="preview-banner" role="status">
       <strong>{PREVIEW_TEXT[locale].label}</strong>
       <span>{previewSourceMismatch ? PREVIEW_TEXT[locale].sourceMismatch : PREVIEW_TEXT[locale].hint}</span>

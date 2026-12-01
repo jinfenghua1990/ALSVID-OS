@@ -39,7 +39,10 @@ test('WEB-012: 商品详情页支持固定业务区、真实购买与参数绑�
   assert.ok(purchaseSrc.includes('<CartActions') && purchaseSrc.includes('offers={offers} availability={availability}'), 'P01 包含真实购买区交互及报价库存绑定');
   assert.ok(detailSrc.includes('getCmsProductTemplate(locale, product.productId)'), '根据 productId 获取对应模板或按商品独立覆盖');
   assert.ok(detailSrc.includes('specsModule?.data?.specifications'), '技术参数绑定商品主档');
-  assert.ok(detailSrc.includes('isA1Ultra && !listingReview && !product ? getA1UltraStaticProduct(locale) : null'), 'A1 Ultra 仅在正式目录数据缺失时使用静态兜底，不能覆盖实时报价和库存');
+  assert.ok(detailSrc.includes('getPublishedProduct(slug, locale)'), '详情页必须读取权威已发布商品');
+  assert.ok(!detailSrc.includes('getA1UltraStaticProduct'), '未发布或异常时不得显示静态商品、价格和库存');
+  assert.ok(detailSrc.includes('getOffers(product.slug, locale)') && detailSrc.includes('getAvailability(product.slug, locale)'), '报价与库存必须来自商品接口');
+  assert.ok(detailSrc.includes("if (!product || product.kind !== 'vehicle') notFound()"), '无已发布商品时不可展示购买页面');
 });
 
 test('WEB-012: 后端 cms.js publicProductTemplate 优先命中按商品独立覆盖模板', () => {

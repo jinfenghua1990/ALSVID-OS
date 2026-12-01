@@ -5,19 +5,17 @@ import { ProductPurchaseSection } from '@/components/product-purchase-section';
 import { ProductPageNav } from '@/components/product-page-nav';
 import { ImmersiveScene } from '@/components/immersive-scene';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
-import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getPublishedProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
-import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
 
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string}> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  let product = await getProduct(slug, locale);
-  if (!product && (slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra'))) {
-    product = getA1UltraStaticProduct(locale).product;
-  }
+  const query = await searchParams;
+  if (query?.reviewToken || query?.listingReviewToken) return { title: 'ALSVID product preview', robots: { index: false, follow: false, nocache: true } };
+  const product = await getPublishedProduct(slug, locale);
   if (!product || product.kind !== 'vehicle') return { title: 'Product unavailable', robots: { index: false, follow: false } };
   return {
     title: product.title,
@@ -33,8 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
   const query = await searchParams;
-  const isA1Ultra = slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra');
-  let product = await getProduct(slug, locale);
+  let product = await getPublishedProduct(slug, locale);
   const listingReview = query?.listingReviewToken ? await getStorefrontListingReviewPreview(query.listingReviewToken) : null;
   if (query?.listingReviewToken && (!listingReview || listingReview.slug !== slug || listingReview.locale !== locale || !listingReview.document?.languages?.[locale])) return <main role="alert" style={{ padding: 32 }}>商品审核凭证无效或草稿已更新，请回到装修工作台重新开始审核。</main>;
   if (listingReview) {
@@ -46,14 +43,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
       kind: 'vehicle',
     });
   }
-  let staticData = isA1Ultra && !listingReview && !product ? getA1UltraStaticProduct(locale) : null;
-  if (!product && staticData) {
-    product = staticData.product;
-  }
   if (!product || product.kind !== 'vehicle') notFound();
   const [allOffers, availabilityResult, reviews, reviewPreview] = await Promise.all([
-    staticData ? Promise.resolve(staticData.offers) : getOffers(product.slug, locale),
-    staticData ? Promise.resolve(staticData.availability) : getAvailability(product.slug, locale),
+    getOffers(product.slug, locale),
+    getAvailability(product.slug, locale),
     getReviews(product.productId),
     query?.reviewToken && query.parent ? getProductTemplateReviewPreview(locale, product.productId, query.reviewToken) : Promise.resolve(null),
   ]);

@@ -160,6 +160,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   const productLocale = 'de';
   // 各语言各自的线上状态（中文/英文/德文分别上线），null 表示还没读到
   const [localeStatus, setLocaleStatus] = useState(null);
+  const cmsOwners = localeStatus?.cmsOwners || [];
   const [releaseReview, setReleaseReview] = useState(null);
 
   useEffect(() => {
@@ -555,12 +556,12 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   const unpublishLocale = async code => {
     if (busy) return;
     const label = code === 'en' ? '英文' : '德文';
-    if (!window.confirm('下线' + label + '首页后，访客打开 /www/' + code + ' 会回到系统默认模板（中文首页不受影响）。确定下线？')) return;
+    if (!window.confirm('撤回' + label + '旧版 HTML 快照？CMS 已接管的页面不受影响。')) return;
     setBusy(true); setError('');
     try {
       await api.unpublishStorefrontLocale({ locale: code });
       await refreshLocaleStatus();
-      setNotice('已下线' + label + '首页，中文首页未受影响。');
+      setNotice('已请求撤回' + label + '旧版 HTML 快照；CMS 页面不受影响，实际官网需核验。');
     } catch (reason) {
       setError(reason.message || '下线失败');
     } finally { setBusy(false); }
@@ -584,21 +585,22 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     try {
       const result = await api.refreshLayoutStorefront();
       const refresh = result.data || {};
-      if (refresh.ok) setNotice('新站商城缓存已刷新（用时 ' + (refresh.ms ?? 0) + 'ms），访客现在看到的就是线上版本 v' + (publishedVersion ?? '—') + '。');
+      if (refresh.ok) setNotice('新站商城缓存已刷新（用时 ' + (refresh.ms ?? 0) + 'ms），实际页面仍需核验。');
       else if (refresh.skipped) setError('未配置新站刷新：' + (refresh.reason || '缺少 ALSVID_STOREFRONT_ORIGIN 或 ALSVID_REVALIDATE_TOKEN'));
       else setError('新站缓存刷新仍然失败：' + (refresh.reason || '未知原因'));
     } catch (reason) { setError(reason.message || '新站缓存刷新失败'); }
     finally { setBusy(false); }
   };
   const unpublishLayout = async () => {
-    if (busy || !window.confirm('撤回发布后，官网首页回到系统默认版式。确定撤回？')) return;
+    if (busy || !window.confirm('撤回旧版 HTML 发布快照？CMS 已接管的页面不受影响。')) return;
     setBusy(true); setError('');
     try {
       const result = await api.unpublishStorefrontLayout();
       setPublishedVersion(null); setPublishedAt('');
       const refresh = result?.data?.storefrontRevalidate;
-      const refreshNote = !refresh ? '' : refresh.ok ? '新站商城已同步回默认版式。' : refresh.skipped ? '（未配置新站刷新，缓存最多 1 小时后自然过期）' : '（新站刷新失败，可用「重试刷新新站」补刷）';
-      setNotice('已撤回发布，本系统官网首页回到默认版式；装修草稿仍在。' + refreshNote);
+      const refreshNote = !refresh ? '' : refresh.ok ? '前台缓存已刷新，实际页面需核验。' : refresh.skipped ? '（未配置新站刷新，缓存最多 1 小时后自然过期）' : '（新站刷新失败，可用「重试刷新新站」补刷）';
+      await refreshLocaleStatus();
+      setNotice('已撤回旧版 HTML 发布快照；CMS 页面不受影响，实际官网需核验。装修草稿仍在。' + refreshNote);
     } catch (reason) { setError(reason.message || '撤回发布失败'); }
     finally { setBusy(false); }
   };
@@ -850,7 +852,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
           <button className="btn" type="button" onClick={saveVersion} disabled={!ready || busy || version === null} title="留一份可回滚的快照，不影响线上版本">保存版本</button>
         </div>
         <div className="storefront-editor__actiongroup">
-          <button className="btn primary" type="button" onClick={publishLayout} disabled={!ready || busy || version === null}>发布到官网首页</button>
+          <button className="btn primary" type="button" onClick={publishLayout} disabled={!ready || busy || version === null || cmsOwners.length > 0}>发布旧版首页</button>
           <button className="btn" type="button" onClick={unpublishLayout} disabled={!ready || busy || !publishedVersion}>撤回发布</button>
           <button className="btn" type="button" onClick={previewOnStorefront} disabled={busy} title="在新站 8091 以草稿态打开，看到的是真实商城渲染结果">新站预览</button>
           <button className="btn" type="button" onClick={() => setShowVersions((current) => !current)} aria-expanded={showVersions}>{showVersions ? '收起版本' : '版本管理'}</button>
@@ -863,7 +865,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
               <button className="btn" type="button" onClick={exportHtml} disabled={!ready}>导出 HTML</button>
               <button className="btn" type="button" onClick={exportProject} disabled={!ready}>导出装修方案</button>
               <button className="btn" type="button" onClick={resetExample} disabled={!ready}>恢复示例版式</button>
-              <button className="btn" type="button" onClick={retryProductionSync} disabled={busy || !publishedVersion}>重试同步线上</button>
+              <button className="btn" type="button" onClick={retryProductionSync} disabled={busy || !publishedVersion || cmsOwners.includes('zh')}>重试同步线上</button>
               <button className="btn" type="button" onClick={retryStorefrontRevalidate} disabled={busy || !publishedVersion} title="只刷新新站 8091 的缓存，不改变已发布版本">重试刷新新站</button>
             </div>
           </details>
@@ -875,11 +877,12 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         </div>}
       </div>
     </header>
-    <div className="storefront-editor__notice"><strong>云端草稿</strong><span>{publishedVersion ? '官网首页正在展示已发布版本 v' + publishedVersion + (publishedAt ? '（' + String(publishedAt).slice(0, 16).replace('T', ' ') + '）' : '') + '，草稿改动需重新发布才生效。' : '官网首页当前是系统默认版式；点击「发布到官网首页」后才会展示装修效果。'}{syncStatus?.configured ? '发布后会同步到线上 www.alsvidbike.com。' : '当前未配置生产同步，发布只影响本系统官网前台，线上 www.alsvidbike.com 不会变化。'}</span><a className="storefront-editor__view" href="/www/zh" target="_blank" rel="noreferrer">查看前台首页 ↗</a><span className="storefront-editor__status">{dirty ? '有未保存修改' : version === null ? '正在读取' : '草稿 v' + version}{publishedVersion ? ' · 已发布 v' + publishedVersion : ' · 未发布'}</span></div>
+    <div className="storefront-editor__notice"><strong>云端草稿</strong><span>{cmsOwners.length ? 'CMS 已接管：' + cmsOwners.map(code => ({zh:'中文',en:'英文',de:'德文'}[code])).join('、') + '。请使用统一装修工作台发布这些语言；旧版草稿、快照及历史仅供迁移。' : publishedVersion ? '旧版 HTML 发布快照 v' + publishedVersion + '；实际官网内容来源需独立核验。' : '旧版 HTML 尚无发布快照。'}{!localeStatus ? ' 当前接管状态尚未确认。' : ''}</span><a className="storefront-editor__view" href="/www/zh" target="_blank" rel="noreferrer">查看前台首页 ↗</a><span className="storefront-editor__status">{dirty ? '有未保存修改' : version === null ? '正在读取' : '草稿 v' + version}{publishedVersion ? ' · 已发布 v' + publishedVersion : ' · 未发布'}</span></div>
     {error && <p className="error-text" role="alert">{error}</p>}
     {showVersions && <div style={{ padding: '0 16px 16px' }}>
       <StorefrontLayoutVersions
         currentVersion={publishedVersion}
+        cmsOwned={cmsOwners.length > 0}
         onRolledBack={(data) => {
           // 回滚后线上版本号变了，顶部提示条的「已发布 vN」必须同步
           setPublishedVersion(data?.publishedVersion ?? null);
@@ -925,14 +928,15 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
               const info = localeStatus?.[code];
               const cov = code === 'zh' ? 100 : coverageOf(strings, translations[code]);
               const live = Boolean(info?.published);
+              const cmsOwned = cmsOwners.includes(code);
               return <div className="storefront-editor__localerow" key={code}>
                 <div className="storefront-editor__localemeta">
                   <strong>{label}</strong>
-                  <span className={live ? 'is-live' : ''}>{live ? '线上 v' + (info.version ?? '—') : '未发布'}</span>
+                  <span className={live ? 'is-live' : ''}>{cmsOwned ? 'CMS 已接管' : live ? '旧版快照 v' + (info.version ?? '—') : '旧版未发布'}</span>
                   {code !== 'zh' && <span className={cov === 100 ? 'is-live' : 'is-warn'}>覆盖 {cov}%</span>}
                 </div>
                 <div className="storefront-editor__localebtns">
-                  <button className="btn" type="button" disabled={busy || !ready || (code !== 'zh' && cov === 0)} onClick={() => publishLocale(code)}>{live ? '重新发布' : '发布'}</button>
+                  <button className="btn" type="button" disabled={busy || !ready || cmsOwned || (code !== 'zh' && cov === 0)} onClick={() => publishLocale(code)}>{live ? '重新发布' : '发布'}</button>
                   {code !== 'zh' && live && <button className="btn" type="button" disabled={busy} onClick={() => unpublishLocale(code)}>下线</button>}
                 </div>
               </div>;
@@ -961,6 +965,6 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       <aside className="storefront-editor__right"><div className="storefront-editor__panelhead"><strong>样式设置</strong><span>选中元素后编辑</span></div><div className="storefront-editor__styles" ref={stylesRef} /></aside>
     </div>
     <p className="storefront-editor__footer" role="status">{notice}</p>
-    {releaseReview&&<StorefrontLayoutReleaseReview request={releaseReview} onClose={()=>setReleaseReview(null)} onPublished={async data=>{setPublishedVersion(data.publishedVersion);setPublishedAt(data.publishedAt||'');setReleaseReview(null);if(releaseReview.scope!=='all')await refreshLocaleStatus();setNotice(releaseReview.scope==='all'?'发布已完成。'+(data.storefrontRevalidate?.ok?'前台缓存刷新成功。':'前台缓存刷新未确认，请查看发布状态。'):'已发布'+releaseReview.label+'首页（线上 v'+(data.publishedVersion??'—')+'，覆盖率 '+releaseReview.coverage+'%）。'+(releaseReview.autoNote||'')+(data.storefrontRevalidate?.ok?'新站缓存已刷新。':'缓存刷新尚未确认。'))}}/>}
+    {releaseReview&&<StorefrontLayoutReleaseReview request={releaseReview} onClose={()=>setReleaseReview(null)} onPublished={async data=>{setPublishedVersion(data.publishedVersion);setPublishedAt(data.publishedAt||'');setReleaseReview(null);await refreshLocaleStatus();setNotice(releaseReview.scope==='all'?'发布已完成。'+(data.storefrontRevalidate?.ok?'前台缓存刷新成功。':'前台缓存刷新未确认，请查看发布状态。'):'已发布'+releaseReview.label+'首页（线上 v'+(data.publishedVersion??'—')+'，覆盖率 '+releaseReview.coverage+'%）。'+(releaseReview.autoNote||'')+(data.storefrontRevalidate?.ok?'新站缓存已刷新。':'缓存刷新尚未确认。'))}}/>}
   </section>;
 }

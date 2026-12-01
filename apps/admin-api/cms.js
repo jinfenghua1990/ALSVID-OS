@@ -7,6 +7,7 @@ const { currentActor } = require('./audit-context');
 const shellReview = require('./shell-release-review');
 const productTemplateReview = require('./product-template-review');
 const homeReview = require('./cms-home-review');
+const { HOME_PUBLICATION_LOCK } = require('./homepage-publication-source');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
 
 const LANGUAGES = ['zh', 'en', 'de'];
@@ -875,6 +876,7 @@ function createCmsStore(connectionString) {
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面草稿已被其他人更新，请重新加载', 409);
         if (!old.draft) fail('请先保存页面草稿');
+        if (old.path === '/' && ['home', 'custom'].includes(old.pageType)) await c.query(HOME_PUBLICATION_LOCK);
         const review = old.pageType === 'product_template'
           ? productTemplateReview.requireReviewedRelease(old, reviewActor, input)
           : (old.pageType === 'home' && old.path === '/') || old.pageType === 'custom'

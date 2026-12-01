@@ -1,4 +1,5 @@
 import { apiUrl as buildApiUrl, isApiConfigurationError, siteUrl as canonicalSiteUrl } from './origins';
+import { readPublishedResponse } from './published-response';
 
 export type Locale = 'de' | 'en' | 'zh';
 
@@ -114,6 +115,18 @@ async function getJson<T>(path: string): Promise<T | null> {
   }
 }
 
+// Authoritative published content: absence is not an upstream outage.
+async function getPublishedJson<T>(path: string, tags: string[]): Promise<T | null> {
+  const url = resolveUrl(path);
+  if (!url) throw new Error('Published content API URL unavailable');
+  const response = await fetch(url, { next: { revalidate: 60, tags } });
+  return readPublishedResponse<T>(response);
+}
+
+export async function getPublishedProduct(slug: string, locale: Locale) {
+  return getPublishedJson<CatalogProduct>(`/api/catalog/products/${encodeURIComponent(slug)}?lang=${locale}`, ['storefront-products','storefront-cms']);
+}
+
 async function getJsonLive<T>(path: string): Promise<T | null> {
   const url = resolveUrl(path);
   if (!url) return null;
@@ -189,22 +202,8 @@ export type StorefrontLayout = { html: string; css: string; version: number | nu
 // 因此不按语言拆 tag，避免 8089 发布后还要知道该刷哪几个。
 export const LAYOUT_CACHE_TAG = 'storefront-layout';
 
-async function getJsonTagged<T>(path: string, tag: string): Promise<T | null> {
-  const url = resolveUrl(path);
-  if (!url) return null;
-  try {
-    // revalidate 只作为兜底（1 小时）；真正的失效靠 /api/revalidate 主动触发，
-    // 这样「后台点发布 → 前台立刻新」，不必等 TTL。
-    const response = await fetch(url, { next: { tags: [tag], revalidate: 3600 } });
-    if (!response.ok) return null;
-    return await response.json() as T;
-  } catch {
-    return null;
-  }
-}
-
 export async function getPublishedLayout(locale: Locale) {
-  return getJsonTagged<StorefrontLayout>(`/api/site/layout?locale=${locale}`, LAYOUT_CACHE_TAG);
+  return getPublishedJson<StorefrontLayout>(`/api/site/layout?locale=${locale}`, [LAYOUT_CACHE_TAG]);
 }
 
 // 草稿预览：凭 8089 签发的短时效令牌读取未发布内容。
@@ -228,12 +227,14 @@ export type SiteHeaderConfig={kind:'header';brand:string;links:ShellLink[]};
 export type SiteFooterConfig={kind:'footer';brand:string;groups:{title:string;links:ShellLink[]}[]};
 type SiteShellConfig=SiteAnnouncementConfig|SiteHeaderConfig|SiteFooterConfig;
 export async function getSiteShell(locale:Locale){
-  const get=(kind:string)=>getJson<{siteShell?:SiteShellConfig}>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent('/site-shell/'+kind)}`);
+  const get=(kind:string)=>getPublishedJson<{siteShell?:SiteShellConfig}>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent('/site-shell/'+kind)}`, ['storefront-cms','storefront-layout']);
   const [a,h,f]=await Promise.all([get('announcement'),get('header'),get('footer')]);
   return {announcement:a?.siteShell?.kind==='announcement'?a.siteShell:null,header:h?.siteShell?.kind==='header'?h.siteShell:null,footer:f?.siteShell?.kind==='footer'?f.siteShell:null};
 }
 export async function getCmsPage(locale: Locale, path: string) {
-  return getJson<{ id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] }>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`);
+  type Page = { id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] };
+  const endpoint = `/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`;
+  return path === '/' ? getPublishedJson<Page>(endpoint, ['storefront-cms','storefront-layout']) : getJson<Page>(endpoint);
 }
 
 export type CmsHomeReviewPreview = { page: NonNullable<Awaited<ReturnType<typeof getCmsPage>>>; receipt: string; session: string; locale: Locale; device: 'desktop'|'mobile'; draft: boolean };

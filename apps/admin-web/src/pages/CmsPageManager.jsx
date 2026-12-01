@@ -236,7 +236,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     setBusy(true);
     try {
       const next = await api.publishCmsPage(record.id, record.revision);
-      setRecord(next); notify('已发布，公开页面已更新。');
+      setRecord(next); notify(next.storefrontRevalidate?.ok ? '已发布，前台缓存已刷新；实际页面仍需核验。' : '已发布；前台缓存刷新尚未确认，请检查正式页面。');
     } catch (e) { notify(e.message, true); }
     finally { setBusy(false); }
   };
@@ -254,7 +254,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     finally { setBusy(false); }
   };
   const toggleStatus = async row => {
-    try { await api.setCmsPageStatus(row.id, row.status === 'active' ? 'disabled' : 'active'); loadRows(); notify(row.status === 'active' ? '页面已停用，公开访问将返回未发布。' : '页面已启用。'); }
+    try { const updated = await api.setCmsPageStatus(row.id, row.status === 'active' ? 'disabled' : 'active'); loadRows(); notify((row.status === 'active' ? '页面已停用。' : '页面已启用。') + (updated?.storefrontRevalidate?.ok ? ' 前台缓存已刷新，实际页面仍需核验。' : ' 前台缓存刷新尚未确认，请检查正式页面。')); }
     catch (e) { notify(e.message, true); }
   };
   const remove = async row => {

@@ -3,6 +3,7 @@ import type { Locale, CatalogLayout, SiteHeaderConfig } from '@/lib/alsvid-api';
 import { CartNavLink } from './cart-nav-link';
 import { MobileSiteMenu } from './mobile-site-menu';
 import { LocaleSwitcher } from './locale-switcher';
+import { publishedHeaderLinks } from '@/lib/published-header-links';
 
 const copy = {
   de: {
@@ -78,11 +79,13 @@ export function SiteHeader({
     { label: t.story, href: `/${locale}/brand` },
   ];
 
+  const publishedNavItems = publishedHeaderLinks(navItems, config?.links, locale);
+
   return (
     <header className="site-header site-header--dark-theme" data-module-id="ALSVID-G02">
       {/* 品牌标识 */}
       <div className="site-header__brand-block">
-        <Link className="site-header__brand-link" href={'/' + locale} aria-label="ALSVID®">
+        <Link className="site-header__brand-link" href={'/' + locale} aria-label={brand.endsWith('®') ? brand : brand + '®'}>
           <BikeLogoIcon />
           <span className="site-header__brand-name">{brand}{brand.endsWith('®') ? '' : '®'}</span>
         </Link>
@@ -90,7 +93,7 @@ export function SiteHeader({
 
       {/* 桌面端居中高亮主导航 */}
       <nav className="site-header__nav" aria-label={t.menu}>
-        {navItems.map((item) => (
+        {publishedNavItems.map((item) => (
           <Link key={item.href} href={item.href} className="site-header__nav-item">
             <span>{item.label}</span>
           </Link>
@@ -100,7 +103,7 @@ export function SiteHeader({
       {/* 移动端菜单折叠 */}
       <MobileSiteMenu label={t.menu} links={[
         { label: t.home, href: `/${locale}` },
-        ...navItems,
+        ...publishedNavItems,
         ...modelItems,
         { label: t.service, href: `/${locale}/services` },
         { label: t.ride, href: `/${locale}/test-ride` },

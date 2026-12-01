@@ -53,4 +53,18 @@ test('WEB-011: G02 桌面保留三项主导航，辅助入口在移动菜单，�
   assert.ok(headerSrc.indexOf('className="site-header__account-link"') < headerSrc.indexOf('<CartNavLink'), '右侧购物袋位于账户入口之后');
 });
 
+test('WEB-011: G01/G02/G04 read published CMS shell in shared layout and report actual cache acknowledgement', () => {
+  const source = name => fs.readFileSync(path.join(__dirname, '..', '..', 'storefront', 'src', ...name.split('/')), 'utf8');
+  const header = source('components/site-header.tsx');
+  const shell = source('components/site-shell-frame.tsx');
+  const api = source('lib/alsvid-api.ts');
+  const { readApp } = require('./_layout');
+  const workspace = readApp('client', 'src', 'pages', 'UnifiedDesignWorkspace.jsx');
+  assert.ok(header.includes('publishedHeaderLinks(navItems, config?.links, locale)'));
+  assert.ok(header.includes('publishedNavItems.map') && header.includes('...publishedNavItems'));
+  assert.ok(shell.includes('shell.announcement?.enabled') && shell.includes('config={shell.header}') && shell.includes('shell.footer?.groups'));
+  assert.ok(api.includes("getPublishedJson<{siteShell?:SiteShellConfig}>"));
+  assert.ok(workspace.includes("updated?.storefrontRevalidate?.ok ? '公共模块已发布"));
+});
+
 console.log('✅ WEB-011 验证通过');

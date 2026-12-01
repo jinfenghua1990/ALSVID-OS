@@ -51,3 +51,13 @@ test('CMS and legacy release writes serialize on the same home lock and recheck 
   assert.ok(cms.includes("if (old.path === '/' && ['home', 'custom'].includes(old.pageType)) await c.query(HOME_PUBLICATION_LOCK)"));
   assert.ok(catalog.includes('await assertLegacyHomepageWritable(pool, scope)'));
 });
+
+test('legacy editor exposes CMS ownership and disables conflicting controls', () => {
+  const editor = readApp('client', 'src', 'pages', 'StorefrontBuilderAdmin.jsx');
+  const history = readApp('client', 'src', 'pages', 'StorefrontLayoutVersions.jsx');
+  assert.ok(editor.includes('localeStatus?.cmsOwners || []'));
+  assert.ok(editor.includes('cmsOwned={cmsOwners.length > 0}'));
+  assert.ok(editor.includes("cmsOwned || (code !== 'zh' && cov === 0)"));
+  assert.ok(history.includes('if (busy || cmsOwned) return;'));
+  assert.ok(history.includes('disabled={Boolean(busy) || isCurrent || cmsOwned}'));
+});

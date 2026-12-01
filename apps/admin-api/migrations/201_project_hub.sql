@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS alsvid_v2.project_hub_issues (
  revision integer NOT NULL DEFAULT 0 CHECK (revision>=0),
  last_verified_at timestamptz,
  updated_at timestamptz NOT NULL DEFAULT now(),
- CHECK ((stage=4)=(last_verified_at IS NOT NULL))
+ CHECK ((stage=4)=(last_verified_at IS NOT NULL)),
+ CHECK (stage<>4 OR (NOT paused AND blocker=''))
 );
 INSERT INTO alsvid_v2.project_hub_issues(issue_code,module_id,title,priority,kind,initial_note,dod,paused) VALUES
 ('WEB-01','05','首页高端视觉装修','P0','software','框架已定稿待验收；框架明确，待效果验收','页面实测通过，桌面与移动端、三语言、真实数据及交互一致。',false),

@@ -14,6 +14,7 @@ function planUpdate(row,body,actor){
  const blocker=body.blocker===undefined?row.blocker:bounded(body.blocker,1000,'阻断原因');
  if(body.paused!==undefined&&typeof body.paused!=='boolean')throw failure('暂缓状态无效');
  const paused=body.paused??row.paused;
+ if(stage===4&&(paused||blocker))throw failure('已验收事项出现阻断或暂缓时，须回退状态并记录原因');
  const changed=stage!==row.stage||paused!==row.paused;
  if(stage>row.stage&&(paused||blocker))throw failure('存在阻断或暂缓，不能推进');
  const environment=body.environment;

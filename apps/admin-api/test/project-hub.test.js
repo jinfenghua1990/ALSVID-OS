@@ -18,3 +18,10 @@ test('blocked or paused cannot advance; production vs business evidence',()=>{
  assert.throws(()=>planUpdate({...row,stage:4},{revision:0,stage:0},'admin'),/证据/);
 });
 test('six P0 groups',()=>assert.equal(CORES.length,6));
+
+test('accepted issue cannot remain accepted with new blocker or pause',()=>{
+ const accepted={...row,stage:4};
+ assert.throws(()=>planUpdate(accepted,{revision:0,blocker:'regression'},'admin'),/回退/);
+ assert.throws(()=>planUpdate(accepted,{revision:0,paused:true,evidence:'hold'},'admin'),/回退/);
+ assert.equal(planUpdate(accepted,{revision:0,stage:3,blocker:'regression',evidence:'production regression'},'admin').stage,3);
+});

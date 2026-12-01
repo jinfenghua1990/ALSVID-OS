@@ -47,7 +47,7 @@ function lineSummary(before, after) {
   return { removed, added, linesA: a.length, linesB: b.length };
 }
 
-export default function StorefrontLayoutVersions({ currentVersion, onRolledBack }) {
+export default function StorefrontLayoutVersions({ currentVersion, onRolledBack, cmsOwned = false }) {
   const [state, setState] = useState({ loading: true, available: true, items: [], reason: '' });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -83,7 +83,7 @@ export default function StorefrontLayoutVersions({ currentVersion, onRolledBack 
   };
 
   const rollback = async (version) => {
-    if (busy) return;
+    if (busy || cmsOwned) return;
     if (!window.confirm('回滚会把线上首页切换为 v' + version + ' 的快照。\n当前版本不会被删除，回滚本身也会记录为新版本。确定继续？')) return;
     setBusy('rollback'); setError(''); setNotice('');
     try {
@@ -111,7 +111,7 @@ export default function StorefrontLayoutVersions({ currentVersion, onRolledBack 
     <div className="vl-head">
       <div>
         <h3>版本管理</h3>
-        <p className="hint">当前线上 {currentLabel} · 回滚不改历史，每次回滚记为一个新版本</p>
+        <p className="hint">旧版 HTML 快照 {currentLabel} · {cmsOwned ? 'CMS 已接管，旧版历史仅供查看、对比' : '回滚不改历史，每次回滚记为一个新版本'}</p>
       </div>
       <button className="btn small" type="button" onClick={load} disabled={Boolean(busy)}>刷新</button>
     </div>
@@ -151,7 +151,7 @@ export default function StorefrontLayoutVersions({ currentVersion, onRolledBack 
             </label>
           </td>
           <td>
-            <button className="btn small" type="button" disabled={Boolean(busy) || isCurrent} onClick={() => rollback(item.version)} title={isCurrent ? '这就是当前线上版本' : '把线上切换为该版本'}>回滚</button>
+            <button className="btn small" type="button" disabled={Boolean(busy) || isCurrent || cmsOwned} onClick={() => rollback(item.version)} title={cmsOwned ? 'CMS 已接管，请从统一装修工作台恢复历史' : isCurrent ? '这就是当前旧版快照' : '恢复该旧版快照'}>回滚</button>
           </td>
         </tr>;
       })}</tbody>

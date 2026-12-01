@@ -88,35 +88,39 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   let layout = null;
   let preview = false;
   let previewSourceMismatch = false;
-  if (!layoutReview && (await draftMode()).isEnabled) {
+  if (!layoutReview && !cmsReview && (await draftMode()).isEnabled) {
     const token = (await cookies()).get('alsvid_preview')?.value;
     if (token) {
       const draft = await getPreviewLayout(locale, token);
-      if (draft?.html) {
+      if (draft) {
         layout = draft;
         preview = true;
         // 草稿只有中文源稿；de/en 的快照是发布时才渲染的，这里必须如实提示
         previewSourceMismatch = Boolean(draft.draftSourceLocale && draft.draftSourceLocale !== locale);
       }
     }
+    if (!preview) return <main role="alert">装修草稿预览已失效，请返回装修工作台重新打开。</main>;
   }
-  if (!layout) layout = layoutReview?.html?layoutReview:await getPublishedLayout(locale);
-
-  // 快照是「整页 HTML」，自带旧站的 header/footer。布局层已经有统一的头部和页脚，
-  // 原样注入会出现两条导航、两个页脚，所以注入前先剥掉站点外壳、把线上绝对链接本地化。
-  const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale) : '';
+  if (layoutReview) layout = layoutReview;
 
   // 优先尝试读取 CMS 统一页面系统配置的首页（支持与内容页统一的模块化编排）
   const cmsHome = cmsReview ? cmsReview.page : (layoutReview || preview ? null : await getCmsPage(locale, '/'));
   // An empty reviewed draft is still the exact draft: falling back to a
   // published layout would let an operator confirm the wrong content.
-  if (cmsHome?.blocks && (cmsReview || cmsHome.blocks.length > 0)) {
+  if (cmsHome) {
     return <main data-alsvid-layout-source="cms-page">
       <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }
 
+  // Only an absent CMS publication may use the migration layout. Empty CMS
+  // publications above are authoritative. Reviews must never show another version.
+  if (!layout && !preview && !layoutReview) layout = await getPublishedLayout(locale);
+  const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale) : '';
+  if ((preview || layoutReview) && !snapshotHtml) {
+    return <main role="alert" data-alsvid-layout-source="empty-preview">装修预览没有可显示的内容，请返回装修工作台检查草稿。</main>;
+  }
   const legacyHome = snapshotHtml ? null : await getLegacyHomepage(locale);
   return <main data-alsvid-layout-version={layoutReview?.revision??layout?.version??'unpublished'} data-alsvid-preview={preview?'draft':layoutReview?'release-review':'live'}>
     {preview && <div className="preview-banner" role="status">

@@ -52,7 +52,7 @@ export function BlockRenderer({ block, lang = 'zh' }) {
     {props.ctaLabel && <a className="catalog-home-button" href={props.ctaHref || '/'}>{props.ctaLabel} →</a>}
   </section>;
   if (block.componentKey === 'twoColumn') {
-    const media = props.imageId ? <img src={api.assetUrl(props.imageId)} alt="" loading="lazy" /> : <div className="cms-image-empty">未选择图片</div>;
+    const media = props.imageId ? <img src={api.assetUrl(props.imageId)} alt={props.imageAlt || ''} loading="lazy" /> : <div className="cms-image-empty">未选择图片</div>;
     return <section id={blockId} className={'cms-block cms-two-col' + (props.imageSide === 'left' ? ' is-left' : '')}>
       <div className="cms-two-col-media">{media}</div>
       <div className="cms-two-col-copy">{props.title && <h2>{props.title}</h2>}{props.body && String(props.body).split('\n').filter(Boolean).map((line, index) => <p key={index}>{line}</p>)}</div>

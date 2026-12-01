@@ -569,6 +569,7 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
     <label>正文<textarea rows={5} maxLength={4000} value={props.body || ''} onChange={e => onProps({ body: e.target.value })}/></label>
     <label>图片<select value={props.imageId || ''} onChange={e => onProps({ imageId: e.target.value })}><option value="">不选择图片</option>{media.map(asset => <option key={asset.id} value={asset.id}>{asset.label || asset.fileName || asset.id}</option>)}</select></label>
     <label>图片位置<select value={props.imageSide || 'right'} onChange={e => onProps({ imageSide: e.target.value })}><option value="right">左文右图</option><option value="left">左图右文</option></select></label>
+    {props.imageId && <label>图片替代文字<input value={props.imageAlt || ''} maxLength={160} onChange={e => onProps({ imageAlt: e.target.value })}/></label>}
     <p className="hint" />
   </div>;
   if (componentKey === 'image') return <div className="cms-fields">

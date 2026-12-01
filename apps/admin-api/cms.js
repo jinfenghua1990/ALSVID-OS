@@ -121,7 +121,7 @@ function blockOf(input) {
   const bindings = input.bindings && typeof input.bindings === 'object' && !Array.isArray(input.bindings) ? input.bindings : {};
   let cleanProps = {}, cleanBindings = {};
   if (componentKey === 'hero') cleanProps = { eyebrow: text(props.eyebrow, 100), title: text(props.title, 180, true), intro: text(props.intro, 1000), ctaLabel: text(props.ctaLabel, 60), ctaHref: link(props.ctaHref), imageId: assetId(props.imageId), theme: props.theme === 'light' ? 'light' : 'dark' };
-  else if (componentKey === 'twoColumn') cleanProps = { title: text(props.title, 180), body: text(props.body, 4000), imageId: assetId(props.imageId), imageSide: props.imageSide === 'left' ? 'left' : 'right' };
+  else if (componentKey === 'twoColumn') cleanProps = { title: text(props.title, 180), body: text(props.body, 4000), imageId: assetId(props.imageId), imageAlt: text(props.imageAlt, 160), imageSide: props.imageSide === 'left' ? 'left' : 'right' };
   else if (componentKey === 'image') cleanProps = { imageId: assetId(props.imageId), alt: text(props.alt, 160), caption: text(props.caption, 400), href: link(props.href) };
   else if (componentKey === 'carousel') {
     const slides = Array.isArray(props.items) ? props.items : [];

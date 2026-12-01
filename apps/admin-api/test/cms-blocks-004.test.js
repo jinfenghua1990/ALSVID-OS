@@ -136,6 +136,15 @@ test('WEB-004: image — 非法 imageId 格式抛出错误', () => {
   }), /素材编号无效/);
 });
 
+test('H04 图文保存保留图片位置和替代文字，兼容旧草稿', () => {
+  const block = blockOf({ componentKey: 'twoColumn', id: 'scene', props: { imageSide: 'left', imageAlt: '城市里的折叠车' } });
+  assert.equal(block.props.imageSide, 'left');
+  assert.equal(block.props.imageAlt, '城市里的折叠车');
+  const old = blockOf({ componentKey: 'twoColumn', id: 'old-scene', props: {} });
+  assert.equal(old.props.imageSide, 'right');
+  assert.equal(old.props.imageAlt, '');
+});
+
 // ========== carousel ==========
 test('WEB-004: carousel — 合法多图返回', () => {
   const result = blockOf({

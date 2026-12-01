@@ -457,6 +457,9 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                       </select>
                     </label>
                   </div>
+                  {block.props.imageId && <label className="udw-field">场景图片替代文字
+                    <input maxLength={160} value={block.props.imageAlt || ''} onChange={e => patchProps({ imageAlt: e.target.value })} />
+                  </label>}
                 </>
               )}
 

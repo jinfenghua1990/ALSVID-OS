@@ -3,6 +3,7 @@ import Image from 'next/image';
 import type { CmsBlock, Locale } from '@/lib/alsvid-api';
 import { publicApiUrl, publicAssetUrl } from '@/lib/alsvid-api';
 import { A1UltraShowcase } from './a1-ultra-showcase';
+import { HomeCarouselTrack } from './home-carousel-track';
 
 function siteHref(href: string, locale: Locale) {
   return href
@@ -147,18 +148,29 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, homeReviewToken }: {
         </section>
       );
     }
-    if (block.componentKey === 'twoColumn') return <section className="container cms-two-column" key={block.id} data-module-id={moduleId}>{props.imageId && <Image {...imageAsset(props.imageId)} alt={props.imageAlt || ''} width={1000} height={760} sizes="(max-width:720px) 90vw, 45vw"/>}<div><h2>{props.title}</h2>{String(props.body || '').split('\n').filter(Boolean).map((line: string, i: number) => <p key={i}>{line}</p>)}</div></section>;
+    if (block.componentKey === 'twoColumn') {
+      const columns = !props.imageId ? 'text' : props.imageSide === 'left' ? 'left' : 'right';
+      return <section className="container cms-two-column" key={block.id} data-module-id={moduleId} data-image-side={columns}>
+        <div className="cms-two-column__copy"><h2>{props.title}</h2>{String(props.body || '').split('\n').filter(Boolean).map((line: string, i: number) => <p key={i}>{line}</p>)}</div>
+        {props.imageId && <Image className="cms-two-column__media" {...imageAsset(props.imageId)} alt={props.imageAlt || ''} width={1000} height={760} sizes="(max-width:720px) 90vw, 45vw"/>}
+      </section>;
+    }
     if (block.componentKey === 'image') return props.imageId ? <section className="container cms-image" key={block.id} data-module-id={moduleId}>
       {props.href ? <CtaLink locale={locale} href={props.href}><Image {...imageAsset(props.imageId)} alt={props.alt || ''} width={1600} height={1000} sizes="(max-width:900px) 94vw, 1200px"/></CtaLink> : <Image {...imageAsset(props.imageId)} alt={props.alt || ''} width={1600} height={1000} sizes="(max-width:900px) 94vw, 1200px"/>}
       {props.caption && <p>{props.caption}</p>}
     </section> : null;
-    if (block.componentKey === 'carousel') return <section className="container cms-carousel" key={block.id} data-module-id={moduleId}>
-      {props.heading && <h2>{props.heading}</h2>}
-      <div className="cms-carousel__track">{(props.items || []).filter((item: any) => item.imageId).map((item: any, i: number) => <figure key={i}>
-        {item.href ? <CtaLink locale={locale} href={item.href}><Image {...imageAsset(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes="(max-width:720px) 86vw, 50vw"/></CtaLink> : <Image {...imageAsset(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes="(max-width:720px) 86vw, 50vw"/>}
+    if (block.componentKey === 'carousel') {
+      const homeHero = moduleId === 'ALSVID-H01';
+      const sizes = homeHero ? '(max-width:1422px) 90vw, 1280px' : '(max-width:720px) 86vw, 50vw';
+      const slides = (props.items || []).filter((item: any) => item.imageId).map((item: any, i: number) => <figure key={i}>
+        {item.href ? <CtaLink locale={locale} href={item.href}><Image {...imageAsset(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes={sizes}/></CtaLink> : <Image {...imageAsset(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes={sizes}/>}
         {item.caption && <figcaption>{item.caption}</figcaption>}
-      </figure>)}</div>
-    </section>;
+      </figure>);
+      return <section className={'container cms-carousel' + (homeHero ? ' cms-carousel--home' : '')} key={block.id} data-module-id={moduleId}>
+        {props.heading && <h2>{props.heading}</h2>}
+        {homeHero ? <HomeCarouselTrack locale={locale}>{slides}</HomeCarouselTrack> : <div className="cms-carousel__track">{slides}</div>}
+      </section>;
+    }
     if (block.componentKey === 'divider') return <hr className={'container cms-divider is-' + (props.style === 'soft' ? 'soft' : 'line')} key={block.id}/>;
     if (block.componentKey === 'spacer') return <div className="cms-spacer" style={{ height: Number(props.height) || 48 }} aria-hidden="true" key={block.id}/>;
     if (block.componentKey === 'video') return <section className="container cms-video" key={block.id} data-module-id={moduleId}>{props.title && <h2>{props.title}</h2>}{data.videoUrl && <video controls playsInline preload="metadata" src={token && props.videoId ? reviewMedia(props.videoId) : publicApiUrl(data.videoUrl)} />}{props.caption && <p>{props.caption}</p>}</section>;

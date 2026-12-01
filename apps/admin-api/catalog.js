@@ -7,6 +7,7 @@ const { translateLayoutStrings, translateStatus } = require('./storefront-transl
 const { loadGlossary, lookupMemory, saveMemory, glossarySummary } = require('./translation-memory');
 const { signPreviewToken, verifyPreviewToken } = require('./layout-preview-token');
 const storefrontLayoutReview = require('./storefront-layout-review');
+const { HOME_PUBLICATION_LOCK, cmsHomepageOwners, assertLegacyHomepageWritable } = require('./homepage-publication-source');
 const storefrontListingReview = require('./storefront-listing-review');
 const traffic = require('./traffic');
 const { productDisplayName } = require('./product-short-name');
@@ -250,6 +251,12 @@ function createCatalogStore(connectionString) {
       await c.query('BEGIN');
       const old=(await c.query('SELECT id,draft,published,revision,published_revision AS "publishedRevision" FROM site_pages WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old)fail('首页内容记录不存在',404);
+      if (action !== 'save') {
+        // Match CMS publish: lock the page row before taking the shared release lock.
+        await c.query(HOME_PUBLICATION_LOCK);
+        await assertLegacyHomepageWritable(c, 'all');
+      }
+      if (Array.isArray(old.draft?.blocks) || Array.isArray(old.published?.blocks)) fail('此首页记录使用 CMS，请从统一装修工作台编辑',409);
       if(old.revision!==input.revision)fail('首页内容已更新，请重新加载',409);
       const candidate=action==='save'?draft:old.draft;
       if(action==='save'||action==='publish'){
@@ -375,6 +382,7 @@ function createCatalogStore(connectionString) {
   }
   async function startStorefrontLayoutReview(input={},actor){
     const scope=String(input.scope||'all');
+    await assertLegacyHomepageWritable(pool, scope);
     const row=(await pool.query('SELECT version,published FROM storefront_layout_drafts WHERE slug=$1',['home'])).rows[0];
     if(!row)fail('云端还没有装修草稿，请先保存草稿再发布');
     if(row.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再审核',409);
@@ -488,7 +496,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, 'all');
       const old=(await c.query('SELECT id,version,html,css,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old)fail('云端还没有装修草稿，请先保存草稿再发布');
       if(old.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再发布',409);
@@ -557,7 +566,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, locale);
       const old=(await c.query('SELECT id,version,published,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old)fail('云端还没有装修草稿，请先保存草稿再发布');
       if(old.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再发布',409);
@@ -589,7 +599,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, locale);
       const old=(await c.query('SELECT id,version,published,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old?.published)fail('首页还没有发布，无需下线');
       const snapshot=localeSnapshotOf(old.published);
@@ -625,7 +636,9 @@ function createCatalogStore(connectionString) {
       version:Number(len||0)>0?(Number(version)||globalVersion):null,
       publishedAt:Number(len||0)>0?(publishedAt||null):null,
     });
+    const cmsOwners = await cmsHomepageOwners(pool);
     return {
+      cmsOwners: ['zh','en','de'].filter(locale => cmsOwners.includes('*') || cmsOwners.includes(locale)),
       publishedVersion:globalVersion,
       zh:localeOf(row?.zhLen,globalVersion,null),
       en:localeOf(row?.enLen,row?.enVersion,row?.enPublishedAt),
@@ -682,6 +695,7 @@ function createCatalogStore(connectionString) {
   async function syncPublishedLayoutToProduction() {
     // 没配置同步就别去读那份几百 KB 的快照，直接告诉调用方为什么没推
     if(!syncConfigured())return syncHomeLayout({});
+    // This only re-sends the last snapshot to the external V1 site. V2 ownership does not change that channel.
     const row=(await pool.query("SELECT published FROM storefront_layout_drafts WHERE slug=$1",['home'])).rows[0];
     const snapshot=row?.published;
     if(!snapshot||!snapshot.html)return {ok:false,skipped:true,reason:'还没有已发布的版式，先发布一次'};
@@ -764,7 +778,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, 'all');
       let source;
       try{
         source=(await c.query("SELECT version,snapshot,published_by AS \"publishedBy\" FROM storefront_layout_versions WHERE slug='home' AND version=$1",[target])).rows[0];
@@ -793,7 +808,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, 'all');
       const old=(await c.query('SELECT id,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old||!old.publishedVersion){await c.query('ROLLBACK');return {publishedVersion:null};}
       await c.query('UPDATE storefront_layout_drafts SET published=NULL,published_version=NULL,published_by=NULL,published_at=NULL WHERE id=$1',[old.id]);
@@ -817,7 +833,7 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
       const old=(await c.query('SELECT id,version,updated_by AS "updatedBy",updated_at AS "updatedAt" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0]||null;
       const version=old?.version||0;
       if(version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取',409);

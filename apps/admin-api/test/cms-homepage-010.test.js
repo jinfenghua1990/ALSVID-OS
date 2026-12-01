@@ -44,12 +44,12 @@ function createMockPool() {
     },
     async query(sql, params = []) {
       const s = sql.trim();
-      if (s.includes("SELECT") && s.includes("site_pages") && s.includes("path=$2") && s.includes("published IS NOT NULL")) {
+      if (s.includes("SELECT") && s.includes("site_pages") && s.includes("path=$2") && (s.includes("published IS NOT NULL") || s.includes("jsonb_typeof(published->'blocks')='array'"))) {
         const [locale, pathVal] = params;
         const rows = [...pages.values()].filter(p => {
           if (p.path !== pathVal || p.status !== 'active' || !p.published) return false;
           if (pathVal === '/') {
-            return (p.pageType === 'home' || p.pageType === 'custom') && (p.locale === locale || p.locale === '*');
+            return (p.pageType === 'home' || p.pageType === 'custom') && (p.locale === locale || p.locale === '*') && (!s.includes("jsonb_typeof") || Array.isArray(p.published.blocks));
           }
           return p.pageType === 'custom' && p.locale === locale;
         }).map(p => ({
@@ -104,6 +104,23 @@ test('WEB-010: publicPage 正确解析首页统一装修底座', async () => {
   assert.equal(res.blocks[0].moduleId, 'ALSVID-G03-01');
   assert.equal(res.blocks[0].props.title, '未来出行');
   assert.equal(res.seo.title, 'ALSVID - 官网首页');
+});
+
+test('首页只认 CMS blocks 文档，允许已发布空数组', async () => {
+  const original = new Map(mockPool.pages);
+  const cms = createCmsStore('mock');
+  mockPool.pages.clear();
+  try {
+    const base = { id: 'homepage', pageType: 'home', path: '/', status: 'active', locale: '*' };
+    mockPool.pages.set('legacy-home', { ...base, published: { languages: { de: { title: 'Legacy' } } } });
+    assert.equal(await cms.publicPage('de', '/'), null);
+    mockPool.pages.set('cms-de', { ...base, id: 'cms-de', locale: 'de', published: { blocks: [] } });
+    assert.deepEqual((await cms.publicPage('de', '/')).blocks, []);
+    assert.equal(await cms.publicPage('en', '/'), null);
+  } finally {
+    mockPool.pages.clear();
+    for (const [key, value] of original) mockPool.pages.set(key, value);
+  }
 });
 
 test('WEB-010: Next.js 前台首页支持 CMS blocks 统一渲染与 SEO 自动适配', () => {

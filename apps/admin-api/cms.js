@@ -7,6 +7,7 @@ const { currentActor } = require('./audit-context');
 const shellReview = require('./shell-release-review');
 const productTemplateReview = require('./product-template-review');
 const homeReview = require('./cms-home-review');
+const { HOME_PUBLICATION_LOCK, CMS_HOME_DOCUMENT_SQL } = require('./homepage-publication-source');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
 
 const LANGUAGES = ['zh', 'en', 'de'];
@@ -876,6 +877,7 @@ function createCmsStore(connectionString) {
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面草稿已被其他人更新，请重新加载', 409);
         if (!old.draft) fail('请先保存页面草稿');
+        if (old.path === '/' && ['home', 'custom'].includes(old.pageType)) await c.query(HOME_PUBLICATION_LOCK);
         const review = old.pageType === 'product_template'
           ? productTemplateReview.requireReviewedRelease(old, reviewActor, input)
           : (old.pageType === 'home' && old.path === '/') || old.pageType === 'custom'
@@ -1066,7 +1068,8 @@ function createCmsStore(connectionString) {
         const blocks = Array.isArray(snapshot.blocks) ? snapshot.blocks : [];
         return { id: v.id, name: v.name, locale, path: normalized, seo: v.seo || {}, blocks: await enrich(blocks, locale), ...(isShell?{siteShell:snapshot.siteShell||null}:{}), preview: `v${v.version}` };
       }
-      const data = (await pool.query(`SELECT id::text AS id,page_name AS "name",published,published_seo AS seo FROM site_pages WHERE ${typeFilter} AND ${localeFilter} AND path=$2 AND status='active' AND published IS NOT NULL ORDER BY (locale=$1) DESC, updated_at DESC LIMIT 1`, [locale, normalized])).rows[0];
+      const documentFilter = isHome ? CMS_HOME_DOCUMENT_SQL : 'published IS NOT NULL';
+      const data = (await pool.query(`SELECT id::text AS id,page_name AS "name",published,published_seo AS seo FROM site_pages WHERE ${typeFilter} AND ${localeFilter} AND path=$2 AND status='active' AND ${documentFilter} ORDER BY (locale=$1) DESC, updated_at DESC LIMIT 1`, [locale, normalized])).rows[0];
       if (!data) return null;
       return { id: data.id, name: data.name, locale, path: normalized, seo: data.seo || {}, blocks: await enrich(Array.isArray(data.published?.blocks) ? data.published.blocks : [], locale), ...(isShell?{siteShell:data.published?.siteShell||null}:{}) };
     },

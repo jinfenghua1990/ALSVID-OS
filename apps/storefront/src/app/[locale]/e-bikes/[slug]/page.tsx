@@ -11,8 +11,10 @@ import { UI } from '@/lib/ui-text';
 
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string}> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
+  const query = await searchParams;
+  if (query?.reviewToken || query?.listingReviewToken) return { title: 'ALSVID product preview', robots: { index: false, follow: false, nocache: true } };
   const product = await getPublishedProduct(slug, locale);
   if (!product || product.kind !== 'vehicle') return { title: 'Product unavailable', robots: { index: false, follow: false } };
   return {

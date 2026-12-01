@@ -227,7 +227,7 @@ export type SiteHeaderConfig={kind:'header';brand:string;links:ShellLink[]};
 export type SiteFooterConfig={kind:'footer';brand:string;groups:{title:string;links:ShellLink[]}[]};
 type SiteShellConfig=SiteAnnouncementConfig|SiteHeaderConfig|SiteFooterConfig;
 export async function getSiteShell(locale:Locale){
-  const get=(kind:string)=>getJson<{siteShell?:SiteShellConfig}>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent('/site-shell/'+kind)}`);
+  const get=(kind:string)=>getPublishedJson<{siteShell?:SiteShellConfig}>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent('/site-shell/'+kind)}`, ['storefront-cms','storefront-layout']);
   const [a,h,f]=await Promise.all([get('announcement'),get('header'),get('footer')]);
   return {announcement:a?.siteShell?.kind==='announcement'?a.siteShell:null,header:h?.siteShell?.kind==='header'?h.siteShell:null,footer:f?.siteShell?.kind==='footer'?f.siteShell:null};
 }

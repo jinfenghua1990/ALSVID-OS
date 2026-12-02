@@ -32,3 +32,16 @@ test('first publication and historical recovery both bind the approved document 
   assert.equal(review.approve(listing,'admin-1',historic.session,receipts,4).slots.length,6);
   assert.throws(()=>review.approve(listing,'admin-1',historic.session,receipts,5),/不匹配/);
 });
+
+test('listing review previews every language that will publish a new component style', () => {
+  const edited = {
+    ...listing,
+    draft: { languages: { en: { design: { purchaseLayout: 'wide-gallery' } }, de: { design: { coreLayout: 'cards' } } } },
+  };
+  const session = review.start(edited, 'admin-1', 'en');
+  for (const slot of session.slots) {
+    const draft = slot.locale === 'en' || slot.locale === 'de';
+    assert.equal(slot.draft, draft);
+    assert.equal(review.read(slot.token).draft, draft);
+  }
+});

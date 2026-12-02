@@ -646,3 +646,25 @@
 .danger-text:hover {
   background: #fbebeb !important;
 }
+
+.sdp--component-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.sdp--component-layout > .sdp__bar {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .sdp--component-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.udw-tree-styles {
+  padding-inline-start: 15px;
+  color: #486150;
+  font-size: 11px;
+  line-height: 1.45;
+}

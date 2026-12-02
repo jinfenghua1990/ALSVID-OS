@@ -16,7 +16,7 @@ export default function UnifiedProductModuleEditor({moduleId,locale,slug,onWorks
  const current=published.find(row=>row.slug===selectedSlug);
  const reportDirty=useCallback(value=>onWorkspaceDirtyChange?.(workspaceKey,value),[onWorkspaceDirtyChange,workspaceKey]);
  const onListingChange=useCallback(value=>setListing(value),[]);
- useEffect(()=>{let alive=true;setVersions([]);if(!listing?.id)return()=>{alive=false};api.listingVersions(listing.id).then(rows=>{if(alive)setVersions(Array.isArray(rows)?rows:[])}).catch(e=>{if(alive)setError(e.message||'读取商品历史失败')});return()=>{alive=false}},[listing?.id]);
+ useEffect(()=>{let alive=true;setVersions([]);if(!listing?.id)return()=>{alive=false};api.listingVersions(listing.id).then(rows=>{if(alive)setVersions(Array.isArray(rows)?rows:[])}).catch(e=>{if(alive)setError(e.message||'读取商品历史失败')});return()=>{alive=false}},[listing?.id,listing?.publishedRevision]);
  if(!module||!module.editor)return <p role="alert">无有效商品模块。</p>;
  return <div className="udw-edit">
   <header className="udw-top"><div><h2>{module.name}</h2><small>{moduleId} · {DESIGN_LOCALES.find(([code])=>code===locale)?.[1]} · 按车型维护</small></div><div className="udw-tabs"><select aria-label="编辑车型" value={selectedSlug} onChange={event=>{setSelectedSlug(event.target.value);setListing(null);setVersions([])}}><option value="">选择已发布车型</option>{published.map(row=><option key={row.slug} value={row.slug}>{row.title||row.slug}</option>)}</select><button className="btn" onClick={onBack}>返回工作台</button></div></header>

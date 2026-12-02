@@ -74,6 +74,7 @@ test('buildListingReviewProduct falls back to live URLs or cms-media when not a 
             title: 'A1 Ultra',
             description: 'Carbon E-Bike',
             specifications: [],
+            design: { purchaseLayout: 'wide-gallery', coreLayout: 'cards' },
           },
         },
       },
@@ -84,4 +85,6 @@ test('buildListingReviewProduct falls back to live URLs or cms-media when not a 
   assert.equal(result.images[0].url, '/api/public/cms-media/img-live');
   assert.equal(result.images[1].url, '/api/public/cms-media/img-other');
   assert.equal(result.prices[0].unitPrice, '2999.00');
+  assert.equal(result.design?.purchaseLayout, 'wide-gallery');
+  assert.equal(result.design?.coreLayout, 'cards');
 });

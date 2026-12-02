@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
-import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, shellState } from './design-module-registry.js';
+import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, PRODUCT_COMPONENT_STYLES, shellState } from './design-module-registry.js';
 import FooterModuleEditor from './FooterModuleEditor.jsx';
 import ShellReleaseReview from './ShellReleaseReview.jsx';
 import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
+import { StandardDetailPanel } from './ProductDesignPanels.jsx';
 import './unified-design.css';
 
 const pages = [['home', '首页'], ['list', '商品列表'], ['detail', '商品详情'], ['transaction', '统一交易页']];
@@ -300,6 +301,10 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
   const historyRequest = useRef(0);
   const modules = modulesFor(page);
   const currentModule = modules.find(module => module.id === selected);
+  const showComponentPanel = Boolean(currentModule?.styleField);
+  const currentProduct = products.find(product => product.slug === slug);
+  const productImage = currentProduct?.images?.[0]?.url;
+  const componentImage = origin && productImage ? new URL(productImage, origin).href : undefined;
 
   const load = async () => {
     const seq = ++request.current;
@@ -468,6 +473,11 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
   const editModule = (module) => {
     if (!module) return;
     if (module.id === 'ALSVID-G04') { setSelected(module.id); setFooterEditing(true); return; }
+    if (module.styleField) {
+      setSelected(module.id);
+      focus(module.id);
+      return;
+    }
     openModuleEditor(module.id);
   };
 
@@ -499,12 +509,12 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
             type="button"
             className="btn small primary"
             style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            onClick={() => editModule(modules.find(m => m.id === selected))}
+            onClick={() => editModule(currentModule)}
             title="公共模块打开内容表单；页面模块在新标签页打开图形化编辑器"
           >
-            <span>编辑当前模块</span>
+            <span>{currentModule?.styleField ? '更换当前组件样式' : '编辑当前模块'}</span>
           </button>
-          <button
+          {!showComponentPanel && <button
             type="button"
             className="btn small"
             style={{ fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }}
@@ -516,7 +526,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
             title={currentModule?.kind ? '对公共模块进行六项发布审核' : '进入当前模块编辑器进行六项发布审核'}
           >
             <span>{publishing ? "正在发布…" : currentModule?.kind ? "发布当前模块" : "进入模块编辑"}</span>
-          </button>
+          </button>}
         </div>
 
         <div className="udw-top__side">
@@ -534,14 +544,14 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
               {products.map(p => <option key={p.slug} value={p.slug}>{p.title || p.slug}</option>)}
             </select>
           )}
-          <button
+          {!showComponentPanel && <button
             type="button"
             className={"btn small" + (showSpecs ? " primary" : "")}
             onClick={() => setShowSpecs(v => !v)}
             title="切换右侧设计尺寸与KV规格面板"
           >
             设计尺寸规范 {showSpecs ? "▾" : "▸"}
-          </button>
+          </button>}
           <button className="btn small" disabled={loading} onClick={load}>刷新数据</button>
         </div>
       </header>
@@ -555,7 +565,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
       )}
 
       {/* 工作台主体（左侧树状模块 + 右侧前台全景预览，0 弹窗！） */}
-      <div className={"udw-body" + (showSpecs ? " has-specs" : "")}>
+      <div className={"udw-body" + (showComponentPanel || showSpecs ? " has-specs" : "")}>
         
         {/* 左栏：高质感树状模块目录 */}
         <aside className="udw-directory">
@@ -572,6 +582,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
               const icon = MODULE_ICONS[module.id] || '📄';
               const status = formatStatus(row, module);
               const canEdit = module.kind || module.editor;
+              const componentStyles = PRODUCT_COMPONENT_STYLES[module.styleField];
 
               return (
                 <div
@@ -605,9 +616,9 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
                           type="button"
                           className="udw-action-btn primary"
                           onClick={() => editModule(module)}
-                          title={module.kind ? '编辑该公共模块的内容' : '进入该模块的二级编辑器'}
+                          title={componentStyles ? `更换${module.name}的组件样式` : module.kind ? '编辑该公共模块的内容' : '进入该模块的二级编辑器'}
                         >
-                          编辑
+                          {componentStyles ? '更换组件样式' : '编辑'}
                         </button>
                         {module.editor !== 'product-listing' && (
                           <button
@@ -627,6 +638,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
                       </span>
                     )}
                   </div>
+                  {componentStyles && <small className="udw-tree-styles">{componentStyles.length > 2 ? `${componentStyles.length} 套可选组件` : componentStyles.map(([, name]) => name).join(' / ')}</small>}
                 </div>
               );
             })}
@@ -645,8 +657,16 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
           )}
         </aside>
 
+        {showComponentPanel && <aside className="udw-specs-panel udw-component-panel" aria-label="组件选择与预览">
+          {currentProduct ? <StandardDetailPanel key={`${currentProduct.productId}:${locale}:${currentModule.id}`}
+            locale={locale} products={[]} productId={currentProduct.productId} moduleId={currentModule.id}
+            componentWorkbench={{ origin, slug, device, field: currentModule.styleField, name: currentModule.name, image: componentImage,
+              onPublished: () => setReloadSeq(value => value + 1) }}/>
+            : <p className="hint">请选择已发布车型以预览组件。</p>}
+        </aside>}
+
         {/* 中栏：设计尺寸与KV规格规范面板 */}
-        {showSpecs && (
+        {!showComponentPanel && showSpecs && (
           <aside className="udw-specs-panel">
             <div className="udw-specs-header">
               <h3>
@@ -798,7 +818,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
         <section className="udw-preview">
           <div className="udw-top">
             <strong>正式前台预览</strong>
-            <small>{focusResult || '点击左侧模块平滑定位；点击「编辑」在新标签页图形化装修'}</small>
+            <small>{focusResult || (showComponentPanel ? '组件在中间栏试选' : '点击左侧模块定位，或打开模块编辑')}</small>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <button className="btn small" onClick={() => setReloadSeq(s => s + 1)} title="刷新前台预览">↻ 刷新预览</button>
               {preview && <a href={preview} target="_blank" rel="noreferrer">独立打开</a>}

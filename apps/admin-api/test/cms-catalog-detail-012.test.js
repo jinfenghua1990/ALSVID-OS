@@ -49,3 +49,24 @@ test('WEB-012: 后端 cms.js publicProductTemplate 优先命中按商品独立�
 });
 
 console.log('✅ WEB-012 验证通过');
+
+test('product draft preserves both component styles per language and accepts older documents', () => {
+  const { documentOf } = require('../catalog');
+  const content = { title: 'Bike', description: '', specifications: [] };
+  const document = documentOf({
+    model: 'Bike',
+    mediaIds: [],
+    languages: {
+      zh: { ...content, design: { purchaseLayout: 'wide-gallery', coreLayout: 'cards' } },
+      en: { ...content, design: { purchaseLayout: 'custom', coreLayout: {} } },
+      de: { ...content, design: { coreVisible: false } },
+    },
+  });
+  assert.equal(document.languages.zh.design.purchaseLayout, 'wide-gallery');
+  assert.equal(document.languages.zh.design.coreLayout, 'cards');
+  assert.equal(document.languages.en.design.purchaseLayout, 'standard');
+  assert.equal(document.languages.en.design.coreLayout, 'standard');
+  assert.equal(document.languages.de.design.purchaseLayout, undefined);
+  assert.equal(document.languages.de.design.coreLayout, undefined);
+  assert.equal(document.languages.de.design.coreVisible, false);
+});

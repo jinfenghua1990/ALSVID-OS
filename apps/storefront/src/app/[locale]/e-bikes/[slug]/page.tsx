@@ -5,14 +5,17 @@ import { ProductPurchaseSection } from '@/components/product-purchase-section';
 import { ProductPageNav } from '@/components/product-page-nav';
 import { ImmersiveScene } from '@/components/immersive-scene';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
-import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
 
-type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string}> };
+type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string;componentPreview?:string;style?:string}> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  if ((await searchParams)?.componentPreview !== undefined) {
+    return { title: 'ALSVID · 组件预览', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+  }
   const { locale, slug } = await params;
   let product = await getProduct(slug, locale);
   if (!product && (slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra'))) {
@@ -33,6 +36,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
   const query = await searchParams;
+  const previewField = query?.componentPreview;
+  const style = query?.style;
+  const purchaseTrial = previewField === 'purchaseLayout' && (style === 'standard' || style === 'wide-gallery');
+  const coreTrial = previewField === 'coreLayout' && (style === 'standard' || style === 'cards');
+  if (previewField !== undefined && ((!purchaseTrial && !coreTrial) || query?.reviewToken || query?.listingReviewToken)) notFound();
   const isA1Ultra = slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra');
   let product = await getProduct(slug, locale);
   const listingReview = query?.listingReviewToken ? await getStorefrontListingReviewPreview(query.listingReviewToken) : null;
@@ -52,9 +60,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
   }
   if (!product || product.kind !== 'vehicle') notFound();
   const [allOffers, availabilityResult, reviews, reviewPreview] = await Promise.all([
-    staticData ? Promise.resolve(staticData.offers) : getOffers(product.slug, locale),
-    staticData ? Promise.resolve(staticData.availability) : getAvailability(product.slug, locale),
-    getReviews(product.productId),
+    coreTrial ? Promise.resolve([]) : staticData ? Promise.resolve(staticData.offers) : getOffers(product.slug, locale),
+    coreTrial ? Promise.resolve(null) : staticData ? Promise.resolve(staticData.availability) : getAvailability(product.slug, locale),
+    previewField ? Promise.resolve(null) : getReviews(product.productId),
     query?.reviewToken && query.parent ? getProductTemplateReviewPreview(locale, product.productId, query.reviewToken) : Promise.resolve(null),
   ]);
   const availability = availabilityResult;
@@ -69,6 +77,23 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const visual=design?.visual;
   const faqTitle={zh:'常见问题',de:'Häufige Fragen',en:'Frequently asked questions'}[locale];
   const productLayout = template?.productLayout || { gallery: 'standard', specifications: 'list', reviews: 'list' };
+  if (purchaseTrial) {
+    return <main className="product-component-trial">
+      <ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability}
+        galleryStyle={productLayout.gallery} layoutOverride={style} preview/>
+    </main>;
+  }
+  if (coreTrial) {
+    const config = template?.performance;
+    const specs = template?.performanceSpecs ?? [];
+    const hasParameters = config?.showParameters !== false && specs.length > 0;
+    return <main className="product-component-trial product-component-trial--core" style={{background:design?.background}}>
+      <PerformanceBlock config={config} specs={specs} layout={style} alt={product.title} legacyHref=""/>
+      {!hasParameters && <p className="product-component-trial__empty">
+        {{ zh: '当前车型暂无可展示的核心参数。', en: 'No core specifications are available for this model.', de: 'Für dieses Modell sind keine Kerndaten verfügbar.' }[locale]}
+      </p>}
+    </main>;
+  }
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -124,7 +149,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       <ProductPageNav locale={locale} model={product.model||product.title} hasSpecs={visible('P05')&&specifications.length>0} hasVideo={(visible('P04')&&detailBlocks.some(b=>b.type==='video'))||templateBlocks.some(block=>block.componentKey==='video' && !!block.data?.videoUrl)} purchaseHref={purchaseHref} overviewHref={visible('P02')?'#product-overview':showPurchase||coreContent?'#product-configurator':'#product-details'} hasDownloads={visible('P07')&&!!template?.downloads?.length} />
       {!showPurchase&&<h1 className="sr-only">{product.title}</h1>}
       {(showPurchase||coreContent)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} showPurchase={showPurchase}>
-      {coreContent&&<PerformanceBlock config={template?.performance} specs={coreSpecs} alt={product.title} legacyHref=""/>}
+      {coreContent&&<PerformanceBlock config={template?.performance} specs={coreSpecs} layout={design?.coreLayout} alt={product.title} legacyHref=""/>}
       </ProductPurchaseSection>}
       {visible('P02')&&<section id="product-overview" className="product-overview-fallback product-visual" data-module-id="ALSVID-P02" data-module="marketing">
       {visual?<><ImmersiveScene scene={{...visual,type:visual.mediaType,title:visual.title||product.title}} index={0} alt={product.title}/>{visual.marketingEnabled&&<div className="product-visual-promo">{visual.marketingText&&<p>{visual.marketingText}</p>}{visual.buttonText&&<a className="product-visual-button" href={purchaseHref}>{visual.buttonText}</a>}</div>}</>:banners.some(x=>x.key==='marketing')?banners.filter(({key})=>key==='marketing').map(({key,banner})=><MarketingBlock key={key} name={key} banner={banner} alt={product.title} href={bannerHref(banner.href)} nested/>):<ImmersiveScene scene={{type:product.images[0]?'image':'text',url:product.images[0]?.url,title:product.title,fit:'contain',animation:'fade'}} index={0} alt={product.title}/>}
@@ -173,16 +198,16 @@ function MarketingBlock({ name, banner, alt, href, nested=false }: { name: strin
   return <section className={cls} data-module={nested?undefined:name} data-module-id={nested?undefined:name==='marketing'?'ALSVID-P02':name==='reserved3'?'ALSVID-P03':'ALSVID-P04'}>{media}{(title || banner.description || button) && <div className="product-mkt__copy">{title && <h2>{title}</h2>}{banner.description && <p>{banner.description}</p>}{button}</div>}</section>;
 }
 
-function PerformanceBlock({config,specs,legacy,alt,legacyHref}:{config?:PerformanceConfig;specs:PerformanceSpec[];legacy?:ProductModuleBanner;alt:string;legacyHref:string}) {
+function PerformanceBlock({config,specs,layout,legacy,alt,legacyHref}:{config?:PerformanceConfig;specs:PerformanceSpec[];layout?:CoreLayout;legacy?:ProductModuleBanner;alt:string;legacyHref:string}) {
   const old = legacy?.enabled && !!(legacy.imageId||legacy.title||legacy.description||legacy.text||legacy.href);
   const rows = config?.showParameters === false ? [] : specs.slice(0,4);
   const media = config?.mediaType==='video'?config.videoId:config?.imageId;
   if (!old && !rows.length && !media && !config?.headline) return null;
-  return <section data-module="reserved3" data-module-id="ALSVID-P01-02" style={{width:'100%',background:'transparent',color:'#171717',overflow:'hidden'}}>
+  return <section id="product-core-specs" data-module="reserved3" data-module-id="ALSVID-P01-02" data-component-style={layout === 'cards' ? 'cards' : 'standard'} style={{width:'100%',background:'transparent',color:'#171717',overflow:'hidden'}}>
     {old && legacy && <MarketingBlock name="reserved3" banner={legacy} alt={alt} href={legacyHref} nested/>}
     {media && (config?.mediaType==='video'?<video src={publicAssetUrl(media)} controls playsInline preload="metadata" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>:<img src={publicAssetUrl(media)} alt={alt} loading="lazy" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>)}
     {config?.headline&&<h2 style={{textAlign:config.alignment,padding:'clamp(20px,4vw,48px)',margin:0,color:'inherit'}}>{config.headline}</h2>}
-    {!!rows.length&&<dl style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 150px),1fr))',gap:'clamp(16px,3vw,40px)',padding:'clamp(24px,5vw,64px)',margin:0,textAlign:'center'}}>
+    {!!rows.length&&<dl className="product-core-specs">
       {rows.map(row=><div key={row.code}><dt style={{color:'inherit',fontSize:'0.9rem',marginBottom:8}}>{row.label}</dt><dd style={{fontSize:'clamp(1.2rem,3vw,2.5rem)',fontWeight:600,margin:0,overflowWrap:'anywhere'}}>{row.value}{row.unit&&!String(row.value).trim().endsWith(row.unit.trim())?' '+row.unit:''}</dd></div>)}
     </dl>}
   </section>;

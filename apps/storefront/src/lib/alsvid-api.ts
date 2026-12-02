@@ -36,7 +36,9 @@ export type ProductModuleBanner = {
   theme: { background: 'none' | 'soft' | 'dark'; spacing: 'compact' | 'normal' | 'loose'; imageRatio: 'wide' | 'square' | 'auto'; buttonStyle: 'solid' | 'outline' | 'text' };
 };
 export type ProductScene = {type:'image'|'text'|'video';imageId?:string;videoId?:string;url?:string;alt?:string;text?:string;hidden?:boolean;title?:string;subtitle?:string;caption?:string;background?:'inherit'|'solid'|'gradient'|'image';backgroundColor?:string;backgroundEnd?:string;backgroundUrl?:string;backgroundImageId?:string;textColor?:string;fontSize?:number;textPosition?:string;mediaPosition?:string;fit?:'contain'|'cover';scale?:number;animation?:string;trigger?:number;duration?:number;scrollLinked?:boolean;hold?:number};
-export type ProductDesign = {purchaseVisible:boolean;coreVisible:boolean;background:string;visibility:Record<string,boolean>;faq:{question:string;answer:string}[];visual?:ProductScene & {mediaType:'image'|'video';marketingEnabled:boolean;marketingText:string;buttonText:string}};
+export type PurchaseLayout = 'standard' | 'wide-gallery';
+export type CoreLayout = 'standard' | 'cards';
+export type ProductDesign = {purchaseVisible:boolean;coreVisible:boolean;purchaseLayout?:PurchaseLayout;coreLayout?:CoreLayout;background:string;visibility:Record<string,boolean>;faq:{question:string;answer:string}[];visual?:ProductScene & {mediaType:'image'|'video';marketingEnabled:boolean;marketingText:string;buttonText:string}};
 export type ProductDownload = {id:string;title:string;fileName:string;sizeBytes:number;downloadUrl:string};
 export type PerformanceConfig = {showParameters:boolean;fieldCodes:string[];mediaType:'image'|'video';imageId:string;videoId:string;headline:string;alignment:'left'|'center'|'right'};
 export type PerformanceSpec = {code:string;label:string;value:string;unit:string};

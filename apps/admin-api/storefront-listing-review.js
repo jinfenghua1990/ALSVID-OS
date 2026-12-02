@@ -37,10 +37,10 @@ function start(listing, actor, draftLocale, targetRevision = null) {
   if (!locales.includes(draftLocale) || !listing.draft?.languages?.[draftLocale]) fail('商品草稿语言无效');
   if (!listing.published && locales.some(locale => !listing.draft?.languages?.[locale])) fail('首次发布前请先完成中、英、德三种语言草稿');
   const base = target(listing, actor, targetRevision), session = randomBytes(16).toString('hex'), exp = Date.now() + 30 * 60 * 1000;
-  return { session, revision: base.revision, slots: slots.map(slot => ({
-    ...slot, draft: targetRevision !== null || !listing.published || slot.locale === draftLocale,
-    token: sign({ ...base, ...slot, draft: targetRevision !== null || !listing.published || slot.locale === draftLocale, session, exp, type: 'preview' }),
-  })) };
+  return { session, revision: base.revision, slots: slots.map(slot => {
+    const draft = targetRevision !== null || Boolean(listing.draft.languages?.[slot.locale]);
+    return { ...slot, draft, token: sign({ ...base, ...slot, draft, session, exp, type: 'preview' }) };
+  }) };
 }
 function read(token) {
   const ticket = verify(token, 'preview');

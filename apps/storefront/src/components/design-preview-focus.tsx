@@ -7,7 +7,7 @@ export function DesignPreviewFocus(){
   let outline='',offset='';
   const clear=()=>{if(highlighted){highlighted.style.outline=outline;highlighted.style.outlineOffset=offset;highlighted=null}};
   const listener=(event:MessageEvent)=>{
-   if(event.source!==window.parent||event.data?.type!=='alsvid:design-focus'||!Number.isSafeInteger(event.data.requestId)||typeof event.data.id!=='string'||!/^ALSVID-[GHLP][0-9]{2}(?:-[0-9]{2})?$/.test(event.data.id))return;
+   if(event.source!==window.parent||event.data?.type!=='alsvid:design-focus'||!Number.isSafeInteger(event.data.requestId)||typeof event.data.id!=='string'||!/^ALSVID-(?:[GHLP][0-9]{2}(?:-[0-9]{2})?|P04-(?:1[0-9]{2}|200))$/.test(event.data.id))return;
    clear();
    const id=event.data.id;
    const target=document.querySelector<HTMLElement>('[data-module-id="'+id+'"]');

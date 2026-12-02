@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Locale, Offer, ProductAvailability } from '@/lib/alsvid-api';
 import { UI } from '@/lib/ui-text';
 import { defaultShippingAddress, deliveryFromSavedAddress, type SavedShippingAddress } from '@/lib/saved-address.mjs';
@@ -10,6 +10,9 @@ import { guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { openCartDrawerEvent } from './cart-drawer';
 import { uuidv7 } from '@/lib/uuid';
 import { trackEcomEvent } from '@/lib/ecom-events';
+import { StickyPurchaseBar } from './sticky-purchase-bar';
+import { PurchaseAccessories, accessoryCopy, type AccessoryChoice, type AccessoryQuotes } from './purchase-accessories';
+import { amountCents, purchaseSubtotal, skuAvailability, type PurchaseQuote } from '@/lib/purchase-quote';
 
 const copy = {
   de: { add: 'In den Warenkorb', adding: 'Wird hinzugefügt…', view: 'Warenkorb ansehen', error: 'Der Warenkorb konnte nicht aktualisiert werden. Bitte erneut versuchen.', priceUpdated: 'Der Preis wurde aktualisiert. Bitte prüfen Sie den neuen Preis und versuchen Sie es erneut.', unavailable: 'Diese Konfiguration ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.', added: 'Zum Warenkorb hinzugefügt', configuration: 'Konfiguration auswählen', quantity: 'Menge', quantityLimit: 'Pro Konfiguration sind höchstens 100 Stück erlaubt.', limit: 'Der Warenkorb kann höchstens 50 verschiedene Artikel enthalten.' },
@@ -42,6 +45,17 @@ async function data(response: Response) {
   const body = await response.json().catch(() => null);
   if (!response.ok) throw Object.assign(new Error(body?.error || 'Request failed'), { status: response.status });
   return body;
+}
+
+async function loadPurchaseQuote(productId: string, locale: Locale, quantity = 1): Promise<PurchaseQuote> {
+  const base = '/api/catalog/products/' + encodeURIComponent(productId);
+  const query = '?lang=' + locale;
+  const [offers, availability] = await Promise.all([
+    fetch(base + '/offers' + query, { cache: 'no-store' }).then(data),
+    fetch(base + '/availability' + query + '&quantity=' + quantity, { cache: 'no-store' }).then(data),
+  ]);
+  if (!Array.isArray(offers)) throw new Error('invalid quote');
+  return { offers, availability };
 }
 
 function isTransientRequestFailure(cause: unknown) {
@@ -92,45 +106,94 @@ function PurchaseGiftSummary({ locale, preview }: { locale: Locale; preview: Pur
   </section>;
 }
 
-export function CartActions({ locale, productId, offers, availability, giftPreview, compact = false }: { locale: Locale; productId: string; offers: Offer[]; availability?: ProductAvailability | null; giftPreview?: PurchaseGiftPreview | null; compact?: boolean }) {
+export function CartActions({ locale, productId, offers, availability, giftPreview, accessories = [], compact = false, sticky = false }: { locale: Locale; productId: string; offers: Offer[]; availability?: ProductAvailability | null; giftPreview?: PurchaseGiftPreview | null; accessories?: { productId: string; title: string }[]; compact?: boolean; sticky?: boolean }) {
   const router = useRouter();
   const t = copy[locale];
   const [selected, setSelected] = useState(() => offers[0] ? `${offers[0].sku}|${offers[0].currency}` : '');
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [choices, setChoices] = useState<Record<string, AccessoryChoice>>({});
+  const [quotes, setQuotes] = useState<AccessoryQuotes>({});
+  const adding = useRef(false);
+  const inlineOrder = useRef<HTMLButtonElement>(null);
   const cartHref = `/${locale}/cart`;
-  const selectedOffer = useMemo(() => offers.find(offer => `${offer.sku}|${offer.currency}` === selected), [offers, selected]);
-  const stock=selectedOffer?availability?.items?.find(item=>item.sku===selectedOffer.sku)?.available??(availability?.items?.length?undefined:availability?.available):undefined;
-  const blocked=!selectedOffer||stock!==true;
+  const selectedOffer = offers.find(offer => `${offer.sku}|${offer.currency}` === selected) || offers[0];
+  const selectedKey = selectedOffer ? `${selectedOffer.sku}|${selectedOffer.currency}` : '';
+  const stock = selectedOffer ? skuAvailability(availability, selectedOffer.sku) : undefined;
+  const validPrice = Boolean(selectedOffer && Number(amountCents(selectedOffer.unitPrice)) > 0);
+  const requested = selectedOffer ? [{ productId, offer: selectedOffer, quantity }] : [];
+  const accessoryChoices = Object.entries(choices);
+  for (const [id, choice] of accessoryChoices) {
+    const quote = quotes[id];
+    if (!accessories.some(item => item.productId === id) || !quote || typeof quote !== 'object') continue;
+    const offer = quote.offers.find(item => item.sku === choice.sku && item.currency === selectedOffer?.currency);
+    if (offer && skuAvailability(quote.availability, offer.sku) === true) requested.push({ productId: id, offer, quantity: choice.quantity });
+  }
+  const subtotal = selectedOffer && requested.length === accessoryChoices.length + 1 ? purchaseSubtotal(requested, selectedOffer.currency) : null;
+  const blocked = subtotal === null || stock !== true;
   const money=(value:string,currency:string)=>new Intl.NumberFormat(locale==='de'?'de-DE':locale==='zh'?'zh-CN':'en-IE',{style:'currency',currency}).format(Number(value));
+  const price = selectedOffer && validPrice ? money(selectedOffer.unitPrice, selectedOffer.currency) : UI.priceOnRequest[locale];
+  const subtotalPrice = subtotal !== null && selectedOffer ? money((subtotal / 100).toFixed(2), selectedOffer.currency) : null;
+  const showSubtotal = !compact && (quantity > 1 || accessoryChoices.length > 0);
+  const orderLabel = locale === 'de' ? 'Zur Bestellung' : locale === 'en' ? 'Continue to order' : '立即订购';
 
-  const offersKey = offers.map(offer => `${offer.sku}|${offer.currency}`).join(',');
-  useEffect(() => {
-    setSelected(offers[0] ? `${offers[0].sku}|${offers[0].currency}` : '');
-  }, [productId, offersKey]);
+  useEffect(() => { setSelected(selectedKey); }, [selectedKey]);
   useEffect(() => { setQuantity(1); }, [productId]);
 
+  const loadAccessory = async (id: string) => {
+    setQuotes(current => ({ ...current, [id]: 'loading' }));
+    try { const quote = await loadPurchaseQuote(id, locale); setQuotes(current => ({ ...current, [id]: quote })); }
+    catch { setQuotes(current => ({ ...current, [id]: 'error' })); }
+  };
+
+  const selectAccessory = (id: string, choice: AccessoryChoice | null) => {
+    setMessage('');
+    setChoices(current => {
+      const next = { ...current };
+      if (choice) next[id] = choice;
+      else delete next[id];
+      return next;
+    });
+  };
+
   const add = async (direct=false) => {
-    if (!selectedOffer || busy || blocked || !Number.isSafeInteger(quantity)||quantity<1||quantity>100) return;
+    if (!selectedOffer || adding.current || blocked) return;
+    adding.current = true;
     setBusy(true); setMessage('');
     try {
-      const base='/api/catalog/products/'+encodeURIComponent(productId), query='?lang='+locale;
-      const [freshOffers,freshStock,auth]=await Promise.all([
-        fetch(base+'/offers'+query,{cache:'no-store'}).then(data),
-        fetch(base+'/availability'+query,{cache:'no-store'}).then(data),
+      const [freshQuotes, auth, currentProduct] = await Promise.all([
+        Promise.all(requested.map(line => loadPurchaseQuote(line.productId, locale, line.quantity))),
         fetch('/api/auth/status',{cache:'no-store'}),
+        accessoryChoices.length ? fetch(`/api/catalog/products/${encodeURIComponent(productId)}?lang=${locale}`, { cache: 'no-store' }).then(data) : null,
       ]);
-      const fresh=Array.isArray(freshOffers)&&freshOffers.find((offer:Offer)=>offer.sku===selectedOffer.sku&&offer.currency===selectedOffer.currency);
-      if(!fresh||!(Number(amountCents(fresh.unitPrice))>0)||fresh.unitPrice!==selectedOffer.unitPrice)throw new Error('offer changed');
-      const freshItemAvailable=freshStock?.items?.find((item:{sku:string;available:boolean|null})=>item.sku===selectedOffer.sku)?.available;
-      const freshAvailable=freshItemAvailable??(freshStock?.items?.length?undefined:freshStock?.available);
-      if(freshAvailable!==true)throw new Error('unavailable');
+      if (accessoryChoices.length) {
+        setQuotes(current => {
+          const next = { ...current };
+          for (const [i, line] of requested.slice(1).entries()) {
+            const previous = current[line.productId];
+            const fresh = freshQuotes[i + 1];
+            next[line.productId] = {
+              offers: fresh.offers,
+              availability: line.quantity > 1 && previous && typeof previous === 'object' ? previous.availability : fresh.availability,
+            };
+          }
+          return next;
+        });
+        const fits = new Set<string>((currentProduct?.relatedAccessories || []).map((item: { productId: string }) => item.productId));
+        if (accessoryChoices.some(([id]) => !fits.has(id))) throw new Error('fit changed');
+      }
+      for (const [i, line] of requested.entries()) {
+        const quote = freshQuotes[i];
+        const match = quote.offers.find(offer => offer.sku === line.offer.sku && offer.currency === line.offer.currency);
+        if (!match || amountCents(match.unitPrice) !== amountCents(line.offer.unitPrice)) throw new Error('offer changed');
+        if (skuAvailability(quote.availability, line.offer.sku) !== true) throw new Error('unavailable');
+      }
       if(!auth.ok&&auth.status!==401&&auth.status!==403)throw new Error('auth unavailable');
       const user=auth.ok?(await auth.json())?.user:null;
       const serverCart=user?.role==='owner'?await data(await fetch('/api/portal/storefront/cart',{cache:'no-store'})):null;
       if(user?.role==='owner'&&(!Array.isArray(serverCart?.items)||!Number.isSafeInteger(serverCart?.revision)))throw new Error('invalid cart');
-      const requested:CartItem={productId,sku:selectedOffer.sku,currency:selectedOffer.currency,quantity};
+      const itemsToAdd: CartItem[] = requested.map(line => ({ productId: line.productId, sku: line.offer.sku, currency: line.offer.currency, quantity: line.quantity }));
       const merge=(rows:CartItem[])=>{
         const merged=new Map<string,CartItem>();
         for(const row of rows){
@@ -143,34 +206,43 @@ export function CartActions({ locale, productId, offers, availability, giftPrevi
         return [...merged.values()];
       };
       const guest:CartItem[]=readGuestCart();
-      const combined=merge([...(serverCart?.items||[]),...guest,requested]);
+      const combined=merge([...(serverCart?.items||[]),...guest,...itemsToAdd]);
       if(serverCart){
         // Do not clear guest items here; the existing cart-page merge flow handles them.
-        const items=merge([...serverCart.items,requested]);
+        const items=merge([...serverCart.items,...itemsToAdd]);
         await data(await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:serverCart.revision,items})}));
       }else{
         // Guest selections are local; a catalog response is not a server cart acknowledgement.
         localStorage.setItem(guestCartKey,JSON.stringify(combined));
       }
       notifyCartChanged(); setMessage(t.added);
-      trackEcomEvent({ event: 'AddToCart', productId, sku: selectedOffer.sku, currency: selectedOffer.currency });
+      for (const item of itemsToAdd) trackEcomEvent({ event: 'AddToCart', productId: item.productId, sku: item.sku, currency: item.currency });
       if(direct)window.location.assign(cartHref+'?step=checkout');
       else if(serverCart)window.dispatchEvent(new Event(openCartDrawerEvent));
-    } catch (error) { if(error instanceof Error&&error.message==='offer changed'){setMessage(t.priceUpdated);router.refresh()}else if(error instanceof Error&&error.message==='unavailable')setMessage(t.unavailable);else setMessage(error instanceof Error && error.message === 'maximum items' ? t.limit : error instanceof Error && error.message === 'maximum quantity' ? t.quantityLimit : t.error); }
-    finally { setBusy(false); }
+    } catch (error) {
+      if (error instanceof Error && error.message === 'offer changed') { setMessage(t.priceUpdated); router.refresh(); }
+      else if (error instanceof Error && error.message === 'unavailable') setMessage(t.unavailable);
+      else if (error instanceof Error && error.message === 'fit changed') { setMessage(accessoryCopy[locale].changed); router.refresh(); }
+      else setMessage(error instanceof Error && error.message === 'maximum items' ? t.limit : error instanceof Error && error.message === 'maximum quantity' ? t.quantityLimit : t.error);
+    }
+    finally { adding.current = false; setBusy(false); }
   };
-  useEffect(()=>{window.dispatchEvent(new CustomEvent('alsvid:purchase-config',{detail:{productId,price:selectedOffer?money(selectedOffer.unitPrice,selectedOffer.currency):'',disabled:!selectedOffer||blocked||busy,images:selectedOffer?.images||[]}}))},[productId,selectedOffer?.sku,selectedOffer?.unitPrice,selectedOffer?.currency,blocked,busy,locale]);
-  useEffect(()=>{const handler=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.productId===productId)void add(true)};window.addEventListener('alsvid:purchase-now',handler);return()=>window.removeEventListener('alsvid:purchase-now',handler)},[productId,selectedOffer,blocked,busy,quantity]);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('alsvid:purchase-config', { detail: { productId, selection: selectedKey, images: selectedOffer?.images || [] } }));
+  }, [productId, selectedKey, selectedOffer?.images]);
 
   return <div className={'cart-actions purchase-controls'+(compact?' purchase-controls--compact':'')} id={compact?'purchase-controls-'+productId:'purchase-controls'}>
-    <div className="purchase-price" aria-live="polite">{selectedOffer?money(selectedOffer.unitPrice,selectedOffer.currency):UI.priceOnRequest[locale]}{selectedOffer?.referencePrice&&Number(selectedOffer.referencePrice)>Number(selectedOffer.unitPrice)&&<div className="price-reference"><del>{money(selectedOffer.referencePrice,selectedOffer.currency)}</del><small>{locale==='de'?'Niedrigster Preis der 30 Tage vor der Preisermäßigung':locale==='en'?'Lowest price in the 30 days before the reduction':'降价前30天最低售价'}</small></div>}</div>
-    {offers.length>0&&<fieldset className="purchase-variants"><legend>{t.configuration}</legend><div className="variant-options">{offers.map(offer=>{const key=offer.sku+'|'+offer.currency;return <label className={'variant-option'+(selected===key?' selected':'')} key={key}><input type="radio" name={'configuration-'+productId} checked={selected===key} onChange={()=>setSelected(key)}/><span className="variant-option__label"><strong><i className="variant-swatch" aria-hidden="true" style={colorSwatch(offer.color)?{backgroundColor:colorSwatch(offer.color)}:undefined}/>{offer.color||offer.sku}</strong><small>{offer.spec||offer.sku}</small></span></label>})}</div></fieldset>}
+    <div className="purchase-price" aria-live="polite">{price}{validPrice&&selectedOffer?.referencePrice&&Number(selectedOffer.referencePrice)>Number(selectedOffer.unitPrice)&&<div className="price-reference"><del>{money(selectedOffer.referencePrice,selectedOffer.currency)}</del><small>{locale==='de'?'Niedrigster Preis der 30 Tage vor der Preisermäßigung':locale==='en'?'Lowest price in the 30 days before the reduction':'降价前30天最低售价'}</small></div>}</div>
+    {offers.length>0&&<fieldset className="purchase-variants" disabled={busy}><legend>{t.configuration}</legend><div className="variant-options">{offers.map(offer=>{const key=offer.sku+'|'+offer.currency;return <label className={'variant-option'+(selectedKey===key?' selected':'')} key={key}><input type="radio" name={'configuration-'+productId} checked={selectedKey===key} onChange={()=>{setSelected(key);setMessage('')}}/><span className="variant-option__label"><strong><i className="variant-swatch" aria-hidden="true" style={colorSwatch(offer.color)?{backgroundColor:colorSwatch(offer.color)}:undefined}/>{offer.color||offer.sku}</strong><small>{offer.spec||offer.sku}</small></span></label>})}</div></fieldset>}
     <p className="availability" aria-live="polite">{stock===false?UI.outOfStock[locale]:stock===true?UI.inStockGermany[locale]:UI.availabilityUnknown[locale]}</p>
-    {!compact&&<div className="purchase-qty"><span>{t.quantity}</span><div><button type="button" aria-label="−" disabled={quantity<=1} onClick={()=>setQuantity(n=>Math.max(1,n-1))}>−</button><input aria-label={t.quantity} type="number" min="1" max="100" step="1" value={quantity} onChange={e=>setQuantity(Number(e.target.value))}/><button type="button" aria-label="+" disabled={quantity>=100} onClick={()=>setQuantity(n=>Math.min(100,n+1))}>+</button></div></div>}
+    {!compact&&<div className="purchase-qty"><span>{t.quantity}</span><div><button type="button" aria-label="−" disabled={busy||quantity<=1} onClick={()=>setQuantity(n=>Math.max(1,n-1))}>−</button><input aria-label={t.quantity} type="number" min="1" max="100" step="1" value={quantity} disabled={busy} onChange={e=>setQuantity(Number(e.target.value))}/><button type="button" aria-label="+" disabled={busy||quantity>=100} onClick={()=>setQuantity(n=>Math.min(100,n+1))}>+</button></div></div>}
+    {!compact && selectedOffer && (accessories.length > 0 || accessoryChoices.length > 0) && <PurchaseAccessories accessories={accessories} locale={locale} currency={selectedOffer.currency} choices={choices} quotes={quotes} onLoad={loadAccessory} onChange={selectAccessory} onClear={() => { setChoices({}); setMessage(''); }} disabled={busy}/>}
+    {showSubtotal && <p className="purchase-subtotal" aria-live="polite">{accessoryCopy[locale].subtotal} <strong>{subtotalPrice ?? '—'}</strong></p>}
     {/* Only display a current, server-provided quote for this exact selection. */}
     {giftPreview && giftPreview.productId === productId && giftPreview.sku === selectedOffer?.sku && giftPreview.currency === selectedOffer?.currency && giftPreview.quantity === quantity && giftPreview.gifts.length > 0 && <PurchaseGiftSummary locale={locale} preview={giftPreview}/>}
-    <button className="button" type="button" onClick={()=>add()} disabled={busy||!selectedOffer||blocked||!Number.isSafeInteger(quantity)||quantity<1||quantity>100}>{busy?t.adding:t.add}</button>
-    {!compact&&<><button className="purchase-direct" type="button" onClick={()=>add(true)} disabled={busy||!selectedOffer||blocked||!Number.isSafeInteger(quantity)||quantity<1||quantity>100}>{locale==='de'?'Zur Bestellung':locale==='en'?'Continue to order':'立即订购'}</button><Link className="cart-view-link" href={cartHref}>{t.view} →</Link><p className="purchase-disclaimer">{locale==='de'?'Unverbindliche Bestellanfrage; keine Online-Zahlung.':locale==='en'?'Non-binding order request; no online payment.':'非约束性订购申请，暂不在线收款。'}</p></>}
+    <button className="button" type="button" onClick={()=>add()} disabled={busy||blocked}>{busy?t.adding:t.add}</button>
+    {!compact&&<><button ref={inlineOrder} className="purchase-direct" type="button" onClick={()=>add(true)} disabled={busy||blocked}>{orderLabel}</button><Link className="cart-view-link" href={cartHref}>{t.view} →</Link><p className="purchase-disclaimer">{locale==='de'?'Unverbindliche Bestellanfrage; keine Online-Zahlung.':locale==='en'?'Non-binding order request; no online payment.':'非约束性订购申请，暂不在线收款。'}</p></>}
+    {sticky && selectedOffer && !compact && <StickyPurchaseBar target={inlineOrder} price={showSubtotal ? `${accessoryCopy[locale].subtotal} ${subtotalPrice ?? '—'}` : price} label={busy ? t.adding : orderLabel} busy={busy} disabled={busy || blocked} message={message} onBuy={() => add(true)}/>}
     {message&&<p role="status">{message}</p>}
   </div>;
 }
@@ -192,12 +264,6 @@ type CartProduct = { title: string; images: { url: string }[] };
 type CartOffer = Offer;
 type SavedAddress = SavedShippingAddress & { label: string };
 type GuestOrderRequest = { id: string; token: string; delivery: Record<string, string>; items: (CartItem & { unitPrice: string })[] };
-function amountCents(value: string) {
-  if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(value)) return null;
-  const [whole, fraction = ''] = value.split('.');
-  return Number(whole!) * 100 + Number((fraction + '00').slice(0, 2));
-}
-
 const guestOrderTokenKey = (id: string) => `alsvid-guest-order-token-v1:${id}`;
 function newGuestOrderToken() {
   return [...crypto.getRandomValues(new Uint8Array(32))].map(value => value.toString(16).padStart(2, '0')).join('');

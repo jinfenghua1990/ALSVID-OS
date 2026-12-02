@@ -202,13 +202,13 @@ export function A1UltraShowcase({
   return (
     <section
       data-module-id={moduleId}
+      className="home-kv home-kv--showcase"
+      data-interactive={mode === 'interactive' || undefined}
       style={{
         position: 'relative',
-        minHeight: '88vh',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: '88px clamp(24px, 6vw, 120px) 42px',
         overflow: 'hidden',
         color: light ? '#111827' : '#ffffff',
         background:
@@ -220,13 +220,14 @@ export function A1UltraShowcase({
     >
       {/* 背景层 */}
       {bgImageId ? (
-        <div style={{ position: 'absolute', inset: 0, zIndex: 1 }}>
+        <div className="home-kv__background" style={{ position: 'absolute', inset: 0, zIndex: 1 }}>
           <Image
             key={bgImageId}
             {...(mode === 'tech-beam' && background ? background : { src: getAssetSrc(bgImageId) })}
-            alt={title || 'A1 ULTRA'}
+            alt=""
             fill
-            priority
+            loading="eager"
+            fetchPriority={mode === 'tech-beam' ? 'high' : undefined}
             style={{ objectFit: 'cover', objectPosition: 'center' }}
             sizes="100vw"
           />
@@ -257,6 +258,7 @@ export function A1UltraShowcase({
           }}
         />
       )}
+      {bgImageId && <div className="home-kv__mobile-scrim" data-theme={light ? 'light' : 'dark'} aria-hidden="true"/>}
 
       {/* 主内容区：左侧文案 + 右侧交互实车 */}
       <div
@@ -270,7 +272,7 @@ export function A1UltraShowcase({
           flex: 1,
         }}
       >
-        <div style={{ maxWidth: 560 }}>
+        <div className="home-kv__copy" style={{ maxWidth: 560 }}>
           {eyebrow && (
             <p
               style={{
@@ -313,9 +315,10 @@ export function A1UltraShowcase({
           {/* 交互模式下显示折叠切换与当前选中的热点参数卡片 */}
           {mode === 'interactive' && (
             <div style={{ marginBottom: 24 }}>
-              <div style={{ display: 'inline-flex', gap: 8, background: 'rgba(255,255,255,0.06)', padding: 4, borderRadius: 999, border: '1px solid rgba(255,255,255,0.12)', marginBottom: 16 }}>
+              <div className="home-kv__controls" style={{ display: 'inline-flex', gap: 8, background: 'rgba(255,255,255,0.06)', padding: 4, border: '1px solid rgba(255,255,255,0.12)', marginBottom: 16 }}>
                 <button
                   type="button"
+                  aria-pressed={bikeState === 'unfolded'}
                   onClick={() => {
                     setBikeState('unfolded');
                     setActiveSpot(UNFOLDED_HOTSPOTS[1].id);
@@ -329,13 +332,13 @@ export function A1UltraShowcase({
                     fontWeight: 600,
                     background: bikeState === 'unfolded' ? '#34d399' : 'transparent',
                     color: bikeState === 'unfolded' ? '#07100c' : 'rgba(255,255,255,0.8)',
-                    transition: 'all 0.2s ease',
                   }}
                 >
                   {t.unfolded} · {t.unfoldedSize}
                 </button>
                 <button
                   type="button"
+                  aria-pressed={bikeState === 'folded'}
                   onClick={() => {
                     setBikeState('folded');
                     setActiveSpot(FOLDED_HOTSPOTS[0].id);
@@ -349,7 +352,6 @@ export function A1UltraShowcase({
                     fontWeight: 600,
                     background: bikeState === 'folded' ? '#34d399' : 'transparent',
                     color: bikeState === 'folded' ? '#07100c' : 'rgba(255,255,255,0.8)',
-                    transition: 'all 0.2s ease',
                   }}
                 >
                   {t.folded} · {t.foldedSize}
@@ -358,9 +360,9 @@ export function A1UltraShowcase({
 
               {currentSpot && showHotspots && (
                 <div
+                  className="home-kv__panel"
                   style={{
                     background: 'rgba(16, 24, 20, 0.78)',
-                    backdropFilter: 'blur(12px)',
                     border: '1px solid rgba(52, 211, 153, 0.35)',
                     borderRadius: 16,
                     padding: '16px 20px',
@@ -411,9 +413,11 @@ export function A1UltraShowcase({
           <div style={{ position: 'relative', width: '100%', maxWidth: 680, margin: '0 auto', aspectRatio: bikeState === 'unfolded' ? '980 / 768' : '925 / 862', maxHeight: '62vh' }}>
             {imageFailed ? (
               <p role="status" style={{ textAlign: 'center', margin: '1rem 0' }}>{t.imageUnavailable}</p>
-            ) : <img
+            ) : <Image
               key={bikeImage}
               src={bikeImage}
+              fill
+              sizes="(max-width: 720px) 86vw, (max-width: 1600px) 44vw, 680px"
               onLoad={() => setLoadedBikeImage(bikeImage)}
               onError={() => setFailedBikeImage(bikeImage)}
               alt={`A1 Ultra ${bikeState}`}
@@ -422,7 +426,6 @@ export function A1UltraShowcase({
                 height: '100%',
                 objectFit: 'contain',
                 filter: 'drop-shadow(0 28px 34px rgba(0, 0, 0, 0.72))',
-                transition: 'transform 0.35s ease',
               }}
             />}
             {showHotspots && hotspots.map(spot => {
@@ -432,6 +435,7 @@ export function A1UltraShowcase({
                   key={spot.id}
                   type="button"
                   aria-label={spot.title[locale]}
+                  aria-pressed={active}
                   onClick={() => setActiveSpot(spot.id)}
                   onMouseEnter={() => setActiveSpot(spot.id)}
                   style={{
@@ -447,7 +451,6 @@ export function A1UltraShowcase({
                     boxShadow: active ? '0 0 0 8px rgba(52, 211, 153, 0.28)' : '0 0 0 4px rgba(52, 211, 153, 0.15)',
                     cursor: 'pointer',
                     padding: 0,
-                    transition: 'all 0.2s ease',
                   }}
                 />
               );
@@ -470,14 +473,13 @@ export function A1UltraShowcase({
         }}
       >
         <div
+          className="home-kv__controls home-kv__panel"
           style={{
             display: 'inline-flex',
             flexWrap: 'wrap',
             gap: 6,
             background: 'rgba(10, 14, 12, 0.68)',
-            backdropFilter: 'blur(12px)',
             padding: 6,
-            borderRadius: 999,
             border: '1px solid rgba(255, 255, 255, 0.14)',
           }}
         >
@@ -487,6 +489,7 @@ export function A1UltraShowcase({
               <button
                 key={m}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setMode(m)}
                 style={{
                   padding: '8px 16px',
@@ -497,7 +500,6 @@ export function A1UltraShowcase({
                   fontWeight: active ? 600 : 500,
                   background: active ? '#ffffff' : 'transparent',
                   color: active ? '#111827' : 'rgba(255, 255, 255, 0.78)',
-                  transition: 'all 0.2s ease',
                 }}
               >
                 0{idx + 1} · {t.modes[m]}

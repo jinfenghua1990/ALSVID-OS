@@ -32,3 +32,18 @@ test('first publication and historical recovery both bind the approved document 
   assert.equal(review.approve(listing,'admin-1',historic.session,receipts,4).slots.length,6);
   assert.throws(()=>review.approve(listing,'admin-1',historic.session,receipts,5),/不匹配/);
 });
+
+test('review shows every language affected by a draft that will publish in full', () => {
+  const published = { mediaIds: [], languages: { zh: {}, en: {}, de: {} } };
+  const de = { design: { coreFieldCodes: ['weight', null, null, null] } };
+  const en = { design: { coreFieldCodes: [null, 'road_legal', null, null] } };
+  const changed = { ...listing, published, draft: { ...published, languages: { zh: {}, en, de } } };
+  const session = review.start(changed, 'admin-1', 'de');
+  assert.deepEqual([...new Set(session.slots.filter(slot => slot.draft).map(slot => slot.locale))], ['en', 'de']);
+  const receipts = session.slots.map(slot => review.rendered(review.read(slot.token), changed));
+  assert.equal(review.approve(changed, 'admin-1', session.session, receipts).slots.length, 6);
+
+  const sharedChange = { ...changed, draft: { ...changed.draft, mediaIds: ['new-cover'] } };
+  assert.ok(review.start(sharedChange, 'admin-1', 'de').slots.every(slot => slot.draft));
+  assert.throws(() => review.approve(sharedChange, 'admin-1', session.session, receipts), /重新预览/);
+});

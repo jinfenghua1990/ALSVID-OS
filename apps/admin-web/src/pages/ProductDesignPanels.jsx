@@ -190,6 +190,33 @@ function PerformanceEditor({value, fields, fieldError, assets, onChange}) {
     {config.showParameters&&<>{config.fieldCodes.map((code,i)=><label key={i} className="sdp__field">参数 {i+1}<select value={code} onChange={e=>patch({fieldCodes:config.fieldCodes.map((x,j)=>j===i?e.target.value:x)})}>{!options.some(f=>f.code===code)&&<option value={code}>{code}（字段不可用）</option>}{options.map(f=><option key={f.code} value={f.code} disabled={config.fieldCodes.some((x,j)=>j!==i&&x===f.code)}>{f.nameZh||f.code}{f.unit?' · '+f.unit:''}</option>)}</select></label>)}<button type="button" className="btn small" onClick={()=>patch({fieldCodes:P03_DEFAULTS})}>恢复默认四项</button>{fieldError&&<p className="error-text">{fieldError}</p>}<p className="hint">仅引用已公开的整车参数，数值和单位来自主档；默认字段无法唯一匹配或未填写时，官网不显示该项。可以选实际字段明确绑定。</p></>}
   </section>;
 }
+
+function VehicleCoreFields({ productType, codes, onChange }) {
+  const [fields, setFields] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    api.fields().then(rows => { if (alive) setFields(rows); }).catch(e => { if (alive) setError(e.message || '读取参数字典失败'); });
+    return () => { alive = false; };
+  }, []);
+  const slots = codes || [null, null, null, null];
+  const available = (fields || []).filter(field => field.enabled && field.shopVisible && field.level === 'product' && /^[a-z0-9][a-z0-9_]{0,79}$/.test(field.code) && (!field.templates?.length || field.templates.includes(productType)));
+
+  return <>
+    <p className="hint">在当前车型与语言下选择四项参数。每项都可沿用公共模板。参数值和单位来自公开研发主档。</p>
+    {error && <p className="error-text" role="alert">{error}</p>}
+    {slots.map((code, index) => <label className="sdp__field" key={index}>核心参数 {index + 1}
+      <select value={code || ''} disabled={!fields} onChange={event => {
+        const next = slots.map((item, i) => i === index ? (event.target.value || null) : item);
+        onChange(next.some(Boolean) ? next : undefined);
+      }}>
+        <option value="">沿用公共模板</option>
+        {code && !available.some(field => field.code === code) && <option value={code}>{code}（当前不可用）</option>}
+        {available.map(field => <option key={field.code} value={field.code} disabled={slots.includes(field.code) && field.code !== code}>{field.nameZh || field.code}{field.unit ? ` · ${field.unit}` : ''}</option>)}
+      </select>
+    </label>)}
+  </>;
+}
 function CopyEditor({ title, value, onChange, defaultTitle }) {
   const module = { enabled: false, title: '', body: '', ...(value || {}) };
   const patch = next => onChange({ ...module, ...next });
@@ -500,7 +527,15 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
       <p className="sdg__tip">只保存素材引用与展示顺序，不会删除原始素材，也不影响 SKU 与库存。</p>
     </section>}
     {localeDoc&&<>
-      {showP01&&<section className="sdp__module" data-module-id={moduleId||'ALSVID-P01'}><header><strong>{moduleId==='ALSVID-P01-01'?'P01-01 车型选配':moduleId==='ALSVID-P01-02'?'P01-02 四项核心参数':'P01 车型选配与核心参数'}</strong><span className="hint">产品取数</span></header>{showPurchase&&<label className="sdp__check"><input type="checkbox" checked={design.purchaseVisible} onChange={e=>patchDesign({purchaseVisible:e.target.checked})}/>详情页显示车型选配</label>}{showCore&&<><label className="sdp__check"><input type="checkbox" checked={design.coreVisible} onChange={e=>patchDesign({coreVisible:e.target.checked})}/>显示四项核心参数</label>{moduleId==='ALSVID-P01-02'&&<p className="hint">四项参数来自整车主档；此处控制显示，字段配置沿用现有产品参数维护。</p>}</>}<label className="sdp__field">选配与核心参数背景<input type="color" value={design.background} onChange={e=>patchDesign({background:e.target.value})}/></label></section>}
+      {showP01 && <section className="sdp__module" data-module-id={moduleId || 'ALSVID-P01'}>
+        <header><strong>{moduleId === 'ALSVID-P01-01' ? 'P01-01 车型选配' : moduleId === 'ALSVID-P01-02' ? 'P01-02 四项核心参数' : 'P01 车型选配与核心参数'}</strong><span className="hint">产品取数</span></header>
+        {showPurchase && <label className="sdp__check"><input type="checkbox" checked={design.purchaseVisible} onChange={e => patchDesign({ purchaseVisible: e.target.checked })}/>详情页显示车型选配</label>}
+        {showCore && <>
+          <label className="sdp__check"><input type="checkbox" checked={design.coreVisible} onChange={e => patchDesign({ coreVisible: e.target.checked })}/>显示四项核心参数</label>
+          {design.coreVisible && <VehicleCoreFields productType={product?.productType || 'EBI'} codes={design.coreFieldCodes} onChange={coreFieldCodes => patchDesign({ coreFieldCodes })}/>}
+        </>}
+        <label className="sdp__field">选配与核心参数背景<input type="color" value={design.background} onChange={e => patchDesign({ background: e.target.value })}/></label>
+      </section>}
       {showP02&&<section className="sdp__module" data-module-id="ALSVID-P02"><header><strong>P02 商品主视觉与营销</strong><span className="hint">车型独立装修</span></header><label className="sdp__check"><input type="checkbox" checked={design.visibility.P02!==false} onChange={e=>toggleVisibility('P02',e.target.checked)}/> 显示</label><SceneFields visual row={design.visual||{mediaType:'image',imageId:mediaIds[0]||'',title:localeDoc.title}} images={blockImageOptions} videos={videos} onChange={visual=>patchDesign({visual})}/><label className="sdp__check"><input type="checkbox" checked={!!design.visual?.marketingEnabled} onChange={e=>patchDesign({visual:{mediaType:'image',imageId:mediaIds[0]||'',...design.visual,marketingEnabled:e.target.checked}})}/> 启用营销</label>{design.visual?.marketingEnabled&&<><label className="sdp__field">营销文案<input value={design.visual.marketingText||''} onChange={e=>patchDesign({visual:{...design.visual,marketingText:e.target.value}})}/></label><label className="sdp__field">购买按钮<input value={design.visual.buttonText||''} onChange={e=>patchDesign({visual:{...design.visual,buttonText:e.target.value}})}/></label></>}</section>}
       {showP04&&<section className="sdp__module" data-module-id="ALSVID-P04"><header><strong>P04 沉浸式产品详情</strong><span className="hint">车型独立装修</span></header>
       <p className="hint">首个子模块建议全幅整车图。子模块支持透明素材、文字叠加、滚动交互；最多 200 段。</p>

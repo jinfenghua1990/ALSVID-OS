@@ -25,6 +25,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, homeReviewToken }: {
     const reviewMedia = (id: string) => `/api/public/cms-home-review-media/${encodeURIComponent(id)}?token=${encodeURIComponent(token || '')}`;
     const imageAsset = (id: string) => token ? { src: reviewMedia(id), unoptimized: true } : { src: publicAssetUrl(id) };
     if (block.componentKey === 'hero') {
+      const homeHero = moduleId === 'ALSVID-H01';
       if (block.id === 'b-home-a1-ultra') {
         return (
           <A1UltraShowcase
@@ -56,25 +57,27 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, homeReviewToken }: {
         <section
           key={block.id}
           data-module-id={moduleId}
+          className={homeHero ? 'home-kv' : undefined}
           style={{
             position: 'relative',
-            minHeight: '88vh',
+            minHeight: homeHero ? undefined : '88vh',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'flex-start',
-            padding: '80px clamp(24px, 6vw, 120px)',
+            padding: homeHero ? undefined : '80px clamp(24px, 6vw, 120px)',
             overflow: 'hidden',
             color: props.theme === 'light' ? '#111827' : '#ffffff',
             background: '#0d1210',
             boxSizing: 'border-box'
           }}
         >
-          <div style={{ position: 'absolute', inset: 0, zIndex: 1 }}>
+          <div className={homeHero ? 'home-kv__background' : undefined} style={{ position: 'absolute', inset: 0, zIndex: 1 }}>
             <Image
               {...imageAsset(props.imageId)}
-              alt={props.title || ''}
+              alt={homeHero ? '' : props.title || ''}
               fill
-              priority
+              loading="eager"
+              fetchPriority={homeHero ? 'high' : undefined}
               style={{ objectFit: 'cover', objectPosition: 'center' }}
               sizes="100vw"
             />
@@ -88,7 +91,8 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, homeReviewToken }: {
               }}
             />
           </div>
-          <div style={{ position: 'relative', zIndex: 2, maxWidth: 640 }}>
+          {homeHero && <div className="home-kv__mobile-scrim" data-theme={props.theme} aria-hidden="true"/>}
+          <div className={homeHero ? 'home-kv__copy' : undefined} style={{ position: 'relative', zIndex: 2, maxWidth: 640 }}>
             {props.eyebrow && (
               <p style={{
                 color: props.theme === 'light' ? '#059669' : '#34d399',
@@ -162,17 +166,21 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, homeReviewToken }: {
     if (block.componentKey === 'carousel') {
       const homeHero = moduleId === 'ALSVID-H01';
       const sizes = homeHero ? '(max-width:1422px) 90vw, 1280px' : '(max-width:720px) 86vw, 50vw';
-      const slides = (props.items || []).filter((item: any) => item.imageId).map((item: any, i: number) => <figure key={i}>
-        {item.href ? <CtaLink locale={locale} href={item.href}><Image {...imageAsset(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes={sizes}/></CtaLink> : <Image {...imageAsset(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes={sizes}/>}
-        {item.caption && <figcaption>{item.caption}</figcaption>}
-      </figure>);
+      const slides = (props.items || []).filter((item: any) => item.imageId).map((item: any, i: number) => {
+        const first = homeHero && i === 0;
+        const image = <Image {...imageAsset(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes={sizes} loading={first ? 'eager' : 'lazy'} fetchPriority={first ? 'high' : undefined}/>;
+        return <figure key={i}>
+          {item.href ? <CtaLink locale={locale} href={item.href}>{image}</CtaLink> : image}
+          {item.caption && <figcaption>{item.caption}</figcaption>}
+        </figure>;
+      });
       return <section className={'container cms-carousel' + (homeHero ? ' cms-carousel--home' : '')} key={block.id} data-module-id={moduleId}>
         {props.heading && <h2>{props.heading}</h2>}
         {homeHero ? <HomeCarouselTrack locale={locale}>{slides}</HomeCarouselTrack> : <div className="cms-carousel__track">{slides}</div>}
       </section>;
     }
-    if (block.componentKey === 'divider') return <hr className={'container cms-divider is-' + (props.style === 'soft' ? 'soft' : 'line')} key={block.id}/>;
-    if (block.componentKey === 'spacer') return <div className="cms-spacer" style={{ height: Number(props.height) || 48 }} aria-hidden="true" key={block.id}/>;
+    if (block.componentKey === 'divider') return <hr className={'container cms-divider is-' + (props.style === 'soft' ? 'soft' : 'line')} key={block.id} data-module-id={moduleId}/>;
+    if (block.componentKey === 'spacer') return <div className="cms-spacer" style={{ height: Number(props.height) || 48 }} aria-hidden="true" key={block.id} data-module-id={moduleId}/>;
     if (block.componentKey === 'video') return <section className="container cms-video" key={block.id} data-module-id={moduleId}>{props.title && <h2>{props.title}</h2>}{data.videoUrl && <video controls playsInline preload="metadata" src={token && props.videoId ? reviewMedia(props.videoId) : publicApiUrl(data.videoUrl)} />}{props.caption && <p>{props.caption}</p>}</section>;
     if (block.componentKey === 'productGallery') return <section className="container catalog" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><div className="product-grid">{(data.products || []).map((product: any) => <Link className="product-card" key={product.id} href={`/${locale}/${product.kind === 'part' ? 'products' : 'e-bikes'}/${encodeURIComponent(product.slug || product.id)}`}>{product.image?.url && <Image src={publicApiUrl(product.image.url)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 30vw"/>}<div className="product-copy"><h3>{product.title}</h3></div></Link>)}</div></section>;
     if (block.componentKey === 'specs') return <section className="container cms-specs" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><ul className="spec-list">{(data.specifications || []).map((item: any, i: number) => <li key={i}><span>{item.label}</span><strong>{item.value}{item.unit ? ` ${item.unit}` : ''}</strong></li>)}</ul></section>;
@@ -182,7 +190,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, homeReviewToken }: {
     if (block.componentKey === 'article') return <article className="container cms-article" key={block.id} data-module-id={moduleId}>
       {props.heading && <h1>{props.heading}</h1>}
       {props.intro && <p className="lede">{props.intro}</p>}
-      {props.imageId && <Image className="cms-article__hero" {...imageAsset(props.imageId)} alt={props.imageAlt || props.heading || ''} width={1536} height={1024} sizes="(max-width:900px) 94vw, 860px" priority/>}
+      {props.imageId && <Image className="cms-article__hero" {...imageAsset(props.imageId)} alt={props.imageAlt || props.heading || ''} width={1536} height={1024} sizes="(max-width:900px) 94vw, 860px" loading={moduleId === 'ALSVID-H04' ? 'lazy' : 'eager'}/>}
       {(props.sections || []).map((section: any, i: number) => <section className="cms-article__section" id={`abschnitt-${i + 1}`} key={i}>
         {section.heading && <h2>{section.heading}</h2>}
         {section.imageId && <Image className="cms-article__image" {...imageAsset(section.imageId)} alt={section.imageAlt || section.heading || ''} width={1200} height={800} sizes="(max-width:900px) 92vw, 820px"/>}

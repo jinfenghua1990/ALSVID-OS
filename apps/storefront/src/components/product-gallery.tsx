@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import type { CatalogProduct, Locale } from '@/lib/alsvid-api';
+import type { CatalogProduct, Locale, Offer } from '@/lib/alsvid-api';
 
 const labels = {
   de: { gallery: 'Produktbilder', previous: 'Vorheriges Bild', next: 'Nächstes Bild' },
@@ -10,11 +10,25 @@ const labels = {
   zh: { gallery: '商品图片', previous: '上一张', next: '下一张' },
 } satisfies Record<Locale, Record<string, string>>;
 
-export function ProductGallery({ images, title, locale, productId, style = 'standard' }: { images: CatalogProduct['images']; title: string; locale: Locale; productId:string; style?: 'standard' | 'immersive' | 'mosaic' | 'columns' }) {
+export function ProductGallery({ images, initialOffer, title, locale, productId, style = 'standard' }: { images: CatalogProduct['images']; initialOffer?: Offer; title: string; locale: Locale; productId:string; style?: 'standard' | 'immersive' | 'mosaic' | 'columns' }) {
   const [active, setActive] = useState(0);
-  const [variantImages,setVariantImages]=useState<CatalogProduct['images']|null>(null);
+  const [variantImages,setVariantImages]=useState<CatalogProduct['images']>(initialOffer?.images ?? []);
+  const lastVariant = useRef(JSON.stringify([initialOffer ? `${initialOffer.sku}|${initialOffer.currency}` : '', initialOffer?.images ?? []]));
   const displayImages=variantImages?.length?variantImages:images;
-  useEffect(()=>{const handler=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.productId!==productId)return;const next=Array.isArray(detail.images)?detail.images.filter((x:any)=>x&&typeof x.url==='string'&&typeof x.id==='string'):[];setVariantImages(next.length?next:null);setActive(0)};window.addEventListener('alsvid:purchase-config',handler);return()=>window.removeEventListener('alsvid:purchase-config',handler)},[productId]);
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.productId !== productId) return;
+      const next = Array.isArray(detail.images) ? detail.images.filter((image: { url?: unknown; id?: unknown } | null): image is { url: string; id: string } => Boolean(image && typeof image.url === 'string' && typeof image.id === 'string')) : [];
+      const variant = JSON.stringify([detail.selection, next]);
+      if (variant === lastVariant.current) return;
+      lastVariant.current = variant;
+      setVariantImages(next);
+      setActive(0);
+    };
+    window.addEventListener('alsvid:purchase-config', handler);
+    return () => window.removeEventListener('alsvid:purchase-config', handler);
+  }, [productId]);
   const current = displayImages[active] || displayImages[0];
   const dialog=useRef<HTMLDialogElement>(null);
   const t = labels[locale];

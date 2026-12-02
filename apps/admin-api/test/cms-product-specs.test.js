@@ -1,6 +1,83 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { publicProductSpecifications } = require('../cms');
+const { normalizeListing } = require('../storefront-listings');
+
+test('listing drafts keep four per-language references and omit an all-inherited selection', () => {
+  const input = codes => ({ channel: 'website', slug: 'bike', skus: [], document: {
+    model: 'A1', mediaIds: [], seo: { slug: 'bike' }, languages: {
+      de: { title: 'Rad', description: '', specifications: [], design: { coreFieldCodes: codes } },
+      en: { title: 'Bike', description: '', specifications: [], design: { coreFieldCodes: [null, 'weight', null, null] } },
+    },
+  } });
+  const codes = ['road_legal', null, 'frame_material', null];
+  const result = normalizeListing(input(codes)).document.languages;
+  assert.deepEqual(result.de.design.coreFieldCodes, codes);
+  assert.deepEqual(result.en.design.coreFieldCodes, [null, 'weight', null, null]);
+  assert.equal(normalizeListing(input([null, null, null, null])).document.languages.de.design.coreFieldCodes, undefined);
+  for (const malformed of [['weight'], ['weight', 'weight', null, null], ['_internal', null, null, null], [0, null, null, null]]) {
+    assert.throws(() => normalizeListing(input(malformed)), /P01-02/);
+  }
+});
+
+test('vehicle parameters come from the published vehicle even without a CMS template, and review uses the requested revision', async t => {
+  const id = '01954f2a-3a7b-7d91-8c4d-123456789abc';
+  const dictionary = [
+    { code: 'weight', nameDe: 'Gewicht', nameEn: 'Weight', nameZh: '重量', type: 'number', unit: 'kg' },
+    { code: 'street_legal', nameDe: 'Straßenzulassung', nameEn: 'Street legal', nameZh: '道路合规', type: 'boolean' },
+    { code: 'frame_material', nameDe: 'Rahmenmaterial', nameEn: 'Frame material', nameZh: '车架材质', type: 'enum', options: [{ value: 'carbon', labelDe: 'Kohlefaser', labelEn: 'Carbon fibre', labelZh: '碳纤维' }] },
+    { code: 'empty', nameDe: 'Leer' },
+    { code: 'internal', shopVisible: false },
+  ].map(field => ({ level: 'product', enabled: true, shopVisible: true, templates: ['EBI'], ...field }));
+  const product = { productType: 'EBI', specs: { weight: 0, street_legal: false, frame_material: 'carbon', empty: ' ', internal: 'secret' } };
+  const document = { blocks: [], modules: { performance: { fieldCodes: ['street_legal', 'weight', 'frame_material', 'empty'] } } };
+  const pool = { async query(sql, params) {
+    if (sql.includes('draft AS document')) {
+      assert.match(sql, /WHERE id=\$1 AND locale=\$2 .*revision=\$4/);
+      const [pageId, locale, productPath, revision] = params;
+      return { rows: pageId === id && locale === 'de' && productPath === '/products/bike' && revision === 8 ? [{ id, document, isProductSpecific: true }] : [] };
+    }
+    if (sql.includes('published AS document')) return { rows: [] };
+    if (sql.includes('SELECT p.specs')) {
+      assert.match(sql, /l\.published IS NOT NULL/);
+      assert.match(sql, /l\.published->'languages' \? \$2/);
+      return { rows: params[0] === 'bike' ? [product] : [] };
+    }
+    if (sql.includes('FROM fields')) {
+      assert.match(sql, /data_type AS type,unit,options/);
+      assert.match(sql, /enabled=true AND shop_visible=true AND level='product'/);
+      return { rows: dictionary.filter(field => field.shopVisible) };
+    }
+    if (sql.includes('FROM asset_links')) return { rows: [] };
+    assert.fail(sql);
+  } };
+  const poolFile = require.resolve('../db-pool');
+  const cmsFile = require.resolve('../cms');
+  const oldPool = require.cache[poolFile];
+  const oldCms = require.cache[cmsFile];
+  t.after(() => {
+    require.cache[poolFile] = oldPool;
+    require.cache[cmsFile] = oldCms;
+  });
+  require.cache[poolFile] = { exports: { createPool: () => pool } };
+  delete require.cache[cmsFile];
+  const { createCmsStore } = require('../cms');
+  const cms = createCmsStore('mock');
+
+  for (const [locale, bool, material] of [['de', 'Nein', 'Kohlefaser'], ['en', 'No', 'Carbon fibre'], ['zh', '否', '碳纤维']]) {
+    const result = await cms.publicProductTemplate(locale, 'bike');
+    assert.equal(result.id, null);
+    assert.deepEqual(result.masterSpecs.map(({ code, value }) => [code, value]), [['weight', '0'], ['street_legal', bool], ['frame_material', material]]);
+    assert.deepEqual(result.performanceSpecs, [result.masterSpecs[0], result.masterSpecs[2]]);
+    assert.deepEqual(result.performanceSlots, [result.masterSpecs[0], null, result.masterSpecs[2], null]);
+  }
+  assert.equal(await cms.publicProductTemplate('de', 'unpublished'), null);
+  assert.equal(await cms.publicProductTemplate('de'), null);
+  const draft = await cms.publicProductTemplate('de', 'bike', { draft: true, pageId: id, expectedRevision: 8 });
+  assert.equal(draft.preview, 'draft');
+  assert.deepEqual(draft.performanceSpecs.map(({ code }) => code), ['street_legal', 'weight', 'frame_material']);
+  assert.equal(await cms.publicProductTemplate('de', 'bike', { draft: true, pageId: id, expectedRevision: 7 }), null);
+});
 
 const fields = [
   { code: 'rated_power_w', nameZh: '额定功率', nameEn: 'Rated Power', nameDe: 'Nennleistung', unit: 'W', level: 'product', templates: ['EBI'], enabled: true, shopVisible: true },

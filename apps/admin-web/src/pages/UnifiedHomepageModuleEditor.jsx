@@ -5,6 +5,8 @@ import { HOMEPAGE_COMPONENT_CHOICES, migrateHomepageH03Block, prepareHomepageMod
 import { moveHomepageProduct, orderHomepageProductIds } from './homepage-product-order.js';
 import { moveListItem } from './list-items.js';
 import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
+import CmsPublicationNotice from './CmsPublicationNotice.jsx';
+import CmsVersionHistory from './CmsVersionHistory.jsx';
 
 // 支持的宣传表现形式
 const COMPONENT_LABELS = {
@@ -51,6 +53,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [publication, setPublication] = useState(null);
   const [review, setReview] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState('');
 
@@ -308,6 +311,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
 
       {error && <p className="error-text" role="alert">{error}</p>}
       {notice && <p className="udw-meta" style={{ color: '#1f6938', fontWeight: 'bold' }} role="status">{notice}</p>}
+      <CmsPublicationNotice publication={publication}/>
 
       {loading ? (
         <p className="hint">正在读取车型库与首页模块配置…</p>
@@ -650,20 +654,16 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
           </fieldset>
 
           <section className="udw-review">
-            <h3>首页历史版本回滚</h3>
-            {versions.length ? versions.map(v => (
-              <div className="udw-top" key={v.version}>
-                <span>v{v.version} · {v.label || '发布版本'} · {v.createdAt || ''}</span>
-                <button className="btn small" disabled={busy || dirty || review} onClick={() => void restore(v.version)}>载入此版本为草稿</button>
-              </div>
-            )) : <p className="hint">暂无发布版本历史</p>}
+            <h3>首页发布历史</h3>
+            <CmsVersionHistory key={page?.id} pageId={page?.id} versions={page ? versions : []} publishedVersion={page?.publishedVersion} onRestore={restore} restoreDisabled={busy || dirty || review}/>
           </section>
         </>
       )}
       {review && page && <CmsHomeReleaseReview key={page.id + ':' + page.revision} page={page} onClose={() => setReview(false)} onPublished={async updated => {
         setReview(false);
         setPage(updated);
-        setNotice(updated.storefrontRevalidate?.ok ? '首页草稿已发布，前台缓存刷新成功。' : '首页草稿已发布；前台缓存刷新尚未确认，请独立检查。');
+        setNotice('');
+        setPublication({ message: '首页已发布。', cache: updated.storefrontRevalidate });
         try { setVersions(await api.cmsVersions(updated.id)); } catch (e) { setError(e.message || '读取首页版本失败'); }
       }}/>} 
     </div>

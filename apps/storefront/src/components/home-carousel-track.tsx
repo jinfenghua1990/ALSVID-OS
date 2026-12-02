@@ -18,7 +18,7 @@ export function HomeCarouselTrack({ children, locale }: { children: ReactNode; l
     const node = track.current;
     if (!node) return;
     const index = Math.max(0, Math.min(count - 1, active + step));
-    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+    const behavior = window.matchMedia('(prefers-reduced-motion: no-preference) and (update: fast)').matches ? 'smooth' : 'instant';
     node.scrollTo({ left: index * node.clientWidth, behavior });
   };
 

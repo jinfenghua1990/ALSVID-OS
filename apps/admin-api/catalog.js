@@ -83,6 +83,13 @@ function designOf(value){
   if(faq.length>50)fail('常见问题最多50项');
   const flags=row.visibility||{};
   const result={purchaseVisible:row.purchaseVisible!==false,coreVisible:row.coreVisible!==false,background:colorValue(row.background,'#eaeae6'),visibility:Object.fromEntries(['P02','P04','P05','P06','P07','P08','P09','P10'].map(k=>[k,flags[k]!==false])),faq:faq.map(x=>({question:text(x?.question??'',200,true),answer:text(x?.answer??'',2000,true)}))};
+  if (row.coreFieldCodes !== undefined) {
+    const slots = row.coreFieldCodes;
+    if (!Array.isArray(slots) || slots.length !== 4 || slots.some(code => code !== null && (typeof code !== 'string' || !/^[a-z0-9][a-z0-9_]{0,79}$/.test(code)))) fail('P01-02 必须配置四个有效参数位置');
+    const selected = slots.filter(code => code !== null);
+    if (new Set(selected).size !== selected.length) fail('P01-02 自选参数不能重复');
+    if (selected.length) result.coreFieldCodes = [...slots];
+  }
   if(row.visual&&typeof row.visual==='object'){const v=row.visual;result.visual={...sceneOptions(v),mediaType:enumValue(v.mediaType,['image','video'],'image'),imageId:text(v.imageId??'',160),videoId:text(v.videoId??'',160),marketingEnabled:v.marketingEnabled===true,marketingText:text(v.marketingText??'',240),buttonText:text(v.buttonText??'',60)};}
   return result;
 }
@@ -941,7 +948,7 @@ function createCatalogStore(connectionString) {
       return { ...product, ...(product.design?{design:{...product.design,...(visualMedia?{visual:visualMedia}:{})}}:{}), detailBlocks: await detailImageUrls(row.id, product.detailBlocks), relatedAccessories: row.kind === 'vehicle' ? await relatedAccessories(row.id, lang) : [] };
     },
     async offers(slug,lang) {return (await pool.query(`SELECT s.code AS sku,s.spec,s.color_code AS color,lp.currency,lp.unit_price::text AS "unitPrice",lp.reference_price::text AS "referencePrice",lp.promotion_ends_at AS "promotionEndsAt",COALESCE(sku_media.images,'[]'::jsonb) AS images FROM storefront_listings l JOIN products p ON p.entity_uuid=l.product_uuid JOIN storefront_listing_skus ls ON ls.listing_id=l.id JOIN skus s ON s.entity_uuid=ls.sku_uuid JOIN storefront_effective_listing_prices lp ON lp.listing_id=l.id AND lp.sku_uuid=s.entity_uuid LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',ma.id::text,'url','/api/public/sku-media/'||ma.id::text) ORDER BY al.sort_order,ma.id) AS images FROM asset_links al JOIN media_assets ma ON ma.id=al.asset_id WHERE al.target_type='sku' AND al.target_id=s.code AND al.channel IN ('product','storefront') AND al.role IN ('hero','gallery') AND ma.visibility='public' AND ma.status='published' AND ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif')) sku_media ON true WHERE l.channel='website' AND (l.slug=$1 OR p.id=$1 OR BTRIM(LOWER(p.specs->>'_seoProductId'))=$1) AND l.published IS NOT NULL AND p.status='启用' AND l.published->'languages' ? $2 AND lp.published AND NOT s.disabled ORDER BY s.code,lp.currency`,[slug,lang])).rows;},
-    async availability(slug,lang) {
+    async availability(slug,lang,quantity=1) {
       const product=(await pool.query(`SELECT p.entity_uuid,l.id AS listing_id FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND (l.slug=$1 OR p.id=$1 OR BTRIM(LOWER(p.specs->>'_seoProductId'))=$1) AND l.published IS NOT NULL
         WHERE p.status='启用' AND l.published->'languages' ? $2`,[slug,lang])).rows[0];
       if(!product)return null;
@@ -956,9 +963,9 @@ function createCatalogStore(connectionString) {
         LEFT JOIN LATERAL (SELECT COALESCE(sum(r.quantity),0) AS quantity FROM inventory_reservations r
           WHERE r.warehouse_uuid=w.entity_uuid AND r.sku_uuid=s.entity_uuid AND r.status='reserved') reserved ON true
         WHERE w.country_code='DE' AND w.status='启用' AND w.warehouse_purpose='B2C 仓'
-          AND stock.quantity-reserved.quantity>0) AS available
+          AND stock.quantity-reserved.quantity>=$2) AS available
         FROM storefront_listing_skus ls JOIN skus s ON s.entity_uuid=ls.sku_uuid JOIN storefront_listing_prices lp ON lp.listing_id=ls.listing_id AND lp.sku_uuid=s.entity_uuid
-        WHERE ls.listing_id=$1 AND lp.published AND NOT s.disabled AND lp.currency='EUR' GROUP BY s.code,s.entity_uuid ORDER BY s.code`,[product.listing_id])).rows;
+        WHERE ls.listing_id=$1 AND lp.published AND NOT s.disabled AND lp.currency='EUR' GROUP BY s.code,s.entity_uuid ORDER BY s.code`,[product.listing_id,quantity])).rows;
       return {available:rows.some(row=>row.available),items:rows};
     },
     async sitemapProducts() {return (await pool.query(`SELECT l.slug,array_agg(DISTINCT languages.code ORDER BY languages.code) AS languages FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL CROSS JOIN LATERAL jsonb_object_keys(l.published->'languages') AS languages(code) WHERE p.status='启用' AND languages.code=ANY($1::text[]) AND l.slug<>'' GROUP BY p.id,l.slug ORDER BY p.id`,[LANGUAGES])).rows;},
@@ -1023,7 +1030,10 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
   route('GET', '/api/catalog/products/:id', async (req, reply) => { const draft = String(req.query.draft || '') === '1' && req.user?.role === 'admin'; if (draft || req.query.reviewToken) reply.header('Cache-Control', 'no-store').header('X-Robots-Tag','noindex, nofollow'); const row = await catalog.get(req.params.id, language(req), { draft, reviewToken: String(req.query.reviewToken||'') }); return row || reply.code(404).send({ error: '产品未发布或不存在' }); }, true);
   route('GET', '/api/catalog/products/:id/offers', req => catalog.offers(req.params.id,language(req)), true);
   route('GET', '/api/catalog/products/:id/availability', async (req,reply) => {
-    const result=await catalog.availability(req.params.id,language(req));
+    const rawQuantity=req.query.quantity;
+    const quantity=rawQuantity===undefined?1:Number(rawQuantity);
+    if((rawQuantity!==undefined&&(typeof rawQuantity!=='string'||!/^\d{1,3}$/.test(rawQuantity)))||!Number.isSafeInteger(quantity)||quantity<1||quantity>100)fail('数量无效');
+    const result=await catalog.availability(req.params.id,language(req),quantity);
     if(!result)return reply.code(404).send({error:'产品未发布或不存在'});
     reply.header('Cache-Control','no-store');
     return result;

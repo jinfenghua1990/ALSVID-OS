@@ -4,6 +4,8 @@ import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, shellState, homepageFocusAl
 import FooterModuleEditor from './FooterModuleEditor.jsx';
 import ShellReleaseReview from './ShellReleaseReview.jsx';
 import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
+import CmsPublicationNotice from './CmsPublicationNotice.jsx';
+import CmsVersionHistory from './CmsVersionHistory.jsx';
 import './unified-design.css';
 
 const pages = [['home', '首页'], ['list', '商品列表'], ['detail', '商品详情'], ['transaction', '统一交易页']];
@@ -190,7 +192,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
   const [showSpecs, setShowSpecs] = useState(true);
   const [copiedSpec, setCopiedSpec] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [publishNotice, setPublishNotice] = useState('');
+  const [publishNotice, setPublishNotice] = useState(null);
   const [shellReviewPage, setShellReviewPage] = useState(null);
   const [contentReviewPage, setContentReviewPage] = useState(null);
 
@@ -315,7 +317,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
     setHistory({ name: module.name, loading: true, rows: [] });
     try {
       const rows = await api.cmsVersions(row.id);
-      if (seq === historyRequest.current) setHistory({ name: module.name, rows });
+      if (seq === historyRequest.current) setHistory({ name: module.name, pageId: row.id, publishedVersion: row.publishedVersion, rows });
     } catch (e) {
       if (seq === historyRequest.current) setHistory({ name: module.name, error: e.message, rows: [] });
     }
@@ -438,8 +440,8 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
       {error && <p className="error-text" role="alert">{error}</p>}
       {publishNotice && (
         <div className="udw-publish-banner">
-          <span>{publishNotice}</span>
-          <button type="button" className="btn small" onClick={() => setPublishNotice("")}>关闭</button>
+          <CmsPublicationNotice publication={publishNotice} onRefresh={() => setReloadSeq(value => value + 1)}/>
+          <button type="button" className="btn small" onClick={() => setPublishNotice(null)}>关闭</button>
         </div>
       )}
 
@@ -524,11 +526,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
           {history && (
             <section className="udw-history" style={{ marginTop: 14 }}>
               <h4>{history.name} · 历史版本</h4>
-              {history.loading ? <p>读取中…</p> : history.error ? <p role="alert">{history.error}</p> : history.rows.length ? history.rows.map(v => (
-                <div key={v.version} style={{ fontSize: 12, marginBottom: 4 }}>
-                  v{v.version} · {v.label || '发布版本'} <small>{v.createdAt || ''}</small>
-                </div>
-              )) : <p>暂无发布记录</p>}
+              {history.loading ? <p>读取中…</p> : history.error ? <p role="alert">{history.error}</p> : <CmsVersionHistory key={history.pageId} pageId={history.pageId} versions={history.rows} publishedVersion={history.publishedVersion}/>}
               <button className="btn small" onClick={() => { historyRequest.current++; setHistory(null); }}>关闭</button>
             </section>
           )}
@@ -682,14 +680,13 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
           onClose={() => setShellReviewPage(null)}
           onPublished={async (updated) => {
             setShellReviewPage(null);
-            setPublishNotice("公共模块已成功发布上线！前台缓存已刷新。");
-            setTimeout(() => setPublishNotice(""), 4000);
+            setPublishNotice({ message: '公共模块已发布。', cache: updated?.storefrontRevalidate });
             await load();
             setReloadSeq(s => s + 1);
           }}
         />
       )}
-      {contentReviewPage && <CmsHomeReleaseReview key={`${contentReviewPage.id}:${contentReviewPage.revision}`} page={contentReviewPage} onClose={() => setContentReviewPage(null)} onPublished={async updated => { setContentReviewPage(null); setPublishNotice(updated.storefrontRevalidate?.ok ? '六项审核通过，页面已发布且前台缓存刷新成功。' : '页面已发布；前台缓存刷新尚未确认，请独立检查。'); await load(); setReloadSeq(value => value + 1); }}/>} 
+      {contentReviewPage && <CmsHomeReleaseReview key={`${contentReviewPage.id}:${contentReviewPage.revision}`} page={contentReviewPage} onClose={() => setContentReviewPage(null)} onPublished={async updated => { setContentReviewPage(null); setPublishNotice({ message: '六项审核通过，页面已发布。', cache: updated.storefrontRevalidate }); await load(); setReloadSeq(value => value + 1); }}/>}
 
       {footerEditing && (
         <FooterModuleEditor

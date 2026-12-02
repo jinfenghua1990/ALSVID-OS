@@ -1,6 +1,7 @@
 'use strict';
 
 const { createHmac, timingSafeEqual, randomBytes } = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
 
 const locales = ['zh', 'en', 'de'];
 const devices = ['desktop', 'mobile'];
@@ -33,14 +34,20 @@ function target(listing, actor, targetRevision = null) {
   return { id: String(listing.id), slug: String(listing.slug), revision: listing.revision, actor: String(actor), targetRevision };
 }
 function same(a, b) { return ['id', 'slug', 'revision', 'actor', 'targetRevision', 'locale', 'device'].every(key => a[key] === b[key]); }
+function needsDraft(listing, locale, targetRevision) {
+  if (targetRevision !== null || !listing.published) return true;
+  const { languages: draft, ...draftShared } = listing.draft;
+  const { languages: published, ...liveShared } = listing.published;
+  return !isDeepStrictEqual(draftShared, liveShared) || !isDeepStrictEqual(draft?.[locale], published?.[locale]);
+}
 function start(listing, actor, draftLocale, targetRevision = null) {
   if (!locales.includes(draftLocale) || !listing.draft?.languages?.[draftLocale]) fail('商品草稿语言无效');
   if (!listing.published && locales.some(locale => !listing.draft?.languages?.[locale])) fail('首次发布前请先完成中、英、德三种语言草稿');
   const base = target(listing, actor, targetRevision), session = randomBytes(16).toString('hex'), exp = Date.now() + 30 * 60 * 1000;
-  return { session, revision: base.revision, slots: slots.map(slot => ({
-    ...slot, draft: targetRevision !== null || !listing.published || slot.locale === draftLocale,
-    token: sign({ ...base, ...slot, draft: targetRevision !== null || !listing.published || slot.locale === draftLocale, session, exp, type: 'preview' }),
-  })) };
+  return { session, revision: base.revision, slots: slots.map(slot => {
+    const draft = slot.locale === draftLocale || needsDraft(listing, slot.locale, targetRevision);
+    return { ...slot, draft, token: sign({ ...base, ...slot, draft, session, exp, type: 'preview' }) };
+  }) };
 }
 function read(token) {
   const ticket = verify(token, 'preview');
@@ -49,6 +56,7 @@ function read(token) {
 }
 function rendered(ticket, listing) {
   if (!same(ticket, { ...target(listing, ticket.actor, ticket.targetRevision), locale: ticket.locale, device: ticket.device })) fail('商品草稿已修改，请重新开始预览');
+  if (!ticket.draft && needsDraft(listing, ticket.locale, ticket.targetRevision)) fail('此语言需重新预览商品草稿');
   return sign({ ...ticket, type: 'rendered' });
 }
 function approve(listing, actor, session, receipts, targetRevision = null) {
@@ -58,6 +66,7 @@ function approve(listing, actor, session, receipts, targetRevision = null) {
   for (const token of receipts) {
     const receipt = verify(token, 'rendered');
     if (receipt.session !== session || !same(receipt, { ...current, locale: receipt.locale, device: receipt.device }) || !slots.some(slot => slot.locale === receipt.locale && slot.device === receipt.device)) fail('预览与当前商品草稿或账号不匹配');
+    if (!receipt.draft && needsDraft(listing, receipt.locale, targetRevision)) fail('请重新预览所有变更语言的商品草稿');
     seen.add(receipt.locale + ':' + receipt.device);
   }
   if (seen.size !== 6) fail('必须确认六种不同预览');

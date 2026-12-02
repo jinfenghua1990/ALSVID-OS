@@ -258,7 +258,7 @@ export async function SiteShellFrame({
       )}
 
       {/* 顶部深色高定导航栏 */}
-      <SiteHeader locale={lang} catalogLayout={template?.catalogLayout || null} config={shell.header} />
+      <SiteHeader locale={lang} catalogLayout={template?.catalogLayout || null} config={shell.header} legalPaths={publishedLegalPaths} />
 
       {/* 页面主内容 */}
       <div data-module-id="ALSVID-G03">{children}</div>

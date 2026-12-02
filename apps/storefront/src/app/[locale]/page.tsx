@@ -4,6 +4,7 @@ import { cookies, draftMode } from 'next/headers';
 import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
+import { homepageModuleIds, orderHomepageBlocks } from '@/lib/homepage-module-ids';
 import { pageTitle } from '@/lib/seo';
 import {StorefrontLayoutReviewConfirm} from '@/components/storefront-layout-review-confirm';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
@@ -37,33 +38,15 @@ const HOME_DESCRIPTION: Record<Locale, string> = {
   zh: '探索 ALSVID 电动自行车与城市出行解决方案。',
 };
 
-function homepageModuleIds(blocks: { id: string; componentKey: string; moduleId?: string; visible?: boolean }[]) {
-  const ids: Record<string, string> = {};
-  const activeBlocks = blocks.filter(b => b.visible !== false);
-  const slots = ['ALSVID-G03-01', 'ALSVID-G03-02', 'ALSVID-G03-03', 'ALSVID-G03-04', 'ALSVID-G03-05'];
-  activeBlocks.forEach((block, idx) => {
-    if (block.moduleId) {
-      ids[block.id] = block.moduleId;
-    } else if (idx < slots.length) {
-      ids[block.id] = slots[idx];
-    }
-  });
-  return ids;
-}
-
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ locale: Locale }>; searchParams?:Promise<{reviewToken?:string;cmsReviewToken?:string}> }): Promise<Metadata> {
   const { locale } = await params;
   if (!['de', 'en', 'zh'].includes(locale)) notFound();
   const query = await searchParams;
-  if(query?.reviewToken || query?.cmsReviewToken)return {title:localeLabels[locale].tagline,robots:{index:false,follow:false,nocache:true}};
+  if(query?.reviewToken || query?.cmsReviewToken || (await draftMode()).isEnabled)return {title:localeLabels[locale].tagline,robots:{index:false,follow:false,nocache:true}};
   const cmsHome = await getCmsPage(locale, '/');
   const text = localeLabels[locale];
   const title = cmsHome?.seo?.title ? pageTitle(cmsHome.seo.title) : text.tagline;
   const description = cmsHome?.seo?.description || HOME_DESCRIPTION[locale];
-  // 预览态绝不能进搜索引擎：即使运营误把预览链接分享出去，也不会污染索引。
-  if ((await draftMode()).isEnabled) {
-    return { title, description, robots: { index: false, follow: false, nocache: true } };
-  }
   return {
     title,
     description,
@@ -78,6 +61,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   const { locale } = await params;
   if (!['de', 'en', 'zh'].includes(locale)) notFound();
   const query=(await searchParams)||{};
+  if (query.reviewToken && query.cmsReviewToken) return <main role="alert">装修审核凭证冲突，请返回工作台重新打开。</main>;
   const layoutReview=query.reviewToken?await getStorefrontLayoutReviewPreview(locale,query.reviewToken):null;
   if(query.reviewToken&&!layoutReview)return <main className="container"><h1>首页审核预览不可用</h1><p>预览凭证无效、已过期，或草稿已更新。请回到后台重新开始审核。</p></main>;
   const cmsReview=query.cmsReviewToken?await getCmsHomeReviewPreview(locale,query.cmsReviewToken):null;
@@ -88,35 +72,39 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   let layout = null;
   let preview = false;
   let previewSourceMismatch = false;
-  if (!layoutReview && (await draftMode()).isEnabled) {
+  if (!layoutReview && !cmsReview && (await draftMode()).isEnabled) {
     const token = (await cookies()).get('alsvid_preview')?.value;
     if (token) {
       const draft = await getPreviewLayout(locale, token);
-      if (draft?.html) {
+      if (draft) {
         layout = draft;
         preview = true;
         // 草稿只有中文源稿；de/en 的快照是发布时才渲染的，这里必须如实提示
         previewSourceMismatch = Boolean(draft.draftSourceLocale && draft.draftSourceLocale !== locale);
       }
     }
+    if (!preview) return <main role="alert">装修草稿预览已失效，请返回装修工作台重新打开。</main>;
   }
-  if (!layout) layout = layoutReview?.html?layoutReview:await getPublishedLayout(locale);
-
-  // 快照是「整页 HTML」，自带旧站的 header/footer。布局层已经有统一的头部和页脚，
-  // 原样注入会出现两条导航、两个页脚，所以注入前先剥掉站点外壳、把线上绝对链接本地化。
-  const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale) : '';
+  if (layoutReview) layout = layoutReview;
 
   // 优先尝试读取 CMS 统一页面系统配置的首页（支持与内容页统一的模块化编排）
   const cmsHome = cmsReview ? cmsReview.page : (layoutReview || preview ? null : await getCmsPage(locale, '/'));
   // An empty reviewed draft is still the exact draft: falling back to a
   // published layout would let an operator confirm the wrong content.
-  if (cmsHome?.blocks && (cmsReview || cmsHome.blocks.length > 0)) {
+  if (cmsHome) {
+    const homepageBlocks = orderHomepageBlocks(cmsHome.blocks);
     return <main data-alsvid-layout-source="cms-page">
-      <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}/>
+      <CmsBlocks blocks={homepageBlocks} locale={locale} moduleIds={homepageModuleIds(homepageBlocks)} homeReviewToken={cmsReview?.draft ? query.cmsReviewToken : undefined}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }
 
+  if (!layout && !preview && !layoutReview) layout = await getPublishedLayout(locale);
+  // 老快照自带站点外壳，渲染前剥掉原导航和页脚。
+  const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale) : '';
+  if ((preview || layoutReview) && !snapshotHtml) {
+    return <main role="alert" data-alsvid-layout-source="empty-preview">装修预览没有可显示的内容，请返回装修工作台检查草稿。</main>;
+  }
   const legacyHome = snapshotHtml ? null : await getLegacyHomepage(locale);
   return <main data-alsvid-layout-version={layoutReview?.revision??layout?.version??'unpublished'} data-alsvid-preview={preview?'draft':layoutReview?'release-review':'live'}>
     {preview && <div className="preview-banner" role="status">

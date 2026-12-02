@@ -43,6 +43,7 @@ const PUBLIC_RULES: Rule[] = [
   { method: 'GET', pattern: /^\/api\/public\/products\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/home-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/cms-media\/[^/]+$/ },
+  { method: 'GET', pattern: /^\/api\/public\/cms-home-review-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/sku-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/dealer-locations$/ },
   { method: 'GET', pattern: /^\/api\/public\/store-appointments\/slots$/ },
@@ -229,6 +230,10 @@ async function proxy(request: NextRequest, segments: string[]) {
     responseHeaders.append('set-cookie', hardenSessionCookie(cookie));
   }
   responseHeaders.set('X-Content-Type-Options', 'nosniff');
+  if (pathname.startsWith('/api/public/cms-home-review-media/')) {
+    responseHeaders.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    responseHeaders.set('X-Robots-Tag', 'noindex, nofollow');
+  }
 
   return new NextResponse(method === 'HEAD' ? null : upstream.body, {
     status: upstream.status,

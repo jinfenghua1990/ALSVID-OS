@@ -5,19 +5,18 @@ import { ProductPurchaseSection } from '@/components/product-purchase-section';
 import { ProductPageNav } from '@/components/product-page-nav';
 import { ImmersiveScene } from '@/components/immersive-scene';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
-import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getPublishedProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
-import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
+import { resolveCoreSpecifications } from '@/lib/core-specifications';
 import { UI } from '@/lib/ui-text';
 
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string}> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  let product = await getProduct(slug, locale);
-  if (!product && (slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra'))) {
-    product = getA1UltraStaticProduct(locale).product;
-  }
+  const query = await searchParams;
+  if (query?.reviewToken || query?.listingReviewToken) return { title: 'ALSVID product preview', robots: { index: false, follow: false, nocache: true } };
+  const product = await getPublishedProduct(slug, locale);
   if (!product || product.kind !== 'vehicle') return { title: 'Product unavailable', robots: { index: false, follow: false } };
   return {
     title: product.title,
@@ -33,8 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProductPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
   const query = await searchParams;
-  const isA1Ultra = slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra');
-  let product = await getProduct(slug, locale);
+  let product = await getPublishedProduct(slug, locale);
   const listingReview = query?.listingReviewToken ? await getStorefrontListingReviewPreview(query.listingReviewToken) : null;
   if (query?.listingReviewToken && (!listingReview || listingReview.slug !== slug || listingReview.locale !== locale || !listingReview.document?.languages?.[locale])) return <main role="alert" style={{ padding: 32 }}>商品审核凭证无效或草稿已更新，请回到装修工作台重新开始审核。</main>;
   if (listingReview) {
@@ -46,14 +44,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
       kind: 'vehicle',
     });
   }
-  let staticData = isA1Ultra && !listingReview && !product ? getA1UltraStaticProduct(locale) : null;
-  if (!product && staticData) {
-    product = staticData.product;
-  }
   if (!product || product.kind !== 'vehicle') notFound();
   const [allOffers, availabilityResult, reviews, reviewPreview] = await Promise.all([
-    staticData ? Promise.resolve(staticData.offers) : getOffers(product.slug, locale),
-    staticData ? Promise.resolve(staticData.availability) : getAvailability(product.slug, locale),
+    getOffers(product.slug, locale),
+    getAvailability(product.slug, locale),
     getReviews(product.productId),
     query?.reviewToken && query.parent ? getProductTemplateReviewPreview(locale, product.productId, query.reviewToken) : Promise.resolve(null),
   ]);
@@ -94,10 +88,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   };
   const productContentKeys = new Set(['hero', 'twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'features', 'faq', 'cta', 'promoBanner', 'comparison', 'reviews', 'accessories', 'manuals']);
   const templateBlocks = template?.blocks.filter(block => block.visible !== false && productContentKeys.has(block.componentKey)) || [];
-  const specsModule = template?.blocks.find(block => block.componentKey === 'specs' && block.visible !== false);
-  // 规格仍在原来的固定业务区，优先读取模板主档参数绑定；若未配置或过渡期，平滑回退至商品原规格
-  const rawSpecs = template?.masterSpecs ?? ((specsModule?.data?.specifications && specsModule.data.specifications.length > 0) ? specsModule.data.specifications : (product.specifications || []));
-  const specifications: { code?:string;label: string; value: string }[] = rawSpecs.map((row: { code?:string;label: string; value: string; unit?: string }) => ({
+  const specifications = (template?.masterSpecs ?? []).map(row => ({
     code:row.code,
     label: row.label,
     value: row.value + (row.unit && !String(row.value).trim().endsWith(row.unit.trim()) ? ' ' + row.unit : '')
@@ -106,7 +97,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const specGroups=groupSpecifications(specifications,locale);
 
   // 四项参数只使用 CMS 从公开商品主档读取的值；缺失字段保持隐藏，不填造默认值。
-  const coreSpecs = template?.performanceSpecs ?? [];
+  const coreSpecs = resolveCoreSpecifications(template, design?.coreFieldCodes);
   const coreContent = design?.coreVisible !== false;
   // 详情主体定稿：P01、P02、P04—P10；旧评价和政策附加区保留。
   const modules = template?.modules;

@@ -2,7 +2,6 @@ import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
 import {ProductPurchaseSection} from '@/components/product-purchase-section';
 import {ImmersiveScene} from '@/components/immersive-scene';
-import {StickyPurchaseBar} from '@/components/sticky-purchase-bar';
 import {ProductTemplateReviewConfirm} from '@/components/product-template-review-confirm';
 import {getAvailability,getProduct,getOffers,getStorefrontListingReviewPreview,siteUrl,type Locale} from '@/lib/alsvid-api';
 import {buildListingReviewProduct} from '@/lib/listing-review';
@@ -34,7 +33,6 @@ export default async function AccessoryPage({params,searchParams}:Props){
   {product.specifications.length>0&&<section className="product-support-section" id="product-specifications" data-module-id="ALSVID-P05" data-module="specifications"><h2>{locale==='de'?'Technische Daten':locale==='en'?'Specifications':'产品参数'}</h2><ul className="spec-list">{product.specifications.map((row,i)=><li key={i}><span>{row.label}</span><strong>{row.value}</strong></li>)}</ul></section>}
   {!!product.fitments?.length&&<section className="product-support-section" data-module="fitments"><h2>{locale==='de'?'Kompatibilität':locale==='en'?'Compatibility':'适配车型'}</h2><ul className="spec-list">{product.fitments.map((fitment,i)=><li key={`${fitment.model}-${i}`}><span>{fitment.model}</span><strong>{fitment.title}</strong></li>)}</ul></section>}
   <p className="accessory-note">{locale==='de'?'Kompatibilität bitte vor der Bestellung anhand der Produktangaben prüfen.':locale==='en'?'Please check compatibility against the product specifications before ordering.':'下单前请根据商品参数确认兼容性。'}</p>
-  <StickyPurchaseBar locale={locale} productId={product.productId} initialPrice={eur[0]?new Intl.NumberFormat(locale==='de'?'de-DE':locale==='zh'?'zh-CN':'en-IE',{style:'currency',currency:eur[0].currency}).format(Number(eur[0].unitPrice)):''} disabled={!eur.length||availability?.available===false}/>
   {listingReview&&query?.parent&&<ProductTemplateReviewConfirm receipt={listingReview.receipt} session={listingReview.session} locale={listingReview.locale} device={listingReview.device} draft={listingReview.draft} parentOrigin={query.parent} messageType="alsvid:storefront-listing-review-confirm"/>}
  </main>;
 }

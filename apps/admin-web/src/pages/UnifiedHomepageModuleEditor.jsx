@@ -1,8 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { DESIGN_LOCALES, pageModule } from './design-module-registry.js';
-import { prepareHomepageModuleDraft, selectHomepageBlock } from './homepage-block-selection.js';
+import { HOMEPAGE_COMPONENT_CHOICES, migrateHomepageH03Block, prepareHomepageModuleDraft, selectHomepageBlock } from './homepage-block-selection.js';
+import { moveHomepageProduct, orderHomepageProductIds } from './homepage-product-order.js';
+import { moveListItem } from './list-items.js';
 import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
+import CmsPublicationNotice from './CmsPublicationNotice.jsx';
+import CmsVersionHistory from './CmsVersionHistory.jsx';
 
 // 支持的宣传表现形式
 const COMPONENT_LABELS = {
@@ -16,20 +20,13 @@ const COMPONENT_LABELS = {
   article: '品牌故事与专栏',
 };
 
-const moduleChoices = {
-  'ALSVID-H01': [['hero', '首屏主视觉'], ['video', '视频主视觉'], ['carousel', '图片轮播']],
-  'ALSVID-H02': [['productGallery', '四款在售车型']],
-  'ALSVID-H03': [['comparison', '四款车型公开参数对比']],
-  'ALSVID-H04': [['hero', '品牌主张'], ['article', '品牌故事'], ['twoColumn', '场景图文']],
-};
-
 // 默认组件数据结构
 const blankBlock = (key, id) => ({
   id,
   componentKey: key,
   schemaVersion: 1,
   visible: true,
-  props: key === 'hero' ? { eyebrow: '', title: '', intro: '', ctaLabel: '', ctaHref: '' }
+  props: key === 'hero' ? { eyebrow: '', title: '', intro: '', ctaLabel: '', ctaHref: '', imageId: '', theme: 'dark' }
     : key === 'carousel' ? { heading: '', items: [] }
     : key === 'video' ? { title: '', caption: '', videoId: '' }
     : key === 'productGallery' ? { heading: '在售车型矩阵' }
@@ -56,10 +53,11 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [publication, setPublication] = useState(null);
   const [review, setReview] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState('');
 
-  const choices = useMemo(() => moduleChoices[moduleId] || [
+  const choices = useMemo(() => HOMEPAGE_COMPONENT_CHOICES[moduleId] || [
     ['hero', '全幅巨幕主视觉'],
     ['twoColumn', '分屏图文'],
     ['productGallery', '车型矩阵卡片'],
@@ -80,6 +78,8 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
 
   const selection = useMemo(() => selectHomepageBlock(doc?.blocks, moduleId, targetSlotIndex, choices.map(([key]) => key)), [doc, moduleId, targetSlotIndex, choices]);
   const { block, ambiguous } = selection;
+  const galleryProductIds = block?.bindings?.productIds || [];
+  const h03NeedsMigration = moduleId === 'ALSVID-H03' && block && block.componentKey !== 'features';
   const hasCanonicalModules = doc?.blocks?.some(row => /^ALSVID-H0[1-4]$/.test(row.moduleId || ''));
   const canPrepareDraft = !loading && !hasCanonicalModules && doc?.blocks?.some(row => row.moduleId === 'ALSVID-G03-01');
 
@@ -114,6 +114,11 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
     let alive = true;
     setLoading(true);
     setError('');
+    setNotice('');
+    setPage(null);
+    setDoc(null);
+    setBaseline('');
+    setVersions([]);
     (async () => {
       try {
         const [rows, imageRows, videoRows, first] = await Promise.all([
@@ -150,7 +155,12 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
         setPage(loaded);
         setDoc(JSON.parse(JSON.stringify(source)));
         setBaseline(JSON.stringify(loaded.draft || loaded.published || { blocks: [] }));
-        setVersions(await api.cmsVersions(loaded.id));
+        try {
+          const history = await api.cmsVersions(loaded.id);
+          if (alive) setVersions(history);
+        } catch (e) {
+          if (alive) setError('首页已加载，但版本历史读取失败：' + (e.message || '请稍后重试'));
+        }
       } catch (e) {
         if (alive) setError(e.message || '读取首页模块失败');
       } finally {
@@ -221,7 +231,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
   };
 
   const save = async () => {
-    if (!doc || !dirty || busy || loading) return;
+    if (!doc || !dirty || busy || loading || review) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -233,7 +243,6 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
       setPage(updated);
       setDoc(JSON.parse(JSON.stringify(saved)));
       setBaseline(JSON.stringify(saved));
-      setVersions(await api.cmsVersions(updated.id));
       setNotice(page ? '草稿已保存，正式页面不会立即改变。' : '首页草稿已创建并保存。');
     } catch (e) {
       setError(e.message || '保存失败');
@@ -243,12 +252,11 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
   };
 
   const restore = async version => {
-    if (!page || dirty || busy || !window.confirm('载入此历史版本为草稿？正式首页不会立即改变。')) return;
+    if (!page || dirty || busy || loading || review || !window.confirm('载入此历史版本为草稿？正式首页不会立即改变。')) return;
     setBusy(true);
     setError('');
     try {
-      await api.restoreCmsVersionDraft(page.id, version, page.revision);
-      const updated = await api.cmsPage(page.id);
+      const updated = await api.restoreCmsVersionDraft(page.id, version, page.revision);
       const restored = updated.draft || { blocks: [] };
       setPage(updated);
       setDoc(JSON.parse(JSON.stringify(restored)));
@@ -291,18 +299,19 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
           <small>{moduleId} · {DESIGN_LOCALES.find(([code]) => code === locale)?.[1]} · 首页模块</small>
         </div>
         <div className="udw-tabs">
-          <button className="btn" onClick={onBack}>返回工作台</button>
-          <button className="btn primary" disabled={!dirty || busy || loading} onClick={save}>保存草稿</button>
-          <button className="btn primary" disabled={!page?.draft || dirty || busy || loading} onClick={() => setReview(true)}>发布前检查</button>
+          <button className="btn" disabled={busy || review} onClick={onBack}>返回工作台</button>
+          <button className="btn primary" disabled={!dirty || busy || loading || review} onClick={save}>保存草稿</button>
+          <button className="btn primary" disabled={!page?.draft || dirty || busy || loading || review} onClick={() => setReview(true)}>发布前检查</button>
         </div>
       </header>
 
       <p className="hint">
-        首页按 H01 首屏、H02 四款车型、H03 公开技术参数、H04 场景与品牌故事组织。H02 和 H03 读取已发布车型数据；旧版 G03 内容只作为可回退的草稿备份。
+        首页按 H01 首屏、H02 四款车型、H03 核心技术、H04 场景与品牌故事组织。H02 读取已发布车型；H03 只维护已确认的技术与产品优势内容。旧版 G03 内容只作为可回退的草稿备份。
       </p>
 
       {error && <p className="error-text" role="alert">{error}</p>}
       {notice && <p className="udw-meta" style={{ color: '#1f6938', fontWeight: 'bold' }} role="status">{notice}</p>}
+      <CmsPublicationNotice publication={publication}/>
 
       {loading ? (
         <p className="hint">正在读取车型库与首页模块配置…</p>
@@ -310,9 +319,10 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
         <p className="hint">首页数据尚未初始化。</p>
       ) : (
         <>
+          <fieldset disabled={busy || review} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           {canPrepareDraft && <section className="udw-group">
             <h3>首页结构调整</h3>
-            <p>将旧五个 G03 宣传区转换为 H01—H04：保留首屏和品牌主张，绑定四款已发布车型，并以公开参数生成技术对比。旧区块会保存在草稿中并隐藏，正式首页不会改变。</p>
+            <p>将旧五个 G03 宣传区转换为 H01—H04：保留首屏和品牌主张，绑定四款已发布车型，并创建 H03 核心技术内容草稿。旧区块会保存在草稿中并隐藏，正式首页不会改变。</p>
             <button type="button" className="btn primary" disabled={busy || dirty} onClick={prepareDraft}>生成 H01—H04 草稿</button>
           </section>}
           {/* 车型快速绑定与一键同步工具箱 */}
@@ -343,7 +353,20 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
             </small>
           </section>}
 
-          {ambiguous ? <p className="error-text" role="alert">旧版组件归属不明确，暂不能编辑或新建，请先核对首页内容。</p> : !block ? (
+          {ambiguous ? <p className="error-text" role="alert">旧版组件归属不明确，暂不能编辑或新建，请先核对首页内容。</p> : h03NeedsMigration ? (
+            <section className="udw-group">
+              <p>当前 H03 使用“{COMPONENT_LABELS[block.componentKey] || block.componentKey}”组件，和稳定编号中的“核心技术”不一致。迁移会将旧区块保留为隐藏草稿备份，并创建空白 H03 核心技术区块。</p>
+              <button type="button" className="btn primary" disabled={busy || review} onClick={() => {
+                const [technology, backup] = migrateHomepageH03Block(block, newId, locale);
+                setDoc(current => ({
+                  ...current,
+                  blocks: current.blocks.flatMap(row => row.id === block.id ? [technology, backup] : [row]),
+                }));
+                setError('');
+                setNotice('H03 已在当前草稿转换为核心技术区块；旧组件作为隐藏备份保留。保存后才会写入 CMS 草稿。');
+              }}>迁移 H03 并保留旧区块备份</button>
+            </section>
+          ) : !block ? (
             <section className="udw-group">
               <p>当前页面尚未为此宣传位配置展示组件。</p>
               <label className="udw-field">
@@ -438,6 +461,9 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                       </select>
                     </label>
                   </div>
+                  {block.props.imageId && <label className="udw-field">场景图片替代文字
+                    <input maxLength={160} value={block.props.imageAlt || ''} onChange={e => patchProps({ imageAlt: e.target.value })} />
+                  </label>}
                 </>
               )}
 
@@ -451,15 +477,15 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                     <select
                       multiple
                       size={5}
-                      value={block.bindings.productIds || []}
+                      value={galleryProductIds}
                       onChange={event => {
-                        const ids = [...event.target.selectedOptions].map(o => o.value);
-                        if (ids.length > 4) {
+                        const selectedIds = [...event.target.selectedOptions].map(o => o.value);
+                        if (selectedIds.length > 4) {
                           setError('最多陈列 4 款车型。');
                           return;
                         }
                         setError('');
-                        patchBlock({ bindings: { ...block.bindings, productIds: ids } });
+                        patchBlock({ bindings: { ...block.bindings, productIds: orderHomepageProductIds(galleryProductIds, selectedIds) } });
                       }}
                     >
                       {vehicles.map(row => (
@@ -467,7 +493,20 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                       ))}
                     </select>
                   </label>
-                  <p className="hint">已选中的车型将在前台自动读取实时价格、官方正侧面渲染图与直达选购入口。</p>
+                  <section className="udw-group">
+                    <strong>前台展示顺序</strong>
+                    {galleryProductIds.length ? galleryProductIds.map((id, index) => {
+                      const vehicle = vehicles.find(row => row.productId === id);
+                      return <div className="udw-top" key={id}>
+                        <span>{index + 1}. {vehicle?.title || vehicle?.slug || '当前不可选的车型'}</span>
+                        <div className="udw-tabs">
+                          <button type="button" className="btn small" disabled={index === 0} onClick={() => patchBlock({ bindings: { ...block.bindings, productIds: moveHomepageProduct(galleryProductIds, index, -1) } })}>上移</button>
+                          <button type="button" className="btn small" disabled={index === galleryProductIds.length - 1} onClick={() => patchBlock({ bindings: { ...block.bindings, productIds: moveHomepageProduct(galleryProductIds, index, 1) } })}>下移</button>
+                        </div>
+                      </div>;
+                    }) : <p className="hint">请选择要展示的车型。</p>}
+                  </section>
+                  <p className="hint">前台按下方顺序展示已发布车型的名称、商品主图与详情入口。</p>
                 </>
               )}
 
@@ -515,7 +554,9 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                       <label className="udw-field">说明
                         <textarea rows={2} maxLength={400} value={item.text || ''} onChange={e => patchProps({ items: block.props.items.map((r, i) => i === index ? { ...r, text: e.target.value } : r) })} />
                       </label>
-                      <div>
+                      <div className="udw-tabs">
+                        <button type="button" className="btn small" disabled={index === 0} onClick={() => patchProps({ items: moveListItem(block.props.items, index, -1) })}>上移</button>
+                        <button type="button" className="btn small" disabled={index === block.props.items.length - 1} onClick={() => patchProps({ items: moveListItem(block.props.items, index, 1) })}>下移</button>
                         <button type="button" className="btn small" onClick={() => patchProps({ items: block.props.items.filter((_, i) => i !== index) })}>删除该项</button>
                       </div>
                     </section>
@@ -539,6 +580,37 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                 </>
               )}
 
+              {/* H01 轮播：图片、说明、链接均保存在 CMS block 顺序中。 */}
+              {block.componentKey === 'carousel' && (
+                <>
+                  <label className="udw-field">轮播模块标题
+                    <input maxLength={120} value={block.props.heading || ''} onChange={e => patchProps({ heading: e.target.value })} />
+                  </label>
+                  {(block.props.items || []).map((slide, index) => (
+                    <section className="udw-group" key={`${block.id}-slide-${index}`}>
+                      <strong>轮播图片 {index + 1}</strong>
+                      {select({ title: '图片素材', options: images, value: slide.imageId, onChange: imageId => patchProps({ items: block.props.items.map((item, i) => i === index ? { ...item, imageId } : item) }) })}
+                      <label className="udw-field">替代文字
+                        <input maxLength={160} value={slide.alt || ''} onChange={e => patchProps({ items: block.props.items.map((item, i) => i === index ? { ...item, alt: e.target.value } : item) })} />
+                      </label>
+                      <label className="udw-field">图片说明
+                        <input maxLength={240} value={slide.caption || ''} onChange={e => patchProps({ items: block.props.items.map((item, i) => i === index ? { ...item, caption: e.target.value } : item) })} />
+                      </label>
+                      <label className="udw-field">点击链接（可选）
+                        <input maxLength={500} value={slide.href || ''} onChange={e => patchProps({ items: block.props.items.map((item, i) => i === index ? { ...item, href: e.target.value } : item) })} />
+                      </label>
+                      <div className="udw-tabs">
+                        <button type="button" className="btn small" disabled={index === 0} onClick={() => patchProps({ items: moveListItem(block.props.items, index, -1) })}>上移</button>
+                        <button type="button" className="btn small" disabled={index === block.props.items.length - 1} onClick={() => patchProps({ items: moveListItem(block.props.items, index, 1) })}>下移</button>
+                        <button type="button" className="btn small" onClick={() => patchProps({ items: block.props.items.filter((_, i) => i !== index) })}>删除图片</button>
+                      </div>
+                    </section>
+                  ))}
+                  <button type="button" className="btn small" disabled={(block.props.items || []).length >= 8} onClick={() => patchProps({ items: [...(block.props.items || []), { imageId: '', alt: '', caption: '', href: '' }] })}>＋ 添加轮播图片</button>
+                  {!images.length && <p className="hint">请先在素材库上传页面图片。</p>}
+                </>
+              )}
+
               {/* 7. Article 品牌故事与专栏 */}
               {block.componentKey === 'article' && (
                 <>
@@ -549,29 +621,49 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                     <textarea rows={2} maxLength={1200} value={block.props.intro || ''} onChange={e => patchProps({ intro: e.target.value })} />
                   </label>
                   {select({ title: '主图素材', options: images, value: block.props.imageId, onChange: imageId => patchProps({ imageId }) })}
-                  <label className="udw-field">正文段落
-                    <textarea rows={6} maxLength={6000} value={block.props.sections?.[0]?.body || ''} onChange={e => patchProps({ sections: [{ heading: block.props.sections?.[0]?.heading || '', body: e.target.value, imageId: block.props.sections?.[0]?.imageId || '', imageAlt: '' }, ...(block.props.sections || []).slice(1)] })} />
+                  <label className="udw-field">主图替代文字
+                    <input maxLength={160} value={block.props.imageAlt || ''} onChange={e => patchProps({ imageAlt: e.target.value })} />
                   </label>
+                  {(block.props.sections || []).map((section, index) => (
+                    <section className="udw-group" key={`${block.id}-article-${index}`}>
+                      <strong>正文段落 {index + 1}</strong>
+                      <label className="udw-field">段落标题
+                        <input maxLength={180} value={section.heading || ''} onChange={e => patchProps({ sections: block.props.sections.map((row, i) => i === index ? { ...row, heading: e.target.value } : row) })} />
+                      </label>
+                      <label className="udw-field">段落正文
+                        <textarea rows={5} maxLength={6000} value={section.body || ''} onChange={e => patchProps({ sections: block.props.sections.map((row, i) => i === index ? { ...row, body: e.target.value } : row) })} />
+                      </label>
+                      {select({ title: '段落图片素材', options: images, value: section.imageId, onChange: imageId => patchProps({ sections: block.props.sections.map((row, i) => i === index ? { ...row, imageId } : row) }) })}
+                      <label className="udw-field">段落图片替代文字
+                        <input maxLength={160} value={section.imageAlt || ''} onChange={e => patchProps({ sections: block.props.sections.map((row, i) => i === index ? { ...row, imageAlt: e.target.value } : row) })} />
+                      </label>
+                      <div className="udw-tabs">
+                        <button type="button" className="btn small" disabled={index === 0} onClick={() => patchProps({ sections: moveListItem(block.props.sections, index, -1) })}>上移</button>
+                        <button type="button" className="btn small" disabled={index === block.props.sections.length - 1} onClick={() => patchProps({ sections: moveListItem(block.props.sections, index, 1) })}>下移</button>
+                        <button type="button" className="btn small" onClick={() => patchProps({ sections: block.props.sections.filter((_, i) => i !== index) })}>删除段落</button>
+                      </div>
+                    </section>
+                  ))}
+                  <button type="button" className="btn small" disabled={(block.props.sections || []).length >= 12} onClick={() => patchProps({ sections: [...(block.props.sections || []), { heading: '', body: '', imageId: '', imageAlt: '' }] })}>
+                    ＋ 添加正文段落
+                  </button>
                 </>
               )}
             </>
           )}
+          </fieldset>
 
           <section className="udw-review">
-            <h3>首页历史版本回滚</h3>
-            {versions.length ? versions.map(v => (
-              <div className="udw-top" key={v.version}>
-                <span>v{v.version} · {v.label || '发布版本'} · {v.createdAt || ''}</span>
-                <button className="btn small" disabled={busy || dirty} onClick={() => void restore(v.version)}>载入此版本为草稿</button>
-              </div>
-            )) : <p className="hint">暂无发布版本历史</p>}
+            <h3>首页发布历史</h3>
+            <CmsVersionHistory key={page?.id} pageId={page?.id} versions={page ? versions : []} publishedVersion={page?.publishedVersion} onRestore={restore} restoreDisabled={busy || dirty || review}/>
           </section>
         </>
       )}
       {review && page && <CmsHomeReleaseReview key={page.id + ':' + page.revision} page={page} onClose={() => setReview(false)} onPublished={async updated => {
         setReview(false);
         setPage(updated);
-        setNotice(updated.storefrontRevalidate?.ok ? '首页草稿已发布，前台缓存刷新成功。' : '首页草稿已发布；前台缓存刷新尚未确认，请独立检查。');
+        setNotice('');
+        setPublication({ message: '首页已发布。', cache: updated.storefrontRevalidate });
         try { setVersions(await api.cmsVersions(updated.id)); } catch (e) { setError(e.message || '读取首页版本失败'); }
       }}/>} 
     </div>

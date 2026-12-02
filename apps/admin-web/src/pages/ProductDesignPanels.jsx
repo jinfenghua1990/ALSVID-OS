@@ -72,13 +72,13 @@ export function useCmsDocument(row, enabled = true) {
   return { page, doc, setDoc, dirty, busy, error, save, publish, reload: load };
 }
 
-function SaveBar({ dirty, busy, error, onSave, onPublish, publishedVersion, hint, publishEnabled = true, publishLabel }) {
+function SaveBar({ dirty, busy, error, onSave, onPublish, publishedVersion, hint, publishEnabled = true, publishLabel, reviewOpen = false }) {
   return <div className="sdp__bar">
     <span className="sdp__status">{publishedVersion ? `线上版本 v${publishedVersion}` : '尚未发布'}{dirty ? ' · 有未保存修改' : ''}</span>
-    <button type="button" className="btn small" disabled={!dirty || busy} onClick={onSave}>{busy ? '处理中…' : '保存草稿'}</button>
-    <button type="button" className="btn small primary" disabled={!publishEnabled || busy || dirty} onClick={onPublish}>{publishLabel || (publishEnabled ? '发布' : '发布审核待接入')}</button>
+    <button type="button" className="btn small" disabled={!dirty || busy || reviewOpen} onClick={onSave}>{busy ? '处理中…' : '保存草稿'}</button>
+    <button type="button" className="btn small primary" disabled={!publishEnabled || busy || dirty || reviewOpen} onClick={onPublish}>{publishLabel || (publishEnabled ? '发布' : '发布审核待接入')}</button>
     {hint && <span className="hint">{hint}</span>}
-    {error && <span className="error-text">{error}</span>}
+    {error && <span className="error-text" role="alert">{error}</span>}
   </div>;
 }
 
@@ -190,6 +190,33 @@ function PerformanceEditor({value, fields, fieldError, assets, onChange}) {
     {config.showParameters&&<>{config.fieldCodes.map((code,i)=><label key={i} className="sdp__field">参数 {i+1}<select value={code} onChange={e=>patch({fieldCodes:config.fieldCodes.map((x,j)=>j===i?e.target.value:x)})}>{!options.some(f=>f.code===code)&&<option value={code}>{code}（字段不可用）</option>}{options.map(f=><option key={f.code} value={f.code} disabled={config.fieldCodes.some((x,j)=>j!==i&&x===f.code)}>{f.nameZh||f.code}{f.unit?' · '+f.unit:''}</option>)}</select></label>)}<button type="button" className="btn small" onClick={()=>patch({fieldCodes:P03_DEFAULTS})}>恢复默认四项</button>{fieldError&&<p className="error-text">{fieldError}</p>}<p className="hint">仅引用已公开的整车参数，数值和单位来自主档；默认字段无法唯一匹配或未填写时，官网不显示该项。可以选实际字段明确绑定。</p></>}
   </section>;
 }
+
+function VehicleCoreFields({ productType, codes, onChange }) {
+  const [fields, setFields] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    api.fields().then(rows => { if (alive) setFields(rows); }).catch(e => { if (alive) setError(e.message || '读取参数字典失败'); });
+    return () => { alive = false; };
+  }, []);
+  const slots = codes || [null, null, null, null];
+  const available = (fields || []).filter(field => field.enabled && field.shopVisible && field.level === 'product' && /^[a-z0-9][a-z0-9_]{0,79}$/.test(field.code) && (!field.templates?.length || field.templates.includes(productType)));
+
+  return <>
+    <p className="hint">在当前车型与语言下选择四项参数。每项都可沿用公共模板。参数值和单位来自公开研发主档。</p>
+    {error && <p className="error-text" role="alert">{error}</p>}
+    {slots.map((code, index) => <label className="sdp__field" key={index}>核心参数 {index + 1}
+      <select value={code || ''} disabled={!fields} onChange={event => {
+        const next = slots.map((item, i) => i === index ? (event.target.value || null) : item);
+        onChange(next.some(Boolean) ? next : undefined);
+      }}>
+        <option value="">沿用公共模板</option>
+        {code && !available.some(field => field.code === code) && <option value={code}>{code}（当前不可用）</option>}
+        {available.map(field => <option key={field.code} value={field.code} disabled={slots.includes(field.code) && field.code !== code}>{field.nameZh || field.code}{field.unit ? ` · ${field.unit}` : ''}</option>)}
+      </select>
+    </label>)}
+  </>;
+}
 function CopyEditor({ title, value, onChange, defaultTitle }) {
   const module = { enabled: false, title: '', body: '', ...(value || {}) };
   const patch = next => onChange({ ...module, ...next });
@@ -203,7 +230,7 @@ function CopyEditor({ title, value, onChange, defaultTitle }) {
   </section>;
 }
 
-export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedMap, comparisonFields = [], onPublished, notify, publishEnabled = true, onDirtyChange, onReview }) {
+export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedMap, comparisonFields = [], onPublished, notify, publishEnabled = true, onDirtyChange, onReview, reviewOpen = false }) {
   const { page, doc, setDoc, dirty, busy, error, save } = useCmsDocument(row);
   useEffect(()=>{onDirtyChange?.(dirty||busy);return()=>onDirtyChange?.(false)},[dirty,busy,onDirtyChange]);
   if (!doc) return <p className="sdw__tip">{error || '正在读取版式配置…'}</p>;
@@ -223,7 +250,8 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
   const doSave = async () => { if (await save()) notify('列表页版式草稿已保存'); };
   const doPublish = () => { if (page?.draft) onReview?.(page); };
   return <div className="sdp">
-    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishedVersion={row.publishedVersion} publishEnabled={publishEnabled && !!onReview && !!page?.draft} publishLabel="发布前检查" hint={onReview ? '发布前将核对三种语言和两种设备的真实列表页。' : '该模块须接入六项审核后才能发布。'}/>
+    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishedVersion={row.publishedVersion} publishEnabled={publishEnabled && !!onReview && !!page?.draft} publishLabel="发布前检查" hint={onReview ? '发布前将核对三种语言和两种设备的真实列表页。' : '该模块须接入六项审核后才能发布。'} reviewOpen={reviewOpen}/>
+    <fieldset disabled={busy || reviewOpen} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     {moduleId === 'ALSVID-L05' ? <section className="sdp__module" data-module-id="ALSVID-L05">
       <header><strong>车型对比</strong><span className="hint">使用公开商品参数，不复制商品资料</span></header>
       <label className="sdp__check"><input type="checkbox" checked={comparison.enabled} onChange={e => patchComparison({ enabled: e.target.checked })}/> 启用车型对比</label>
@@ -291,6 +319,7 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
       </div>)}
       <button type="button" className="btn small" disabled={layout.categories.length >= 20} onClick={() => patch({ ...layout, categories: [...layout.categories, { name: '', productIds: [] }] })}>＋ 添加分类</button>
     </section>}
+    </fieldset>
   </div>;
 }
 
@@ -321,7 +350,7 @@ function SceneFields({row,onChange,images,videos,visual=false}) {
  </div>;
 }
 
-export function StandardDetailPanel({ locale, products, publishedMap, productId, moduleId, publishEnabled = true, onDirtyChange, onListingChange }) {
+export function StandardDetailPanel({ locale, products, publishedMap, productId, moduleId, publishEnabled = true, onDirtyChange, onBusyChange, onListingChange }) {
   const [listing, setListing] = useState(null);
   const [doc, setDoc] = useState(null);
   const [baseline, setBaseline] = useState('');
@@ -366,9 +395,13 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
     onDirtyChange?.(Boolean(doc && JSON.stringify(doc) !== baseline) || busy);
     return () => onDirtyChange?.(false);
   }, [doc, baseline, busy, onDirtyChange]);
+  useEffect(() => {
+    onBusyChange?.(busy || reviewOpen);
+    return () => onBusyChange?.(false);
+  }, [busy, reviewOpen, onBusyChange]);
   if (!productId) return <p className="sdw__tip">先在左侧选择要装修的商品。</p>;
   if (loading) return <p className="sdw__tip">正在读取商品发布内容…</p>;
-  if (error) return <p className="error-text" role="alert">{error}</p>;
+  if (error && (!listing || !doc)) return <p className="error-text" role="alert">{error}</p>;
   if (!listing) return <p className="sdw__tip">该商品还没有官网发布记录，请先在「商品列表」发布。</p>;
   if (!doc) return <p className="sdw__tip">该商品还没有内容草稿，请先在「商品列表」完善。</p>;
   const dirty = JSON.stringify(doc) !== baseline;
@@ -379,16 +412,28 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const design={purchaseVisible:true,coreVisible:true,background:'#eaeae6',visibility:{},faq:[],...(localeDoc?.design||{})};
   const patchDesign=next=>setDoc({...doc,languages:{...doc.languages,[locale]:{...localeDoc,design:{...design,...next}}}});
   const toggleVisibility=(id,checked)=>patchDesign({visibility:{...design.visibility,[id]:checked}});
+  const applySavedListing = updated => {
+    const saved = updated.draft || updated.published;
+    setListing(updated);
+    setRevision(updated.revision);
+    setDoc(saved);
+    setBaseline(JSON.stringify(saved));
+  };
   const doSave = async () => {
     setBusy(true); setError('');
-    try { const updated = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision }); setRevision(updated.revision); setBaseline(JSON.stringify(doc)); }
+    try {
+      const updated = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision });
+      applySavedListing(updated);
+    }
     catch (e) { setError(e.message || '保存失败'); } finally { setBusy(false); }
   };
   const doPublish = async () => {
     setBusy(true); setError('');
     try {
-      let current = listing;
-      if (dirty) { current = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision }); setRevision(current.revision); setBaseline(JSON.stringify(doc)); setListing(current); }
+      if (dirty) {
+        const updated = await api.saveListing(listing.id, { channel: listing.channel, slug: listing.slug, document: doc, skus: listing.skus, revision });
+        applySavedListing(updated);
+      }
       setReviewOpen(true);
     } catch (e) { setError(e.message || '发布失败'); } finally { setBusy(false); }
   };
@@ -432,7 +477,8 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const showP04 = showAll || moduleId === 'ALSVID-P04';
   const showOther = id => showAll || moduleId === `ALSVID-${id}`;
   return <div className="sdp">
-    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishEnabled={publishEnabled && !!listing.draft} publishedVersion={listing.published ? 1 : null} publishLabel="发布前检查"/>
+    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishEnabled={publishEnabled && !!listing.draft} publishedVersion={listing.publishedRevision || null} publishLabel="发布前检查" reviewOpen={reviewOpen}/>
+    <fieldset disabled={busy || reviewOpen} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
     {showP02 && <section className="sdp__module sdp__gallery">
       <header className="sdg__head">
         <div className="sdg__head-main">
@@ -481,7 +527,15 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
       <p className="sdg__tip">只保存素材引用与展示顺序，不会删除原始素材，也不影响 SKU 与库存。</p>
     </section>}
     {localeDoc&&<>
-      {showP01&&<section className="sdp__module" data-module-id={moduleId||'ALSVID-P01'}><header><strong>{moduleId==='ALSVID-P01-01'?'P01-01 车型选配':moduleId==='ALSVID-P01-02'?'P01-02 四项核心参数':'P01 车型选配与核心参数'}</strong><span className="hint">产品取数</span></header>{showPurchase&&<label className="sdp__check"><input type="checkbox" checked={design.purchaseVisible} onChange={e=>patchDesign({purchaseVisible:e.target.checked})}/>详情页显示车型选配</label>}{showCore&&<><label className="sdp__check"><input type="checkbox" checked={design.coreVisible} onChange={e=>patchDesign({coreVisible:e.target.checked})}/>显示四项核心参数</label>{moduleId==='ALSVID-P01-02'&&<p className="hint">四项参数来自整车主档；此处控制显示，字段配置沿用现有产品参数维护。</p>}</>}<label className="sdp__field">选配与核心参数背景<input type="color" value={design.background} onChange={e=>patchDesign({background:e.target.value})}/></label></section>}
+      {showP01 && <section className="sdp__module" data-module-id={moduleId || 'ALSVID-P01'}>
+        <header><strong>{moduleId === 'ALSVID-P01-01' ? 'P01-01 车型选配' : moduleId === 'ALSVID-P01-02' ? 'P01-02 四项核心参数' : 'P01 车型选配与核心参数'}</strong><span className="hint">产品取数</span></header>
+        {showPurchase && <label className="sdp__check"><input type="checkbox" checked={design.purchaseVisible} onChange={e => patchDesign({ purchaseVisible: e.target.checked })}/>详情页显示车型选配</label>}
+        {showCore && <>
+          <label className="sdp__check"><input type="checkbox" checked={design.coreVisible} onChange={e => patchDesign({ coreVisible: e.target.checked })}/>显示四项核心参数</label>
+          {design.coreVisible && <VehicleCoreFields productType={product?.productType || 'EBI'} codes={design.coreFieldCodes} onChange={coreFieldCodes => patchDesign({ coreFieldCodes })}/>}
+        </>}
+        <label className="sdp__field">选配与核心参数背景<input type="color" value={design.background} onChange={e => patchDesign({ background: e.target.value })}/></label>
+      </section>}
       {showP02&&<section className="sdp__module" data-module-id="ALSVID-P02"><header><strong>P02 商品主视觉与营销</strong><span className="hint">车型独立装修</span></header><label className="sdp__check"><input type="checkbox" checked={design.visibility.P02!==false} onChange={e=>toggleVisibility('P02',e.target.checked)}/> 显示</label><SceneFields visual row={design.visual||{mediaType:'image',imageId:mediaIds[0]||'',title:localeDoc.title}} images={blockImageOptions} videos={videos} onChange={visual=>patchDesign({visual})}/><label className="sdp__check"><input type="checkbox" checked={!!design.visual?.marketingEnabled} onChange={e=>patchDesign({visual:{mediaType:'image',imageId:mediaIds[0]||'',...design.visual,marketingEnabled:e.target.checked}})}/> 启用营销</label>{design.visual?.marketingEnabled&&<><label className="sdp__field">营销文案<input value={design.visual.marketingText||''} onChange={e=>patchDesign({visual:{...design.visual,marketingText:e.target.value}})}/></label><label className="sdp__field">购买按钮<input value={design.visual.buttonText||''} onChange={e=>patchDesign({visual:{...design.visual,buttonText:e.target.value}})}/></label></>}</section>}
       {showP04&&<section className="sdp__module" data-module-id="ALSVID-P04"><header><strong>P04 沉浸式产品详情</strong><span className="hint">车型独立装修</span></header>
       <p className="hint">首个子模块建议全幅整车图。子模块支持透明素材、文字叠加、滚动交互；最多 200 段。</p>
@@ -498,7 +552,8 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
       </section>)}
     </>}
 
-    {reviewOpen&&<StorefrontListingReleaseReview listing={{...listing,revision}} locale={locale} onClose={()=>setReviewOpen(false)} onPublished={async()=>{setReviewOpen(false);const rows=await api.productListings(productId);const website=(rows||[]).find(row=>row.channel==='website');if(website){setListing(website);setRevision(website.revision);const clone=JSON.parse(JSON.stringify(website.draft||website.published||{}));setDoc(clone);setBaseline(JSON.stringify(clone));}}}/>}
+    </fieldset>
+    {reviewOpen&&<StorefrontListingReleaseReview listing={{...listing,revision}} locale={locale} onClose={()=>setReviewOpen(false)} onPublished={updated=>{applySavedListing(updated);setReviewOpen(false)}}/>}
   </div>;
 }
 

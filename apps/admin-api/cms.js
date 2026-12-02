@@ -7,6 +7,8 @@ const { currentActor } = require('./audit-context');
 const shellReview = require('./shell-release-review');
 const productTemplateReview = require('./product-template-review');
 const homeReview = require('./cms-home-review');
+const { HOME_PUBLICATION_LOCK, CMS_HOME_DOCUMENT_SQL } = require('./homepage-publication-source');
+const { compareCmsVersions } = require('./cms-version-diff');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
 
 const LANGUAGES = ['zh', 'en', 'de'];
@@ -120,8 +122,8 @@ function blockOf(input) {
   const props = input.props && typeof input.props === 'object' && !Array.isArray(input.props) ? input.props : {};
   const bindings = input.bindings && typeof input.bindings === 'object' && !Array.isArray(input.bindings) ? input.bindings : {};
   let cleanProps = {}, cleanBindings = {};
-  if (componentKey === 'hero') cleanProps = { eyebrow: text(props.eyebrow, 100), title: text(props.title, 180, true), intro: text(props.intro, 1000), ctaLabel: text(props.ctaLabel, 60), ctaHref: link(props.ctaHref) };
-  else if (componentKey === 'twoColumn') cleanProps = { title: text(props.title, 180), body: text(props.body, 4000), imageId: assetId(props.imageId), imageSide: props.imageSide === 'left' ? 'left' : 'right' };
+  if (componentKey === 'hero') cleanProps = { eyebrow: text(props.eyebrow, 100), title: text(props.title, 180, true), intro: text(props.intro, 1000), ctaLabel: text(props.ctaLabel, 60), ctaHref: link(props.ctaHref), imageId: assetId(props.imageId), theme: props.theme === 'light' ? 'light' : 'dark' };
+  else if (componentKey === 'twoColumn') cleanProps = { title: text(props.title, 180), body: text(props.body, 4000), imageId: assetId(props.imageId), imageAlt: text(props.imageAlt, 160), imageSide: props.imageSide === 'left' ? 'left' : 'right' };
   else if (componentKey === 'image') cleanProps = { imageId: assetId(props.imageId), alt: text(props.alt, 160), caption: text(props.caption, 400), href: link(props.href) };
   else if (componentKey === 'carousel') {
     const slides = Array.isArray(props.items) ? props.items : [];
@@ -285,22 +287,26 @@ const PERFORMANCE_ALIASES = {"@weight":["weight","net_weight","bike_weight","veh
 function performanceOf(value) {
   const row = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const codes = row.fieldCodes ?? PERFORMANCE_DEFAULT_FIELDS;
-  if (!Array.isArray(codes) || codes.length !== 4 || new Set(codes).size !== 4 || codes.some(code => typeof code !== 'string' || (!PERFORMANCE_DEFAULT_FIELDS.includes(code) && !/^[a-z0-9_]{1,80}$/.test(code)))) fail('P03 必须选择四个不重复的参数字段');
+  if (!Array.isArray(codes) || codes.length !== 4 || new Set(codes).size !== 4 || codes.some(code => typeof code !== 'string' || (!PERFORMANCE_DEFAULT_FIELDS.includes(code) && !/^[a-z0-9_]{1,80}$/.test(code)))) fail('P01-02 必须选择四个不重复的参数字段');
   return { showParameters: row.showParameters !== false, fieldCodes: [...codes], mediaType: row.mediaType === 'video' ? 'video' : 'image', imageId: assetId(row.imageId ?? ''), videoId: assetId(row.videoId ?? ''), headline: text(row.headline, 180), alignment: ['left','center','right'].includes(row.alignment) ? row.alignment : 'center' };
 }
-function performanceSpecifications(product, fields, locale, config) {
+function performanceSlotsOf(product, fields, specs, config) {
   if (!product || !config.showParameters) return [];
   const applicable = fields.filter(f => f.enabled && f.shopVisible && f.level === 'product' && (!f.templates?.length || f.templates.includes(product.productType)));
+  const byCode = new Map(specs.map(spec => [spec.code, spec]));
   const used = new Set();
-  return config.fieldCodes.flatMap(key => {
-    const aliases = PERFORMANCE_ALIASES[key];
+  return config.fieldCodes.map(key => {
+    const aliases = Object.hasOwn(PERFORMANCE_ALIASES, key) ? PERFORMANCE_ALIASES[key] : null;
     const matches = aliases ? applicable.filter(f => aliases.includes(f.code) || aliases.includes(f.nameZh)) : applicable.filter(f => f.code === key);
     const field = matches.length === 1 ? matches[0] : null;
-    if (!field || used.has(field.code)) return [];
-    const rows = publicProductSpecifications(product, [field], locale, [field.code]);
-    if (rows.length) used.add(field.code);
-    return rows;
+    if (!field || used.has(field.code)) return null;
+    const spec = byCode.get(field.code);
+    if (spec) used.add(field.code);
+    return spec || null;
   });
+}
+function performanceSpecifications(product, fields, locale, config) {
+  return performanceSlotsOf(product, fields, publicProductSpecifications(product, fields, locale), config).filter(Boolean);
 }
 function modulesOf(input) {
   const value = input.modules == null ? {} : input.modules;
@@ -484,9 +490,12 @@ function publicProductSpecifications(product, fields, locale, selectedCodes = ne
 function createCmsStore(connectionString) {
   const pool = createPool(connectionString, { max: 3, connectionTimeoutMillis: 10000 });
   const columns = `id::text AS id,page_type AS "pageType",locale,path,page_name AS "name",status,draft,published,revision,published_revision AS "publishedRevision",published_version AS "publishedVersion",draft_seo AS "draftSeo",published_seo AS "publishedSeo",published_label AS "publishedLabel",draft_label AS "draftLabel",updated_by AS "updatedBy",updated_at AS "updatedAt"`;
+  const publicFieldQuery = `SELECT code,name_zh AS "nameZh",name_en AS "nameEn",name_de AS "nameDe",data_type AS type,unit,options,level,templates,shop_visible AS "shopVisible",enabled
+    FROM fields WHERE enabled=true AND shop_visible=true AND level='product' ORDER BY code`;
   async function validateAssets(client, document) {
     const images = [], videos = [];
     for (const block of document.blocks) {
+      if (block.componentKey === 'hero' && block.props.imageId) images.push(block.props.imageId);
       if (block.componentKey === 'twoColumn' && block.props.imageId) images.push(block.props.imageId);
       if (block.componentKey === 'image' && block.props.imageId) images.push(block.props.imageId);
       if (block.componentKey === 'carousel') for (const slide of block.props.items || []) if (slide.imageId) images.push(slide.imageId);
@@ -518,14 +527,15 @@ function createCmsStore(connectionString) {
     return data;
   }
   async function loadDesignData(productId, locale, config) {
-    if (!productId) return {performanceSpecs:[],masterSpecs:[],packageSpecs:[],downloads:[]};
+    if (!productId) return null;
     const product = (await pool.query(`SELECT p.specs,p.product_type AS "productType" FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL WHERE (p.id::text=$1 OR l.slug=$1) AND p.kind='vehicle' AND p.status='启用' AND p.deleted_at IS NULL AND l.published->'languages' ? $2 LIMIT 1`, [productId, locale])).rows[0];
-    if (!product) return {performanceSpecs:[],masterSpecs:[],packageSpecs:[],downloads:[]};
-    const fields = (await pool.query(`SELECT code,name_zh AS "nameZh",name_en AS "nameEn",name_de AS "nameDe",unit,level,templates,shop_visible AS "shopVisible",enabled FROM fields WHERE enabled=true AND shop_visible=true AND level='product' ORDER BY code`)).rows;
+    if (!product) return null;
+    const fields = (await pool.query(publicFieldQuery)).rows;
     const masterSpecs=publicProductSpecifications(product,fields,locale);
+    const performanceSlots=performanceSlotsOf(product,fields,masterSpecs,config);
     const packageCodes=new Set(fields.filter(f=>['package_contents','packing_list','package_list','box_contents','packaging_contents','included_accessories'].includes(f.code)||['包装清单','包装内容','随车附件','包装内含','装箱清单'].includes(f.nameZh)).map(f=>f.code));
     const downloads=(await pool.query(`SELECT DISTINCT ma.id::text AS id,ma.file_name AS "fileName",ma.label,ma.size_bytes AS "sizeBytes" FROM asset_links al JOIN media_assets ma ON ma.id=al.asset_id JOIN products p ON (al.target_id=p.id::text OR al.target_id=p.entity_uuid::text) JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL WHERE (p.id::text=$1 OR l.slug=$1) AND p.kind='vehicle' AND p.status='启用' AND p.deleted_at IS NULL AND l.published->'languages' ? $2 AND al.target_type='product' AND al.role IN ('certificate','drawing','detail','package') AND ma.visibility='public' AND ma.status='published' AND ma.content_type='application/pdf' ORDER BY ma.file_name LIMIT 50`,[productId,locale])).rows.map(m=>({id:m.id,title:m.label||m.fileName,fileName:m.fileName,sizeBytes:Number(m.sizeBytes)||0,downloadUrl:`/api/public/cms-media/${encodeURIComponent(m.id)}`}));
-    return {performanceSpecs:performanceSpecifications(product,fields,locale,config),masterSpecs,packageSpecs:masterSpecs.filter(row=>packageCodes.has(row.code)),downloads};
+    return {performanceSlots,performanceSpecs:performanceSlots.filter(Boolean),masterSpecs,packageSpecs:masterSpecs.filter(row=>packageCodes.has(row.code)),downloads};
   }
   async function enrich(blocks, locale, contextProductId = '') {
     // 共享模块引用解析 (follow, pinned, independent)
@@ -615,8 +625,7 @@ function createCmsStore(connectionString) {
       FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL
       LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('currency',offers.currency,'unitPrice',offers.unit_price,'referencePrice',offers.reference_price) ORDER BY offers.currency) AS rows FROM (SELECT DISTINCT ON (lp.currency) lp.currency,lp.unit_price::text AS unit_price,lp.reference_price::text AS reference_price FROM storefront_effective_listing_prices lp JOIN storefront_listing_skus ls ON ls.listing_id=lp.listing_id AND ls.sku_uuid=lp.sku_uuid JOIN skus s ON s.entity_uuid=ls.sku_uuid AND NOT s.disabled WHERE lp.listing_id=l.id AND lp.published ORDER BY lp.currency,lp.unit_price,lp.sku_uuid) offers) price ON true
       WHERE (p.id::text=ANY($1::text[]) OR l.slug=ANY($1::text[])) AND p.status='启用' AND p.deleted_at IS NULL AND l.published->'languages' ? $2`, [ids, locale])).rows : [];
-    const fieldRows = (specsBlocks.length || compBlocks.length) ? (await pool.query(`SELECT code,name_zh AS "nameZh",name_en AS "nameEn",name_de AS "nameDe",unit,level,templates,shop_visible AS "shopVisible",enabled
-      FROM fields WHERE enabled=true AND shop_visible=true AND level='product' ORDER BY code`)).rows : [];
+    const fieldRows = (specsBlocks.length || compBlocks.length) ? (await pool.query(publicFieldQuery)).rows : [];
     const map = new Map(rows.flatMap(r => {
       const doc = r.published, content = doc?.languages?.[locale] || {};
       const value = {
@@ -875,6 +884,7 @@ function createCmsStore(connectionString) {
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面草稿已被其他人更新，请重新加载', 409);
         if (!old.draft) fail('请先保存页面草稿');
+        if (old.path === '/' && ['home', 'custom'].includes(old.pageType)) await c.query(HOME_PUBLICATION_LOCK);
         const review = old.pageType === 'product_template'
           ? productTemplateReview.requireReviewedRelease(old, reviewActor, input)
           : (old.pageType === 'home' && old.path === '/') || old.pageType === 'custom'
@@ -901,6 +911,14 @@ function createCmsStore(connectionString) {
     async versions(id) {
       await row(id);
       return (await pool.query('SELECT version,seo,label,created_by AS "createdBy",created_at AS "createdAt" FROM site_page_versions WHERE page_id=$1 AND deleted_at IS NULL ORDER BY version DESC', [id])).rows;
+    },
+    async compareVersions(id, from, to) {
+      if (!isUuidv7(id)) fail('页面不存在', 404);
+      const numbers = [Number(from), Number(to)];
+      if (numbers[0] === numbers[1] || numbers.some(version => !Number.isInteger(version) || version < 1 || version > 2147483647)) fail('请选择两个不同的发布版本');
+      const { rows } = await pool.query('SELECT version,snapshot,seo FROM site_page_versions WHERE page_id=$1 AND version IN ($2,$3) AND deleted_at IS NULL', [id, ...numbers]);
+      if (rows.length !== 2) fail('所选发布版本不存在或已删除', 404);
+      return compareCmsVersions(rows.find(row => row.version === numbers[0]), rows.find(row => row.version === numbers[1]));
     },
     async rollback(id, input = {}) {
       if (!Number.isSafeInteger(input.revision) || input.revision < 0) fail('请先加载最新页面');
@@ -1065,7 +1083,8 @@ function createCmsStore(connectionString) {
         const blocks = Array.isArray(snapshot.blocks) ? snapshot.blocks : [];
         return { id: v.id, name: v.name, locale, path: normalized, seo: v.seo || {}, blocks: await enrich(blocks, locale), ...(isShell?{siteShell:snapshot.siteShell||null}:{}), preview: `v${v.version}` };
       }
-      const data = (await pool.query(`SELECT id::text AS id,page_name AS "name",published,published_seo AS seo FROM site_pages WHERE ${typeFilter} AND ${localeFilter} AND path=$2 AND status='active' AND published IS NOT NULL ORDER BY (locale=$1) DESC, updated_at DESC LIMIT 1`, [locale, normalized])).rows[0];
+      const documentFilter = isHome ? CMS_HOME_DOCUMENT_SQL : 'published IS NOT NULL';
+      const data = (await pool.query(`SELECT id::text AS id,page_name AS "name",published,published_seo AS seo FROM site_pages WHERE ${typeFilter} AND ${localeFilter} AND path=$2 AND status='active' AND ${documentFilter} ORDER BY (locale=$1) DESC, updated_at DESC LIMIT 1`, [locale, normalized])).rows[0];
       if (!data) return null;
       return { id: data.id, name: data.name, locale, path: normalized, seo: data.seo || {}, blocks: await enrich(Array.isArray(data.published?.blocks) ? data.published.blocks : [], locale), ...(isShell?{siteShell:data.published?.siteShell||null}:{}) };
     },
@@ -1078,19 +1097,24 @@ function createCmsStore(connectionString) {
     },
     async publicProductTemplate(locale, productId = '', options = {}) {
       if (!LANGUAGES.includes(locale)) fail('语言无效');
-      const { version = null, draft = false } = options;
+      const { version = null, draft = false, pageId = '', expectedRevision = null } = options;
       const productPath = productId ? normalizePath(`/products/${productId}`) : '';
       // 老数据没有 modules/catalogLayout 字段：读取时补默认值，保证发布前后前台一致。
-      const payload = async (document, data) => ({
-        id: data.id, name: data.name, locale, isProductSpecific: data.isProductSpecific, seo: data.seo || {},
-        productLayout: document.productLayout || { gallery: 'standard', specifications: 'list', reviews: 'list' },
-        modules: document.modules || DEFAULT_PRODUCT_MODULES,
-        performance: performanceOf(document.modules?.performance),
-        ...(await loadDesignData(productId, locale, performanceOf(document.modules?.performance))),
-        catalogLayout: document.catalogLayout || null,
-        blocks: await enrich(Array.isArray(document.blocks) ? document.blocks : [], locale, productId),
-        preview: draft ? 'draft' : version ? `v${version}` : undefined,
-      });
+      const payload = async (document, data) => {
+        const performance = performanceOf(document.modules?.performance);
+        const designData = await loadDesignData(productId, locale, performance);
+        if (!data && !designData) return null;
+        return {
+          id: data?.id ?? null, name: data?.name || '', locale, isProductSpecific: data?.isProductSpecific === true, seo: data?.seo || {},
+          productLayout: document.productLayout || { gallery: 'standard', specifications: 'list', reviews: 'list' },
+          modules: document.modules || DEFAULT_PRODUCT_MODULES,
+          performance,
+          ...(designData || { performanceSlots: [], performanceSpecs: [], masterSpecs: [], packageSpecs: [], downloads: [] }),
+          catalogLayout: document.catalogLayout || null,
+          blocks: await enrich(Array.isArray(document.blocks) ? document.blocks : [], locale, productId),
+          preview: draft ? 'draft' : version ? `v${version}` : undefined,
+        };
+      };
       // 草稿预览：仅后台装修工作区使用（路由层已校验管理员身份）
       if (draft) {
         const data = pageId
@@ -1104,8 +1128,7 @@ function createCmsStore(connectionString) {
         return data ? payload(data.document || {}, data) : null;
       }
       const data = (await pool.query("SELECT id::text AS id,page_name AS \"name\",published AS document,published_seo AS seo,(path=$2) AS \"isProductSpecific\" FROM site_pages WHERE page_type='product_template' AND locale=$1 AND status='active' AND published IS NOT NULL AND (path=$2 OR path NOT LIKE '/products/%') ORDER BY (path=$2) DESC,updated_at DESC LIMIT 1", [locale, productPath])).rows[0];
-      if (!data) return null;
-      return payload(data.document || {}, data);
+      return payload(data?.document || {}, data);
     },
     async listTemplates(query = {}) {
       const targetType = query.targetType || '';
@@ -1297,6 +1320,7 @@ function registerCmsRoutes(app, cms) {
   route('GET', '/api/cms/pages/:id', req => cms.get(req.params.id));
   route('PUT', '/api/cms/pages/:id/draft', req => cms.saveDraft(req.params.id, req.body || {}));
   route('POST', '/api/cms/pages/:id/publish', req => cms.publish(req.params.id, req.body || {}));
+  route('POST', '/api/cms/storefront-revalidate', () => refreshCms());
   route('POST', '/api/cms/pages/:id/release-review', async req => {
     const page=await cms.get(req.params.id);
     if(page.revision!==req.body?.revision)fail('草稿已修改，请重新加载',409);
@@ -1376,6 +1400,7 @@ function registerCmsRoutes(app, cms) {
   },true);
   route('POST', '/api/cms/pages/:id/review-publish', req => {if(!req.user?.id)fail('管理员身份无效',403);return cms.publish(req.params.id,req.body||{},req.user.id)});
   route('GET', '/api/cms/pages/:id/versions', req => cms.versions(req.params.id));
+  route('GET', '/api/cms/pages/:id/versions/compare', req => cms.compareVersions(req.params.id, req.query.from, req.query.to));
   route('POST', '/api/cms/pages/:id/rollback', req => cms.rollback(req.params.id, req.body || {}));
   route('POST', '/api/cms/pages/:id/versions/:version/restore-draft', req => cms.restoreDraft(req.params.id, { version: req.params.version, revision: Number(req.body?.revision) }));
   route('DELETE', '/api/cms/pages/:id/versions/:version', req => cms.deleteVersion(req.params.id, { version: req.params.version }));

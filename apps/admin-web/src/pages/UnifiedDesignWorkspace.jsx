@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
-import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, shellState } from './design-module-registry.js';
+import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, shellState, homepageFocusAliases, pageModulePublicationState } from './design-module-registry.js';
 import FooterModuleEditor from './FooterModuleEditor.jsx';
 import ShellReleaseReview from './ShellReleaseReview.jsx';
 import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
+import CmsPublicationNotice from './CmsPublicationNotice.jsx';
+import CmsVersionHistory from './CmsVersionHistory.jsx';
 import './unified-design.css';
 
 const pages = [['home', '首页'], ['list', '商品列表'], ['detail', '商品详情'], ['transaction', '统一交易页']];
@@ -12,11 +14,6 @@ const MODULE_ICONS = {
   'ALSVID-G01': '📢',
   'ALSVID-G02': '🧭',
   'ALSVID-G03': '🚲',
-  'ALSVID-G03-01': '⭐',
-  'ALSVID-G03-02': '🏙️',
-  'ALSVID-G03-03': '⚡',
-  'ALSVID-G03-04': '📊',
-  'ALSVID-G03-05': '📖',
   'ALSVID-H01': '⭐',
   'ALSVID-H02': '🚲',
   'ALSVID-H03': '📐',
@@ -32,10 +29,10 @@ const MODULE_ICONS = {
 // 动态解析前台访问 Origin（避免 127.0.0.1 在局域网 IP 下被浏览器拦截）
 
 export const MODULE_SPECS = {
-  "ALSVID-G03-01": {
-    code: "G03-01",
-    title: "车型宣传单元 · 主推款 KV",
-    role: "首屏巨幕视觉冲击 / 核心主推款（A1 Ultra 旗舰款）",
+  "ALSVID-H01": {
+    code: "H01",
+    title: "首页首屏",
+    role: "保留现有 A1 ULTRA 首屏素材与文案。",
     dimensions: [
       { device: "PC 桌面端 (2K 视网膜超清·推荐)", size: "2560 × 1440 px", ratio: "16:9" },
       { device: "PC 桌面端 (全高清基准)", size: "1920 × 1080 px", ratio: "16:9" },
@@ -53,90 +50,6 @@ export const MODULE_SPECS = {
     filesize: "建议 ≤ 800 KB (确保 LCP 秒开)",
     safetyZone: "PC 端车身主体建议居中偏右（占右侧 60% 画面）；左侧 40% 为标语文案与「立即选配」按钮留出纯色/深色安全区。顶部预留 120px 避开导航栏。",
     visualStyle: "45° 动态侧面破风姿态，高光勾勒车架线条，科技纯净光影。"
-  },
-  "ALSVID-G03-02": {
-    code: "G03-02",
-    title: "车型宣传单元 · 第二款 / 场景款 KV",
-    role: "生活化真实骑行 / 秒级折叠场景宣传",
-    dimensions: [
-      { device: "分屏图文 (双列沉浸·推荐)", size: "1200 × 900 px", ratio: "4:3" },
-      { device: "宽屏全景", size: "1920 × 1080 px", ratio: "16:9" },
-      { device: "移动端场景图", size: "1080 × 810 px", ratio: "4:3" }
-    ],
-    safeDistance: {
-      top: "≥ 48 px",
-      bottom: "≥ 48 px",
-      left: "≥ 48 px",
-      right: "≥ 48 px",
-      bleed: "5% 出血",
-      summary: "图文分屏时左右留出 ≥ 40px 间隙；动作主体（折叠入后备箱、地铁进站）置于画面中央 70% 黄金安全圈内，四周留出安全呼吸空间。"
-    },
-    format: "WebP / JPG",
-    filesize: "建议 ≤ 450 KB",
-    safetyZone: "折叠放入汽车后备箱、地铁进出站、城市绿道通勤等人物与动作主体置于画面视觉中心，四周留有呼吸间距。",
-    visualStyle: "自然采光与城市生活实拍，体现“为城市生活减负”的便携与亲和感。"
-  },
-  "ALSVID-G03-03": {
-    code: "G03-03",
-    title: "车型宣传单元 · 第三款 / 性能款 KV",
-    role: "硬核中置电机 / 强扭矩动力总成 / 核心技术拆解",
-    dimensions: [
-      { device: "宽幅主图 (深色工程风)", size: "1920 × 1080 px", ratio: "16:9" },
-      { device: "零部件微距特写 (3~4联排)", size: "800 × 800 px", ratio: "1:1" }
-    ],
-    safeDistance: {
-      top: "≥ 64 px",
-      bottom: "≥ 64 px",
-      left: "≥ 60 px",
-      right: "≥ 60 px",
-      bleed: "8% 出血",
-      summary: "零部件微距特写四周保留 ≥ 60px 边距；主体不贴边，底部留出 25% 空间用于排布扭矩/功率等核心参数标签。"
-    },
-    format: "WebP / 透明底 PNG-24 (带机械轮廓光)",
-    filesize: "建议 ≤ 500 KB",
-    safetyZone: "中置电机、高密度电池组、碳纤维车架特写居中呈现，文字在其下方或侧边排布，四周留有安全距离。",
-    visualStyle: "深炭黑冷调背景（#121513），突出强劲动力与工业精密机械质感。"
-  },
-  "ALSVID-G03-04": {
-    code: "G03-04",
-    title: "矩阵式车型陈列 / 对比选车",
-    role: "多车型横向平铺展示卡片，供访客挑车对比",
-    dimensions: [
-      { device: "单车型卡片 (统一规格)", size: "1000 × 750 px", ratio: "4:3" }
-    ],
-    safeDistance: {
-      top: "≥ 40 px",
-      bottom: "≥ 40 px (着地线)",
-      left: "≥ 40 px",
-      right: "≥ 40 px",
-      bleed: "无 (纯透)",
-      summary: "透明底画布四周必须内缩留出 ≥ 40px 透明内边距（Padding），严禁车把/轮胎贴碰画布边缘！车轮统一距离画布底边 40px 着地。"
-    },
-    format: "必须纯透明底 PNG-24 或 透明 WebP (严禁白底或脏色杂边)",
-    filesize: "建议 ≤ 350 KB / 单车型",
-    safetyZone: "车身正侧 90° 或 45° 视角；所有车型必须统一车轮水平着地基准线，四周留足透明边距，确保横向对比时比例 1:1 精确对齐。",
-    visualStyle: "无阴影或带微弱自然着地投影的极简摄影，准确还原车漆原色。"
-  },
-  "ALSVID-G03-05": {
-    code: "G03-05",
-    title: "品牌故事与生态背书 KV",
-    role: "欧洲仓储直发 / 2年整车质保 / 品牌骑行故事",
-    dimensions: [
-      { device: "全景宽幅画卷", size: "1920 × 960 px", ratio: "2:1" },
-      { device: "移动端画卷", size: "1080 × 720 px", ratio: "3:2" }
-    ],
-    safeDistance: {
-      top: "≥ 64 px",
-      bottom: "≥ 64 px",
-      left: "30% 留白",
-      right: "≥ 64 px",
-      bleed: "10% 出血",
-      summary: "上下各预留 64px 边距；左侧预留 30% 纯净空间放置品牌故事标题与正文，骑行人物或工厂实景置于右侧 70%。"
-    },
-    format: "WebP / JPG",
-    filesize: "建议 ≤ 600 KB",
-    safetyZone: "主体置于右侧或居中，左侧保留 30% 放置品牌宣言与背书文案。",
-    visualStyle: "纪实风格人文摄影、整装车间与欧洲骑行公路风光，传递长期主义信赖感。"
   },
   "ALSVID-G01": {
     code: "G01",
@@ -204,7 +117,6 @@ export const MODULE_SPECS = {
 };
 
 Object.assign(MODULE_SPECS, {
-  'ALSVID-H01': { ...MODULE_SPECS['ALSVID-G03-01'], code: 'H01', title: '首页首屏', role: '保留现有 A1 ULTRA 首屏素材与文案。' },
   'ALSVID-H02': {
     code: 'H02', title: '四款车型', role: '从已发布产品目录读取四款车型、图片与详情链接。',
     dimensions: [{ device: 'PC / mobile', size: '响应式商品卡片', ratio: '沿用商品素材' }],
@@ -212,10 +124,10 @@ Object.assign(MODULE_SPECS, {
     visualStyle: '使用现有 productGallery 前台组件。',
   },
   'ALSVID-H03': {
-    code: 'H03', title: '公开技术参数', role: '对比四款车型的公开参数，不增加未发布的技术文案。',
-    dimensions: [{ device: 'Desktop', size: '表格最小宽度 640 px', ratio: '窄屏横向滚动' }],
-    format: '公开产品规格数据', filesize: '不新增图片素材', safetyZone: '缺失参数按前台规则显示为短横线。',
-    visualStyle: '使用现有 comparison 参数表组件。',
+    code: 'H03', title: '核心技术', role: '使用已确认的核心技术与产品优势内容，不补写未经核实的参数或事实。',
+    dimensions: [{ device: 'PC / mobile', size: '响应式技术优势区块', ratio: '沿用前台 features 组件' }],
+    format: '经确认的 CMS 文案', filesize: '以素材库记录为准', safetyZone: '不复制或手工改写产品主档参数。',
+    visualStyle: '使用现有 features 组件。',
   },
   'ALSVID-H04': {
     code: 'H04', title: '场景与品牌故事', role: '保留旧第五区块的品牌主张，不补写未经确认的故事。',
@@ -257,17 +169,7 @@ function formatStatus(row, module) {
     }
     return { label: s.draft !== '—' ? '草稿待发' : '未开启', dot: s.draft !== '—' ? 'draft' : 'idle' };
   }
-  if (!row) {
-    return { label: '线上生效 (默认)', dot: 'default' };
-  }
-  const hasDraft = Boolean(row.hasDraft) && (!row.publishedVersion || row.revision !== row.publishedRevision);
-  if (hasDraft) {
-    return { label: '草稿待发布', dot: 'draft' };
-  }
-  if (row.publishedVersion) {
-    return { label: `已发布 v${row.publishedVersion}`, dot: 'active' };
-  }
-  return { label: '线上生效 (默认)', dot: 'default' };
+  return pageModulePublicationState(row);
 }
 
 export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
@@ -290,7 +192,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
   const [showSpecs, setShowSpecs] = useState(true);
   const [copiedSpec, setCopiedSpec] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [publishNotice, setPublishNotice] = useState('');
+  const [publishNotice, setPublishNotice] = useState(null);
   const [shellReviewPage, setShellReviewPage] = useState(null);
   const [contentReviewPage, setContentReviewPage] = useState(null);
 
@@ -300,6 +202,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
   const historyRequest = useRef(0);
   const modules = modulesFor(page);
   const currentModule = modules.find(module => module.id === selected);
+  const currentSpec = MODULE_SPECS[selected];
 
   const load = async () => {
     const seq = ++request.current;
@@ -373,22 +276,10 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
     return () => clearTimeout(timer);
   }, [preview, reloadSeq]);
 
-  const focusAliases = {
-    'ALSVID-H01': ['ALSVID-H01', 'ALSVID-G03-01'],
-    'ALSVID-H02': ['ALSVID-H02', 'ALSVID-G03-02', 'ALSVID-G03-03', 'ALSVID-G03-04'],
-    'ALSVID-H03': ['ALSVID-H03', 'ALSVID-G03-03'],
-    'ALSVID-H04': ['ALSVID-H04', 'ALSVID-G03-05'],
-    'ALSVID-G03-01': ['ALSVID-G03-01', 'ALSVID-H01'],
-    'ALSVID-G03-02': ['ALSVID-G03-02', 'ALSVID-H02'],
-    'ALSVID-G03-03': ['ALSVID-G03-03', 'ALSVID-H03'],
-    'ALSVID-G03-04': ['ALSVID-G03-04', 'ALSVID-H02'],
-    'ALSVID-G03-05': ['ALSVID-G03-05', 'ALSVID-H04']
-  };
-
   const focus = id => {
     setFocusResult('');
     if (preview && frame.current?.contentWindow) {
-      const targets = focusAliases[id] || [id];
+      const targets = homepageFocusAliases(id);
       const requestId = focusRequest.current.id + 1;
       focusRequest.current = { id: requestId, targets, replies: new Set(), found: false };
       targets.forEach(targetId => {
@@ -426,7 +317,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
     setHistory({ name: module.name, loading: true, rows: [] });
     try {
       const rows = await api.cmsVersions(row.id);
-      if (seq === historyRequest.current) setHistory({ name: module.name, rows });
+      if (seq === historyRequest.current) setHistory({ name: module.name, pageId: row.id, publishedVersion: row.publishedVersion, rows });
     } catch (e) {
       if (seq === historyRequest.current) setHistory({ name: module.name, error: e.message, rows: [] });
     }
@@ -549,8 +440,8 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
       {error && <p className="error-text" role="alert">{error}</p>}
       {publishNotice && (
         <div className="udw-publish-banner">
-          <span>{publishNotice}</span>
-          <button type="button" className="btn small" onClick={() => setPublishNotice("")}>关闭</button>
+          <CmsPublicationNotice publication={publishNotice} onRefresh={() => setReloadSeq(value => value + 1)}/>
+          <button type="button" className="btn small" onClick={() => setPublishNotice(null)}>关闭</button>
         </div>
       )}
 
@@ -635,11 +526,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
           {history && (
             <section className="udw-history" style={{ marginTop: 14 }}>
               <h4>{history.name} · 历史版本</h4>
-              {history.loading ? <p>读取中…</p> : history.error ? <p role="alert">{history.error}</p> : history.rows.length ? history.rows.map(v => (
-                <div key={v.version} style={{ fontSize: 12, marginBottom: 4 }}>
-                  v{v.version} · {v.label || '发布版本'} <small>{v.createdAt || ''}</small>
-                </div>
-              )) : <p>暂无发布记录</p>}
+              {history.loading ? <p>读取中…</p> : history.error ? <p role="alert">{history.error}</p> : <CmsVersionHistory key={history.pageId} pageId={history.pageId} versions={history.rows} publishedVersion={history.publishedVersion}/>}
               <button className="btn small" onClick={() => { historyRequest.current++; setHistory(null); }}>关闭</button>
             </section>
           )}
@@ -655,8 +542,9 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
               <button
                 type="button"
                 className="udw-action-btn"
+                disabled={!currentSpec}
                 onClick={() => {
-                  const spec = MODULE_SPECS[selected] || MODULE_SPECS["ALSVID-G03-01"];
+                  const spec = currentSpec;
                   const text = spec.title + " 设计规范：\n" +
                     spec.dimensions.map(d => "- " + d.device + ": " + d.size + " (" + d.ratio + ")").join("\n") +
                     "\n- 推荐格式: " + spec.format +
@@ -674,9 +562,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
             </div>
 
             {/* 当前选中模块的精准规格卡片 */}
-            {(() => {
-              const currentSpec = MODULE_SPECS[selected] || MODULE_SPECS["ALSVID-G03-01"];
-              return (
+            {currentSpec ? (
                 <div className="udw-specs-card is-active">
                   <div className="udw-specs-title-row">
                     <strong style={{ fontSize: 13, color: "#163624" }}>{currentSpec.title}</strong>
@@ -747,50 +633,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
                     <div>{currentSpec.visualStyle}</div>
                   </div>
                 </div>
-              );
-            })()}
-
-            {/* 首页全套 KV 交付速查 */}
-            <div style={{ marginTop: 4 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-                <strong style={{ fontSize: 12, color: "#243b2f" }}>旧版 G03 回退素材速查</strong>
-                <small style={{ color: "#688070", fontSize: 10 }}>点击行快速聚焦</small>
-              </div>
-
-              <table className="udw-specs-summary-table">
-                <thead>
-                  <tr>
-                    <th>模块</th>
-                    <th>推荐尺寸 (PC)</th>
-                    <th>安全距离留白</th>
-                    <th>格式</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    { id: "ALSVID-G03-01", code: "G03-01 主推款", size: "2560 × 1440", safe: "顶120px / 左留40%", format: "WebP ≤800KB" },
-                    { id: "ALSVID-G03-02", code: "G03-02 场景款", size: "1200 × 900", safe: "四周边距 ≥48px", format: "WebP ≤450KB" },
-                    { id: "ALSVID-G03-03", code: "G03-03 性能款", size: "1920 × 1080", safe: "特写留白 ≥60px", format: "WebP ≤500KB" },
-                    { id: "ALSVID-G03-04", code: "G03-04 矩阵陈列", size: "1000 × 750", safe: "透明内缩 ≥40px", format: "纯透明底 PNG" },
-                    { id: "ALSVID-G03-05", code: "G03-05 品牌故事", size: "1920 × 960", safe: "上下64px / 左30%", format: "WebP ≤600KB" }
-                  ].map(row => (
-                    <tr
-                      key={row.id}
-                      style={{ background: selected === row.id ? "#e7f0ea" : undefined, fontWeight: selected === row.id ? "bold" : "normal" }}
-                      onClick={() => {
-                        setSelected(row.id);
-                        focus(row.id);
-                      }}
-                    >
-                      <td>{row.code}</td>
-                      <td style={{ fontFamily: "monospace" }}>{row.size}</td>
-                      <td style={{ color: "#1e5234", fontWeight: 600 }}>{row.safe}</td>
-                      <td style={{ fontSize: 10 }}>{row.format}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            ) : <p className="hint">此模块暂无独立设计规范。</p>}
           </aside>
         )}
 
@@ -819,7 +662,6 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
                   title="正式前台预览"
                   src={preview}
                   onLoad={() => {
-                    setPreviewStatus('ready');
                     focus(selected);
                   }}
                 />
@@ -838,14 +680,13 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
           onClose={() => setShellReviewPage(null)}
           onPublished={async (updated) => {
             setShellReviewPage(null);
-            setPublishNotice("公共模块已成功发布上线！前台缓存已刷新。");
-            setTimeout(() => setPublishNotice(""), 4000);
+            setPublishNotice({ message: '公共模块已发布。', cache: updated?.storefrontRevalidate });
             await load();
             setReloadSeq(s => s + 1);
           }}
         />
       )}
-      {contentReviewPage && <CmsHomeReleaseReview key={`${contentReviewPage.id}:${contentReviewPage.revision}`} page={contentReviewPage} onClose={() => setContentReviewPage(null)} onPublished={async updated => { setContentReviewPage(null); setPublishNotice(updated.storefrontRevalidate?.ok ? '六项审核通过，页面已发布且前台缓存刷新成功。' : '页面已发布；前台缓存刷新尚未确认，请独立检查。'); await load(); setReloadSeq(value => value + 1); }}/>} 
+      {contentReviewPage && <CmsHomeReleaseReview key={`${contentReviewPage.id}:${contentReviewPage.revision}`} page={contentReviewPage} onClose={() => setContentReviewPage(null)} onPublished={async updated => { setContentReviewPage(null); setPublishNotice({ message: '六项审核通过，页面已发布。', cache: updated.storefrontRevalidate }); await load(); setReloadSeq(value => value + 1); }}/>}
 
       {footerEditing && (
         <FooterModuleEditor

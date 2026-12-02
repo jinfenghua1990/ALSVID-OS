@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import ShellReleaseReview from './ShellReleaseReview.jsx';
+import CmsPublicationNotice from './CmsPublicationNotice.jsx';
 
 // G04 全站公共页脚 —— 独立编辑器。
 //
@@ -130,6 +131,7 @@ export default function FooterModuleEditor({ locale: initialLocale = 'zh', onClo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [publication, setPublication] = useState(null);
   const [review, setReview] = useState(false);
 
   
@@ -143,7 +145,7 @@ export default function FooterModuleEditor({ locale: initialLocale = 'zh', onClo
 
   useEffect(() => {
     let alive = true;
-    setLoading(true); setError(''); setNotice(''); setReview(false);
+    setLoading(true); setError(''); setNotice(''); setPublication(null); setReview(false);
     (async () => {
       try {
         const rows = await api.cmsPages({ type: 'shared_module', locale, path: PATH });
@@ -217,6 +219,7 @@ export default function FooterModuleEditor({ locale: initialLocale = 'zh', onClo
         <div className="footer-editor__body">
           {error && <p className="error-text" role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
+          <CmsPublicationNotice publication={publication}/>
           {loading ? (
             <p className="hint">正在读取页脚配置…</p>
           ) : !value ? (
@@ -296,7 +299,8 @@ export default function FooterModuleEditor({ locale: initialLocale = 'zh', onClo
                     setValue({ ...EMPTY, ...shell, groups: shell.groups || [] });
                     setBaseline(JSON.stringify({ ...EMPTY, ...shell, groups: shell.groups || [] }));
                     setReview(false);
-                    setNotice(updated.storefrontRevalidate?.ok ? '发布成功，前台缓存已刷新。' : '发布成功；前台缓存刷新尚未确认，请自行打开站点确认。');
+                    setNotice('');
+                    setPublication({ message: '页脚已发布。', cache: updated.storefrontRevalidate });
                   }}
                 />
               )}

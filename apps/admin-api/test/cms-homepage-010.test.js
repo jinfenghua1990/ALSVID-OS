@@ -44,12 +44,12 @@ function createMockPool() {
     },
     async query(sql, params = []) {
       const s = sql.trim();
-      if (s.includes("SELECT") && s.includes("site_pages") && s.includes("path=$2") && s.includes("published IS NOT NULL")) {
+      if (s.includes("SELECT") && s.includes("site_pages") && s.includes("path=$2") && (s.includes("published IS NOT NULL") || s.includes("jsonb_typeof(published->'blocks')='array'"))) {
         const [locale, pathVal] = params;
         const rows = [...pages.values()].filter(p => {
           if (p.path !== pathVal || p.status !== 'active' || !p.published) return false;
           if (pathVal === '/') {
-            return (p.pageType === 'home' || p.pageType === 'custom') && (p.locale === locale || p.locale === '*');
+            return (p.pageType === 'home' || p.pageType === 'custom') && (p.locale === locale || p.locale === '*') && (!s.includes("jsonb_typeof") || Array.isArray(p.published.blocks));
           }
           return p.pageType === 'custom' && p.locale === locale;
         }).map(p => ({
@@ -106,10 +106,28 @@ test('WEB-010: publicPage 正确解析首页统一装修底座', async () => {
   assert.equal(res.seo.title, 'ALSVID - 官网首页');
 });
 
+test('首页只认 CMS blocks 文档，允许已发布空数组', async () => {
+  const original = new Map(mockPool.pages);
+  const cms = createCmsStore('mock');
+  mockPool.pages.clear();
+  try {
+    const base = { id: 'homepage', pageType: 'home', path: '/', status: 'active', locale: '*' };
+    mockPool.pages.set('legacy-home', { ...base, published: { languages: { de: { title: 'Legacy' } } } });
+    assert.equal(await cms.publicPage('de', '/'), null);
+    mockPool.pages.set('cms-de', { ...base, id: 'cms-de', locale: 'de', published: { blocks: [] } });
+    assert.deepEqual((await cms.publicPage('de', '/')).blocks, []);
+    assert.equal(await cms.publicPage('en', '/'), null);
+  } finally {
+    mockPool.pages.clear();
+    for (const [key, value] of original) mockPool.pages.set(key, value);
+  }
+});
+
 test('WEB-010: Next.js 前台首页支持 CMS blocks 统一渲染与 SEO 自动适配', () => {
   const pageSrc = readApp('storefront', 'src', 'app', '[locale]', 'page.tsx');
+  const moduleIdsSrc = readApp('storefront', 'src', 'lib', 'homepage-module-ids.ts');
   assert.ok(pageSrc.includes("getCmsPage(locale, '/')"), '首页应调用 getCmsPage 获取统一底座配置');
-  assert.ok(pageSrc.includes('<CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}') && pageSrc.includes('block.moduleId') && pageSrc.includes("'ALSVID-G03-01'") && pageSrc.includes("'ALSVID-G03-05'"), 'CMS blocks 统一渲染并映射首页模块定位 ID');
+  assert.ok(pageSrc.includes('orderHomepageBlocks(cmsHome.blocks)') && pageSrc.includes('moduleIds={homepageModuleIds(homepageBlocks)}') && moduleIdsSrc.includes('HOME_ORDER') && !moduleIdsSrc.includes('ALSVID-G03-03'), 'CMS blocks 统一渲染、按明确绑定的 H01-H04 排序，不猜测旧 G03 序号');
   assert.ok(pageSrc.includes("snapshotHtml ?"), '保留旧版 layoutSnapshot 平滑兜底');
 });
 
@@ -125,7 +143,7 @@ test('WEB-010: 品牌 CMS 页面保留稳定模块 ID 并支持无发布内容�
   const route = fs.readFileSync(path.join(appDir('storefront'), 'src', 'app', '[locale]', 'brand', 'page.tsx'), 'utf-8');
   assert.ok(route.includes("getCmsPage(lang, '/brand')") && route.includes('<BrandView locale={locale as Locale} />'), '品牌 CMS 发布页可用，未发布时仍回退到现有静态页');
   const editor = fs.readFileSync(path.join(appDir('client'), 'src', 'pages', 'CmsPageManager.jsx'), 'utf-8');
-  assert.ok(editor.includes("record?.pageType === 'home' && path === '/'") && editor.includes("'ALSVID-G03-05'"), '首页 CMS 区块可显式绑定稳定 G03 模块 ID');
+  assert.ok(editor.includes("record.pageType === 'home' && path === '/'") && editor.includes('homepageModuleIdsForComponent') && !editor.includes("'ALSVID-G03-05'"), '首页 CMS 区块使用统一的稳定编号规则');
   assert.ok(editor.includes("{ ...structuredClone(block), id: createBlock(block.componentKey).id, moduleId: '' }"), '复制 CMS 区块时必须清除原模块 ID，避免两个区块共用同一稳定定位');
 });
 

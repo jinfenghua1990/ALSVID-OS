@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Locale, CatalogLayout, SiteHeaderConfig } from '@/lib/alsvid-api';
+import { publishedHeaderLinks } from '@/lib/published-header-links';
 import { CartNavLink } from './cart-nav-link';
 import { MobileSiteMenu } from './mobile-site-menu';
 import { LocaleSwitcher } from './locale-switcher';
@@ -56,13 +57,16 @@ export function SiteHeader({
   locale,
   catalogLayout,
   config = null,
+  legalPaths,
 }: {
   locale: Locale;
   catalogLayout: CatalogLayout;
   config?: SiteHeaderConfig | null;
+  legalPaths: ReadonlySet<string>;
 }) {
   const t = copy[locale];
   const brand = config?.brand?.trim() || 'ALSVID';
+  const brandLabel = brand.endsWith('®') ? brand : `${brand}®`;
 
   const modelItems = [
     { label: 'A1 Ultra', href: `/${locale}/e-bikes/carbon-e-bike-klapprad-a1-ultra` },
@@ -77,20 +81,28 @@ export function SiteHeader({
     { label: t.dealers, href: `/${locale}/dealers` },
     { label: t.story, href: `/${locale}/brand` },
   ];
+  const home = { label: t.home, href: `/${locale}` };
+  const secondaryItems = [
+    home,
+    ...modelItems,
+    { label: t.service, href: `/${locale}/services` },
+    { label: t.ride, href: `/${locale}/test-ride` },
+  ];
+  const { primary, secondary } = publishedHeaderLinks(navItems, secondaryItems, config?.links ?? [], locale, legalPaths);
 
   return (
     <header className="site-header site-header--dark-theme" data-module-id="ALSVID-G02">
       {/* 品牌标识 */}
       <div className="site-header__brand-block">
-        <Link className="site-header__brand-link" href={'/' + locale} aria-label="ALSVID®">
+        <Link className="site-header__brand-link" href={home.href} aria-label={brandLabel}>
           <BikeLogoIcon />
-          <span className="site-header__brand-name">{brand}{brand.endsWith('®') ? '' : '®'}</span>
+          <span className="site-header__brand-name">{brandLabel}</span>
         </Link>
       </div>
 
       {/* 桌面端居中高亮主导航 */}
       <nav className="site-header__nav" aria-label={t.menu}>
-        {navItems.map((item) => (
+        {primary.map((item) => (
           <Link key={item.href} href={item.href} className="site-header__nav-item">
             <span>{item.label}</span>
           </Link>
@@ -98,13 +110,7 @@ export function SiteHeader({
       </nav>
 
       {/* 移动端菜单折叠 */}
-      <MobileSiteMenu label={t.menu} links={[
-        { label: t.home, href: `/${locale}` },
-        ...navItems,
-        ...modelItems,
-        { label: t.service, href: `/${locale}/services` },
-        { label: t.ride, href: `/${locale}/test-ride` },
-      ]} />
+      <MobileSiteMenu label={t.menu} links={[secondary[0], ...primary, ...secondary.slice(1)]} />
 
       {/* 右侧动作区：语言、账户与购物袋 */}
       <div className="site-header-actions">

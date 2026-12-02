@@ -8,8 +8,8 @@ async function resolveHomepageMigration({ rawUrl, origin, getUser, issueToken })
   try {
     storefront = new URL(origin || '');
     if (!['http:', 'https:'].includes(storefront.protocol) || storefront.username || storefront.password
-      || storefront.pathname !== '/' || storefront.search || storefront.hash) return null;
-  } catch (_) { return null; }
+      || storefront.pathname !== '/' || storefront.search || storefront.hash) return { status: 503, message: '官网首页尚未配置商城前台地址，请联系管理员' };
+  } catch (_) { return { status: 503, message: '官网首页尚未配置商城前台地址，请联系管理员' }; }
   const locale = match[1] || 'zh';
   if (url.searchParams.get('draft') === '1') {
     let user;
@@ -30,7 +30,7 @@ async function handleHomepageMigration(req, reply, { origin, getUser, issueToken
   if (!result) return false;
   reply.header('Cache-Control', 'no-store').header('X-Robots-Tag', 'noindex, nofollow');
   if (result.status === 403) reply.code(403).send('仅管理员可预览装修草稿');
-  else if (result.status === 503) reply.code(503).send('预览未配置，请从装修工作台重试');
+  else if (result.status === 503) reply.code(503).send(result.message || '预览未配置，请从装修工作台重试');
   else reply.header('Referrer-Policy', 'no-referrer').redirect(result.location, 302);
   return true;
 }

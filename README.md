@@ -25,7 +25,7 @@ start.bat         Windows 本地启动脚本（来自 V2-main）
 
 ## 数据库迁移
 
-迁移文件位于 `server/migrations/`，索引见 `database/README.md`。
+V2 迁移文件位于 `apps/admin-api/migrations/`，索引见 [数据库迁移清单](database/README.md)。
 
 ## 安全约定
 

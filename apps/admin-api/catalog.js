@@ -7,6 +7,7 @@ const { translateLayoutStrings, translateStatus } = require('./storefront-transl
 const { loadGlossary, lookupMemory, saveMemory, glossarySummary } = require('./translation-memory');
 const { signPreviewToken, verifyPreviewToken } = require('./layout-preview-token');
 const storefrontLayoutReview = require('./storefront-layout-review');
+const { HOME_PUBLICATION_LOCK, cmsHomepageOwners, assertLegacyHomepageWritable } = require('./homepage-publication-source');
 const storefrontListingReview = require('./storefront-listing-review');
 const traffic = require('./traffic');
 const { productDisplayName } = require('./product-short-name');
@@ -82,6 +83,13 @@ function designOf(value){
   if(faq.length>50)fail('常见问题最多50项');
   const flags=row.visibility||{};
   const result={purchaseVisible:row.purchaseVisible!==false,coreVisible:row.coreVisible!==false,background:colorValue(row.background,'#eaeae6'),visibility:Object.fromEntries(['P02','P04','P05','P06','P07','P08','P09','P10'].map(k=>[k,flags[k]!==false])),faq:faq.map(x=>({question:text(x?.question??'',200,true),answer:text(x?.answer??'',2000,true)}))};
+  if (row.coreFieldCodes !== undefined) {
+    const slots = row.coreFieldCodes;
+    if (!Array.isArray(slots) || slots.length !== 4 || slots.some(code => code !== null && (typeof code !== 'string' || !/^[a-z0-9][a-z0-9_]{0,79}$/.test(code)))) fail('P01-02 必须配置四个有效参数位置');
+    const selected = slots.filter(code => code !== null);
+    if (new Set(selected).size !== selected.length) fail('P01-02 自选参数不能重复');
+    if (selected.length) result.coreFieldCodes = [...slots];
+  }
   if(row.visual&&typeof row.visual==='object'){const v=row.visual;result.visual={...sceneOptions(v),mediaType:enumValue(v.mediaType,['image','video'],'image'),imageId:text(v.imageId??'',160),videoId:text(v.videoId??'',160),marketingEnabled:v.marketingEnabled===true,marketingText:text(v.marketingText??'',240),buttonText:text(v.buttonText??'',60)};}
   return result;
 }
@@ -250,6 +258,12 @@ function createCatalogStore(connectionString) {
       await c.query('BEGIN');
       const old=(await c.query('SELECT id,draft,published,revision,published_revision AS "publishedRevision" FROM site_pages WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old)fail('首页内容记录不存在',404);
+      if (action !== 'save') {
+        // Match CMS publish: lock the page row before taking the shared release lock.
+        await c.query(HOME_PUBLICATION_LOCK);
+        await assertLegacyHomepageWritable(c, 'all');
+      }
+      if (Array.isArray(old.draft?.blocks) || Array.isArray(old.published?.blocks)) fail('此首页记录使用 CMS，请从统一装修工作台编辑',409);
       if(old.revision!==input.revision)fail('首页内容已更新，请重新加载',409);
       const candidate=action==='save'?draft:old.draft;
       if(action==='save'||action==='publish'){
@@ -375,6 +389,7 @@ function createCatalogStore(connectionString) {
   }
   async function startStorefrontLayoutReview(input={},actor){
     const scope=String(input.scope||'all');
+    await assertLegacyHomepageWritable(pool, scope);
     const row=(await pool.query('SELECT version,published FROM storefront_layout_drafts WHERE slug=$1',['home'])).rows[0];
     if(!row)fail('云端还没有装修草稿，请先保存草稿再发布');
     if(row.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再审核',409);
@@ -488,7 +503,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, 'all');
       const old=(await c.query('SELECT id,version,html,css,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old)fail('云端还没有装修草稿，请先保存草稿再发布');
       if(old.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再发布',409);
@@ -557,7 +573,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, locale);
       const old=(await c.query('SELECT id,version,published,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old)fail('云端还没有装修草稿，请先保存草稿再发布');
       if(old.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再发布',409);
@@ -589,7 +606,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, locale);
       const old=(await c.query('SELECT id,version,published,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old?.published)fail('首页还没有发布，无需下线');
       const snapshot=localeSnapshotOf(old.published);
@@ -625,7 +643,9 @@ function createCatalogStore(connectionString) {
       version:Number(len||0)>0?(Number(version)||globalVersion):null,
       publishedAt:Number(len||0)>0?(publishedAt||null):null,
     });
+    const cmsOwners = await cmsHomepageOwners(pool);
     return {
+      cmsOwners: ['zh','en','de'].filter(locale => cmsOwners.includes('*') || cmsOwners.includes(locale)),
       publishedVersion:globalVersion,
       zh:localeOf(row?.zhLen,globalVersion,null),
       en:localeOf(row?.enLen,row?.enVersion,row?.enPublishedAt),
@@ -682,6 +702,7 @@ function createCatalogStore(connectionString) {
   async function syncPublishedLayoutToProduction() {
     // 没配置同步就别去读那份几百 KB 的快照，直接告诉调用方为什么没推
     if(!syncConfigured())return syncHomeLayout({});
+    // This only re-sends the last snapshot to the external V1 site. V2 ownership does not change that channel.
     const row=(await pool.query("SELECT published FROM storefront_layout_drafts WHERE slug=$1",['home'])).rows[0];
     const snapshot=row?.published;
     if(!snapshot||!snapshot.html)return {ok:false,skipped:true,reason:'还没有已发布的版式，先发布一次'};
@@ -764,7 +785,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, 'all');
       let source;
       try{
         source=(await c.query("SELECT version,snapshot,published_by AS \"publishedBy\" FROM storefront_layout_versions WHERE slug='home' AND version=$1",[target])).rows[0];
@@ -793,7 +815,8 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
+      await assertLegacyHomepageWritable(c, 'all');
       const old=(await c.query('SELECT id,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old||!old.publishedVersion){await c.query('ROLLBACK');return {publishedVersion:null};}
       await c.query('UPDATE storefront_layout_drafts SET published=NULL,published_version=NULL,published_by=NULL,published_at=NULL WHERE id=$1',[old.id]);
@@ -817,7 +840,7 @@ function createCatalogStore(connectionString) {
     const c=await pool.connect();
     try{
       await c.query('BEGIN');
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
+      await c.query(HOME_PUBLICATION_LOCK);
       const old=(await c.query('SELECT id,version,updated_by AS "updatedBy",updated_at AS "updatedAt" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0]||null;
       const version=old?.version||0;
       if(version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取',409);
@@ -925,7 +948,7 @@ function createCatalogStore(connectionString) {
       return { ...product, ...(product.design?{design:{...product.design,...(visualMedia?{visual:visualMedia}:{})}}:{}), detailBlocks: await detailImageUrls(row.id, product.detailBlocks), relatedAccessories: row.kind === 'vehicle' ? await relatedAccessories(row.id, lang) : [] };
     },
     async offers(slug,lang) {return (await pool.query(`SELECT s.code AS sku,s.spec,s.color_code AS color,lp.currency,lp.unit_price::text AS "unitPrice",lp.reference_price::text AS "referencePrice",lp.promotion_ends_at AS "promotionEndsAt",COALESCE(sku_media.images,'[]'::jsonb) AS images FROM storefront_listings l JOIN products p ON p.entity_uuid=l.product_uuid JOIN storefront_listing_skus ls ON ls.listing_id=l.id JOIN skus s ON s.entity_uuid=ls.sku_uuid JOIN storefront_effective_listing_prices lp ON lp.listing_id=l.id AND lp.sku_uuid=s.entity_uuid LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',ma.id::text,'url','/api/public/sku-media/'||ma.id::text) ORDER BY al.sort_order,ma.id) AS images FROM asset_links al JOIN media_assets ma ON ma.id=al.asset_id WHERE al.target_type='sku' AND al.target_id=s.code AND al.channel IN ('product','storefront') AND al.role IN ('hero','gallery') AND ma.visibility='public' AND ma.status='published' AND ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif')) sku_media ON true WHERE l.channel='website' AND (l.slug=$1 OR p.id=$1 OR BTRIM(LOWER(p.specs->>'_seoProductId'))=$1) AND l.published IS NOT NULL AND p.status='启用' AND l.published->'languages' ? $2 AND lp.published AND NOT s.disabled ORDER BY s.code,lp.currency`,[slug,lang])).rows;},
-    async availability(slug,lang) {
+    async availability(slug,lang,quantity=1) {
       const product=(await pool.query(`SELECT p.entity_uuid,l.id AS listing_id FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND (l.slug=$1 OR p.id=$1 OR BTRIM(LOWER(p.specs->>'_seoProductId'))=$1) AND l.published IS NOT NULL
         WHERE p.status='启用' AND l.published->'languages' ? $2`,[slug,lang])).rows[0];
       if(!product)return null;
@@ -940,9 +963,9 @@ function createCatalogStore(connectionString) {
         LEFT JOIN LATERAL (SELECT COALESCE(sum(r.quantity),0) AS quantity FROM inventory_reservations r
           WHERE r.warehouse_uuid=w.entity_uuid AND r.sku_uuid=s.entity_uuid AND r.status='reserved') reserved ON true
         WHERE w.country_code='DE' AND w.status='启用' AND w.warehouse_purpose='B2C 仓'
-          AND stock.quantity-reserved.quantity>0) AS available
+          AND stock.quantity-reserved.quantity>=$2) AS available
         FROM storefront_listing_skus ls JOIN skus s ON s.entity_uuid=ls.sku_uuid JOIN storefront_listing_prices lp ON lp.listing_id=ls.listing_id AND lp.sku_uuid=s.entity_uuid
-        WHERE ls.listing_id=$1 AND lp.published AND NOT s.disabled AND lp.currency='EUR' GROUP BY s.code,s.entity_uuid ORDER BY s.code`,[product.listing_id])).rows;
+        WHERE ls.listing_id=$1 AND lp.published AND NOT s.disabled AND lp.currency='EUR' GROUP BY s.code,s.entity_uuid ORDER BY s.code`,[product.listing_id,quantity])).rows;
       return {available:rows.some(row=>row.available),items:rows};
     },
     async sitemapProducts() {return (await pool.query(`SELECT l.slug,array_agg(DISTINCT languages.code ORDER BY languages.code) AS languages FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL CROSS JOIN LATERAL jsonb_object_keys(l.published->'languages') AS languages(code) WHERE p.status='启用' AND languages.code=ANY($1::text[]) AND l.slug<>'' GROUP BY p.id,l.slug ORDER BY p.id`,[LANGUAGES])).rows;},
@@ -1007,7 +1030,10 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
   route('GET', '/api/catalog/products/:id', async (req, reply) => { const draft = String(req.query.draft || '') === '1' && req.user?.role === 'admin'; if (draft || req.query.reviewToken) reply.header('Cache-Control', 'no-store').header('X-Robots-Tag','noindex, nofollow'); const row = await catalog.get(req.params.id, language(req), { draft, reviewToken: String(req.query.reviewToken||'') }); return row || reply.code(404).send({ error: '产品未发布或不存在' }); }, true);
   route('GET', '/api/catalog/products/:id/offers', req => catalog.offers(req.params.id,language(req)), true);
   route('GET', '/api/catalog/products/:id/availability', async (req,reply) => {
-    const result=await catalog.availability(req.params.id,language(req));
+    const rawQuantity=req.query.quantity;
+    const quantity=rawQuantity===undefined?1:Number(rawQuantity);
+    if((rawQuantity!==undefined&&(typeof rawQuantity!=='string'||!/^\d{1,3}$/.test(rawQuantity)))||!Number.isSafeInteger(quantity)||quantity<1||quantity>100)fail('数量无效');
+    const result=await catalog.availability(req.params.id,language(req),quantity);
     if(!result)return reply.code(404).send({error:'产品未发布或不存在'});
     reply.header('Cache-Control','no-store');
     return result;

@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { createBlock, blockLabel, BlockRenderer, BlocksRenderer } from './cms-blocks.jsx';
 import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
+import CmsPublicationNotice from './CmsPublicationNotice.jsx';
+import CmsVersionHistory from './CmsVersionHistory.jsx';
+import { moveListItem } from './list-items.js';
+import { homepageModuleIdsForComponent } from './homepage-block-selection.js';
 
 const LANGUAGES = [['zh', '中文'], ['en', '英文'], ['de', '德文']];
 const PAGE_TYPES = [['custom', '自定义页面'], ['product_template', '商品详情模板']];
@@ -11,15 +15,6 @@ const LANG_LABEL = { zh: '中文', en: '英文', de: '德文', '*': '多语言' 
 const PRODUCT_CONTENT_BLOCKS = new Set(['twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'features', 'faq', 'cta', 'promoBanner', 'comparison', 'reviews', 'accessories', 'manuals']);
 const DEFAULT_PRODUCT_LAYOUT = { gallery: 'standard', specifications: 'list', reviews: 'list' };
 const emptyDraft = () => ({ blocks: [], seo: { title: '', description: '' }, productLayout: DEFAULT_PRODUCT_LAYOUT });
-
-/* 时间版本制：统一 YYYY-MM-DD HH:mm:ss，不再使用 V1/V2 编号 */
-function fmtTime(value) {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '—';
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
 
 /* 模块库分组：ready=false 表示后端尚未登记该组件，暂为占位 */
 const PALETTE_GROUPS = [
@@ -63,6 +58,7 @@ function TypeBadge({ type }) { return <span className="cms-badge">{TYPE_LABELS[t
 export default function CmsPageManager({ active = true, user, onDirtyChange, onBusyChange, openPageId = '', onBack, previewProductId = '' }) {
   const [rows, setRows] = useState([]), [filters, setFilters] = useState({ type: '', locale: '', q: '' });
   const [loading, setLoading] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('');
+  const [publication, setPublication] = useState(null);
   const [mode, setMode] = useState('list'), [record, setRecord] = useState(null), [draft, setDraft] = useState(emptyDraft());
   const [name, setName] = useState(''), [path, setPath] = useState(''), [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState(''), [device, setDevice] = useState('desktop'), [preview, setPreview] = useState(false);
@@ -76,11 +72,6 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   const [form, setForm] = useState({ name: '', pageType: 'custom', locale: 'de', path: '', templateId: '' });
   const loadVersion = useRef(0);
   const canEdit = user?.role === 'admin';
-  const stableModuleIds = record?.pageType === 'custom' && path === '/brand'
-    ? ['ALSVID-B01', 'ALSVID-B02', 'ALSVID-B03', 'ALSVID-B04', 'ALSVID-B05', 'ALSVID-B06']
-    : record?.pageType === 'home' && path === '/'
-      ? ['ALSVID-G03-01', 'ALSVID-G03-02', 'ALSVID-G03-03', 'ALSVID-G03-04', 'ALSVID-G03-05']
-      : [];
 
   const notify = useCallback((text, isError = false) => { if (isError) { setError(text); setMessage(''); } else { setMessage(text); setError(''); } }, []);
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -111,16 +102,19 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     setHist({ canUndo: h.index > 0, canRedo: h.index < h.stack.length - 1 });
   };
 
+  const loadEditorRecord = data => {
+    const loaded = data.draft || emptyDraft();
+    const next = { ...loaded, blocks: loaded.blocks || [], seo: data.draftSeo || loaded.seo || { title: '', description: '' }, productLayout: { ...DEFAULT_PRODUCT_LAYOUT, ...(loaded.productLayout || {}) } };
+    setRecord(data); setName(data.name || ''); setPath(data.path || '');
+    setDraft(next);
+    histRef.current = { stack: [next], index: 0 }; syncHist();
+    setDirty(false); setSelectedId(loaded.blocks?.[0]?.id || ''); setPreview(false); setMode('editor'); setVersions(null);
+  };
+
   const openEditor = async page => {
     setBusy(true); setError(''); setMessage('');
     try {
-      const data = await api.cmsPage(page.id);
-      const loaded = data.draft || emptyDraft();
-      const next = { ...loaded, blocks: loaded.blocks || [], seo: data.draftSeo || loaded.seo || { title: '', description: '' }, productLayout: { ...DEFAULT_PRODUCT_LAYOUT, ...(loaded.productLayout || {}) } };
-      setRecord(data); setName(data.name || ''); setPath(data.path || '');
-      setDraft(next);
-      histRef.current = { stack: [next], index: 0 }; syncHist();
-      setDirty(false); setSelectedId(loaded.blocks?.[0]?.id || ''); setPreview(false); setMode('editor'); setVersions(null);
+      loadEditorRecord(await api.cmsPage(page.id));
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   };
@@ -236,7 +230,8 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     setBusy(true);
     try {
       const next = await api.publishCmsPage(record.id, record.revision);
-      setRecord(next); notify('已发布，公开页面已更新。');
+      setRecord(next); notify('');
+      setPublication({ message: '页面已发布。', cache: next.storefrontRevalidate });
     } catch (e) { notify(e.message, true); }
     finally { setBusy(false); }
   };
@@ -249,12 +244,20 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   const rollback = async version => {
     if (!window.confirm('将历史版本恢复为草稿？正式网站保持不变，保存后仍需完成六项预览审核才能发布。')) return;
     setBusy(true);
-    try { await api.restoreCmsVersionDraft(record.id, version, record.revision); await openEditor({ id: record.id }); notify('历史版本已恢复为草稿；正式页面未改变。'); }
+    try {
+      const restored = await api.restoreCmsVersionDraft(record.id, version, record.revision);
+      loadEditorRecord(restored);
+      notify('历史版本已恢复为草稿；正式页面未改变。');
+    }
     catch (e) { notify(e.message, true); }
     finally { setBusy(false); }
   };
   const toggleStatus = async row => {
-    try { await api.setCmsPageStatus(row.id, row.status === 'active' ? 'disabled' : 'active'); loadRows(); notify(row.status === 'active' ? '页面已停用，公开访问将返回未发布。' : '页面已启用。'); }
+    try {
+      const updated = await api.setCmsPageStatus(row.id, row.status === 'active' ? 'disabled' : 'active');
+      loadRows(); notify('');
+      setPublication({ message: `页面「${row.name}」已${updated.status === 'disabled' ? '停用' : '启用'}。`, cache: updated.storefrontRevalidate });
+    }
     catch (e) { notify(e.message, true); }
   };
   const remove = async row => {
@@ -333,6 +336,10 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
 
   if (mode === 'editor' && record) {
     const selected = draft.blocks.find(block => block.id === selectedId) || null;
+    const isHome = record.pageType === 'home' && path === '/';
+    const stableModuleIds = isHome ? homepageModuleIdsForComponent(selected?.componentKey)
+      : record.pageType === 'custom' && path === '/brand'
+        ? ['ALSVID-B01', 'ALSVID-B02', 'ALSVID-B03', 'ALSVID-B04', 'ALSVID-B05', 'ALSVID-B06'] : [];
     const paletteGroups = record.pageType === 'product_template'
       ? PALETTE_GROUPS.map(group => ({ ...group, items: group.items.filter(item => item.key && PRODUCT_CONTENT_BLOCKS.has(item.key)) })).filter(group => group.items.length)
       : PALETTE_GROUPS;
@@ -369,6 +376,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
       </div>
       {error && <p className="error-text" role="alert">{error}</p>}
       {message && <p className="hint" role="status">{message}</p>}
+      <CmsPublicationNotice publication={publication}/>
       <div className="cms-editor-meta">
         <label>页面名称<input value={name} maxLength={120} onChange={e => { setName(e.target.value); setDirty(true); }}/></label>
         <label>页面路径<input value={path} maxLength={160} disabled={record.pageType === 'home' || record.pageType === 'product_template' && path.startsWith('/products/')} onChange={e => { setPath(e.target.value); setDirty(true); }}/></label>
@@ -454,9 +462,10 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
           <h4>组件属性</h4>
           {!selected && <p className="hint">请在画布或结构树中选择一个组件进行编辑。</p>}
           {selected && <>
-            {stableModuleIds.length > 0 && <label>{path === '/brand' ? '品牌模块 ID' : '首页模块 ID'}
+            {(stableModuleIds.length > 0 || (isHome && selected.moduleId)) && <label>{path === '/brand' ? '品牌模块 ID' : '首页模块 ID'}
               <select value={selected.moduleId || ''} onChange={e => patchBlock(selected.id, { moduleId: e.target.value })}>
                 <option value="">未绑定</option>
+                {isHome && selected.moduleId && !stableModuleIds.includes(selected.moduleId) && <option value={selected.moduleId}>{selected.moduleId}（当前绑定）</option>}
                 {stableModuleIds.map(id => <option key={id} value={id} disabled={draft.blocks.some(block => block.id !== selected.id && block.moduleId === id)}>{id}</option>)}
               </select>
             </label>}
@@ -499,10 +508,10 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
         </tbody></table>
       </div></div>}
       {versions && <div className="cms-modal" role="dialog" aria-label="历史版本"><div className="cms-modal-body"><div className="row" style={{ justifyContent: 'space-between' }}><h3>历史版本</h3><button type="button" className="btn small" onClick={() => setVersions(null)}>关闭</button></div>
-        <p className="hint">版本按时间标识，保留全部历史快照，不删除旧记录。载入历史版本只会更新草稿，发布前仍须通过六项预览审核。</p>
-        <table className="table"><thead><tr><th>时间</th><th>类型</th><th>状态</th><th>操作人</th><th>操作</th></tr></thead><tbody>{versions.map(version => <tr key={version.version}><td className="pg-time">{fmtTime(version.createdAt)}</td><td>{version.version === record.publishedVersion ? '发布' : '草稿'}</td><td>{version.version === record.publishedVersion ? <span className="pg-pub">当前线上</span> : <span className="muted">历史版本</span>}</td><td>{version.createdBy || '—'}</td><td><button type="button" className="btn small" disabled={busy || dirty || version.version === record.publishedVersion} onClick={() => rollback(version.version)}>回滚到此版本</button></td></tr>)}</tbody></table>
+        <p className="hint">载入历史版本会更新草稿。发布前须重新审核。</p>
+        <CmsVersionHistory key={record.id} pageId={record.id} versions={versions} publishedVersion={record.publishedVersion} onRestore={rollback} restoreDisabled={busy || dirty}/>
       </div></div>}
-      {reviewPage && <CmsHomeReleaseReview key={`${reviewPage.id}:${reviewPage.revision}`} page={reviewPage} onClose={() => setReviewPage(null)} onPublished={updated => { setRecord(updated); setReviewPage(null); notify(updated.storefrontRevalidate?.ok ? '六项审核通过，页面已发布且前台缓存刷新成功。' : '页面已发布；前台缓存刷新尚未确认，请独立检查。'); }} />}
+      {reviewPage && <CmsHomeReleaseReview key={`${reviewPage.id}:${reviewPage.revision}`} page={reviewPage} onClose={() => setReviewPage(null)} onPublished={updated => { setRecord(updated); setReviewPage(null); notify(''); setPublication({ message: '六项审核通过，页面已发布。', cache: updated.storefrontRevalidate }); }} />}
     </div>;
   }
 
@@ -515,7 +524,8 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
       <span className="hint" />
     </div>
     {error && <p className="error-text" role="alert">{error}</p>}
-    {message && <p className="hint" role="status" />}
+    {message && <p className="hint" role="status">{message}</p>}
+    <CmsPublicationNotice publication={publication}/>
     {createOpen && <div className="card mt16"><h4>新建页面</h4><div className="form-grid">
       <label>页面名称<input value={form.name} maxLength={120} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
       <label>页面类型<select value={form.pageType} onChange={e => setForm({ ...form, pageType: e.target.value })}>{PAGE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -560,6 +570,7 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
     <label>正文<textarea rows={5} maxLength={4000} value={props.body || ''} onChange={e => onProps({ body: e.target.value })}/></label>
     <label>图片<select value={props.imageId || ''} onChange={e => onProps({ imageId: e.target.value })}><option value="">不选择图片</option>{media.map(asset => <option key={asset.id} value={asset.id}>{asset.label || asset.fileName || asset.id}</option>)}</select></label>
     <label>图片位置<select value={props.imageSide || 'right'} onChange={e => onProps({ imageSide: e.target.value })}><option value="right">左文右图</option><option value="left">左图右文</option></select></label>
+    {props.imageId && <label>图片替代文字<input value={props.imageAlt || ''} maxLength={160} onChange={e => onProps({ imageAlt: e.target.value })}/></label>}
     <p className="hint" />
   </div>;
   if (componentKey === 'image') return <div className="cms-fields">
@@ -579,7 +590,11 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
         <input value={slide.alt || ''} placeholder="替代文字" onChange={e => patchSlide(index, { alt: e.target.value })}/>
         <input value={slide.caption || ''} placeholder="图片说明" onChange={e => patchSlide(index, { caption: e.target.value })}/>
         <input value={slide.href || ''} placeholder="点击链接（可选）" onChange={e => patchSlide(index, { href: e.target.value })}/>
-        <button type="button" className="btn small" onClick={() => onProps({ items: slides.filter((_, i) => i !== index) })}>删除图片</button>
+        <div className="row">
+          <button type="button" className="btn small" disabled={index === 0} onClick={() => onProps({ items: moveListItem(slides, index, -1) })}>上移</button>
+          <button type="button" className="btn small" disabled={index === slides.length - 1} onClick={() => onProps({ items: moveListItem(slides, index, 1) })}>下移</button>
+          <button type="button" className="btn small" onClick={() => onProps({ items: slides.filter((_, i) => i !== index) })}>删除图片</button>
+        </div>
       </div>)}
       <button type="button" className="btn small" disabled={slides.length >= 8} onClick={() => onProps({ items: [...slides, { imageId: '', alt: '', caption: '', href: '' }] })}>＋ 添加轮播图片</button>
       {!media.length && <p className="hint">请先在素材库上传页面图片。</p>}

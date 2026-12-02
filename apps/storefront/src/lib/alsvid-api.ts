@@ -1,4 +1,5 @@
 import { apiUrl as buildApiUrl, isApiConfigurationError, siteUrl as canonicalSiteUrl } from './origins';
+import { readPublishedResponse } from './published-response';
 
 export type Locale = 'de' | 'en' | 'zh';
 
@@ -36,7 +37,7 @@ export type ProductModuleBanner = {
   theme: { background: 'none' | 'soft' | 'dark'; spacing: 'compact' | 'normal' | 'loose'; imageRatio: 'wide' | 'square' | 'auto'; buttonStyle: 'solid' | 'outline' | 'text' };
 };
 export type ProductScene = {type:'image'|'text'|'video';imageId?:string;videoId?:string;url?:string;alt?:string;text?:string;hidden?:boolean;title?:string;subtitle?:string;caption?:string;background?:'inherit'|'solid'|'gradient'|'image';backgroundColor?:string;backgroundEnd?:string;backgroundUrl?:string;backgroundImageId?:string;textColor?:string;fontSize?:number;textPosition?:string;mediaPosition?:string;fit?:'contain'|'cover';scale?:number;animation?:string;trigger?:number;duration?:number;scrollLinked?:boolean;hold?:number};
-export type ProductDesign = {purchaseVisible:boolean;coreVisible:boolean;background:string;visibility:Record<string,boolean>;faq:{question:string;answer:string}[];visual?:ProductScene & {mediaType:'image'|'video';marketingEnabled:boolean;marketingText:string;buttonText:string}};
+export type ProductDesign = {purchaseVisible:boolean;coreVisible:boolean;coreFieldCodes?:(string|null)[];background:string;visibility:Record<string,boolean>;faq:{question:string;answer:string}[];visual?:ProductScene & {mediaType:'image'|'video';marketingEnabled:boolean;marketingText:string;buttonText:string}};
 export type ProductDownload = {id:string;title:string;fileName:string;sizeBytes:number;downloadUrl:string};
 export type PerformanceConfig = {showParameters:boolean;fieldCodes:string[];mediaType:'image'|'video';imageId:string;videoId:string;headline:string;alignment:'left'|'center'|'right'};
 export type PerformanceSpec = {code:string;label:string;value:string;unit:string};
@@ -114,6 +115,17 @@ async function getJson<T>(path: string): Promise<T | null> {
   }
 }
 
+async function getPublishedJson<T>(path: string, tags: string[]): Promise<T | null> {
+  const url = resolveUrl(path);
+  if (!url) throw new Error('Published content API URL unavailable');
+  const response = await fetch(url, { next: { revalidate: 60, tags } });
+  return readPublishedResponse<T>(response);
+}
+
+export async function getPublishedProduct(slug: string, locale: Locale) {
+  return getPublishedJson<CatalogProduct>(`/api/catalog/products/${encodeURIComponent(slug)}?lang=${locale}`, ['storefront-products','storefront-cms']);
+}
+
 async function getJsonLive<T>(path: string): Promise<T | null> {
   const url = resolveUrl(path);
   if (!url) return null;
@@ -189,22 +201,8 @@ export type StorefrontLayout = { html: string; css: string; version: number | nu
 // 因此不按语言拆 tag，避免 8089 发布后还要知道该刷哪几个。
 export const LAYOUT_CACHE_TAG = 'storefront-layout';
 
-async function getJsonTagged<T>(path: string, tag: string): Promise<T | null> {
-  const url = resolveUrl(path);
-  if (!url) return null;
-  try {
-    // revalidate 只作为兜底（1 小时）；真正的失效靠 /api/revalidate 主动触发，
-    // 这样「后台点发布 → 前台立刻新」，不必等 TTL。
-    const response = await fetch(url, { next: { tags: [tag], revalidate: 3600 } });
-    if (!response.ok) return null;
-    return await response.json() as T;
-  } catch {
-    return null;
-  }
-}
-
 export async function getPublishedLayout(locale: Locale) {
-  return getJsonTagged<StorefrontLayout>(`/api/site/layout?locale=${locale}`, LAYOUT_CACHE_TAG);
+  return getPublishedJson<StorefrontLayout>(`/api/site/layout?locale=${locale}`, [LAYOUT_CACHE_TAG]);
 }
 
 // 草稿预览：凭 8089 签发的短时效令牌读取未发布内容。
@@ -233,7 +231,9 @@ export async function getSiteShell(locale:Locale){
   return {announcement:a?.siteShell?.kind==='announcement'?a.siteShell:null,header:h?.siteShell?.kind==='header'?h.siteShell:null,footer:f?.siteShell?.kind==='footer'?f.siteShell:null};
 }
 export async function getCmsPage(locale: Locale, path: string) {
-  return getJson<{ id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] }>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`);
+  type Page = { id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] };
+  const endpoint = `/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`;
+  return path === '/' ? getPublishedJson<Page>(endpoint, ['storefront-cms','storefront-layout']) : getJson<Page>(endpoint);
 }
 
 export type CmsHomeReviewPreview = { page: NonNullable<Awaited<ReturnType<typeof getCmsPage>>>; receipt: string; session: string; locale: Locale; device: 'desktop'|'mobile'; draft: boolean };
@@ -273,7 +273,7 @@ export async function getPublicTestRideSlots() {
 }
 
 export async function getCmsProductTemplate(locale: Locale, productId = '') {
-  return getJson<{ id: string; name: string; locale: string; isProductSpecific: boolean; seo: { title?: string; description?: string }; productLayout?: { gallery?: 'standard' | 'immersive' | 'mosaic' | 'columns'; specifications?: 'list' | 'table' | 'accordion'; reviews?: 'list' | 'cards' }; modules?: ProductTemplateModules; performance?: PerformanceConfig; performanceSpecs?: PerformanceSpec[]; masterSpecs?: PerformanceSpec[]; packageSpecs?: PerformanceSpec[]; downloads?: ProductDownload[]; catalogLayout?: CatalogLayout; blocks: CmsBlock[] }>(`/api/cms/product-template?locale=${locale}&productId=${encodeURIComponent(productId)}`);
+  return getJson<{ id: string | null; name: string; locale: string; isProductSpecific: boolean; seo: { title?: string; description?: string }; productLayout?: { gallery?: 'standard' | 'immersive' | 'mosaic' | 'columns'; specifications?: 'list' | 'table' | 'accordion'; reviews?: 'list' | 'cards' }; modules?: ProductTemplateModules; performance?: PerformanceConfig; performanceSpecs?: PerformanceSpec[]; performanceSlots?: (PerformanceSpec | null)[]; masterSpecs?: PerformanceSpec[]; packageSpecs?: PerformanceSpec[]; downloads?: ProductDownload[]; catalogLayout?: CatalogLayout; blocks: CmsBlock[] }>(`/api/cms/product-template?locale=${locale}&productId=${encodeURIComponent(productId)}`);
 }
 
 export type ProductTemplateReviewPreview = {

@@ -7,7 +7,6 @@ import { parseWebsiteProductRoute, parseUnmigratedWebsiteRoute, parsePublicLocat
 import './styles.css';
 import './admin-dark-neutral.css';
 
-const HomeRoute = lazy(() => import('./pages/HomeRoute.jsx'));
 const CatalogPage = lazy(() => import('./pages/CatalogPage.jsx'));
 const PortalPage = lazy(() => import('./pages/PortalPage.jsx'));
 const SupplierPortalPage = lazy(() => import('./pages/SupplierPortalPage.jsx'));
@@ -21,8 +20,6 @@ const DealerPartnershipPage = lazy(() => import('./pages/DealerPartnershipPage.j
 const hostname = window.location.hostname.toLowerCase();
 const portalRoute = parsePortalRoute(window.location.pathname, hostname);
 const portalKind = portalRoute?.kind || null;
-const homeMatch = window.location.pathname.match(/^\/www\/(zh|en|de)\/?$/);
-const homeLocale = homeMatch?.[1] || ((window.location.pathname === '/www' || window.location.pathname === '/www/') ? 'zh' : null);
 async function authFetch(path, options) { try { return await fetch(path, options); } catch (_) { throw Error('无法连接账号服务，请检查网络后重试'); } }
 async function authJson(response) { try { return await response.json(); } catch (_) { throw Error('账号服务返回异常，请稍后重试'); } }
 function AuthGate(){
@@ -51,4 +48,4 @@ const unmigratedWebsiteRoute = parseUnmigratedWebsiteRoute(window.location.pathn
 const cmsRoute = window.location.pathname.match(/^\/www\/(zh|en|de)\/([a-z0-9][a-z0-9/-]*?)\/?$/);
 const unavailableCopy = { zh: ['页面尚未迁移', '此页面暂不可用。', '返回官网'], en: ['Page not yet migrated', 'This page is temporarily unavailable.', 'Back to website'], de: ['Seite noch nicht migriert', 'Diese Seite ist vorübergehend nicht verfügbar.', 'Zur Website'] };
 function UnmigratedWebsitePage({lang}) { const [title, message, back] = unavailableCopy[lang]; useEffect(()=>{document.title=`${title} · ALSVID`; let robots=document.querySelector('meta[name="robots"]'); if(!robots){robots=document.createElement('meta');robots.name='robots';document.head.appendChild(robots)} robots.content='noindex,nofollow'},[title]); return <main lang={lang} style={{maxWidth:600,margin:'10vh auto',padding:24}}><h1>{title}</h1><p>{message}</p><a href={`/www/${lang}`}>{back}</a></main>; }
-createRoot(document.getElementById('root')).render(<Suspense fallback={<div className="hint" role="status" style={{ padding: 24 }}>正在载入页面…</div>}>{catalogRoute ? <CatalogPage lang={catalogRoute.lang} productId={catalogRoute.productId} /> : websiteProductRoute ? <ProductReferencePage lang={websiteProductRoute.lang} product={websiteProductRoute.product} /> : publicLocationsRoute ? <PublicLocationsPage {...publicLocationsRoute} /> : dealerPartnershipRoute ? <DealerPartnershipPage {...dealerPartnershipRoute} /> : unmigratedWebsiteRoute ? <UnmigratedWebsitePage lang={unmigratedWebsiteRoute.lang} /> : homeLocale ? <HomeRoute locale={homeLocale} myUrl="/my" dealerUrl="/dealer" /> : portalRoute ? <AuthGate /> : cmsRoute ? <CmsPublicPage lang={cmsRoute[1]} path={`/${cmsRoute[2]}`} /> : <AuthGate />}</Suspense>);
+createRoot(document.getElementById('root')).render(<Suspense fallback={<div className="hint" role="status" style={{ padding: 24 }}>正在载入页面…</div>}>{catalogRoute ? <CatalogPage lang={catalogRoute.lang} productId={catalogRoute.productId} /> : websiteProductRoute ? <ProductReferencePage lang={websiteProductRoute.lang} product={websiteProductRoute.product} /> : publicLocationsRoute ? <PublicLocationsPage {...publicLocationsRoute} /> : dealerPartnershipRoute ? <DealerPartnershipPage {...dealerPartnershipRoute} /> : unmigratedWebsiteRoute ? <UnmigratedWebsitePage lang={unmigratedWebsiteRoute.lang} /> : portalRoute ? <AuthGate /> : cmsRoute ? <CmsPublicPage lang={cmsRoute[1]} path={`/${cmsRoute[2]}`} /> : <AuthGate />}</Suspense>);

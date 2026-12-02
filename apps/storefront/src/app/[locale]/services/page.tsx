@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ServicesView } from './services-view';
-import { getCmsPage, getCmsProductTemplate, siteUrl, type Locale } from '@/lib/alsvid-api';
+import { getCmsPage, getCmsProductTemplate, getPublishedProduct, siteUrl, type Locale } from '@/lib/alsvid-api';
 import { SERVICE_MODELS } from './services-models';
 
 const TITLES: Record<Locale, string> = {
@@ -34,12 +34,23 @@ export default async function ServicesPage({ params }: { params: Promise<{ local
   const { locale } = await params;
   if (!['de', 'en', 'zh'].includes(locale)) notFound();
   const currentLocale = locale as Locale;
-  const [downloads, withdrawalPage] = await Promise.all([
-    Promise.all(SERVICE_MODELS.map(async model => [model.slug, (await getCmsProductTemplate(currentLocale, model.slug))?.downloads || []] as const)),
+  const [models, withdrawalPage] = await Promise.all([
+    Promise.all(SERVICE_MODELS.map(async ({ slug }) => {
+      const product = await getPublishedProduct(slug, currentLocale).catch(() => null);
+      if (product?.kind !== 'vehicle') return [slug, null] as const;
+      const visibility = product.design?.visibility;
+      const template = visibility?.P07 === false ? null : await getCmsProductTemplate(currentLocale, product.productId);
+      return [slug, {
+        downloads: template?.downloads ?? [],
+        faq: visibility?.P08 === false ? [] : product.design?.faq ?? [],
+        warranty: visibility?.P09 === false ? '' : product.warranty ?? '',
+        delivery: visibility?.P10 === false ? '' : product.delivery ?? '',
+      }] as const;
+    })),
     getCmsPage(currentLocale, '/legal/widerrufsbelehrung'),
   ]);
   const withdrawalPublished = !!withdrawalPage && !/\{\{TODO_[A-Z_]+\}\}/i.test(JSON.stringify(withdrawalPage));
   const configuredEmail = process.env.ALSVID_SERVICE_EMAIL?.trim() || '';
   const contactEmail = /^[^\s@?#<>]+@[^\s@?#<>]+\.[^\s@?#<>]+$/.test(configuredEmail) ? configuredEmail : '';
-  return <ServicesView locale={currentLocale} downloads={Object.fromEntries(downloads)} withdrawalPublished={withdrawalPublished} contactEmail={contactEmail} />;
+  return <ServicesView locale={currentLocale} models={Object.fromEntries(models)} withdrawalPublished={withdrawalPublished} contactEmail={contactEmail} />;
 }

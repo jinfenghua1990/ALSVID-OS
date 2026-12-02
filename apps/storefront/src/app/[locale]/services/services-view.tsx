@@ -7,7 +7,12 @@ import { SERVICE_MODELS } from './services-models';
 
 interface ServicesViewProps {
   locale: Locale;
-  downloads: Record<string, ProductDownload[]>;
+  models: Record<string, {
+    downloads: ProductDownload[];
+    faq: { question: string; answer: string }[];
+    warranty: string;
+    delivery: string;
+  } | null>;
   withdrawalPublished: boolean;
   contactEmail: string;
 }
@@ -153,7 +158,7 @@ const I18N = {
   }
 };
 
-export function ServicesView({ locale, downloads = {}, withdrawalPublished, contactEmail }: ServicesViewProps) {
+export function ServicesView({ locale, models, withdrawalPublished, contactEmail }: ServicesViewProps) {
   const t = I18N[locale] || I18N.zh;
   const [selectedModel, setSelectedModel] = useState('a1-ultra');
   const [activeTab, setActiveTab] = useState(0);
@@ -161,7 +166,8 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
 
   const filteredFaqs = activeTab === 0 ? t.faqs : t.faqs.filter(f => f.cat === activeTab);
   const activeModelObj = SERVICE_MODELS.find(m => m.key === selectedModel) || SERVICE_MODELS[0];
-  const modelDownloads = downloads[activeModelObj.slug] || [];
+  const support = models[activeModelObj.slug];
+  const modelDownloads = support?.downloads ?? [];
   const manuals = modelDownloads.filter(document => /manual|handbuch|说明书/i.test(document.title));
 
   return (
@@ -204,6 +210,7 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
               key={m.key}
               type="button"
               onClick={() => setSelectedModel(m.key)}
+              aria-pressed={selectedModel === m.key}
               style={{
                 padding: '12px 28px',
                 borderRadius: 24,
@@ -254,13 +261,13 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 32 }}>
             <div style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 12, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
               <div style={{ width: 44, height: 44, borderRadius: 8, background: '#eaf4ee', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, marginBottom: 16 }}>🛡️</div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{t.p1Title}</h3>
-              <p style={{ fontSize: 14, lineHeight: 1.7, color: '#56665c', margin: 0 }}>{t.p1Desc}</p>
+              <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{support?.warranty ? activeModelObj.name + ' · ' : ''}{t.p1Title}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.7, color: '#56665c', margin: 0, whiteSpace: 'pre-line' }}>{support?.warranty || t.p1Desc}</p>
             </div>
             <div style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 12, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
               <div style={{ width: 44, height: 44, borderRadius: 8, background: '#eaf4ee', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, marginBottom: 16 }}>📦</div>
-              <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{t.p2Title}</h3>
-              <p style={{ fontSize: 14, lineHeight: 1.7, color: '#56665c', margin: 0 }}>{t.p2Desc}</p>
+              <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{support?.delivery ? activeModelObj.name + ' · ' : ''}{t.p2Title}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.7, color: '#56665c', margin: 0, whiteSpace: 'pre-line' }}>{support?.delivery || t.p2Desc}</p>
             </div>
             <div style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 12, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
               <div style={{ width: 44, height: 44, borderRadius: 8, background: '#eaf4ee', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, marginBottom: 16 }}>🔄</div>
@@ -277,6 +284,10 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
         <div style={{ textAlign: 'center', marginBottom: 36 }}>
           <h2 style={{ fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 700, margin: '0 0 10px' }}>{t.s04Heading}</h2>
         </div>
+        {!!support?.faq.length && <section key={selectedModel} className="product-support-section">
+          <h3>{activeModelObj.name} · {t.s04Heading}</h3>
+          {support.faq.map((item, index) => <details key={index}><summary>{item.question}</summary><p>{item.answer}</p></details>)}
+        </section>}
         <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 32 }}>
           {t.tabs.map((tab, idx) => (
             <button

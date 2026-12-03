@@ -28,6 +28,10 @@ const MODULE_ICONS = {
   'ALSVID-L03': '🎒',
   'ALSVID-L04': '🛠️',
   'ALSVID-L05': '⚖️',
+  'ALSVID-P01': '⚙️',
+  'ALSVID-P01-01': '🛒',
+  'ALSVID-P01-02': '📊',
+  'ALSVID-P01-03': '🖼️',
 };
 
 // 动态解析前台访问 Origin（避免 127.0.0.1 在局域网 IP 下被浏览器拦截）
@@ -577,7 +581,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
           <div className="udw-tree-nav">
             {modules.map(module => {
               const row = module.path ? records[module.path] : null;
-              const isChild = module.id.startsWith('ALSVID-H0');
+              const isChild = module.id.startsWith('ALSVID-H0') || module.id.startsWith('ALSVID-P01-');
               const isSelected = selected === module.id;
               const icon = MODULE_ICONS[module.id] || '📄';
               const status = formatStatus(row, module);

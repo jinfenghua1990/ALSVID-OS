@@ -2,7 +2,7 @@ import { resolveFitments, fitmentError, fitmentPayload } from '../fitments.js';
 import { skuSpecOptions, buildVehicleSku } from '../sku.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
-import Modal, { ColorDictDialog } from '../Dialogs.jsx';
+import { ColorDictDialog } from '../Dialogs.jsx';
 import { CloudImage } from '../cloud.jsx';
 import { MAX_SHORT_NAME_LENGTH, deriveVehicleShortName, explicitShortName, productFullName, productShortName } from '../product-name.js';
 

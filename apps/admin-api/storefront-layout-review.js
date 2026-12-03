@@ -16,7 +16,6 @@ function verify(token,type){
  if(value?.type!==type||!Number.isSafeInteger(value.exp)||Date.now()>=value.exp)fail('预览凭证失效，请重新检查');
  return value;
 }
-function same(a,b){return ['session','revision','actor','scope','locale','device','draft'].every(k=>a[k]===b[k])}
 function start({revision,actor,scope,candidate,published}){
  if(!Number.isSafeInteger(revision)||revision<0||!actor||!['all','zh','en','de'].includes(scope)||!candidate?.html)fail('首页草稿或发布范围无效');
  if(Buffer.byteLength(secret())<32)fail('预览密钥尚未配置',503);

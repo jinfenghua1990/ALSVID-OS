@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { ProductPurchaseSection } from '@/components/product-purchase-section';
+import { ProductFlatShowcase } from '@/components/product-flat-showcase';
 import { ProductPageNav } from '@/components/product-page-nav';
 import { ImmersiveScene } from '@/components/immersive-scene';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
@@ -40,7 +41,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const style = query?.style;
   const purchaseTrial = previewField === 'purchaseLayout' && (style === 'standard' || style === 'wide-gallery');
   const coreTrial = previewField === 'coreLayout' && (style === 'standard' || style === 'cards');
-  if (previewField !== undefined && ((!purchaseTrial && !coreTrial) || query?.reviewToken || query?.listingReviewToken)) notFound();
+  const flatTrial = previewField === 'flatShowcaseLayout' && (style === 'flat-full' || style === 'flat-compact');
+  if (previewField !== undefined && ((!purchaseTrial && !coreTrial && !flatTrial) || query?.reviewToken || query?.listingReviewToken)) notFound();
   const isA1Ultra = slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra');
   let product = await getProduct(slug, locale);
   const listingReview = query?.listingReviewToken ? await getStorefrontListingReviewPreview(query.listingReviewToken) : null;
@@ -72,8 +74,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const design=product.design;
   const visible=(id:string)=>design?.visibility?.[id]!==false;
   const configure=query?.configure==='1';
-  const showPurchase=design?.purchaseVisible!==false||configure;
-  const purchaseHref=showPurchase?'#product-purchase':`/${locale}/e-bikes/${encodeURIComponent(product.slug)}?configure=1#product-purchase`;
+  const showFlatShowcase=design?.flatShowcaseVisible===true;
+  const flatShowcaseLayout=design?.flatShowcaseLayout==='flat-compact'?'flat-compact':'flat-full';
+  const showPurchase=design?.purchaseVisible!==false||(configure&&!showFlatShowcase);
+  const purchaseHref=(showPurchase||showFlatShowcase)?'#product-purchase':`/${locale}/e-bikes/${encodeURIComponent(product.slug)}?configure=1#product-purchase`;
   const visual=design?.visual;
   const faqTitle={zh:'常见问题',de:'Häufige Fragen',en:'Frequently asked questions'}[locale];
   const productLayout = template?.productLayout || { gallery: 'standard', specifications: 'list', reviews: 'list' };
@@ -81,6 +85,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
     return <main className="product-component-trial">
       <ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability}
         galleryStyle={productLayout.gallery} layoutOverride={style} preview/>
+    </main>;
+  }
+  if (flatTrial) {
+    return <main className="product-component-trial product-component-trial--flat">
+      <ProductFlatShowcase product={product} locale={locale} offers={offers} availability={availability}
+        layout={style} preview/>
     </main>;
   }
   if (coreTrial) {
@@ -147,8 +157,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
     <main className="container product-page product-page--with-nav" data-product-id={product.productId} data-product-slug={product.slug}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}></script>
       <ProductPageNav locale={locale} model={product.model||product.title} hasSpecs={visible('P05')&&specifications.length>0} hasVideo={(visible('P04')&&detailBlocks.some(b=>b.type==='video'))||templateBlocks.some(block=>block.componentKey==='video' && !!block.data?.videoUrl)} purchaseHref={purchaseHref} overviewHref={visible('P02')?'#product-overview':showPurchase||coreContent?'#product-configurator':'#product-details'} hasDownloads={visible('P07')&&!!template?.downloads?.length} />
-      {!showPurchase&&<h1 className="sr-only">{product.title}</h1>}
-      {(showPurchase||coreContent)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} showPurchase={showPurchase}>
+      {!showPurchase&&!showFlatShowcase&&<h1 className="sr-only">{product.title}</h1>}
+      {(showPurchase||coreContent||showFlatShowcase)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} showPurchase={showPurchase} backgroundOverride={showFlatShowcase&&!showPurchase?'#ffffff':undefined}>
+      {showFlatShowcase&&<ProductFlatShowcase product={product} locale={locale} offers={offers} availability={availability} layout={flatShowcaseLayout} standalonePurchase={!showPurchase}/>}
       {coreContent&&<PerformanceBlock config={template?.performance} specs={coreSpecs} layout={design?.coreLayout} alt={product.title} legacyHref=""/>}
       </ProductPurchaseSection>}
       {visible('P02')&&<section id="product-overview" className="product-overview-fallback product-visual" data-module-id="ALSVID-P02" data-module="marketing">

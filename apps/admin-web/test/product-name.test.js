@@ -40,13 +40,12 @@ test('admin product, shop, pricing, publication, and asset views render shortNam
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   t.after(() => vite.close());
 
-  const [wizardMod, editorMod, listMod, shopMod, listingsMod, detailMod, priceMod, pubMod, assetMod, boardMod] = await Promise.all([
+  const [wizardMod, editorMod, listMod, shopMod, listingsMod, priceMod, pubMod, assetMod, boardMod] = await Promise.all([
     vite.ssrLoadModule('/src/pages/CreateVehicleWizard.jsx'),
     vite.ssrLoadModule('/src/pages/EditorPage.jsx'),
     vite.ssrLoadModule('/src/pages/ListPage.jsx'),
     vite.ssrLoadModule('/src/pages/ShopProductList.jsx'),
     vite.ssrLoadModule('/src/pages/StorefrontListingsAdmin.jsx'),
-    vite.ssrLoadModule('/src/pages/ProductDetailEditorDialog.jsx'),
     vite.ssrLoadModule('/src/pages/ProductPriceDialog.jsx'),
     vite.ssrLoadModule('/src/pages/PublicationDialog.jsx'),
     vite.ssrLoadModule('/src/pages/AssetWorkspaceV2.jsx'),
@@ -87,14 +86,6 @@ test('admin product, shop, pricing, publication, and asset views render shortNam
   }));
   assert.ok(listingsHtml.includes('L1 City'), 'StorefrontListingsAdmin option should display shortName');
   assert.equal(listingsHtml.includes('<option value="v-2">ALSVID L1'), false, 'option text should use shortName');
-
-  const detailHtml = renderToStaticMarkup(React.createElement(detailMod.default, {
-    product: vehicle,
-    user: { role: 'admin', username: 'admin' },
-    active: false,
-  }));
-  assert.ok(detailHtml.includes('L1 City'));
-  assert.ok(detailHtml.includes('title="ALSVID L1 城市低跨点碳纤维超长中文全称"'));
 
   const priceHtml = renderToStaticMarkup(React.createElement(priceMod.default, {
     product: vehicle,

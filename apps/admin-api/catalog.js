@@ -82,8 +82,10 @@ function designOf(value){
   if(faq.length>50)fail('常见问题最多50项');
   const flags=row.visibility||{};
   const result={purchaseVisible:row.purchaseVisible!==false,coreVisible:row.coreVisible!==false,background:colorValue(row.background,'#eaeae6'),visibility:Object.fromEntries(['P02','P04','P05','P06','P07','P08','P09','P10'].map(k=>[k,flags[k]!==false])),faq:faq.map(x=>({question:text(x?.question??'',200,true),answer:text(x?.answer??'',2000,true)}))};
+  if (row.flatShowcaseVisible != null) result.flatShowcaseVisible = row.flatShowcaseVisible === true;
   if (row.purchaseLayout != null) result.purchaseLayout = enumValue(row.purchaseLayout, ['standard', 'wide-gallery'], 'standard');
   if (row.coreLayout != null) result.coreLayout = enumValue(row.coreLayout, ['standard', 'cards'], 'standard');
+  if (row.flatShowcaseLayout != null) result.flatShowcaseLayout = enumValue(row.flatShowcaseLayout, ['flat-full', 'flat-compact'], 'flat-full');
   if(row.visual&&typeof row.visual==='object'){const v=row.visual;result.visual={...sceneOptions(v),mediaType:enumValue(v.mediaType,['image','video'],'image'),imageId:text(v.imageId??'',160),videoId:text(v.videoId??'',160),marketingEnabled:v.marketingEnabled===true,marketingText:text(v.marketingText??'',240),buttonText:text(v.buttonText??'',60)};}
   return result;
 }

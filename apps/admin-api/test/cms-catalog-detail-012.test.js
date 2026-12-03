@@ -57,16 +57,22 @@ test('product draft preserves both component styles per language and accepts old
     model: 'Bike',
     mediaIds: [],
     languages: {
-      zh: { ...content, design: { purchaseLayout: 'wide-gallery', coreLayout: 'cards' } },
-      en: { ...content, design: { purchaseLayout: 'custom', coreLayout: {} } },
+      zh: { ...content, design: { purchaseLayout: 'wide-gallery', coreLayout: 'cards', flatShowcaseVisible: true, flatShowcaseLayout: 'flat-compact' } },
+      en: { ...content, design: { purchaseLayout: 'custom', coreLayout: {}, flatShowcaseVisible: false, flatShowcaseLayout: 'unknown' } },
       de: { ...content, design: { coreVisible: false } },
     },
   });
   assert.equal(document.languages.zh.design.purchaseLayout, 'wide-gallery');
   assert.equal(document.languages.zh.design.coreLayout, 'cards');
+  assert.equal(document.languages.zh.design.flatShowcaseVisible, true);
+  assert.equal(document.languages.zh.design.flatShowcaseLayout, 'flat-compact');
   assert.equal(document.languages.en.design.purchaseLayout, 'standard');
   assert.equal(document.languages.en.design.coreLayout, 'standard');
+  assert.equal(document.languages.en.design.flatShowcaseVisible, false);
+  assert.equal(document.languages.en.design.flatShowcaseLayout, 'flat-full');
   assert.equal(document.languages.de.design.purchaseLayout, undefined);
   assert.equal(document.languages.de.design.coreLayout, undefined);
+  assert.equal(document.languages.de.design.flatShowcaseVisible, undefined);
+  assert.equal(document.languages.de.design.flatShowcaseLayout, undefined);
   assert.equal(document.languages.de.design.coreVisible, false);
 });

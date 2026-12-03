@@ -1,3 +1,4 @@
+import ProductModuleWorkspace from './ProductModuleWorkspace.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, PRODUCT_COMPONENT_STYLES, shellState } from './design-module-registry.js';
@@ -275,11 +276,11 @@ function formatStatus(row, module) {
   return { label: '线上生效 (默认)', dot: 'default' };
 }
 
-export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
-  const [page, setPage] = useState('home');
+export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onProductDirty, onOpenProductListing, siteModulesOnly = false }) {
+  const [page, setPage] = useState(siteModulesOnly ? 'list' : 'home');
   const [locale, setLocale] = useState('zh');
   const [device, setDevice] = useState('desktop');
-  const [selected, setSelected] = useState('ALSVID-H01');
+  const [selected, setSelected] = useState(siteModulesOnly ? 'ALSVID-G01' : 'ALSVID-H01');
   // G04 全站公共页脚用独立编辑器，不参与左侧其他模块的任何逻辑
   const [footerEditing, setFooterEditing] = useState(false);
   const [records, setRecords] = useState({});
@@ -322,7 +323,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
         api.cmsPages({ type: 'shared_module', locale }),
         api.layoutStorefrontRevalidateStatus(),
         api.cmsPages({ type: 'product_template', locale, path: '/products' }),
-        api.cmsPages({ type: 'home', locale, path: '/' })
+        siteModulesOnly ? Promise.resolve([]) : api.cmsPages({ type: 'home', locale, path: '/' })
       ]);
       const relevant = rows.filter(row => row.path.startsWith('/site-shell/'));
       const docs = await Promise.all(relevant.map(row => api.cmsPage(row.id)));
@@ -345,7 +346,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
       request.current++;
       historyRequest.current++;
     };
-  }, [active, locale, user?.role]);
+  }, [active, locale, user?.role, siteModulesOnly]);
 
   useEffect(() => {
     if (page !== 'detail') return;
@@ -486,6 +487,8 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
   };
 
   if (user?.role !== 'admin') return <p className="hint">仅管理员可管理装修。</p>;
+  if (page === 'detail') return <ProductModuleWorkspace active={active} user={user} initialLocale={locale}
+    onDirtyChange={onProductDirty} onBack={() => { setPage('home'); setSelected('ALSVID-H01'); setHistory(null); }} onOpenListing={onOpenProductListing}/>;
 
   return (
     <div className="udw">
@@ -493,7 +496,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
       <header className="udw-top">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <nav className="udw-tabs" aria-label="页面">
-            {pages.map(([key, label]) => (
+            {(siteModulesOnly ? pages.filter(([key]) => key === 'list' || key === 'transaction') : pages).map(([key, label]) => (
               <button
                 key={key}
                 className={'btn small' + (page === key ? ' primary' : '')}

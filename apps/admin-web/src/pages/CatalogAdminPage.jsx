@@ -8,11 +8,12 @@ import ShopProductList from './ShopProductList.jsx';
 import ShopPricingPage from './ShopPricingPage.jsx';
 import StorefrontPageAdmin from './StorefrontPageAdmin.jsx';
 import StorefrontListingsAdmin from './StorefrontListingsAdmin.jsx';
+import ProductModuleWorkspace from './ProductModuleWorkspace.jsx';
 import UnifiedDesignWorkspace from './UnifiedDesignWorkspace.jsx';
 import SeoTrafficCenter from './SeoTrafficCenter.jsx';
 import PaymentProviders from './PaymentProviders.jsx';
 import ModuleLedger from './ModuleLedger.jsx';
-import React, { Suspense, lazy, startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 
 const StorefrontBuilderAdmin = lazy(() => import('./StorefrontBuilderAdmin.jsx'));
@@ -49,17 +50,21 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   if (section === 'module-ledger') return <ModuleLedger />;
   if (section === 'media' || section === 'assets-v2') return user?.role === 'admin' ? <AssetWorkspaceV2 active={active} user={user} embedded={!standalone} standalone={standalone} /> : <p>仅管理员可访问素材资产中心。</p>;
   if (section === 'pricing') return <ShopPricingPage/>;
-  if (section === 'product-design') return <>
-    <ShopPageHead actions={<button type="button" className="btn small" onClick={() => onSectionChange?.('design')}>← 返回店铺装修</button>} />
-    <StorefrontListingsAdmin products={products} initialProductId={editingPage} active={active} onDirtyChange={setBuilderDirty}/>
+  if (section === 'product-design') return <ProductModuleWorkspace active={active} user={user} initialProductId={productId} onDirtyChange={setBuilderDirty}
+    onOpenListing={id=>onSectionChange?.('product-listing-admin',{productId:id||''})}/>;
+  if (section === 'product-listing-admin') return <>
+    <ShopPageHead actions={<button type="button" className="btn small" onClick={() => onSectionChange?.('product-design',{productId})}>← 返回按商品装修</button>} />
+    <StorefrontListingsAdmin products={products} initialProductId={productId} active={active} onDirtyChange={setBuilderDirty}/>
   </>;
   // 平铺入口：侧栏「首页装修」直达可视化编辑器（不再经过 design hub）
+  if (section === 'home-design' && user?.role !== 'admin') return <p>仅管理员可管理首页装修。</p>;
   if (section === 'home-design') return <>
     {isEditorWindow ? editorHeader : <ShopPageHead />}
     <Suspense fallback={<p className="hint">正在载入装修工作区…</p>}><StorefrontBuilderAdmin active={active} user={user} onDirtyChange={setBuilderDirty} onClose={isEditorWindow ? closeEditorWindow : undefined}/></Suspense>
   </>;
   // 店铺装修统一工作区
-  if (section === 'unified-design' || section === 'design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor}/>;
+  if (section === 'shared-design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor} siteModulesOnly />;
+  if (section === 'unified-design' || section === 'design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor} onProductDirty={setBuilderDirty} onOpenProductListing={id=>onSectionChange?.('product-listing-admin',{productId:id||''})}/>;
   if (section === 'orders') return <div className="shop-work">
     <ShopPageHead />
     <StorefrontOrdersAdmin active={active} onDirtyChange={setOrdersDirty} onGotoReviews={()=>onSectionChange?.('reviews')}/>
@@ -73,11 +78,6 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
     <ShopPageHead />
     <StorefrontPageAdmin user={user} active={active} onDirtyChange={setHomepageDirty}/>
   </div>;
-  // 首页可视化装修工作区（保留现有布局引擎）
-  if (section === 'pages' && pageView === 'builder') return <>
-    <ShopPageHead actions={<button type="button" className="btn small" onClick={() => setPageView('list')}>← 返回页面管理</button>} />
-    <Suspense fallback={<p className="hint">正在载入可视化编辑器…</p>}><StorefrontBuilderAdmin active={active} user={user} onDirtyChange={setBuilderDirty} onClose={isEditorWindow ? closeEditorWindow : undefined}/></Suspense>
-  </>;
   // 页面装修工作区（独立三栏编辑器，不嵌在列表下方）
   if (section === 'pages' && pageView === 'cms') return <>
     {isEditorWindow && editorHeader}
@@ -88,10 +88,10 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   </>;
   // 页面管理列表（纯清单，不嵌入任何编辑器）
   if (section === 'pages') return <>
-    <ShopPageHead actions={<button type="button" className="btn small" onClick={() => startTransition(() => setPageView('builder'))}>首页可视化装修</button>} />
+    <ShopPageHead actions={user?.role === 'admin' && <button type="button" className="btn small" onClick={() => onSectionChange?.('shared-design')}>公共模块与模板</button>} />
     <PageManager active={active} user={user} initialQuery={pageQuery} onDirtyChange={setCmsDirty}
       onOpenBuilder={id=>{setEditingPage(id);setPageView('cms');}}
-      onOpenHomeBuilder={()=>startTransition(()=>setPageView('builder'))}
+      onOpenHomeBuilder={()=>onSectionChange?.('home-design')}
     />
   </>;
   return <div className="shop-work">

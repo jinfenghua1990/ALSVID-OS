@@ -267,6 +267,7 @@ export const api = {
   startStorefrontListingReview: (id, locale, targetRevision = null) => req('POST',`/api/storefront/listings/${encodeURIComponent(id)}/release-review`,{locale,targetRevision}),
   publishListing: (id, body) => req('POST',`/api/storefront/listings/${encodeURIComponent(id)}/publish`,typeof body==='number'?{revision:body}:body),
   listingVersions: id => req('GET',`/api/storefront/listings/${encodeURIComponent(id)}/versions`),
+  saveListingSnapshot: (id, revision, label) => req('POST',`/api/storefront/listings/${encodeURIComponent(id)}/versions`,{revision,label}),
   listingVersion: (id, revision) => req('GET',`/api/storefront/listings/${encodeURIComponent(id)}/versions/${encodeURIComponent(revision)}`),
   rollbackListing: (id, revision, targetRevision) => req('POST',`/api/storefront/listings/${encodeURIComponent(id)}/rollback`,{revision,targetRevision}),
   saveHomepage: body => req('PUT','/api/site/homepage',body),

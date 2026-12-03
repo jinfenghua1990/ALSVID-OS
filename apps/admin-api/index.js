@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const { assertApplicationDatabase } = require('./db-pool');
+require('./cx23-preflight').validateCx23Environment(process.env);
 assertApplicationDatabase(process.env.DATABASE_URL);
 const Fastify = require('fastify');
 const fastifyStatic = require('@fastify/static');
@@ -98,6 +99,7 @@ const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const gzipAsync = promisify(zlib.gzip);
 app.addHook('onSend', async (request, reply, payload) => {
+  if (process.env.ALSVID_DISABLE_ORIGIN_COMPRESSION === '1') return payload;
   if (typeof payload !== 'string' || payload.length < 4096) return payload;
   if (reply.getHeader('content-encoding')) return payload;
   if (!/\bgzip\b/.test(String(request.headers['accept-encoding'] || ''))) return payload;
@@ -276,8 +278,9 @@ app.get('/api/system/connections',async(req,reply)=>{
   let endpointHost='';
   try{endpointHost=new URL(process.env.OBJECT_STORAGE_ENDPOINT||'').host}catch{}
   const storageProvider=/r2\.cloudflarestorage\.com$/i.test(endpointHost)?'Cloudflare R2':/\.storage\.c-[^.]+\.aws\.neon\.tech$/i.test(endpointHost)?'Neon Object Storage':endpointHost?'S3 兼容对象存储':'未配置';
+  const databaseProvider=process.env.ALSVID_DATABASE_TARGET==='cx23'?'Hetzner CX23 PostgreSQL':'Neon PostgreSQL（测试库）';
   return {connections:[
-    {id:'database',name:'业务数据库',purpose:'订单、产品、库存与素材元数据',provider:'Neon PostgreSQL',target:database?`${database.host} · ${database.database}`:'未配置',status:databaseStatus},
+    {id:'database',name:'业务数据库',purpose:'订单、产品、库存与素材元数据',provider:databaseProvider,target:database?`${database.host} · ${database.database}`:'未配置',status:databaseStatus},
     {id:'object-storage',name:'对象存储',purpose:'图片、视频、文档文件本体',provider:storageProvider,endpoint:endpointHost||'未配置',target:process.env.OBJECT_STORAGE_BUCKET||'未配置',status:storageStatus},
     {id:'asset-library',name:'素材库索引与分类',purpose:'文件类型、产品/营销/页面分类及关联关系',provider:'业务数据库 · media_assets / asset_links',target:'对象文件通过 object_key 关联',status:databaseStatus},
   ]};

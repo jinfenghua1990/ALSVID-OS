@@ -1,0 +1,11 @@
+[Unit]
+Description=ALSVID encrypted PostgreSQL backup to R2
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/alsvid
+# flock prevents overlapping backups; a nonzero exit must trigger an external alert.
+ExecStart=/usr/bin/flock -n /run/lock/alsvid-backup.lock /usr/bin/docker compose --env-file /opt/alsvid/config/cx23.env -f /opt/alsvid/infra/docker-compose.cx23.yml -f /opt/alsvid/infra/docker-compose.cx23-backup.yml --profile backup run --rm backup
+TimeoutStartSec=1h

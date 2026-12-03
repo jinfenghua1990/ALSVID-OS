@@ -39,6 +39,8 @@ function imageRemotePatterns() {
 const LEGACY_MODEL_TO_CATALOG = ['l1'];
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
+  compress: false,
   images: {
     // Allow internal API media routes (including draft review tokens in query strings)
     // alongside static files in public/ without query strings.

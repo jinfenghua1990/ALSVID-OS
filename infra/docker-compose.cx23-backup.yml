@@ -1,0 +1,48 @@
+# Overlay: use with docker-compose.cx23.yml for encrypted daily R2 backups and disaster-recovery restore.
+services:
+  backup:
+    profiles: [backup]
+    image: "${ALSVID_BACKUP_IMAGE:?immutable backup image required}"
+    mem_limit: 384m
+    cpus: '0.50'
+    env_file:
+      - path: "${ALSVID_BACKUP_ENV_FILE:?required}"
+        format: raw
+    environment:
+      ALSVID_BACKUP_DB_HOST: postgres
+      ALSVID_BACKUP_DB_NAME: "${ALSVID_DATABASE_NAME:?required}"
+      RCLONE_CONFIG: /run/secrets/backup_rclone_config
+    secrets: [backup_rclone_config]
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [private]
+    restart: 'no'
+    logging:
+      driver: json-file
+      options: {max-size: 30m, max-file: '3'}
+  restore:
+    profiles: [restore]
+    image: "${ALSVID_BACKUP_IMAGE:?immutable backup image required}"
+    entrypoint: ["/usr/local/bin/alsvid-restore-cx23"]
+    mem_limit: 384m
+    cpus: '0.50'
+    env_file:
+      - path: "${ALSVID_RESTORE_ENV_FILE:?required}"
+        format: raw
+    environment:
+      ALSVID_DATABASE_TARGET: cx23
+      ALSVID_DATABASE_HOST: postgres
+      ALSVID_DATABASE_NAME: "${ALSVID_DATABASE_NAME:?required}"
+      ALSVID_DATABASE_USER: "${ALSVID_DATABASE_USER:?required}"
+      ALSVID_APP_USER: alsvid_app
+      ALSVID_BACKUP_USER: alsvid_backup
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [private]
+    restart: 'no'
+    logging:
+      driver: json-file
+      options: {max-size: 30m, max-file: '3'}
+secrets:
+  backup_rclone_config:
+    file: "${ALSVID_BACKUP_RCLONE_CONFIG_FILE:?required}"

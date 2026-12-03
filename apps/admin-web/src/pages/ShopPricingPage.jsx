@@ -4,10 +4,11 @@ import ProductPriceDialog from './ProductPriceDialog.jsx';
 import { productThumbUrl } from './ShopOverview.jsx';
 import { seoProductIdOf } from '../product-identity.js';
 import { productFullName, productShortName } from '../product-name.js';
+import { pricingCloudStatus, pricingReadState } from './admin-load-state.js';
 
 // 商城运营 · 价格设置：预售价格测算、优惠券、新人有礼等与价格相关的营销配置集中在这里。
 // 币种口径：录入与展示统一用 EUR（欧洲市场），利润核算按汇率折算成 RMB。
-// 当前为本地配置（浏览器暂存），后续接入后端多账号共享时只需替换读写实现。
+// 浏览器暂存草稿；保存至云端后，其他账号可读取共享配置。
 const STORAGE_KEY = 'alsvid.shop.pricing.config';
 const LEGACY_KEY = 'alsvid.shop.pricing';
 const DEFAULT_CONFIG = {
@@ -79,34 +80,42 @@ export default function ShopPricingPage() {
   const [priceTarget, setPriceTarget] = useState(null);
   const [couponDraft, setCouponDraft] = useState({ name: '', type: 'amount', value: '', threshold: '', start: '', end: '' });
   const [couponError, setCouponError] = useState('');
-  const [cloud, setCloud] = useState({ loading: true, schemaReady: false, revision: 0, saving: false, message: '', error: '' });
+  const [cloud, setCloud] = useState({ status: 'loading', revision: 0, saving: false, message: '', error: '' });
+  const [cloudAttempt, setCloudAttempt] = useState(0);
 
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch { /* 本地存储不可用时忽略 */ } }, [config]);
   useEffect(() => {
     let alive = true;
     api.shopPricing().then(res => {
-      if (!alive || !res) return;
-      if (res.schemaReady && res.revision > 0 && res.config) {
-        setConfig(current => ({
+      if (!alive) return;
+      const state = pricingReadState(res);
+      if (state.status === 'ready' && state.revision > 0 && res.config) {
+        setConfig({
           ...DEFAULT_CONFIG, ...res.config,
           calculator: { ...DEFAULT_CONFIG.calculator, ...(res.config.calculator || {}) },
           newcomer: { ...DEFAULT_CONFIG.newcomer, ...(res.config.newcomer || {}) },
           coupons: Array.isArray(res.config.coupons) ? res.config.coupons : [],
-        }));
+        });
       }
-      setCloud(c => ({ ...c, loading: false, schemaReady: Boolean(res.schemaReady), revision: Number(res.revision || 0) }));
+      setCloud(c => ({ ...c, ...state }));
     }).catch(() => {
-      if (alive) setCloud(c => ({ ...c, loading: false }));
+      if (alive) setCloud(c => ({ ...c, ...pricingReadState(null) }));
     });
     return () => { alive = false; };
-  }, []);
+  }, [cloudAttempt]);
+
+  const retryCloudRead = () => {
+    setCloud(c => ({ ...c, status: 'loading', error: '', message: '' }));
+    setCloudAttempt(attempt => attempt + 1);
+  };
+  const cloudDisplay = pricingCloudStatus(cloud);
 
   const saveToCloud = async () => {
-    if (cloud.saving) return;
+    if (!cloudDisplay.canSave) return;
     setCloud(c => ({ ...c, saving: true, error: '', message: '' }));
     try {
       const res = await api.saveShopPricing({ config, revision: cloud.revision });
-      setCloud(c => ({ ...c, saving: false, schemaReady: true, revision: Number(res.revision || c.revision + 1), message: '已同步至云端（多账号共享生效）' }));
+      setCloud(c => ({ ...c, saving: false, status: 'ready', revision: Number(res.revision || c.revision + 1), message: '已同步至云端（多账号共享生效）' }));
     } catch (e) {
       setCloud(c => ({ ...c, saving: false, error: e.message || '云端保存失败' }));
     }
@@ -200,8 +209,9 @@ export default function ShopPricingPage() {
       <div className="card-title with-tag" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <span>价格设置<span className="tag" style={{ marginLeft: 8 }}>EUR 报价 · RMB 核算</span></span>
         <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-          <span className="tag muted">{cloud.loading ? '正在检查云端状态…' : cloud.schemaReady ? `云端已同步 · 修订 ${cloud.revision}` : '迁移 201 未应用 · 本地暂存'}</span>
-          <button type="button" className="btn primary small" disabled={cloud.saving || !cloud.schemaReady} title={cloud.schemaReady ? '' : '需先应用迁移 201'} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>
+          <span className="tag muted" role="status">{cloudDisplay.label}</span>
+          {cloud.status === 'error' && <button type="button" className="btn small" onClick={retryCloudRead}>重试读取</button>}
+          <button type="button" className="btn primary small" disabled={!cloudDisplay.canSave} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>
         </div>
       </div>
       <p className="hint">价格录入与前台展示统一使用欧元（EUR），毛利与利润按汇率折算成人民币（RMB）核算。汇率由财务口径维护，仅用于测算，不改变商品档案。</p>

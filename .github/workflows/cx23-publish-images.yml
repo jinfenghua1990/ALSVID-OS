@@ -1,0 +1,70 @@
+name: Publish CX23 images to GHCR
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/admin-api/**'
+      - 'apps/admin-web/**'
+      - 'apps/storefront/**'
+      - 'scripts/cx23/**'
+      - 'infra/docker/**'
+      - 'infra/postgres/**'
+      - '.dockerignore'
+      - '.github/workflows/cx23-publish-images.yml'
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: cx23-ghcr-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push linux/amd64 CX23 images
+        run: |
+          set -Eeuo pipefail
+          owner=$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          short_sha=$(printf '%s' '${{ github.sha }}' | cut -c1-12)
+          tmp_dir=$(mktemp -d)
+          trap 'rm -rf "$tmp_dir"' EXIT
+
+          publish_image() {
+            local name="$1" dockerfile="$2" env_key="$3" metadata="$tmp_dir/$1.json"
+            local base="ghcr.io/${owner}/${name}"
+            docker buildx build --platform linux/amd64 --push \
+              --cache-from "type=gha,scope=${name}" \
+              --cache-to "type=gha,mode=max,scope=${name}" \
+              --metadata-file "$metadata" \
+              --tag "${base}:main" \
+              --tag "${base}:sha-${short_sha}" \
+              -f "$dockerfile" .
+            digest=$(node -e '
+              const fs = require("node:fs");
+              const meta = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              const digest = meta["containerimage.digest"];
+              if (!/^sha256:[a-f0-9]{64}$/.test(String(digest || ""))) process.exit(1);
+              process.stdout.write(digest);
+            ' "$metadata")
+            printf '%s=%s@%s\n' "$env_key" "$base" "$digest" >> "$tmp_dir/digests.env"
+          }
+
+          publish_image alsvid-admin infra/docker/Dockerfile.v2-api ALSVID_ADMIN_IMAGE
+          publish_image alsvid-storefront infra/docker/Dockerfile.v2-storefront ALSVID_STOREFRONT_IMAGE
+          publish_image alsvid-backup infra/docker/Dockerfile.cx23-backup ALSVID_BACKUP_IMAGE
+
+          {
+            echo "### Published CX23 GHCR Image Digests (\`${short_sha}\`)"
+            echo '```env'
+            cat "$tmp_dir/digests.env"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$tmp_dir/digests.env"

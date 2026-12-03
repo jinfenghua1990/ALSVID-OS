@@ -1,0 +1,12 @@
+# PostgreSQL 18 client plus backup encryption and transfer tools.
+FROM postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends age rclone python3 \
+ && rm -rf /var/lib/apt/lists/*
+COPY scripts/cx23/backup.sh /usr/local/bin/alsvid-backup
+COPY scripts/cx23/restore-cx23.sh /usr/local/bin/alsvid-restore-cx23
+COPY scripts/cx23/snapshot-manifest.sh /usr/local/bin/alsvid-snapshot-manifest
+COPY infra/postgres/grant-restored-roles.sql /usr/local/share/alsvid/grant-restored-roles.sql
+COPY infra/postgres/verify-restored-roles.sql /usr/local/share/alsvid/verify-restored-roles.sql
+COPY infra/postgres/snapshot-manifest.sql /usr/local/share/alsvid/snapshot-manifest.sql
+ENTRYPOINT ["/usr/local/bin/alsvid-backup"]

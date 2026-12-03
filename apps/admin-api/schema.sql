@@ -51,7 +51,6 @@ create table if not exists skus (
   color_code text not null references colors(code),
   price numeric,
   note text not null default '',
-  attributes jsonb not null default '{}'::jsonb check (jsonb_typeof(attributes)='object'),
   created_at timestamptz not null default now()
 );
 create table if not exists product_media (

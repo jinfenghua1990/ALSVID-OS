@@ -1,10 +1,10 @@
 // Read-only connectivity and schema check. Does not create, change, or delete data.
 const { Client } = require('pg');
-const { assertSharedCloudDatabase } = require('./db-pool');
+const { assertApplicationDatabase } = require('./db-pool');
 
 async function checkPostgres(connectionString = process.env.DATABASE_URL) {
   if (!connectionString) throw new Error('DATABASE_URL is not configured');
-  assertSharedCloudDatabase(connectionString);
+  assertApplicationDatabase(connectionString);
   const client = new Client({ connectionString, connectionTimeoutMillis: 10000 });
   try {
     await client.connect();

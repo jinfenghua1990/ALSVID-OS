@@ -13,7 +13,7 @@
 //   3) 给一批「有车型归属但没有关联记录」的素材补 asset_links（FC1 那 6 张透明图 → A1 Ultra）。
 //
 // 安全策略：默认 dry-run，只打印将要发生的变更；加 --apply 才写入，
-// 写入前先把变更前的整行快照落到 server/backups/ 下，出错可原样恢复。
+// 写入前先把变更前的整行快照落到 apps/admin-api/backups/ 下，出错可原样恢复。
 //
 // 用法：
 //   DATABASE_URL='postgresql://…' node scripts/migrate-assets-to-v2.mjs
@@ -24,16 +24,17 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-// 这是一个 .mjs（ESM）脚本，但 pg 装在 server/node_modules 下，用 createRequire 按 CommonJS 加载
+// 这是一个 .mjs（ESM）脚本，但 pg 装在 apps/admin-api/node_modules 下，用 createRequire 按 CommonJS 加载
 const require = createRequire(import.meta.url);
-const { Client } = require('../server/node_modules/pg');
-const { buildVehicleFolderMap } = require('../server/asset-library');
+const apiDir = fs.existsSync(new URL('../apps/admin-api/package.json', import.meta.url)) ? '../apps/admin-api' : '../server';
+const { Client } = require(`${apiDir}/node_modules/pg`);
+const { buildVehicleFolderMap } = require(`${apiDir}/asset-library`);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const APPLY = process.argv.includes('--apply');
 const SCHEMA = 'alsvid_v2';
 
-// 用途 key → 目录里显示的中文（必须与 server/asset-library.js 的 USAGES 保持一致）
+// 用途 key → 目录里显示的中文（必须与 apps/admin-api/asset-library.js 的 USAGES 保持一致）
 const USAGE_LABEL = {
   hero: '主图', detail: '详情页', scene: '场景图', transparent: '透明底图',
   technical: '技术图', part: '零部件', package: '包装', manual: '说明书', other: '其他',

@@ -3,7 +3,9 @@ import {randomBytes} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
-const root=fileURLToPath(new URL('../',import.meta.url)),api=path.join(root,'server'),shop=path.join(root,'storefront');
+const root=fileURLToPath(new URL('../',import.meta.url));
+const api=path.join(root,existsSync(path.join(root,'apps/admin-api/package.json'))?'apps/admin-api':'server');
+const shop=path.join(root,existsSync(path.join(root,'apps/storefront/package.json'))?'apps/storefront':'storefront');
 const file=path.join(api,'.env.test.local');
 if(!process.env.TEST_DATABASE_URL&&existsSync(file))process.loadEnvFile(file);
 if(!process.env.TEST_DATABASE_URL){console.error('请先配置隔离 Neon TEST_DATABASE_URL');process.exit(1)}

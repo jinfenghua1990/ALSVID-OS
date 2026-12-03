@@ -5,6 +5,11 @@ const { SEED_FIELDS, SEED_COLORS, TEMPLATES } = require('./db');
 const { validSkuField } = require('./sku-code');
 const { uuidv7 } = require('./uuidv7');
 
+async function seedBaselineWithClient(c) {
+  for (const f of SEED_FIELDS) await c.query(`INSERT INTO fields(code,name_zh,name_en,name_de,data_type,unit,options,level,templates,required,searchable,sku_gen,shop_visible,enabled) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT(code) DO NOTHING`, [f.code, f.nameZh, f.nameEn || '', f.nameDe || '', f.type || 'text', f.unit || '', JSON.stringify(f.options || []), f.level || 'product', JSON.stringify(f.templates || []), !!f.required, f.searchable !== false, !!f.skuGen, !!f.shopVisible, f.enabled !== false]);
+  for (const color of SEED_COLORS) await c.query('INSERT INTO colors(code,zh,en,de,hex,ral,sort,enabled) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(code) DO NOTHING', [color.code, color.zh, color.en, color.de, color.hex, color.ral || '', color.sort, color.enabled !== false]);
+}
+
 function createDictionaryStore(connectionString) {
   if (!connectionString) throw new Error('DATABASE_URL is required');
   const pool = createPool(connectionString, { max: 3, connectionTimeoutMillis: 10000 });
@@ -55,8 +60,7 @@ function createDictionaryStore(connectionString) {
     async seedBaseline() {
       const c=await pool.connect();
       try { await c.query('BEGIN');
-        for(const f of SEED_FIELDS) await c.query(`INSERT INTO fields(code,name_zh,name_en,name_de,data_type,unit,options,level,templates,required,searchable,sku_gen,shop_visible,enabled) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT(code) DO NOTHING`,[f.code,f.nameZh,f.nameEn||'',f.nameDe||'',f.type||'text',f.unit||'',JSON.stringify(f.options||[]),f.level||'product',JSON.stringify(f.templates||[]),!!f.required,f.searchable!==false,!!f.skuGen,!!f.shopVisible,f.enabled!==false]);
-        for(const color of SEED_COLORS) await c.query('INSERT INTO colors(code,zh,en,de,hex,ral,sort,enabled) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(code) DO NOTHING',[color.code,color.zh,color.en,color.de,color.hex,color.ral||'',color.sort,color.enabled!==false]);
+        await seedBaselineWithClient(c);
         await c.query('COMMIT');
       } catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;} finally{c.release();}
     },
@@ -121,4 +125,4 @@ function createDictionaryStore(connectionString) {
   };
 }
 
-module.exports = { createDictionaryStore };
+module.exports = { createDictionaryStore, seedBaselineWithClient };

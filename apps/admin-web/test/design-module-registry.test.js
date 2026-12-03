@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {modulesFor,SHELL_MODULES,editorKey,shellValue,shellState,DESIGN_LOCALES,DESIGN_DEVICES,productModuleVisibility} from '../src/pages/design-module-registry.js';
+import {modulesFor,SHELL_MODULES,editorKey,shellValue,shellState,DESIGN_LOCALES,DESIGN_DEVICES,productModuleVisibility,PRODUCT_WORKSPACE_GROUPS,pageModule,selectWebsiteListing} from '../src/pages/design-module-registry.js';
 
 test('stable four-region modules are shared; detail uses P00 instead of G02',()=>{
  const ids=page=>modulesFor(page).map(x=>x.id.replace('ALSVID-',''));
@@ -43,4 +43,20 @@ test('P01 child editors expose only controls for their stable module ID',()=>{
  assert.deepEqual(productModuleVisibility('ALSVID-P01'),{purchase:true,core:true,flatShowcase:true});
  assert.deepEqual(productModuleVisibility(''),{purchase:true,core:true,flatShowcase:true});
  assert.deepEqual(productModuleVisibility('ALSVID-P02'),{purchase:false,core:false,flatShowcase:false});
+});
+
+test('product workspace separates activities from enduring details without exposing site shell',()=>{
+ const [operating,permanent]=PRODUCT_WORKSPACE_GROUPS;
+ assert.deepEqual(operating.modules.map(m=>m.id),['ALSVID-P01-01','ALSVID-P02','ALSVID-P01-03']);
+ assert.ok(permanent.modules.some(m=>m.id==='ALSVID-P04'));
+ assert.ok(permanent.modules.some(m=>m.id==='ALSVID-P05'));
+ const ids=PRODUCT_WORKSPACE_GROUPS.flatMap(g=>g.modules.map(m=>m.id));
+ assert.equal(new Set(ids).size,ids.length);
+ assert.ok(ids.every(id=>pageModule(id)?.editor==='product-listing'));
+});
+test('two website listings attached to one product do not cross-edit',()=>{
+ const rows=[{channel:'website',slug:'a1'},{channel:'website',slug:'a1-ultra'},{channel:'marketplace',slug:'x'}];
+ assert.equal(selectWebsiteListing(rows,'a1-ultra'),rows[1]);
+ assert.equal(selectWebsiteListing(rows,'x'),null);
+ assert.equal(selectWebsiteListing(rows,'absent'),null);
 });

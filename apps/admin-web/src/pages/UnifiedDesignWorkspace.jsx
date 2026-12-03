@@ -1,3 +1,4 @@
+import ProductModuleWorkspace from './ProductModuleWorkspace.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, PRODUCT_COMPONENT_STYLES, shellState } from './design-module-registry.js';
@@ -275,7 +276,7 @@ function formatStatus(row, module) {
   return { label: '线上生效 (默认)', dot: 'default' };
 }
 
-export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
+export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onProductDirty, onOpenProductListing }) {
   const [page, setPage] = useState('home');
   const [locale, setLocale] = useState('zh');
   const [device, setDevice] = useState('desktop');
@@ -486,6 +487,8 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor }) {
   };
 
   if (user?.role !== 'admin') return <p className="hint">仅管理员可管理装修。</p>;
+  if (page === 'detail') return <ProductModuleWorkspace active={active} user={user} initialLocale={locale}
+    onDirtyChange={onProductDirty} onBack={() => { setPage('home'); setSelected('ALSVID-H01'); setHistory(null); }} onOpenListing={onOpenProductListing}/>;
 
   return (
     <div className="udw">

@@ -29,6 +29,23 @@ export const PAGE_MODULES={
  transaction:[],
 };
 export const EDITABLE_PAGE_MODULES=[{id:'ALSVID-L01',name:'分类导航',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'}, {id:'ALSVID-L02',name:'整车展示与快速购买',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'}, {id:'ALSVID-L03',name:'配件与增值服务商品',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'}, {id:'ALSVID-L04',name:'服务与支持',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'}, {id:'ALSVID-L05',name:'车型对比',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'},...PAGE_MODULES.home.map(module=>({...module,editor:'homepage-block',pageType:'home',path:'/'})),...PAGE_MODULES.detail.slice(1).map(module=>({...module,editor:'product-listing'}))];
+export const PRODUCT_WORKSPACE_GROUPS=[
+ {title:'选购与活动',description:'常改的部分：大图旁的选配布局、主视觉和活动展示。SKU、售价和库存仍读商品系统。',modules:[
+  {id:'ALSVID-P01-01',label:'车型选配'},
+  {id:'ALSVID-P02',label:'商品主图与活动展示'},
+  {id:'ALSVID-P01-03',label:'平铺选购展示'},
+ ]},
+ {title:'固定商品资料',description:'只有车型资料或说明变化时才进入，不需要随活动重做。',modules:[
+  {id:'ALSVID-P01-02',label:'四项核心参数'},
+  {id:'ALSVID-P04',label:'详情图文'},
+  {id:'ALSVID-P05',label:'完整技术参数'},
+  {id:'ALSVID-P06',label:'包装清单'},
+  {id:'ALSVID-P07',label:'产品下载'},
+  {id:'ALSVID-P08',label:'常见问题'},
+  {id:'ALSVID-P09',label:'售后保障'},
+  {id:'ALSVID-P10',label:'配送服务'},
+ ]},
+];
 export const DESIGN_LOCALES=[['zh','中文'],['en','英文'],['de','德文']];
 export const DESIGN_DEVICES=[['desktop','PC'],['mobile','移动端']];
 export function modulesFor(page){
@@ -38,6 +55,9 @@ export function modulesFor(page){
 }
 export function shellModule(id){return SHELL_MODULES.find(m=>m.id===id&&m.kind)||null}
 export function pageModule(id){return EDITABLE_PAGE_MODULES.find(m=>m.id===id)||null}
+export function selectWebsiteListing(rows, slug) {
+ return (Array.isArray(rows)?rows:[]).find(row=>row.channel==='website'&&(!slug||row.slug===slug))||null;
+}
 export function productModuleVisibility(moduleId=''){
  const all=!moduleId;
  return {

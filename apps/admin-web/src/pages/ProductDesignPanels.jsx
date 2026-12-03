@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { createBlock } from './cms-blocks.jsx';
 import StorefrontListingReleaseReview from './StorefrontListingReleaseReview.jsx';
 import ProductComponentPicker, { ProductComponentPreview } from './ProductComponentPicker.jsx';
-import { PRODUCT_COMPONENT_STYLES, productModuleVisibility } from './design-module-registry.js';
+import { PRODUCT_COMPONENT_STYLES, productModuleVisibility, selectWebsiteListing } from './design-module-registry.js';
 import { productShortName } from '../product-name.js';
 
 // 产品装修面板：
@@ -329,7 +329,7 @@ const PRODUCT_COMPONENT_ANCHORS = {
   'ALSVID-P01-03': 'product-flat-showcase',
 };
 
-export function StandardDetailPanel({ locale, products, publishedMap, productId, moduleId, publishEnabled = true, onDirtyChange, onListingChange, componentWorkbench }) {
+export function StandardDetailPanel({ locale, products, publishedMap, productId, listingSlug, moduleId, publishEnabled = true, onDirtyChange, onListingChange, componentWorkbench }) {
   const [listing, setListing] = useState(null);
   const [doc, setDoc] = useState(null);
   const [baseline, setBaseline] = useState('');
@@ -363,14 +363,14 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
     setLoading(true); setError(''); setListing(null); setDoc(null);
     api.productListings(productId).then(rows => {
       if (!alive) return;
-      const website = (rows || []).find(row => row.channel === 'website') || null;
+      const website = selectWebsiteListing(rows, listingSlug);
       setListing(website);
       const document = website ? (website.draft || website.published) : null;
       if (document) { const clone = JSON.parse(JSON.stringify(document)); setDoc(clone); setBaseline(JSON.stringify(clone)); setRevision(website.revision); }
     }).catch(e => { if (alive) setError(e.message || '读取商品失败'); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [productId]);
+  }, [productId, listingSlug]);
   useEffect(() => { onListingChange?.(listing || null); }, [listing, onListingChange]);
   useEffect(() => {
     onDirtyChange?.(Boolean(doc && JSON.stringify(doc) !== baseline) || busy);

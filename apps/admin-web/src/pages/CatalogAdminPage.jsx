@@ -8,6 +8,7 @@ import ShopProductList from './ShopProductList.jsx';
 import ShopPricingPage from './ShopPricingPage.jsx';
 import StorefrontPageAdmin from './StorefrontPageAdmin.jsx';
 import StorefrontListingsAdmin from './StorefrontListingsAdmin.jsx';
+import ProductModuleWorkspace from './ProductModuleWorkspace.jsx';
 import UnifiedDesignWorkspace from './UnifiedDesignWorkspace.jsx';
 import SeoTrafficCenter from './SeoTrafficCenter.jsx';
 import PaymentProviders from './PaymentProviders.jsx';
@@ -49,9 +50,11 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   if (section === 'module-ledger') return <ModuleLedger />;
   if (section === 'media' || section === 'assets-v2') return user?.role === 'admin' ? <AssetWorkspaceV2 active={active} user={user} embedded={!standalone} standalone={standalone} /> : <p>仅管理员可访问素材资产中心。</p>;
   if (section === 'pricing') return <ShopPricingPage/>;
-  if (section === 'product-design') return <>
-    <ShopPageHead actions={<button type="button" className="btn small" onClick={() => onSectionChange?.('design')}>← 返回店铺装修</button>} />
-    <StorefrontListingsAdmin products={products} initialProductId={editingPage} active={active} onDirtyChange={setBuilderDirty}/>
+  if (section === 'product-design') return <ProductModuleWorkspace active={active} user={user} initialProductId={productId} onDirtyChange={setBuilderDirty}
+    onBack={()=>onSectionChange?.('unified-design')} onOpenListing={id=>onSectionChange?.('product-listing-admin',{productId:id||''})}/>;
+  if (section === 'product-listing-admin') return <>
+    <ShopPageHead actions={<button type="button" className="btn small" onClick={() => onSectionChange?.('product-design',{productId})}>← 返回按商品装修</button>} />
+    <StorefrontListingsAdmin products={products} initialProductId={productId} active={active} onDirtyChange={setBuilderDirty}/>
   </>;
   // 平铺入口：侧栏「首页装修」直达可视化编辑器（不再经过 design hub）
   if (section === 'home-design') return <>
@@ -59,7 +62,7 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
     <Suspense fallback={<p className="hint">正在载入装修工作区…</p>}><StorefrontBuilderAdmin active={active} user={user} onDirtyChange={setBuilderDirty} onClose={isEditorWindow ? closeEditorWindow : undefined}/></Suspense>
   </>;
   // 店铺装修统一工作区
-  if (section === 'unified-design' || section === 'design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor}/>;
+  if (section === 'unified-design' || section === 'design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor} onProductDirty={setBuilderDirty} onOpenProductListing={id=>onSectionChange?.('product-listing-admin',{productId:id||''})}/>;
   if (section === 'orders') return <div className="shop-work">
     <ShopPageHead />
     <StorefrontOrdersAdmin active={active} onDirtyChange={setOrdersDirty} onGotoReviews={()=>onSectionChange?.('reviews')}/>

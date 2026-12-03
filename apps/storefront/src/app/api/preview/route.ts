@@ -48,7 +48,12 @@ export async function GET(request: NextRequest) {
   const draft = await draftMode();
   draft.enable();
 
-  const response = NextResponse.redirect(new URL(`/${locale}`, request.url));
+  // Next may normalize request.url to localhost behind a proxy or on loopback.
+  // The browser must keep the origin that received the host-only preview cookie.
+  const response = new NextResponse(null, {
+    status: 307,
+    headers: { Location: `/${locale}` },
+  });
   response.cookies.set(PREVIEW_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',

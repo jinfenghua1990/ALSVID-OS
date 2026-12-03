@@ -4,6 +4,21 @@ import './product-component-picker.css';
 
 export function ProductComponentIllustration({ field, value, image }) {
   const purchase = field === 'purchaseLayout';
+  const flatShowcase = field === 'flatShowcaseLayout';
+  if (flatShowcase) {
+    return <span className="product-component-illustration is-flat" data-layout={value} aria-hidden="true">
+      <span className="product-component-illustration__flat-top">
+        <span className="product-component-illustration__flat-gallery">
+          <span className="product-component-illustration__media">{image && <img src={image} alt="" loading="lazy"/>}</span>
+          <span className="product-component-illustration__thumbs"><i/><i/><i/><i/></span>
+        </span>
+        <span className="product-component-illustration__controls">
+          <i/><i/><i/><i/>
+        </span>
+      </span>
+      {value === 'flat-full' && <span className="product-component-illustration__flat-grid"><i/><i/><i/><i/></span>}
+    </span>;
+  }
   return <span className={`product-component-illustration ${purchase ? 'is-purchase' : 'is-core'}`} data-layout={value} aria-hidden="true">
     {purchase ? <>
       <span className="product-component-illustration__media">

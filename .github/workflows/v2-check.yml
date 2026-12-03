@@ -29,6 +29,11 @@ jobs:
           ALSVID_PREVIEW_SECRET: ci-placeholder-not-a-real-secret-1234
           ALSVID_REVALIDATE_TOKEN: ci-placeholder-not-a-real-token
         run: docker compose -f infra/docker-compose.v2-test.yml config --quiet
+      - name: Validate Hetzner Compose
+        env:
+          ALSVID_ADMIN_IMAGE: ghcr.io/example/alsvid/admin:check
+          ALSVID_STOREFRONT_IMAGE: ghcr.io/example/alsvid/storefront:check
+        run: docker compose -f infra/docker-compose.v2-hetzner.yml config --no-env-resolution --quiet
       - name: Build images only (no database, no deployment)
         run: |
           docker build -f infra/docker/Dockerfile.v2-api -t alsvid-v2-api-ci .

@@ -1,0 +1,53 @@
+name: Build ALSVID release images
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: alsvid-release-images
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Authenticate to GitHub Container Registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish the two release images
+        shell: bash
+        run: |
+          set -euo pipefail
+          namespace="ghcr.io/${GITHUB_REPOSITORY,,}"
+          summary="$(mktemp)"
+          trap 'rm -f "$summary"' EXIT
+
+          build_and_push() {
+            local variable="$1" component="$2" dockerfile="$3" ref digest
+            ref="$namespace/$component:$GITHUB_SHA"
+            docker build --platform linux/amd64 \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --file "$dockerfile" --tag "$ref" .
+            docker push "$ref"
+            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$ref")"
+            [[ "$digest" == "$namespace/$component@sha256:"* ]]
+            printf '%s=%s\n' "$variable" "$digest" >> "$summary"
+          }
+
+          build_and_push ALSVID_ADMIN_IMAGE admin infra/docker/Dockerfile.v2-api
+          build_and_push ALSVID_STOREFRONT_IMAGE storefront infra/docker/Dockerfile.v2-storefront
+          {
+            printf '### ALSVID image references for commit %s\n\n' "$GITHUB_SHA"
+            printf '```dotenv\n'
+            cat "$summary"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"

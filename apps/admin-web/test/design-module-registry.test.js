@@ -6,7 +6,7 @@ test('stable four-region modules are shared; detail uses P00 instead of G02',()=
  const ids=page=>modulesFor(page).map(x=>x.id.replace('ALSVID-',''));
  assert.deepEqual(ids('home'),['G01','G02','G03','H01','H02','H03','H04','G04']);
  assert.deepEqual(ids('list'),['G01','G02','G03','L01','L02','L03','L04','L05','G04']);
- assert.deepEqual(ids('detail'),['G01','P00','G03','P01','P01-01','P01-02','P02','P04','P05','P06','P07','P08','P09','P10','G04']);
+ assert.deepEqual(ids('detail'),['G01','P00','G03','P01','P01-01','P01-02','P01-03','P02','P04','P05','P06','P07','P08','P09','P10','G04']);
  assert.deepEqual(ids('transaction'),['G01','G02','G03','G04']);
  assert.equal(new Set(ids('detail')).size,ids('detail').length);
  assert.equal(modulesFor('unknown').length,0);
@@ -37,9 +37,10 @@ test('draft and published status reflect revision rather than treating all exist
  assert.equal(shellState(null).draft,'未创建');
 });
 test('P01 child editors expose only controls for their stable module ID',()=>{
- assert.deepEqual(productModuleVisibility('ALSVID-P01-01'),{purchase:true,core:false});
- assert.deepEqual(productModuleVisibility('ALSVID-P01-02'),{purchase:false,core:true});
- assert.deepEqual(productModuleVisibility('ALSVID-P01'),{purchase:true,core:true});
- assert.deepEqual(productModuleVisibility(''),{purchase:true,core:true});
- assert.deepEqual(productModuleVisibility('ALSVID-P02'),{purchase:false,core:false});
+ assert.deepEqual(productModuleVisibility('ALSVID-P01-01'),{purchase:true,core:false,flatShowcase:false});
+ assert.deepEqual(productModuleVisibility('ALSVID-P01-02'),{purchase:false,core:true,flatShowcase:false});
+ assert.deepEqual(productModuleVisibility('ALSVID-P01-03'),{purchase:false,core:false,flatShowcase:true});
+ assert.deepEqual(productModuleVisibility('ALSVID-P01'),{purchase:true,core:true,flatShowcase:true});
+ assert.deepEqual(productModuleVisibility(''),{purchase:true,core:true,flatShowcase:true});
+ assert.deepEqual(productModuleVisibility('ALSVID-P02'),{purchase:false,core:false,flatShowcase:false});
 });

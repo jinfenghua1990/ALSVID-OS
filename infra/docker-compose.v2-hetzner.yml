@@ -1,0 +1,59 @@
+name: alsvid-v2-hetzner
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  admin:
+    image: ${ALSVID_ADMIN_IMAGE:?Set the GitHub admin image digest}
+    init: true
+    command: ['node', 'secret-bootstrap.js']
+    env_file:
+      - path: /etc/alsvid/admin.env
+        format: raw
+      - path: /etc/alsvid/shared.env
+        format: raw
+    environment:
+      NODE_ENV: production
+      ALSVID_PUBLIC_ORIGINS: https://admin.alsvidbike.com
+      ALSVID_LAN_ORIGINS: http://admin:8089,http://127.0.0.1:8089,http://127.0.0.1:18089
+      ALSVID_STOREFRONT_ORIGIN: http://storefront:8091
+      ALSVID_STOREFRONT_PUBLIC_ORIGIN: https://www.alsvidbike.com
+      ALSVID_LAYOUT_VERSION_STRICT: '1'
+    ports:
+      - '127.0.0.1:8089:8089'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8089/api/health',{signal:AbortSignal.timeout(10000)}).then(async r=>process.exit(r.ok&&(await r.json()).ok===true?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 12s
+      retries: 6
+      start_period: 30s
+    logging: *logging
+    restart: unless-stopped
+
+  storefront:
+    image: ${ALSVID_STOREFRONT_IMAGE:?Set the GitHub storefront image digest}
+    init: true
+    env_file:
+      - path: /etc/alsvid/shared.env
+        format: raw
+    environment:
+      ALSVID_API_ORIGIN: http://admin:8089
+      SITE_ORIGINS: https://www.alsvidbike.com,http://127.0.0.1:18091
+      SITE_URL: https://www.alsvidbike.com
+    ports:
+      - '127.0.0.1:8091:8091'
+    depends_on:
+      admin:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8091/de',{redirect:'error',signal:AbortSignal.timeout(10000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 12s
+      retries: 6
+      start_period: 30s
+    logging: *logging
+    restart: unless-stopped

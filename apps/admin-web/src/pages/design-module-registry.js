@@ -11,6 +11,10 @@ export const PRODUCT_COMPONENT_STYLES = {
     ['standard', '横排参数', '关键参数集中横排'],
     ['cards', '参数卡片', '每项参数独立卡片'],
   ],
+  flatShowcaseLayout: [
+    ['flat-full', '白底平铺全图版', '纯白极简双栏选购 + 多图平铺网格展示'],
+    ['flat-compact', '白底平铺精简版', '纯白极简双栏选购与四格平铺缩略图'],
+  ],
 };
 
 export const PAGE_MODULES={
@@ -21,7 +25,7 @@ export const PAGE_MODULES={
    item('H04','场景与品牌故事')
  ],
  list:[item('L01','分类导航'),item('L02','整车展示与快速购买'),item('L03','配件与增值服务商品'),item('L04','服务与支持'),item('L05','车型对比')],
- detail:[{...item('P00','商品专属吸顶导航','structural')},item('P01','车型选配与核心参数','product'),{...item('P01-01','交互式车型选配','product'),styleField:'purchaseLayout'},{...item('P01-02','四项核心参数','product'),styleField:'coreLayout'},item('P02','商品主视觉与营销','product'),item('P04','沉浸式产品图文','product'),item('P05','完整技术参数','product'),item('P06','包装清单','product'),item('P07','产品下载','product'),item('P08','常见问题','product'),item('P09','售后保障','product'),item('P10','配送服务','product')],
+ detail:[{...item('P00','商品专属吸顶导航','structural')},item('P01','车型选配与核心参数','product'),{...item('P01-01','交互式车型选配','product'),styleField:'purchaseLayout'},{...item('P01-02','四项核心参数','product'),styleField:'coreLayout'},{...item('P01-03','白底平铺商品展示','product'),styleField:'flatShowcaseLayout'},item('P02','商品主视觉与营销','product'),item('P04','沉浸式产品图文','product'),item('P05','完整技术参数','product'),item('P06','包装清单','product'),item('P07','产品下载','product'),item('P08','常见问题','product'),item('P09','售后保障','product'),item('P10','配送服务','product')],
  transaction:[],
 };
 export const EDITABLE_PAGE_MODULES=[{id:'ALSVID-L01',name:'分类导航',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'}, {id:'ALSVID-L02',name:'整车展示与快速购买',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'}, {id:'ALSVID-L03',name:'配件与增值服务商品',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'}, {id:'ALSVID-L04',name:'服务与支持',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'}, {id:'ALSVID-L05',name:'车型对比',scope:'page',editor:'catalog-layout',pageType:'product_template',path:'/products'},...PAGE_MODULES.home.map(module=>({...module,editor:'homepage-block',pageType:'home',path:'/'})),...PAGE_MODULES.detail.slice(1).map(module=>({...module,editor:'product-listing'}))];
@@ -39,6 +43,7 @@ export function productModuleVisibility(moduleId=''){
  return {
   purchase:all||moduleId==='ALSVID-P01'||moduleId==='ALSVID-P01-01',
   core:all||moduleId==='ALSVID-P01'||moduleId==='ALSVID-P01-02',
+  flatShowcase:all||moduleId==='ALSVID-P01'||moduleId==='ALSVID-P01-03',
  };
 }
 export function editorKey(id,locale){if(!shellModule(id)||!DESIGN_LOCALES.some(([code])=>code===locale))return null;return id+':'+locale}

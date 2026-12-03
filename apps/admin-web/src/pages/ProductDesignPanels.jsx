@@ -326,6 +326,7 @@ const PRODUCT_COMPONENT_ANCHORS = {
   'ALSVID-P01': 'product-configurator',
   'ALSVID-P01-01': 'product-configurator',
   'ALSVID-P01-02': 'product-core-specs',
+  'ALSVID-P01-03': 'product-flat-showcase',
 };
 
 export function StandardDetailPanel({ locale, products, publishedMap, productId, moduleId, publishEnabled = true, onDirtyChange, onListingChange, componentWorkbench }) {
@@ -388,7 +389,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const mediaIds = doc.mediaIds || [];
   const patchMedia = next => setDoc({ ...doc, mediaIds: next });
   const patchDetail = next => setDoc({ ...doc, languages: { ...doc.languages, [locale]: { ...localeDoc, detailBlocks: next } } });
-  const design={purchaseVisible:true,coreVisible:true,background:'#eaeae6',visibility:{},faq:[],...(localeDoc?.design||{})};
+  const design={purchaseVisible:true,coreVisible:true,flatShowcaseVisible:false,background:'#eaeae6',visibility:{},faq:[],...(localeDoc?.design||{})};
   const patchDesign = next => {
     setReviewOpen(false);
     setDoc({ ...doc, languages: { ...doc.languages, [locale]: { ...localeDoc, design: { ...design, ...next } } } });
@@ -411,11 +412,13 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   };
   const layoutValue = (field, content) => {
     const value = content?.design?.[field];
-    return PRODUCT_COMPONENT_STYLES[field].some(([id]) => id === value) ? value : 'standard';
+    const options = PRODUCT_COMPONENT_STYLES[field];
+    return options.some(([id]) => id === value) ? value : options[0][0];
   };
   const changeLayout = (field, value) => {
+    const defaultValue = PRODUCT_COMPONENT_STYLES[field][0][0];
     const next = { ...localeDoc.design, [field]: value };
-    if (value === 'standard' && savedLocale?.design?.[field] == null) delete next[field];
+    if (value === defaultValue && savedLocale?.design?.[field] == null) delete next[field];
     const localized = { ...localeDoc, design: next };
     if (!Object.keys(next).length && savedLocale?.design == null) delete localized.design;
     setDoc({ ...doc, languages: { ...doc.languages, [locale]: localized } });
@@ -454,8 +457,8 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const blockImageOptions = [...productImages.map((image, index) => ({ id: image.id, label: `车型素材 ${index + 1}${image.label ? ` · ${image.label}` : ''}` })), ...assetOptions.map(asset => ({ id: asset.id, label: `全站素材 · ${asset.label || asset.fileName || asset.id}` }))];
   const imagePreview = id => legacyImages.some(image => image.id === id) ? `/api/products/${encodeURIComponent(productId)}/media/${encodeURIComponent(id)}` : api.assetUrl(id);
   const showAll = !moduleId;
-  const { purchase: showPurchase, core: showCore } = productModuleVisibility(moduleId);
-  const showP01 = showPurchase || showCore;
+  const { purchase: showPurchase, core: showCore, flatShowcase: showFlatShowcase } = productModuleVisibility(moduleId);
+  const showP01 = showPurchase || showCore || showFlatShowcase;
   const showP02 = showAll || moduleId === 'ALSVID-P02';
   const showP04 = showAll || moduleId === 'ALSVID-P04';
   const showOther = id => showAll || moduleId === `ALSVID-${id}`;
@@ -515,12 +518,23 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
     </section>}
     {localeDoc && componentWorkbench && <section className="sdp__module">
       <header><strong>{componentWorkbench.name}</strong></header>
+      {moduleId === 'ALSVID-P01-03' && (
+        <label className="sdp__check">
+          <input
+            type="checkbox"
+            checked={design.flatShowcaseVisible === true}
+            disabled={busy || reviewOpen}
+            onChange={event => patchDesign({ flatShowcaseVisible: event.target.checked })}
+          />
+          详情页启用「白底平铺商品展示」独立模块
+        </label>
+      )}
       {layoutField(componentWorkbench.field, '可选组件')}
       <ProductComponentPreview {...componentWorkbench} locale={locale} value={layoutValue(componentWorkbench.field, localeDoc)}/>
     </section>}
     {localeDoc && !componentWorkbench && <>
       {showP01 && <section className="sdp__module" data-module-id={moduleId || 'ALSVID-P01'}>
-        <header><strong>{moduleId === 'ALSVID-P01-01' ? 'P01-01 车型选配' : moduleId === 'ALSVID-P01-02' ? 'P01-02 四项核心参数' : 'P01 车型选配与核心参数'}</strong></header>
+        <header><strong>{moduleId === 'ALSVID-P01-01' ? 'P01-01 车型选配' : moduleId === 'ALSVID-P01-02' ? 'P01-02 四项核心参数' : moduleId === 'ALSVID-P01-03' ? 'P01-03 白底平铺商品展示' : 'P01 车型选配与核心参数'}</strong></header>
         {showPurchase && <>
           {layoutField('purchaseLayout', '车型选配组件样式')}
           <label className="sdp__check"><input type="checkbox" checked={design.purchaseVisible} disabled={busy || reviewOpen} onChange={event => patchDesign({ purchaseVisible: event.target.checked })}/>详情页显示车型选配</label>
@@ -529,6 +543,10 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
           {layoutField('coreLayout', '核心参数组件样式')}
           <label className="sdp__check"><input type="checkbox" checked={design.coreVisible} disabled={busy || reviewOpen} onChange={event => patchDesign({ coreVisible: event.target.checked })}/>显示四项核心参数</label>
           {moduleId === 'ALSVID-P01-02' && <p className="hint">参数字段在商品资料维护，已有值才会显示。</p>}
+        </>}
+        {showFlatShowcase && <>
+          {layoutField('flatShowcaseLayout', '白底平铺展示样式')}
+          <label className="sdp__check"><input type="checkbox" checked={design.flatShowcaseVisible === true} disabled={busy || reviewOpen} onChange={event => patchDesign({ flatShowcaseVisible: event.target.checked })}/>详情页启用白底平铺商品展示</label>
         </>}
         <label className="sdp__field">选配与核心参数背景<input type="color" value={design.background} disabled={busy || reviewOpen} onChange={event => patchDesign({ background: event.target.value })}/></label>
       </section>}

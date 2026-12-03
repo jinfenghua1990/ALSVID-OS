@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { productFullName, productShortName } from '../product-name.js';
 import { portalRequest } from './PortalPage.jsx';
+import { readTodoCount, todoStatus } from './admin-load-state.js';
 
 const localDateKey = () => {
   const date = new Date();
@@ -40,6 +41,7 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
     if (user?.role === 'admin') { setFollowupError(''); api.pendingCustomerFollowups().then(rows => { if (version === loadVersion.current) setFollowups(rows); }).catch(e => { if (version === loadVersion.current) setFollowupError(e.message); }); }
     if (user?.role === 'admin') {
       setTodoError('');
+      setTodos(null);
       Promise.allSettled([
         portalRequest('/api/portal-management/vehicle-requests'),
         portalRequest('/api/portal-management/service-requests'),
@@ -47,14 +49,15 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
         portalRequest('/api/portal-management/dealer-returns'),
       ]).then(([vehicles, services, orders, returns]) => {
         if (version !== loadVersion.current) return;
-        const failed = [vehicles, services, orders, returns].filter(r => r.status === 'rejected');
-        setTodos({
-          vehicles: vehicles.status === 'fulfilled' ? vehicles.value.filter(r => r.status === 'pending').length : 0,
-          services: services.status === 'fulfilled' ? services.value.filter(r => r.status === 'submitted').length : 0,
-          orders: orders.status === 'fulfilled' ? orders.value.filter(o => ['submitted', 'quoted', 'accepted', 'allocated'].includes(o.status)).length : 0,
-          returns: returns.status === 'fulfilled' ? returns.value.filter(r => r.status === 'pending').length : 0,
-        });
-        setTodoError(failed.length ? failed[0].reason?.message || '部分待办读取失败' : '');
+        const counts = {
+          vehicles: readTodoCount(vehicles, ['pending']),
+          services: readTodoCount(services, ['submitted']),
+          orders: readTodoCount(orders, ['submitted', 'quoted', 'accepted', 'allocated']),
+          returns: readTodoCount(returns, ['pending']),
+        };
+        setTodos(counts);
+        const failed = [vehicles, services, orders, returns].find(result => result.status === 'rejected');
+        setTodoError(Object.values(counts).includes(null) ? failed?.reason?.message || '部分待办未能读取' : '');
       });
     }
   };
@@ -68,10 +71,10 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
   const overdue = followups.filter(item => item.followupOn < today).length;
   const dueToday = followups.filter(item => item.followupOn === today).length;
   const todoRows = [
-    ['车辆授权待审核', todos?.vehicles ?? 0, 'settings', 'vehicleRequests'],
-    ['服务申请待受理', todos?.services ?? 0, 'service', 'serviceRequests'],
-    ['经销订单待处理', todos?.orders ?? 0, 'customers', 'dealerOrders'],
-    ['经销退货待审核', todos?.returns ?? 0, 'customers', 'dealerReturns'],
+    ['车辆授权待审核', todos?.vehicles ?? null, 'settings', 'vehicleRequests'],
+    ['服务申请待受理', todos?.services ?? null, 'service', 'serviceRequests'],
+    ['经销订单待处理', todos?.orders ?? null, 'customers', 'dealerOrders'],
+    ['经销退货待审核', todos?.returns ?? null, 'customers', 'dealerReturns'],
   ];
   return <div className="dashboard">
     {summaryError && <p className="error-text" role="alert">工作台摘要刷新失败：{summaryError} <button type="button" className="btn small" onClick={load}>重新加载</button></p>}
@@ -81,7 +84,7 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
       <div className="section-title" style={{ marginTop: 0 }}>待办处理 <span className="hint">跨模块待处理事项汇总</span></div>
       {todoError && <p className="error-text" role="alert">待办读取失败：{todoError} <button type="button" className="btn small" onClick={load}>重新加载</button></p>}
       {!todos && !todoError && <p className="hint">加载待办…</p>}
-      {todos && <table className="table"><thead><tr><th>待办</th><th>数量</th><th>状态</th><th></th></tr></thead><tbody>{todoRows.map(([label, count, targetDomain, key]) => <tr key={label}><td>{label}</td><td>{count}</td><td><span className={'tag ' + (count ? 'plan' : '')}>{count ? '需处理' : '已清空'}</span></td><td><button type="button" className="btn small" onClick={() => onOpen(targetDomain, key)}>去处理 →</button></td></tr>)}</tbody></table>}
+      {todos && <table className="table"><thead><tr><th>待办</th><th>数量</th><th>状态</th><th></th></tr></thead><tbody>{todoRows.map(([label, count, targetDomain, key]) => <tr key={label}><td>{label}</td><td>{count ?? '—'}</td><td><span className={'tag ' + (count > 0 ? 'plan' : '')}>{todoStatus(count)}</span></td><td><button type="button" className="btn small" onClick={() => onOpen(targetDomain, key)}>去处理 →</button></td></tr>)}</tbody></table>}
     </div>}
     {user?.role === 'admin' && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>客户回访提醒 <span className="hint" /></div>{followupError ? <p className="error-text">{followupError} <button type="button" className="btn small" onClick={load}>重新加载</button></p> : followups.length ? <><table className="table"><thead><tr><th>计划日期</th><th>状态</th><th>客户</th><th>电话</th><th>车辆</th></tr></thead><tbody>{followups.slice(0, 5).map(item => <tr key={item.id}><td>{item.followupOn}</td><td>{item.followupOn < today ? '已逾期' : item.followupOn === today ? '今日回访' : '计划中'}</td><td>{item.customerName}</td><td>{item.phone || '—'}</td><td>{item.vin || '—'}</td></tr>)}</tbody></table><button type="button" className="btn mt8" onClick={() => onOpen('service', 'customerFollowups')}>打开客户跟进 →</button></> : <p className="hint" />}</div>}
     <div className="dashboard-grid">

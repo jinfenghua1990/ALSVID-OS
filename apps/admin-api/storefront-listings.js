@@ -3,7 +3,7 @@
 const { createPool } = require('./db-pool');
 const { currentActor } = require('./audit-context');
 const { documentOf, designMediaIds, validateDesignVideos } = require('./catalog');
-const { isUuidv7, uuidv7 } = require('./uuidv7');
+const { uuidv7 } = require('./uuidv7');
 const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const { normalizeSeoProductId } = require('./seo-product-id');
 const { revalidateStorefront } = require('./storefront-revalidate');

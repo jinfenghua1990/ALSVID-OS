@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { fc1Photos } from '../website/_components/product/fc1-photos';
 import { Fc1ColourConfigurator } from '../website/_components/product/fc1-colour-configurator';
 import { FoldStatePreview } from '../website/_components/product/fc1-interactions';
 import './a1-ultra-immersive.css';

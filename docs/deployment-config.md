@@ -1,59 +1,48 @@
 # 部署配置清单（8089 管理后台 / 8091 独立商城）
 
-目的：**迁移到 Hetzner 只改部署配置与环境变量，不改业务源码。**
-端口、域名、内部地址一律通过环境变量注入；源码里只有 `storefront/src/lib/origins.ts`
-与 `server/index.js` 保留了「本地开发兜底」，生产环境不会静默回退。
+目的：**开发（Neon 测试库）与生产（CX23 新建 PostgreSQL 18）共用同一套源码，仅通过环境变量与部署配置切换。**
+源码目录统一为 `apps/admin-api/`（8089）、`apps/admin-web/`（Admin 静态资源）与 `apps/storefront/`（8091）。
 
 ## 一、8089（Fastify 管理后台 + API）
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `PORT` | 是 | 监听端口。默认 8089，生产建议显式写 |
-| `DATABASE_URL` | 是 | 应用连接串（允许 `-pooler`，内部会自动改走直连） |
-| `DATABASE_URL_UNPOOLED` / `DIRECT_DATABASE_URL` | 迁移时 | 直连串，`node migrate.js` 用 |
-| `OBJECT_STORAGE_ENDPOINT` / `_BUCKET` / `_ACCESS_KEY` / `_SECRET_KEY` | 是 | R2 / S3 兼容对象存储 |
-| `ALSVID_PREVIEW_SECRET` | 是 | 预览令牌 HMAC 密钥，**至少 32 字节**。不足 32 字节视为未配置（接口 503） |
-| `ALSVID_REVALIDATE_TOKEN` | 是 | 8089 → 8091 缓存刷新的共享密钥，至少 16 字节 |
-| `ALSVID_STOREFRONT_ORIGIN` | 是 | 8091 的**内部**地址（服务端调 `/api/revalidate` 用），如 `http://127.0.0.1:8091` |
-| `ALSVID_STOREFRONT_PUBLIC_ORIGIN` | 是 | 8091 的**对外**地址（后台「新站预览」在浏览器打开用），如 `https://www.alsvidbike.com` |
-| `ALSVID_LAYOUT_VERSION_STRICT` | 上线必须 `1` | 版本快照保存失败时**禁止发布**，不允许放出无法回滚的版本 |
-| `ALSVID_PRODUCTION_API_BASE` | 可选 | V1.0 旧站推送地址；不配则该通道 skipped |
-| `ALSVID_LAYOUT_SYNC_TOKEN` | 可选 | 同上 |
-| `ALSVID_SECRET_JSON` | 本地/容器 | 免 gcloud 的配置注入方式（内容是上述键的 JSON） |
+| `PORT` | 是 | 监听端口，默认 `8089` |
+| `ALSVID_DATABASE_TARGET` | CX23 必填 | 留空或 `neon` 时走 Neon；设为 `cx23` 时启用 CX23 角色/主机校验与共享连接池 |
+| `ALSVID_DATABASE_HOST` | CX23 必填 | CX23 内部服务名，固定 `postgres` |
+| `ALSVID_DATABASE_NAME` | CX23 必填 | CX23 数据库名（如 `alsvid`） |
+| `ALSVID_DATABASE_POOL_MAX` | 可选 | CX23 单进程共享池上限，默认 `15`（合法范围 `1`–`50`） |
+| `ALSVID_DISABLE_ORIGIN_COMPRESSION` | CX23 建议 `1` | 交由 Cloudflare 边缘压缩，关闭源站 gzip |
+| `DATABASE_URL` | 是 | 应用连接串。Neon 支持 `-pooler`；CX23 必须为 `alsvid_app` 角色、无查询参数 |
+| `DATABASE_URL_UNPOOLED` / `DIRECT_DATABASE_URL` | 迁移时 | 直连串，`node migrate.js` 用；CX23 必须用 `alsvid_owner` 角色 |
+| `OBJECT_STORAGE_ENDPOINT` / `_BUCKET` / `_ACCESS_KEY` / `_SECRET_KEY` | 是 | Cloudflare R2 / S3 兼容对象存储 |
+| `ALSVID_PREVIEW_SECRET` | 是 | 预览令牌 HMAC 密钥，**至少 32 字节**（不足视为未配置并返回 503） |
+| `ALSVID_REVALIDATE_TOKEN` | 是 | 8089 → 8091 缓存刷新密钥，**至少 16 字节** |
+| `ALSVID_STOREFRONT_ORIGIN` | 是 | 8091 的**内部**地址，如 `http://127.0.0.1:8091`（本地）或 `http://storefront:8091`（CX23） |
+| `ALSVID_STOREFRONT_PUBLIC_ORIGIN` | 是 | 8091 的**对外**地址（后台预览打开），如 `https://www.alsvidbike.com` |
+| `ALSVID_LAYOUT_VERSION_STRICT` | 上线必须 `1` | 版本快照失败时阻止发布 |
+| `ALSVID_SECRET_JSON` | 本地/容器可选 | JSON 注入上述键（免 gcloud 读取 Secret Manager） |
 
 > 内部地址与对外地址必须分开配：`ALSVID_STOREFRONT_ORIGIN` 走内网，浏览器访问不到；
 > `ALSVID_STOREFRONT_PUBLIC_ORIGIN` 是对外域名。混用会导致「预览打不开」或「刷新连不上」。
 
-**启动方式**：`npm run start:production` 走 `secret-bootstrap.js`（先取运行时配置再拉起 `index.js`），
-这是唯一正确的生产方式 —— 直接用 `node index.js` 会绕过密钥加载，起不来或跑在缺配置状态；`npm start` 仅用于本地隔离测试（`start-local.js`）。
-调试时若环境变量已备齐，可用 `npm run start:direct` 跳过 bootstrap，**不要用于部署**。
+**启动方式对比**：
+- **本地开发 / 测试库（Neon）**：在 `apps/admin-api` 运行 `npm run start:production` 走 `secret-bootstrap.js` 读取 Neon 测试库凭证启动 `8089`；或使用根目录 `./start-local.sh` 读取 `.env.test.local` 启动隔离 `18089 / 18091`。
+- **CX23 容器部署**：`infra/docker-compose.cx23.yml` 通过 root 保护的 `env_file` 注入变量，并在 `index.js` 启动前调用 `cx23-preflight.js` 校验，因此容器直接运行 `node index.js`。应用启动不会自动建库或执行迁移，新建库须先执行 `scripts/cx23/init-fresh-db.sh`。
 
 ## 二、8091（Next.js 独立商城）
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `ALSVID_API_ORIGIN` | 是 | 服务端访问 8089 的内部地址。**生产缺失时 `/api` 代理返回 503，页面渲染直接抛 `ApiConfigurationError`（不再降级成空白页）** |
-| `SITE_ORIGINS` | 是 | 浏览器访问本站的来源，逗号分隔。**决定会话 Cookie 是否加 `Secure`**，必须与真实协议一致 |
-| `ALSVID_REVALIDATE_TOKEN` | 是 | 与 8089 同值，校验刷新请求 |
-| `NODE_ENV` | 是 | `production` 时才启用「缺配置就报错」的行为 |
+| `ALSVID_API_ORIGIN` | 是 | 服务端访问 8089 的内部地址（如 `http://127.0.0.1:8089` 或 `http://admin:8089`）。生产缺失时 `/api` 返回 503 并抛 `ApiConfigurationError` |
+| `SITE_ORIGINS` | 是 | 浏览器访问本站来源，逗号分隔。生产必须为 `https://...`，决定 Cookie `Secure` 标记 |
+| `SITE_URL` | 生产必填 | 对外规范地址（canonical / sitemap / JSON-LD），优先于回退值 |
+| `ALSVID_REVALIDATE_TOKEN` | 是 | 与 8089 同值（至少 16 字节） |
+| `NODE_ENV` | 是 | `production` 时开启严格配置校验 |
 
-`SITE_URL` 可作为 `SITE_ORIGINS` 的替代（单值场景），canonical / sitemap / JSON-LD 用
-`SITE_URL` → `SITE_ORIGINS` → 正式域名 的顺序取。
+## 三、CX23 新建库与上线前必查
 
-## 三、已消除的硬编码
-
-| 位置 | 原问题 | 现状 |
-|---|---|---|
-| `storefront` 全部页面/组件 | 图片地址拼成 `http://127.0.0.1:8089/...` 写进 HTML | 浏览器渲染一律用同源相对路径（`/api/*` 有代理）；仅 JSON-LD 用 `absoluteApiUrl()` |
-| `components/product-gallery.tsx` | 客户端组件读不到服务端 env，实际固化成 localhost | 改为相对路径，不再读 env |
-| `client` 后台「新站预览」 | `VITE_STOREFRONT_ORIGIN` 兜底 `http://localhost:8091` | 改为读 8089 的 `/api/site/layout-draft/storefront-revalidate` 返回的 `storefrontPublicOrigin` |
-| `client` 接口页徽标 | 写死 `:8089` | 显示 `window.location.host` |
-| `next.config.ts` | `new URL(apiOrigin)` 在缺配置时直接抛错 | 容错并打印告警，不阻断构建 |
-
-## 四、上线前必查
-
-1. `ALSVID_LAYOUT_VERSION_STRICT=1`，并确认发布时版本表可写（否则发布会正确失败）。
-2. 迁移 178 已在目标库应用（`scripts/acceptance-178.mjs` 可一键验收 01/02）。
-3. `ALSVID_PREVIEW_SECRET` / `ALSVID_REVALIDATE_TOKEN` 为**独立生成**的新密钥，不复用本地值。
-4. `SITE_ORIGINS` 为 `https://` 开头，确保会话 Cookie 带 `Secure`。
-5. 8091 的 `ALSVID_API_ORIGIN` 指向内网地址，不走公网绕行。
+1. CI 与镜像：推送 `main` 后，确认 `.github/workflows/v2-check.yml` 通过且 `cx23-publish-images.yml` 输出三条 `ghcr.io/.../@sha256:...` 摘要。
+2. 预检：在 CX23 将摘要与受保护秘密配置填入 `/opt/alsvid/config/cx23.env` 与 `/opt/alsvid/secrets/*`，执行 `sudo scripts/cx23/preflight.sh /opt/alsvid/config/cx23.env`。
+3. 新建库初始化：先仅启动 `postgres`，运行 `sudo ALSVID_ALLOW_FRESH_DB_INIT=YES scripts/cx23/init-fresh-db.sh /opt/alsvid/config/cx23.env` 完成 `db:init`、`db:migrate`（`001`–`201` + 标准字典）以及 `alsvid_app` / `alsvid_backup` 最小权限授予与校验。
+4. 启动服务与验收：执行 `docker compose ... --profile app up -d` 启动业务容器，运行 `node scripts/check-storefront-connectivity.mjs --admin=https://admin.alsvidbike.com --site=https://www.alsvidbike.com`。

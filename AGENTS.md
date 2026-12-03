@@ -9,7 +9,9 @@
 - [官网装修建设框架](docs/storefront-builder-blueprint.md)：架构背景；与最新模块主档冲突时，以主档为准。
 - [开发及验收清单](docs/storefront-builder-checklist.md)：历史状态须结合当前源码、测试和最新验收证据重新核实。
 
-当前本地应用目录为 server（Fastify API，8089）、client（React/Vite Admin，admin-web 是兼容软链接）、storefront（Next.js，8091）。不要按历史 apps/ 路径查找当前源码。端口以实际环境为准。
+当前统一开发目录与 GitHub 仓库一致，为 `apps/admin-api`（Fastify API，8089）、`apps/admin-web`（React/Vite Admin，构建至 `dist/`）与 `apps/storefront`（Next.js，8091）。历史 `server/`、`client/` 目录已并入 `apps/*`，不再维护两套目录。端口与运行库以实际环境变量为准。
+
+数据库定位：Neon PostgreSQL 为本地开发与测试环境使用；Hetzner CX23 为生产部署目标（容器化 PostgreSQL 18 新建生产库 + Cloudflare R2 对象存储与加密备份）。开发流为「本地开发 → 推送 GitHub → GitHub Actions 发布 GHCR 镜像 → CX23 拉取部署」。
 
 ## 2. 工作与变更边界
 

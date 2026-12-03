@@ -8,6 +8,7 @@
 // 与 production-sync.js 的区别：那份是推给旧站 V1.0（Cloud Run，PUT /v1/public/home-layout），
 // 属于历史通道、默认关闭；这里是新站 8091 的缓存失效通知，两者互不替代。
 const TIMEOUT_MS = 5000;
+const ALLOWED_TAGS = new Set(['storefront-layout','storefront-products','storefront-cms']);
 
 const origin = () => String(process.env.ALSVID_STOREFRONT_ORIGIN || '').trim().replace(/\/+$/, '');
 const token = () => String(process.env.ALSVID_REVALIDATE_TOKEN || '').trim();
@@ -18,7 +19,7 @@ const token = () => String(process.env.ALSVID_REVALIDATE_TOKEN || '').trim();
 const publicOrigin = () => String(process.env.ALSVID_STOREFRONT_PUBLIC_ORIGIN || '').trim().replace(/\/+$/, '');
 
 function revalidateConfigured() {
-  return Boolean(origin() && token());
+  return Boolean(origin() && Buffer.byteLength(token(), 'utf8') >= 16);
 }
 
 function revalidateStatus() {
@@ -38,8 +39,12 @@ function revalidateStatus() {
  * @returns {Promise<{ok: boolean, skipped?: boolean, status?: number, ms?: number, reason?: string}>}
  */
 async function revalidateStorefront(tags = ['storefront-layout']) {
+  if (!Array.isArray(tags) || !tags.length || tags.some(tag => !ALLOWED_TAGS.has(tag))) {
+    return {ok:false,reason:'存在无效缓存标签'};
+  }
+  tags = [...new Set(tags)];
   if (!revalidateConfigured()) {
-    return { ok: false, skipped: true, reason: '未配置前台刷新（ALSVID_STOREFRONT_ORIGIN / ALSVID_REVALIDATE_TOKEN）' };
+    return { ok: false, skipped: true, reason: '未配置前台刷新（ALSVID_STOREFRONT_ORIGIN / ALSVID_REVALIDATE_TOKEN，令牌至少16字节）' };
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -47,13 +52,14 @@ async function revalidateStorefront(tags = ['storefront-layout']) {
   try {
     const response = await fetch(origin() + '/api/revalidate', {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json', 'x-alsvid-revalidate-token': token() },
       body: JSON.stringify({ tags }),
       signal: controller.signal,
     });
     const text = await response.text().catch(() => '');
     if (!response.ok) {
-      return { ok: false, status: response.status, ms: Date.now() - startedAt, reason: `前台返回 ${response.status}：${text.slice(0, 200)}` };
+      return { ok: false, status: response.status, ms: Date.now() - startedAt, reason: `前台返回 ${response.status}` };
     }
     let result;
     try { result = JSON.parse(text); } catch (_) { result = null; }

@@ -8,6 +8,7 @@ services:
     ports: ["127.0.0.1:18089:8089"]
     environment:
       NODE_ENV: test
+      ALSVID_LAN_ORIGINS: http://admin:8089,http://127.0.0.1:18089,http://127.0.0.1:8089
       ALSVID_TEST_MODE: "1"
       DATABASE_URL: ${TEST_DATABASE_URL:?isolated Neon test database required}
       TEST_DATABASE_URL: ${TEST_DATABASE_URL:?isolated Neon test database required}

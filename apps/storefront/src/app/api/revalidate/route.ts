@@ -28,9 +28,11 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => null);
-  const requested = Array.isArray(body?.tags) ? body.tags.filter((tag: unknown): tag is string => typeof tag === 'string') : [];
-  const tags = requested.filter((tag: string) => ALLOWED_TAGS.has(tag));
-  if (!tags.length) return NextResponse.json({ error: '没有可刷新的缓存标签' }, { status: 400 });
+  const requested: unknown = body?.tags;
+  if (!Array.isArray(requested) || requested.length === 0 || requested.some(tag => typeof tag !== 'string' || !ALLOWED_TAGS.has(tag))) {
+    return NextResponse.json({ error: '存在无效缓存标签' }, { status: 400 });
+  }
+  const tags = [...new Set<string>(requested)];
 
   // 发布/撤回必须使下一次访问重新读取，不采用 stale-while-revalidate。
   for (const tag of tags) revalidateTag(tag, { expire: 0 });

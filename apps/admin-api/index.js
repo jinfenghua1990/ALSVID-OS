@@ -268,7 +268,7 @@ app.post('/api/public/ecom-event', { config: { publicEcomEvent: true }, bodyLimi
   }
 });
 
-const BACKUP_VERSION_PATTERN = /^\\d{4}\\.\\d{4}\\.\\d{4}$/;
+const BACKUP_VERSION_PATTERN = /^\d{4}\.\d{4}\.\d{4}$/;
 const BACKUP_STATE_FILE = process.env.ALSVID_BACKUP_STATE_FILE || '/var/lib/alsvid-backups/state.json';
 function readBackupState() {
   try {
@@ -279,7 +279,7 @@ function readBackupState() {
 function safeBackupNode(value, fallbackStatus = 'unknown') {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const version = typeof source.version === 'string' && BACKUP_VERSION_PATTERN.test(source.version) ? source.version : null;
-  const safeText = (input, max = 80) => typeof input === 'string' ? input.replace(/[\\x00-\\x1f\\x7f]/g, '').slice(0, max) : null;
+  const safeText = (input, max = 80) => typeof input === 'string' ? input.replace(/[\x00-\x1f\x7f]/g, '').slice(0, max) : null;
   const bytes = Number(source.bytes), items = Number(source.items);
   return {
     status: ['connected','success','running','configured','unconfigured','unknown','failed','error'].includes(source.status) ? source.status : fallbackStatus,

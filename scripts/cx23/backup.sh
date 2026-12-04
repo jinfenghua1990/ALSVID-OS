@@ -8,9 +8,32 @@ mkdir -p "$(dirname "$state_file")"
 exec 9>/var/lib/alsvid-backups/run.lock
 flock -n 9 || { echo 'An ALSVID backup batch is already running' >&2; exit 1; }
 export ALSVID_BACKUP_VERSION="$(TZ=Asia/Shanghai date '+%Y.%m%d.%H%M')"
-# The first backup copies run hourly. Google Drive is the daily off-site archive to protect the free quota.
-export ALSVID_BACKUP_DRIVE_ARCHIVE=0
-if [[ "$(TZ=Asia/Shanghai date '+%H')" == "02" ]]; then ALSVID_BACKUP_DRIVE_ARCHIVE=1; fi
+# First-layer copies run hourly. Run the Drive archive once per Beijing day, and retry on the next hourly batch if it failed.
+export ALSVID_BACKUP_DRIVE_ARCHIVE=1
+today="$(TZ=Asia/Shanghai date '+%F')"
+if [[ -s "$state_file" ]]; then
+  set +e
+  python3 - "$state_file" "$today" <<'PY'
+import json, pathlib, sys
+try:
+    state = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+except (OSError, json.JSONDecodeError) as error:
+    raise SystemExit(2) from error
+if not isinstance(state, dict):
+    raise SystemExit(2)
+for chain_name in ('objects', 'database'):
+    node = (((state.get('chains') or {}).get(chain_name) or {}).get('nodes') or {}).get('drive') or {}
+    completed = str(node.get('completedAt') or '')
+    if node.get('status') != 'success' or not completed.startswith(sys.argv[2]):
+        raise SystemExit(1)
+raise SystemExit(0)
+PY
+  archive_check=$?
+  set -e
+  if [[ "$archive_check" == "0" ]]; then ALSVID_BACKUP_DRIVE_ARCHIVE=0
+  elif [[ "$archive_check" != "1" ]]; then echo 'Backup status manifest could not be checked safely' >&2; exit 1
+  fi
+fi
 [[ "$ALSVID_BACKUP_VERSION" =~ ^[0-9]{4}\.[0-9]{4}\.[0-9]{4}$ ]] || { echo 'Could not create a valid Beijing-time backup version' >&2; exit 1; }
 if [[ -s "$state_file" ]] && python3 - "$state_file" "$ALSVID_BACKUP_VERSION" <<'PY'
 import json, pathlib, sys

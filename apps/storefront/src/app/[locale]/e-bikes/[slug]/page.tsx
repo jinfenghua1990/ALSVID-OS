@@ -79,6 +79,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const showPurchase=design?.purchaseVisible!==false||(configure&&!showFlatShowcase);
   const purchaseHref=(showPurchase||showFlatShowcase)?'#product-purchase':`/${locale}/e-bikes/${encodeURIComponent(product.slug)}?configure=1#product-purchase`;
   const visual=design?.visual;
+  const heroFirst = visible('P02') && visual?.placement === 'hero-first' && visual.mediaType === 'image' && !visual.hidden && !!visual.url;
   const faqTitle={zh:'常见问题',de:'Häufige Fragen',en:'Frequently asked questions'}[locale];
   const productLayout = template?.productLayout || { gallery: 'standard', specifications: 'list', reviews: 'list' };
   if (purchaseTrial) {
@@ -157,12 +158,16 @@ export default async function ProductPage({ params, searchParams }: Props) {
     <main className="container product-page product-page--with-nav" data-product-id={product.productId} data-product-slug={product.slug}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}></script>
       <ProductPageNav locale={locale} model={product.model||product.title} hasSpecs={visible('P05')&&specifications.length>0} hasVideo={(visible('P04')&&detailBlocks.some(b=>b.type==='video'))||templateBlocks.some(block=>block.componentKey==='video' && !!block.data?.videoUrl)} purchaseHref={purchaseHref} overviewHref={visible('P02')?'#product-overview':showPurchase||coreContent?'#product-configurator':'#product-details'} hasDownloads={visible('P07')&&!!template?.downloads?.length} />
+      {heroFirst && <section id="product-overview" className="product-kv-first" data-module-id="ALSVID-P02" data-module="marketing" aria-label={product.title} style={{backgroundColor:visual?.backgroundColor}}>
+        {/* Native source preserves the selected PNG and never crops the full bike. */}
+        <img src={visual!.url} alt={product.title} fetchPriority="high" decoding="async"/>
+      </section>}
       {!showPurchase&&!showFlatShowcase&&<h1 className="sr-only">{product.title}</h1>}
       {(showPurchase||coreContent||showFlatShowcase)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} showPurchase={showPurchase} backgroundOverride={showFlatShowcase&&!showPurchase?'#ffffff':undefined}>
       {showFlatShowcase&&<ProductFlatShowcase product={product} locale={locale} offers={offers} availability={availability} layout={flatShowcaseLayout} standalonePurchase={!showPurchase}/>}
       {coreContent&&<PerformanceBlock config={template?.performance} specs={coreSpecs} layout={design?.coreLayout} alt={product.title} legacyHref=""/>}
       </ProductPurchaseSection>}
-      {visible('P02')&&<section id="product-overview" className="product-overview-fallback product-visual" data-module-id="ALSVID-P02" data-module="marketing">
+      {visible('P02')&&!heroFirst&&<section id="product-overview" className="product-overview-fallback product-visual" data-module-id="ALSVID-P02" data-module="marketing">
       {visual?<><ImmersiveScene scene={{...visual,type:visual.mediaType,title:visual.title||product.title}} index={0} alt={product.title}/>{visual.marketingEnabled&&<div className="product-visual-promo">{visual.marketingText&&<p>{visual.marketingText}</p>}{visual.buttonText&&<a className="product-visual-button" href={purchaseHref}>{visual.buttonText}</a>}</div>}</>:banners.some(x=>x.key==='marketing')?banners.filter(({key})=>key==='marketing').map(({key,banner})=><MarketingBlock key={key} name={key} banner={banner} alt={product.title} href={bannerHref(banner.href)} nested/>):<ImmersiveScene scene={{type:product.images[0]?'image':'text',url:product.images[0]?.url,title:product.title,fit:'contain',animation:'fade'}} index={0} alt={product.title}/>}
       </section>}
       {visible('P04')&&(detailBlocks.length>0||banners.some(x=>x.key==='reserved4')||(!modules?.performance&&modules?.reserved3?.enabled))&&<section className="product-immersive" id="product-details" data-module-id="ALSVID-P04" data-module="detail">

@@ -9,7 +9,7 @@ import pathlib
 import re
 import tempfile
 
-VERSION = re.compile(r"^\\d{4}\\.\\d{4}\\.\\d{4}$")
+VERSION = re.compile(r"^\d{4}\.\d{4}\.\d{4}$")
 STATUS = {"connected", "success", "running", "configured", "unconfigured", "unknown", "failed", "error"}
 
 
@@ -90,7 +90,7 @@ def main():
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as output:
                 json.dump(state, output, ensure_ascii=False, separators=(",", ":"))
-                output.write("\\n")
+                output.write("\n")
                 output.flush()
                 os.fsync(output.fileno())
             os.chmod(temporary, 0o644)

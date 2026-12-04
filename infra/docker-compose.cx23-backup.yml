@@ -5,7 +5,7 @@ services:
     image: "${ALSVID_BACKUP_IMAGE:?immutable backup image required}"
     user: "0:0"
     volumes:
-      - backup_state:/var/lib/alsvid-backups
+      - backup_store:/var/lib/alsvid-backups
     mem_limit: 384m
     cpus: '0.50'
     env_file:
@@ -47,7 +47,7 @@ services:
       driver: json-file
       options: {max-size: 30m, max-file: '3'}
 volumes:
-  backup_state:
+  backup_store:
 secrets:
   backup_rclone_config:
     file: "${ALSVID_BACKUP_RCLONE_CONFIG_FILE:?required}"

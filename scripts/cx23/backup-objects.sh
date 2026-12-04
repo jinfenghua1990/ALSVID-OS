@@ -34,6 +34,17 @@ stage=cx23
 record cx23 running
 trap 'code=$?; record "$stage" failed "对象备份任务失败，退出码 $code" || true; exit "$code"' ERR
 
+# Refuse a first/large sync that could consume the server's operating-system reserve.
+source_size_json=$(rclone size "$ALSVID_OBJECT_SOURCE" --json)
+read -r source_bytes source_items < <(python3 -c 'import json,sys; d=json.load(sys.stdin); print(int(d.get("bytes",0)), int(d.get("count",0)))' <<< "$source_size_json")
+available_bytes=$(df -PB1 "$root" | awk 'NR==2 {print $4}')
+reserve_bytes="${ALSVID_OBJECT_MIN_FREE_BYTES:-5368709120}"
+[[ "$source_bytes" =~ ^[0-9]+$ && "$available_bytes" =~ ^[0-9]+$ && "$reserve_bytes" =~ ^[0-9]+$ ]] || { echo 'Could not determine CX23 backup storage capacity' >&2; exit 1; }
+if (( available_bytes < source_bytes + reserve_bytes )); then
+  echo "Insufficient CX23 disk space for a safe object backup: need at least $((source_bytes + reserve_bytes)) bytes free; have $available_bytes" >&2
+  exit 1
+fi
+
 # A sync with --backup-dir moves overwritten/deleted destination files into a dated history folder.
 rclone sync "$ALSVID_OBJECT_SOURCE" "$current" \
   --backup-dir "$history/$version" --create-empty-src-dirs --checksum \

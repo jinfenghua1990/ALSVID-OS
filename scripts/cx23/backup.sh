@@ -38,8 +38,8 @@ objects_status=$?
 set -e
 
 if [[ "$database_status" != 0 || "$objects_status" != 0 ]]; then
-  printf 'ALSVID backup batch incomplete: version=%s database_exit=%s objects_exit=%s\\n' \
+  printf 'ALSVID backup batch incomplete: version=%s database_exit=%s objects_exit=%s\n' \
     "$ALSVID_BACKUP_VERSION" "$database_status" "$objects_status" >&2
   exit 1
 fi
-printf 'ALSVID backup batch completed: version=%s\\n' "$ALSVID_BACKUP_VERSION"
+printf 'ALSVID backup batch completed: version=%s\n' "$ALSVID_BACKUP_VERSION"

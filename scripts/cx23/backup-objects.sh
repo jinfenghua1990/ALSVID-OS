@@ -32,7 +32,11 @@ record() {
 mkdir -p "$current" "$history"
 stage=cx23
 record cx23 running
-trap 'code=$?; record "$stage" failed "对象备份任务失败，退出码 $code" || true; exit "$code"' ERR
+cleanup() {
+  local code=$?
+  if [[ "$code" != "0" ]]; then record "$stage" failed "对象备份任务失败，退出码 $code" || true; fi
+}
+trap cleanup EXIT
 
 # Refuse a first/large sync that could consume the server's operating-system reserve.
 source_size_json=$(rclone size "$ALSVID_OBJECT_SOURCE" --json)
@@ -56,7 +60,6 @@ record cx23 success "" "$bytes" "$items" true
 
 if [[ "${ALSVID_BACKUP_DRIVE_ARCHIVE:-0}" != "1" ]]; then
   printf 'Object first backup complete on CX23; Google Drive archive is scheduled daily. version=%s\n' "$version"
-  trap - ERR
   exit 0
 fi
 
@@ -73,7 +76,6 @@ rclone check "$current" "$drive_current" --one-way
 drive_size=$(rclone size "$drive_current" --json)
 read -r drive_bytes drive_items < <(python3 -c 'import json,sys; d=json.load(sys.stdin); print(int(d.get("bytes",0)), int(d.get("count",0)))' <<< "$drive_size")
 record drive success "" "$drive_bytes" "$drive_items" true
-trap - ERR
 
 printf 'Object backup complete: version=%s CX23=%s bytes/%s files GoogleDrive=%s bytes/%s files\n' \
   "$version" "$bytes" "$items" "$drive_bytes" "$drive_items"

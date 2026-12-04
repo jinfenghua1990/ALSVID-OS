@@ -80,13 +80,17 @@ next=("${compose[@]}" -f "$candidate")
 "${next[@]}" pull --policy missing admin storefront
 
 if ! "${next[@]}" up -d --wait --wait-timeout 150 admin storefront gateway ||
-   ! "${next[@]}" exec -T admin node -e '
+   ! timeout 30 "${next[@]}" exec -T admin node -e '
     fetch("http://127.0.0.1:8089/api/health")
       .then(async response => {
         const health = await response.json();
         if (!response.ok || health.service !== "alsvid-v2" ||
-            health.storage !== "postgres" || !health.objectStorageConfigured) process.exit(1);
-      }).catch(() => process.exit(1));
+            health.storage !== "postgres" || !health.objectStorageConfigured) throw Error();
+        await require("./object-storage").createObjectStorage().check();
+      }).catch(() => {
+        console.error("Production database or R2 health check failed.");
+        process.exit(1);
+      });
   ' ||
    ! curl -fsS --max-time 10 -o /dev/null -H 'Host: www.alsvidbike.com' http://127.0.0.1:18088/robots.txt ||
    ! curl -fsS --max-time 10 -o /dev/null -H 'Host: admin.alsvidbike.com' http://127.0.0.1:18088/api/health; then

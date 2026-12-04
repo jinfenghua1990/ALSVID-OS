@@ -14,3 +14,4 @@ acl = private
 [gdrive]
 type = drive
 scope = drive
+root_folder_id = 10nx7LFAEAt3PbeMihFp8SEDc_xiQ5HDi

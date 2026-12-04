@@ -153,4 +153,4 @@ rclone cat "$destination/$filename" | sha256sum | awk '{print $1}' > "$tmp_dir/r
 awk '{print $1}' "$archive.sha256" | cmp -s - "$tmp_dir/remote.sha256" || { echo 'Google Drive database backup checksum mismatch' >&2; exit 1; }
 record drive success "" "$archive_size" true
 trap - ERR
-printf 'Database backup complete: version=%s Neon=verified GoogleDrive=verified bytes=%s\\n' "$version" "$archive_size"
+printf 'Database backup complete: version=%s Neon=verified GoogleDrive=verified bytes=%s\n' "$version" "$archive_size"

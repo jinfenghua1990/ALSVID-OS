@@ -137,7 +137,7 @@ database_size=$(PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=20 \
 record neon success "" "$database_size" true
 
 if [[ "${ALSVID_BACKUP_DRIVE_ARCHIVE:-0}" != "1" ]]; then
-  printf 'Database first backup complete in Neon; Google Drive archive is scheduled daily. version=%s\\n' "$version"
+  printf 'Database first backup complete in Neon; Google Drive archive is scheduled daily. version=%s\n' "$version"
   trap - ERR
   exit 0
 fi

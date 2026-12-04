@@ -116,7 +116,7 @@ Neon 当前 `ALSVID-Backup` 项目为免费方案，项目分支容量上限为 
 - CX23 源库：`DATABASE_URL` 必须使用内部 `postgres` 服务、数据库 `alsvid` 和只读 `alsvid_backup` 角色。
 - Neon：`ALSVID_NEON_BACKUP_URL` 必须指向专用项目 endpoint `ep-bitter-band-bgozh9nt.c-9.eu-central-1.aws.neon.tech`、数据库 `alsvid_backup` 和 `alsvid_backup` 角色；禁止指向开发库或正式库。
 - 对象源：`ALSVID_OBJECT_SOURCE` 必须是正式 R2 桶，且与 Admin 正式配置的 `OBJECT_STORAGE_BUCKET` 完全一致。
-- 本地对象副本和状态清单位于 Docker 持久卷 `backup_state`，Admin 只读挂载，备份容器写入。
+- 本地对象副本和状态清单位于 Docker 持久卷 `backup_store`，Admin 只读挂载，备份容器写入。
 - `ALSVID_BACKUP_RECIPIENT` 是 age 公钥；私钥只保存在操作员工作站，不得上传到 CX23 或 GitHub。
 
 `/opt/alsvid/secrets/rclone.conf` 必须同时配置两个 remote：

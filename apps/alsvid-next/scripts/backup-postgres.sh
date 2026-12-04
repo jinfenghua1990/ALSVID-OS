@@ -12,7 +12,7 @@ if ! command -v pg_dump >/dev/null 2>&1; then
 fi
 
 backup_dir="${ALSVID_BACKUP_DIR:-backups/postgres}"
-timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+timestamp="$(TZ=Asia/Shanghai date '+%Y.%m%d.%H%M')"
 release="${ALSVID_RELEASE_SHA:-unknown}"
 mkdir -p "$backup_dir"
 

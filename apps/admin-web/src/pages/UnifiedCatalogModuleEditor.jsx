@@ -1,7 +1,7 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import {api} from '../api.js';
 import {CatalogLayoutPanel} from './ProductDesignPanels.jsx';
-import {DESIGN_LOCALES} from './design-module-registry.js';
+import {designDisplayCode,DESIGN_LOCALES} from './design-module-registry.js';
 import ProductTemplateReleaseReview from './ProductTemplateReleaseReview.jsx';
 
 export default function UnifiedCatalogModuleEditor({moduleId,locale,workspaceKey,onWorkspaceDirtyChange,onBack}){
@@ -15,7 +15,7 @@ export default function UnifiedCatalogModuleEditor({moduleId,locale,workspaceKey
  }catch(e){if(alive)setError(e.message||'读取列表页装修资料失败')}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[locale,attempt]);
  const reportDirty=useCallback(value=>onWorkspaceDirtyChange?.(workspaceKey,value),[workspaceKey,onWorkspaceDirtyChange]);
  return <div className="udw-edit">
-   <header className="udw-top"><div><h2>{moduleId==='ALSVID-L02'?'整车展示与快速购买':moduleId==='ALSVID-L03'?'配件与增值服务商品':moduleId==='ALSVID-L04'?'服务与支持':moduleId==='ALSVID-L05'?'车型对比':'分类导航'}</h2><small>{moduleId} · {DESIGN_LOCALES.find(([code])=>code===locale)?.[1]} · 列表页共享配置</small></div><button className="btn" onClick={onBack}>返回工作台</button></header>
+   <header className="udw-top"><div><h2>{moduleId==='ALSVID-L02'?'整车展示与快速购买':moduleId==='ALSVID-L03'?'配件与增值服务商品':moduleId==='ALSVID-L04'?'服务与支持':moduleId==='ALSVID-L05'?'车型对比':'分类导航'}</h2><small>{designDisplayCode(moduleId)} · {DESIGN_LOCALES.find(([code])=>code===locale)?.[1]} · 列表页共享配置</small></div><button className="btn" onClick={onBack}>返回工作台</button></header>
    <p className="hint">沿用现有 `/products` 商品模板和 CMS 草稿版本。商品、SKU、库存及价格继续从真实商品数据读取；保存草稿后须完成三种语言与两种设备的真实预览审核才能发布。</p>
    {error&&<p className="error-text" role="alert">{error}</p>}{notice&&<p className="hint" role="status">{notice}</p>}
    {loading?<p className="hint">正在读取列表页配置…</p>:row?<CatalogLayoutPanel moduleId={moduleId} row={row} locale={locale} products={products} publishedMap={publishedMap} comparisonFields={comparisonFields} publishEnabled notify={setNotice} onDirtyChange={reportDirty} onReview={setReviewPage}/>:<p className="hint">当前语言尚无 `/products` 商品模板记录。请先在现有页面管理中建立模板；此处不会创建第二份装修数据。</p>}

@@ -1,7 +1,7 @@
 import ProductModuleWorkspace from './ProductModuleWorkspace.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
-import { modulesFor, DESIGN_LOCALES, DESIGN_DEVICES, PRODUCT_COMPONENT_STYLES, shellState } from './design-module-registry.js';
+import { designModulesForScope, designDisplayCode, PUBLIC_DESIGN_RELEASE_NOTE, DESIGN_LOCALES, DESIGN_DEVICES, PRODUCT_COMPONENT_STYLES, shellState } from './design-module-registry.js';
 import FooterModuleEditor from './FooterModuleEditor.jsx';
 import ShellReleaseReview from './ShellReleaseReview.jsx';
 import CmsHomeReleaseReview from './CmsHomeReleaseReview.jsx';
@@ -276,11 +276,11 @@ function formatStatus(row, module) {
   return { label: '线上生效 (默认)', dot: 'default' };
 }
 
-export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onProductDirty, onOpenProductListing, siteModulesOnly = false }) {
-  const [page, setPage] = useState(siteModulesOnly ? 'list' : 'home');
+export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onProductDirty, onOpenProductListing, siteModulesOnly = false, scope = '' }) {
+  const [page, setPage] = useState(scope === 'listing' || siteModulesOnly ? 'list' : 'home');
   const [locale, setLocale] = useState('zh');
   const [device, setDevice] = useState('desktop');
-  const [selected, setSelected] = useState(siteModulesOnly ? 'ALSVID-G01' : 'ALSVID-H01');
+  const [selected, setSelected] = useState(scope === 'listing' ? 'ALSVID-L01' : scope === 'public' || siteModulesOnly ? 'ALSVID-G01' : 'ALSVID-H01');
   // G04 全站公共页脚用独立编辑器，不参与左侧其他模块的任何逻辑
   const [footerEditing, setFooterEditing] = useState(false);
   const [records, setRecords] = useState({});
@@ -304,7 +304,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
   const focusRequest = useRef({ id: 0, targets: [], replies: new Set(), found: false });
   const request = useRef(0);
   const historyRequest = useRef(0);
-  const modules = modulesFor(page);
+  const modules = designModulesForScope(scope,page);
   const currentModule = modules.find(module => module.id === selected);
   const showComponentPanel = Boolean(currentModule?.styleField);
   const currentProduct = products.find(product => product.slug === slug);
@@ -320,10 +320,10 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
     historyRequest.current++;
     try {
       const [rows, connection, listRows, homeRows] = await Promise.all([
-        api.cmsPages({ type: 'shared_module', locale }),
+        scope === 'listing' ? Promise.resolve([]) : api.cmsPages({ type: 'shared_module', locale }),
         api.layoutStorefrontRevalidateStatus(),
-        api.cmsPages({ type: 'product_template', locale, path: '/products' }),
-        siteModulesOnly ? Promise.resolve([]) : api.cmsPages({ type: 'home', locale, path: '/' })
+        scope === 'public' ? Promise.resolve([]) : api.cmsPages({ type: 'product_template', locale, path: '/products' }),
+        siteModulesOnly || scope ? Promise.resolve([]) : api.cmsPages({ type: 'home', locale, path: '/' })
       ]);
       const relevant = rows.filter(row => row.path.startsWith('/site-shell/'));
       const docs = await Promise.all(relevant.map(row => api.cmsPage(row.id)));
@@ -346,7 +346,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
       request.current++;
       historyRequest.current++;
     };
-  }, [active, locale, user?.role, siteModulesOnly]);
+  }, [active, locale, user?.role, siteModulesOnly, scope]);
 
   useEffect(() => {
     if (page !== 'detail') return;
@@ -492,10 +492,10 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
 
   return (
     <div className="udw">
-      {/* 顶部主控栏：页面切换、模块编辑、语言与设备 */}
+      {scope && <div className="card"><h2>{scope === 'listing' ? '商品列表装修中心' : '公共区域中心'}</h2><p className="hint">{scope === 'listing' ? '仅编辑商品列表展示；不修改单个车型详情或商品价格库存。' : PUBLIC_DESIGN_RELEASE_NOTE}</p>{scope === 'public' && currentModule?.scope === 'reference' && <p>品牌标识、字体、色彩、按钮、布局和动效由现有前台规范统一控制；此处只做参考，不提供自动发布。</p>}</div>}
       <header className="udw-top">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <nav className="udw-tabs" aria-label="页面">
+          {!scope && <nav className="udw-tabs" aria-label="页面">
             {(siteModulesOnly ? pages.filter(([key]) => key === 'list' || key === 'transaction') : pages).map(([key, label]) => (
               <button
                 key={key}
@@ -510,12 +510,13 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
                 {label}
               </button>
             ))}
-          </nav>
+          </nav>}
 
           <button
             type="button"
             className="btn small primary"
             style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            disabled={!currentModule?.kind && !currentModule?.editor}
             onClick={() => editModule(currentModule)}
             title="公共模块打开内容表单；页面模块在新标签页打开图形化编辑器"
           >
@@ -608,7 +609,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
                       <span className="udw-tree-icon">{icon}</span>
                       <span>{module.name}</span>
                     </span>
-                    <span className="udw-tree-id">{module.id.replace('ALSVID-', '')}</span>
+                    <span className="udw-tree-id">{designDisplayCode(module.id)}</span>
                   </div>
 
                   <div className="udw-tree-meta">

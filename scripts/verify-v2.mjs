@@ -24,6 +24,7 @@ for(const f of readdirSync(path.join(root,'scripts/cx23')).filter(f=>f.endsWith(
  run('Shell 语法 '+f,'bash',['-n',path.join('scripts','cx23',f)],root);
 }
 run('备份状态 Python 语法','python3',['-c',`import pathlib; p=pathlib.Path(r'${path.join(root,'scripts/cx23/record-backup-state.py')}'); compile(p.read_text(encoding='utf-8'), str(p), 'exec')`],root);
+run('备份状态版本与历史保护测试','bash',['scripts/cx23/test-backup-state.sh'],root);
 run('管理后台构建',npm,['run','build'],web);
 run('管理后台单测',process.execPath,['--test',...readdirSync(path.join(web,'test')).filter(f=>f.endsWith('.test.js')).map(f=>path.join('test',f))],web);
 run('商城 TypeScript',process.execPath,['node_modules/typescript/bin/tsc','--noEmit'],shop);

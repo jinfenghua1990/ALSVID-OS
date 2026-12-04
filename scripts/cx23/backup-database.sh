@@ -99,6 +99,16 @@ cleanup() {
 }
 trap cleanup EXIT
 record neon running
+: "${ALSVID_NEON_BACKUP_MAX_BYTES:?Set the safe Neon database size ceiling}"
+[[ "$ALSVID_NEON_BACKUP_MAX_BYTES" =~ ^[0-9]+$ ]] && (( ALSVID_NEON_BACKUP_MAX_BYTES > 0 && ALSVID_NEON_BACKUP_MAX_BYTES <= 1073741824 )) || { echo 'Neon backup size ceiling must be between 1 byte and 1 GiB' >&2; exit 1; }
+source_database_size=$(PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=15 \
+  psql --dbname=service=alsvid_cx23_source -X -qAt -v ON_ERROR_STOP=1 \
+  -c "SELECT pg_database_size(current_database())")
+[[ "$source_database_size" =~ ^[0-9]+$ ]] || { echo 'Could not determine CX23 database size' >&2; exit 1; }
+if (( source_database_size > ALSVID_NEON_BACKUP_MAX_BYTES )); then
+  echo "CX23 database is larger than the safe Neon free-tier backup ceiling: $source_database_size bytes" >&2
+  exit 1
+fi
 if [[ "${ALSVID_BACKUP_DRIVE_ARCHIVE:-0}" == "1" ]]; then
   mkfifo "$fifo"
   age -r "$ALSVID_BACKUP_RECIPIENT" -o "$archive" < "$fifo" &
@@ -134,6 +144,7 @@ PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=20 \
 database_size=$(PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=20 \
   psql --dbname=service=alsvid_neon_backup -X -qAt -v ON_ERROR_STOP=1 \
   -c "SELECT pg_database_size(current_database())")
+[[ "$database_size" =~ ^[0-9]+$ ]] && (( database_size <= ALSVID_NEON_BACKUP_MAX_BYTES )) || { echo 'Neon backup database exceeded its configured safe size ceiling' >&2; exit 1; }
 record neon success "" "$database_size" true
 
 if [[ "${ALSVID_BACKUP_DRIVE_ARCHIVE:-0}" != "1" ]]; then

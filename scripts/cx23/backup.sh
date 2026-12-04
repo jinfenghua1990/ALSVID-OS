@@ -16,8 +16,10 @@ if [[ -s "$state_file" ]] && python3 - "$state_file" "$ALSVID_BACKUP_VERSION" <<
 import json, pathlib, sys
 try:
     state = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
-except (OSError, json.JSONDecodeError):
-    raise SystemExit(0)
+except (OSError, json.JSONDecodeError) as error:
+    raise SystemExit('Backup status manifest is unreadable or corrupt; refusing to overwrite history.') from error
+if not isinstance(state, dict):
+    raise SystemExit('Backup status manifest has an invalid structure; refusing to overwrite history.')
 version = sys.argv[2]
 for chain in (state.get('chains') or {}).values():
     for node in (chain.get('nodes') or {}).values():

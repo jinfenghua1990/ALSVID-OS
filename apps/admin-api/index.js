@@ -267,6 +267,76 @@ app.post('/api/public/ecom-event', { config: { publicEcomEvent: true }, bodyLimi
     return reply.code(error.statusCode || 400).send({ error: error.statusCode ? error.message : '事件上报失败' });
   }
 });
+
+const BACKUP_VERSION_PATTERN = /^\\d{4}\\.\\d{4}\\.\\d{4}$/;
+const BACKUP_STATE_FILE = process.env.ALSVID_BACKUP_STATE_FILE || '/var/lib/alsvid-backups/state.json';
+function readBackupState() {
+  try {
+    const value = JSON.parse(fs.readFileSync(BACKUP_STATE_FILE, 'utf8'));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch (_) { return {}; }
+}
+function safeBackupNode(value, fallbackStatus = 'unknown') {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const version = typeof source.version === 'string' && BACKUP_VERSION_PATTERN.test(source.version) ? source.version : null;
+  const safeText = (input, max = 80) => typeof input === 'string' ? input.replace(/[\\x00-\\x1f\\x7f]/g, '').slice(0, max) : null;
+  const bytes = Number(source.bytes), items = Number(source.items);
+  return {
+    status: ['connected','success','running','configured','unconfigured','unknown','failed','error'].includes(source.status) ? source.status : fallbackStatus,
+    version,
+    backupAt: safeText(source.backupAt),
+    completedAt: safeText(source.completedAt),
+    bytes: Number.isSafeInteger(bytes) && bytes >= 0 ? bytes : null,
+    items: Number.isSafeInteger(items) && items >= 0 ? items : null,
+    verified: typeof source.verified === 'boolean' ? source.verified : null,
+    message: safeText(source.message, 160),
+  };
+}
+app.get('/api/backups/overview', async (req, reply) => {
+  if (req.user?.role !== 'admin') return reply.code(403).send({ error: '仅管理员可查看数据备份状态' });
+  const state = readBackupState();
+  let databaseStatus = pgService ? 'connected' : 'unconfigured';
+  if (pgService) { try { await pgService.health(); } catch (_) { databaseStatus = 'error'; } }
+  let objectStatus = objectStorage ? 'configured' : 'unconfigured';
+  if (objectStorage) { try { await objectStorage.check(); objectStatus = 'connected'; } catch (_) { objectStatus = 'error'; } }
+  const objectNodes = state.chains?.objects?.nodes || {};
+  const databaseNodes = state.chains?.database?.nodes || {};
+  const objects = {
+    nodes: {
+      r2: safeBackupNode(objectNodes.r2, objectStatus),
+      cx23: safeBackupNode(objectNodes.cx23),
+      drive: safeBackupNode(objectNodes.drive),
+    },
+  };
+  const database = {
+    nodes: {
+      cx23: safeBackupNode(databaseNodes.cx23, databaseStatus),
+      neon: safeBackupNode(databaseNodes.neon),
+      drive: safeBackupNode(databaseNodes.drive),
+    },
+  };
+  objects.latestVersion = [objects.nodes.cx23.version, objects.nodes.drive.version].filter(Boolean).sort().at(-1) || null;
+  database.latestVersion = [database.nodes.neon.version, database.nodes.drive.version].filter(Boolean).sort().at(-1) || null;
+  const history = Array.isArray(state.history) ? state.history.slice(0, 100).filter(item => item && typeof item === 'object').map((item, index) => ({
+    id: typeof item.id === 'string' ? item.id.slice(0, 100) : String(index),
+    version: typeof item.version === 'string' && BACKUP_VERSION_PATTERN.test(item.version) ? item.version : null,
+    kind: item.kind === 'objects' ? 'objects' : 'database',
+    destination: typeof item.destination === 'string' ? item.destination.slice(0, 80) : null,
+    completedAt: typeof item.completedAt === 'string' ? item.completedAt.slice(0, 64) : null,
+    bytes: Number.isSafeInteger(Number(item.bytes)) && Number(item.bytes) >= 0 ? Number(item.bytes) : null,
+    verified: item.verified === true,
+    status: ['success','running','failed','unknown'].includes(item.status) ? item.status : 'unknown',
+  })) : [];
+  return {
+    versionFormat: 'YYYY.MMDD.HHmm',
+    timeZone: 'Asia/Shanghai',
+    policy: { rpoMinutes: 60, rtoHours: 4 },
+    chains: { objects, database },
+    history,
+    updatedAt: typeof state.updatedAt === 'string' ? state.updatedAt.slice(0, 64) : null,
+  };
+});
+
 app.get('/api/system/connections',async(req,reply)=>{
   if(req.user?.role!=='admin')return reply.code(403).send({error:'仅管理员可查看连接信息'});
   const parseTarget=value=>{try{const url=new URL(value);return {host:url.host,database:decodeURIComponent(url.pathname.replace(/^\/+/,''))}}catch{return null}};

@@ -8,6 +8,9 @@ mkdir -p "$(dirname "$state_file")"
 exec 9>/var/lib/alsvid-backups/run.lock
 flock -n 9 || { echo 'An ALSVID backup batch is already running' >&2; exit 1; }
 export ALSVID_BACKUP_VERSION="$(TZ=Asia/Shanghai date '+%Y.%m%d.%H%M')"
+# The first backup copies run hourly. Google Drive is the daily off-site archive to protect the free quota.
+export ALSVID_BACKUP_DRIVE_ARCHIVE=0
+if [[ "$(TZ=Asia/Shanghai date '+%H')" == "02" ]]; then ALSVID_BACKUP_DRIVE_ARCHIVE=1; fi
 [[ "$ALSVID_BACKUP_VERSION" =~ ^[0-9]{4}\.[0-9]{4}\.[0-9]{4}$ ]] || { echo 'Could not create a valid Beijing-time backup version' >&2; exit 1; }
 if [[ -s "$state_file" ]] && python3 - "$state_file" "$ALSVID_BACKUP_VERSION" <<'PY'
 import json, pathlib, sys

@@ -21,10 +21,13 @@ drive_current="${ALSVID_OBJECT_DRIVE_DESTINATION%/}/current"
 drive_history="${ALSVID_OBJECT_DRIVE_DESTINATION%/}/history"
 state_writer=/usr/local/bin/alsvid-record-backup-state
 record() {
-  python3 "$state_writer" --chain objects --node "$1" --status "$2" --version "$version" \
-    "${3:+--message}" "${3:-}" \
-    "${4:+--bytes}" "${4:-}" "${5:+--items}" "${5:-}" \
-    "${6:+--verified}" "${6:-}" >/dev/null
+  local node="$1" status="$2" message="${3:-}" bytes_value="${4:-}" items_value="${5:-}" verified_value="${6:-}"
+  local args=(--chain objects --node "$node" --status "$status" --version "$version")
+  [[ -n "$message" ]] && args+=(--message "$message")
+  [[ -n "$bytes_value" ]] && args+=(--bytes "$bytes_value")
+  [[ -n "$items_value" ]] && args+=(--items "$items_value")
+  [[ -n "$verified_value" ]] && args+=(--verified "$verified_value")
+  python3 "$state_writer" "${args[@]}" >/dev/null
 }
 mkdir -p "$current" "$history"
 stage=cx23

@@ -1,3 +1,4 @@
+# R2 source. Use a dedicated read-only key for the formal bucket.
 [r2]
 type = s3
 provider = Cloudflare
@@ -5,3 +6,11 @@ access_key_id = REPLACE
 secret_access_key = REPLACE
 endpoint = https://REPLACE.r2.cloudflarestorage.com
 acl = private
+
+# Google Drive second backup destination.
+# Complete OAuth setup with rclone on a trusted workstation, then copy the
+# resulting full config (including token) to CX23 as a protected secret.
+# Never commit client_id, client_secret, or token values.
+[gdrive]
+type = drive
+scope = drive

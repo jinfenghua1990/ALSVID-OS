@@ -44,7 +44,7 @@ read -r bytes items < <(python3 -c 'import json,sys; d=json.load(sys.stdin); pri
 record cx23 success "" "$bytes" "$items" true
 
 if [[ "${ALSVID_BACKUP_DRIVE_ARCHIVE:-0}" != "1" ]]; then
-  printf 'Object first backup complete on CX23; Google Drive archive is scheduled daily. version=%s\\n' "$version"
+  printf 'Object first backup complete on CX23; Google Drive archive is scheduled daily. version=%s\n' "$version"
   trap - ERR
   exit 0
 fi

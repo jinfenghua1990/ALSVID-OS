@@ -1,4 +1,4 @@
-# Overlay: use with docker-compose.cx23.yml for encrypted daily R2 backups and disaster-recovery restore.
+# Overlay: hourly first-layer backups, daily encrypted Google Drive archives, and disaster-recovery restore.
 services:
   backup:
     profiles: [backup]

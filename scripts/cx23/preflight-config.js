@@ -274,8 +274,8 @@ function validateCx23ComposeConfig(config, options = {}) {
     || backupEnv.ALSVID_BACKUP_STATE_FILE !== '/var/lib/alsvid-backups/state.json') {
     fail('Object backup and status paths must use the persistent backup volume');
   }
-  if (backupEnv.ALSVID_OBJECT_DRIVE_DESTINATION !== 'gdrive:ALSVID Backup/Objects'
-    || backupEnv.ALSVID_DATABASE_DRIVE_DESTINATION !== 'gdrive:ALSVID Backup/Database') {
+  if (backupEnv.ALSVID_OBJECT_DRIVE_DESTINATION !== 'gdrive:Objects'
+    || backupEnv.ALSVID_DATABASE_DRIVE_DESTINATION !== 'gdrive:Database') {
     fail('Google Drive backup destinations must use the ALSVID Backup Objects and Database folders');
   }
   if (backupEnv.ALSVID_BACKUP_DB_HOST !== 'postgres' || backupEnv.ALSVID_BACKUP_DB_NAME !== expectedName) {

@@ -61,6 +61,7 @@ test('CX23 compose structure validator verifies immutable digests and fresh-DB s
         logging,
         mem_limit: '768m',
         cpus: '1.0',
+        volumes: [{ source: 'backup_state', target: '/var/lib/alsvid-backups', read_only: true }],
         environment: { ALSVID_DATABASE_TARGET: 'cx23', ALSVID_DATABASE_HOST: 'postgres', ALSVID_DATABASE_USER: 'alsvid_app', ALSVID_PUBLIC_ORIGINS: 'https://admin.alsvidbike.com', ALSVID_STOREFRONT_PUBLIC_ORIGIN: 'https://www.alsvidbike.com', ALSVID_LAYOUT_VERSION_STRICT: '1' },
       },
       storefront: {
@@ -73,7 +74,7 @@ test('CX23 compose structure validator verifies immutable digests and fresh-DB s
       },
       gateway: { profiles: ['app'], image: `nginx:1.30.8-alpine@${digest}`, logging },
       cloudflared: { profiles: ['app'], image: `cloudflare/cloudflared:2026.2.0@${digest}`, logging },
-      backup: { profiles: ['backup'], image: `ghcr.io/jinfenghua1990/alsvid-backup@${digest}`, logging, mem_limit: '384m', cpus: '0.50' },
+      backup: { profiles: ['backup'], image: `ghcr.io/jinfenghua1990/alsvid-backup@${digest}`, logging, mem_limit: '384m', cpus: '0.50', volumes: [{ source: 'backup_state', target: '/var/lib/alsvid-backups' }] },
       restore: { profiles: ['restore'], image: `ghcr.io/jinfenghua1990/alsvid-backup@${digest}`, logging, mem_limit: '384m', cpus: '0.50', entrypoint: ['/usr/local/bin/alsvid-restore-cx23'] },
     },
   };

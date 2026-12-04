@@ -65,6 +65,8 @@ services:
     env_file:
       - path: "${ALSVID_ADMIN_ENV_FILE:?required}"
         format: raw
+    volumes:
+      - backup_state:/var/lib/alsvid-backups:ro
     depends_on:
       postgres: {condition: service_healthy}
     networks: [private]
@@ -131,6 +133,7 @@ networks:
   private:
 volumes:
   postgres_data:
+  backup_state:
 secrets:
   postgres_password:
     file: "${ALSVID_POSTGRES_PASSWORD_FILE:?required}"

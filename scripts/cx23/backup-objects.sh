@@ -56,6 +56,7 @@ rclone sync "$current" "$drive_current" \
   --transfers 4 --checkers 8 --retries 3 --low-level-retries 10
 if find "$history" -type f -print -quit | grep -q .; then
   rclone copy "$history" "$drive_history" --create-empty-src-dirs --transfers 4 --checkers 8
+  rclone check "$history" "$drive_history" --one-way
 fi
 rclone check "$current" "$drive_current" --one-way
 drive_size=$(rclone size "$drive_current" --json)

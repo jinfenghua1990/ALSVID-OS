@@ -209,7 +209,7 @@ function validateCx23ComposeConfig(config, options = {}) {
       : name === 'storefront' ? ['ALSVID_REVALIDATE_TOKEN']
       : name === 'backup' ? [
         'DATABASE_URL', 'ALSVID_BACKUP_DB_HOST', 'ALSVID_BACKUP_DB_NAME',
-        'ALSVID_NEON_BACKUP_URL', 'ALSVID_NEON_BACKUP_HOST', 'ALSVID_BACKUP_RECIPIENT',
+        'ALSVID_NEON_BACKUP_URL', 'ALSVID_NEON_BACKUP_HOST', 'ALSVID_NEON_BACKUP_MAX_BYTES', 'ALSVID_BACKUP_RECIPIENT',
         'ALSVID_DATABASE_DRIVE_DESTINATION', 'ALSVID_OBJECT_SOURCE',
         'ALSVID_OBJECT_LOCAL_ROOT', 'ALSVID_OBJECT_DRIVE_DESTINATION', 'ALSVID_BACKUP_STATE_FILE'
       ]
@@ -310,6 +310,10 @@ function validateCx23ComposeConfig(config, options = {}) {
   if (!/\btype\s*=\s*drive\b/i.test(driveConfig) || !/\bscope\s*=\s*drive\b/i.test(driveConfig)
     || !/\btoken\s*=\s*\{[^\r\n]+\}/i.test(driveConfig) || /\btoken\s*=\s*[^\r\n]*REPLACE/i.test(driveConfig)) {
     fail('gdrive remote must have a completed Google Drive OAuth token');
+  }
+  const neonMaxBytes = Number(backupEnv.ALSVID_NEON_BACKUP_MAX_BYTES);
+  if (!Number.isSafeInteger(neonMaxBytes) || neonMaxBytes <= 0 || neonMaxBytes > 1073741824) {
+    fail('Neon backup size ceiling must be a positive value no greater than 1 GiB');
   }
   const ageRecipient = String(backupEnv.ALSVID_BACKUP_RECIPIENT || '');
   if (!/^age1[a-z0-9]+$/i.test(ageRecipient) || ageRecipient.length < 50) fail('backup age recipient must be a valid-looking age public key');

@@ -286,8 +286,8 @@ function safeBackupNode(value, fallbackStatus = 'unknown') {
     version,
     backupAt: safeText(source.backupAt),
     completedAt: safeText(source.completedAt),
-    bytes: Number.isSafeInteger(bytes) && bytes >= 0 ? bytes : null,
-    items: Number.isSafeInteger(items) && items >= 0 ? items : null,
+    bytes: source.bytes == null ? null : Number.isSafeInteger(bytes) && bytes >= 0 ? bytes : null,
+    items: source.items == null ? null : Number.isSafeInteger(items) && items >= 0 ? items : null,
     verified: typeof source.verified === 'boolean' ? source.verified : null,
     message: safeText(source.message, 160),
   };

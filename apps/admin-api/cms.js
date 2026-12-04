@@ -1078,7 +1078,7 @@ function createCmsStore(connectionString) {
     },
     async publicProductTemplate(locale, productId = '', options = {}) {
       if (!LANGUAGES.includes(locale)) fail('语言无效');
-      const { version = null, draft = false } = options;
+      const { version = null, draft = false, pageId = '', expectedRevision = null } = options;
       const productPath = productId ? normalizePath(`/products/${productId}`) : '';
       // 老数据没有 modules/catalogLayout 字段：读取时补默认值，保证发布前后前台一致。
       const payload = async (document, data) => ({

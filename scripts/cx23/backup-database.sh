@@ -19,7 +19,6 @@ for tool in pg_dump pg_restore psql; do
 done
 umask 077
 tmp_dir=$(mktemp -d)
-trap 'rm -rf "$tmp_dir"' EXIT
 DATABASE_URL="$DATABASE_URL" ALSVID_NEON_BACKUP_URL="$ALSVID_NEON_BACKUP_URL" \
 ALSVID_BACKUP_DB_HOST="$ALSVID_BACKUP_DB_HOST" ALSVID_BACKUP_DB_NAME="$ALSVID_BACKUP_DB_NAME" \
 ALSVID_NEON_BACKUP_HOST="$ALSVID_NEON_BACKUP_HOST" ALSVID_PGSERVICE_FILE="$tmp_dir/pg_service.conf" python3 - <<'PY'
@@ -92,6 +91,13 @@ record() {
   python3 "$state_writer" "${args[@]}" >/dev/null
 }
 stage=neon
+cleanup() {
+  local exit_code=$?
+  if [[ "$exit_code" != 0 ]]; then record "$stage" failed "数据库备份任务失败，退出码 $exit_code" || true; fi
+  rm -rf "$tmp_dir"
+  exit "$exit_code"
+}
+trap cleanup EXIT
 record neon running
 mkfifo "$fifo"
 age -r "$ALSVID_BACKUP_RECIPIENT" -o "$archive" < "$fifo" &

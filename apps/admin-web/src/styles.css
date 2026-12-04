@@ -2943,3 +2943,49 @@ html[data-accent] .app[data-mode='dark'] :is(.shop-status.is-on,.shop-health.is-
 .cms-ref-badge.is-follow{border-color:#2f6b3f;color:#2f6b3f;background:#eef7f0}
 .cms-ref-badge.is-pinned{border-color:#8a5a00;color:#8a5a00;background:#fdf6e7}
 .cms-shared-box{display:flex;flex-direction:column;gap:6px;padding:8px;margin-bottom:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:12px}
+
+
+/* 数据安全中心：正式库 / 第一备份 / 第二备份横向展示 */
+.backup-center { display: flex; flex-direction: column; gap: 14px; }
+.backup-policy { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.backup-policy > div { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); display: flex; flex-direction: column; gap: 5px; }
+.backup-policy span { color: var(--text-sub); font-size: 12px; }
+.backup-policy strong { color: var(--text); font-size: 15px; font-weight: 650; }
+.backup-version { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .02em; white-space: nowrap; }
+.backup-notice { border-left: 3px solid #c28b35; }
+.backup-notice p { margin-top: 5px; }
+.backup-chain { border: 1px solid var(--border); border-radius: 6px; background: var(--panel); padding: 14px; min-width: 0; }
+.backup-chain__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+.backup-chain__header h3, .backup-history__header h3 { font-size: 15px; font-weight: 650; color: var(--text); }
+.backup-chain__header .hint { margin-top: 4px; max-width: 780px; }
+.backup-chain__latest { flex: 0 0 auto; color: var(--text-sub); font-size: 12px; }
+.backup-chain__latest strong { color: var(--text); }
+.backup-chain__nodes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.backup-node { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface, var(--panel)); }
+.backup-node__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.backup-node__role { color: var(--text-sub); font-size: 11px; font-weight: 650; }
+.backup-node__identity { display: flex; align-items: center; gap: 10px; margin: 12px 0; min-width: 0; }
+.backup-node__icon { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 6px; background: var(--surface-head, #f3f5f7); color: var(--text); font-size: 21px; }
+.backup-node__name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.backup-node__name strong { color: var(--text); font-size: 14px; }
+.backup-node__name span { color: var(--text-sub); font-size: 11px; line-height: 1.45; }
+.backup-node__meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.backup-node__meta div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.backup-node__meta dt { color: var(--text-sub); font-size: 11px; }
+.backup-node__meta dd { color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+.backup-node__message { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--text-sub); font-size: 11px; line-height: 1.5; }
+.backup-history { min-width: 0; }
+.backup-history__header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.backup-history__empty { padding: 22px 12px; border: 1px dashed var(--border); border-radius: 5px; text-align: center; color: var(--text-sub); font-size: 12px; }
+:where(.app[data-mode="dark"]) .backup-node__icon { background: var(--surface-head); }
+:where(.app[data-mode="dark"]) .backup-node__name strong,
+:where(.app[data-mode="dark"]) .backup-node__meta dd,
+:where(.app[data-mode="dark"]) .backup-policy strong { color: var(--text); }
+@media (max-width: 1100px) {
+  .backup-policy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .backup-chain__header { flex-direction: column; }
+}
+@media (max-width: 760px) {
+  .backup-chain__nodes { grid-template-columns: 1fr; }
+  .backup-policy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

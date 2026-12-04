@@ -43,6 +43,12 @@ size_json=$(rclone size "$current" --json)
 read -r bytes items < <(python3 -c 'import json,sys; d=json.load(sys.stdin); print(int(d.get("bytes",0)), int(d.get("count",0)))' <<< "$size_json")
 record cx23 success "" "$bytes" "$items" true
 
+if [[ "${ALSVID_BACKUP_DRIVE_ARCHIVE:-0}" != "1" ]]; then
+  printf 'Object first backup complete on CX23; Google Drive archive is scheduled daily. version=%s\\n' "$version"
+  trap - ERR
+  exit 0
+fi
+
 stage=drive
 record drive running
 rclone sync "$current" "$drive_current" \

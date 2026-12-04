@@ -1,3 +1,4 @@
+import { isShellReviewVisualOnly } from '@/lib/shell-review-context';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cookies, draftMode } from 'next/headers';
@@ -88,7 +89,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   let layout = null;
   let preview = false;
   let previewSourceMismatch = false;
-  if (!layoutReview && (await draftMode()).isEnabled) {
+  if (!layoutReview && !isShellReviewVisualOnly() && (await draftMode()).isEnabled) {
     const token = (await cookies()).get('alsvid_preview')?.value;
     if (token) {
       const draft = await getPreviewLayout(locale, token);

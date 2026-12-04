@@ -1,3 +1,4 @@
+import { isShellReviewVisualOnly } from '@/lib/shell-review-context';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
@@ -37,6 +38,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function ProductPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
   const query = await searchParams;
+  const shellVisualOnly = isShellReviewVisualOnly();
   const previewField = query?.componentPreview;
   const style = query?.style;
   const purchaseTrial = previewField === 'purchaseLayout' && (style === 'standard' || style === 'wide-gallery');
@@ -163,8 +165,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
         <img src={visual!.url} alt={product.title} fetchPriority="high" decoding="async"/>
       </section>}
       {!showPurchase&&!showFlatShowcase&&<h1 className="sr-only">{product.title}</h1>}
-      {(showPurchase||coreContent||showFlatShowcase)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} showPurchase={showPurchase} backgroundOverride={showFlatShowcase&&!showPurchase?'#ffffff':undefined}>
-      {showFlatShowcase&&<ProductFlatShowcase product={product} locale={locale} offers={offers} availability={availability} layout={flatShowcaseLayout} standalonePurchase={!showPurchase}/>}
+      {(showPurchase||coreContent||showFlatShowcase)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} preview={shellVisualOnly} showPurchase={showPurchase} backgroundOverride={showFlatShowcase&&!showPurchase?'#ffffff':undefined}>
+      {showFlatShowcase&&<ProductFlatShowcase product={product} locale={locale} offers={offers} availability={availability} layout={flatShowcaseLayout} preview={shellVisualOnly} standalonePurchase={!showPurchase}/>}
       {coreContent&&<PerformanceBlock config={template?.performance} specs={coreSpecs} layout={design?.coreLayout} alt={product.title} legacyHref=""/>}
       </ProductPurchaseSection>}
       {visible('P02')&&!heroFirst&&<section id="product-overview" className="product-overview-fallback product-visual" data-module-id="ALSVID-P02" data-module="marketing">

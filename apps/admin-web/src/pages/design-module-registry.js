@@ -30,7 +30,7 @@ export const PAGE_MODULES={
 };
 // Display numbers are aliases. Stored IDs, anchors and release snapshots remain unchanged.
 export const HOME_DISPLAY_MODULES = [['SY-01','首页首屏 KV'],['SY-02','产品视觉展示'],['SY-03','核心技术展示'],['SY-04','骑行场景展示'],['SY-05','品牌形象展示']];
-export const PUBLIC_DESIGN_RELEASE_NOTE = '现有公共区域发布审核只展示首页。改全站公告、导航或页脚前，还需在测试站核对商品详情和购物车。';
+export const PUBLIC_DESIGN_RELEASE_NOTE = '公共区域影响首页、商品详情和购物车；正式发布前请分别核对各语言的桌面和移动预览。';
 export const PUBLIC_DESIGN_STANDARD = { id:'ALSVID-DESIGN-STANDARD', name:'全站设计规范', scope:'reference' };
 export const PRODUCT_TEMPLATE_REFERENCE = [['MB-01','商品导航模板'],['MB-02','商品选配模板'],['MB-03','参数展示模板'],['MB-04','图文展示模板'],['MB-05','用户评价模板'],['MB-06','通用政策模板']];
 export const PRODUCT_MANAGED_REFERENCE = [['XQ-01','商品专属导航栏'],['XQ-13','用户评价'],['XQ-14','退换货政策'],['XQ-15','其他说明']];

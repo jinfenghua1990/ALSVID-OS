@@ -915,7 +915,7 @@ function createCmsStore(connectionString) {
         if (old.pageType === 'home' && old.path === '/') fail('首页历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if (old.pageType === 'custom') fail('自定义页面历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if (old.pageType === 'product_template') fail('商品模板历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
-        if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成六项预览发布',409);
+        if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成跨页面预览发布',409);
         const snapshot = (await c.query('SELECT snapshot,seo,label FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [id, version])).rows[0];
         if (!snapshot) fail('历史版本不存在', 404);
         const next = (await c.query('SELECT COALESCE(max(version),0)+1 AS version FROM site_page_versions WHERE page_id=$1', [id])).rows[0].version;
@@ -1372,7 +1372,7 @@ function registerCmsRoutes(app, cms) {
     const page=await cms.get(ticket.id);
     const receipt=shellReview.rendered(ticket,page);
     const source=ticket.locale===page.locale?{siteShell:page.draft.siteShell}:await cms.publicPage(ticket.locale,page.path);
-    return {locale:ticket.locale,device:ticket.device,kind:page.draft.siteShell.kind,config:source?.siteShell||null,draft:ticket.locale===page.locale,session:ticket.session,receipt};
+    return {locale:ticket.locale,device:ticket.device,context:ticket.context,kind:page.draft.siteShell.kind,config:source?.siteShell||null,draft:ticket.locale===page.locale,session:ticket.session,receipt};
   },true);
   route('POST', '/api/cms/pages/:id/review-publish', req => {if(!req.user?.id)fail('管理员身份无效',403);return cms.publish(req.params.id,req.body||{},req.user.id)});
   route('GET', '/api/cms/pages/:id/versions', req => cms.versions(req.params.id));

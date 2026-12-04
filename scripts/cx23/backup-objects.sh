@@ -57,5 +57,5 @@ read -r drive_bytes drive_items < <(python3 -c 'import json,sys; d=json.load(sys
 record drive success "" "$drive_bytes" "$drive_items" true
 trap - ERR
 
-printf 'Object backup complete: version=%s CX23=%s bytes/%s files GoogleDrive=%s bytes/%s files\\n' \
+printf 'Object backup complete: version=%s CX23=%s bytes/%s files GoogleDrive=%s bytes/%s files\n' \
   "$version" "$bytes" "$items" "$drive_bytes" "$drive_items"

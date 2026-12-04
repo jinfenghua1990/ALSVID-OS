@@ -70,7 +70,7 @@ function BackupNode({ node, data }) {
       <div><dt>备份时间</dt><dd>{data?.backupAt || '—'}</dd></div>
       <div><dt>完成时间</dt><dd>{data?.completedAt || '—'}</dd></div>
       <div><dt>数据容量</dt><dd>{formatBytes(data?.bytes)}</dd></div>
-      <div><dt>文件 / 记录</dt><dd>{Number.isFinite(Number(data?.items)) ? Number(data.items).toLocaleString('zh-CN') : '—'}</dd></div>
+      <div><dt>文件 / 记录</dt><dd>{data?.items != null && Number.isFinite(Number(data.items)) ? Number(data.items).toLocaleString('zh-CN') : '—'}</dd></div>
       <div><dt>完整性校验</dt><dd>{data?.verified === true ? '通过' : data?.verified === false ? '未通过' : '待验证'}</dd></div>
     </dl>
     {data?.message && <p className="backup-node__message">{data.message}</p>}

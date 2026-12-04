@@ -46,6 +46,13 @@ function validateCx23ComposeConfig(config, options = {}) {
     }
   }
 
+  const adminBackupMounts = (services.admin?.volumes || []).map(volume => typeof volume === 'string' ? volume : `${volume.source}:${volume.target}:${volume.read_only ? 'ro' : 'rw'}`);
+  const backupStateMounts = (services.backup?.volumes || []).map(volume => typeof volume === 'string' ? volume : `${volume.source}:${volume.target}`);
+  if (!adminBackupMounts.some(volume => volume.includes('backup_state:/var/lib/alsvid-backups:ro'))
+    || !backupStateMounts.some(volume => volume.includes('backup_state:/var/lib/alsvid-backups'))) {
+    fail('Admin must read the persistent backup status volume read-only while the backup worker can update it');
+  }
+
   const adminEnv = services.admin?.environment || {};
   if (services.postgres?.environment?.POSTGRES_USER !== 'postgres'
     || services.postgres?.environment?.ALSVID_DATABASE_USER === 'postgres'

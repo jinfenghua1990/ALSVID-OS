@@ -8,14 +8,13 @@ import os
 import pathlib
 import re
 import tempfile
-from zoneinfo import ZoneInfo
 
 VERSION = re.compile(r"^\d{4}\.\d{4}\.\d{4}$")
 STATUS = {"connected", "success", "running", "configured", "unconfigured", "unknown", "failed", "error"}
 
 
 def now():
-    return dt.datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds")
+    return dt.datetime.now(dt.timezone(dt.timedelta(hours=8), "Asia/Shanghai")).isoformat(timespec="seconds")
 
 
 def main():

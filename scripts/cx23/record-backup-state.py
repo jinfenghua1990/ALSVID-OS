@@ -8,13 +8,14 @@ import os
 import pathlib
 import re
 import tempfile
+from zoneinfo import ZoneInfo
 
 VERSION = re.compile(r"^\d{4}\.\d{4}\.\d{4}$")
 STATUS = {"connected", "success", "running", "configured", "unconfigured", "unknown", "failed", "error"}
 
 
 def now():
-    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return dt.datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds")
 
 
 def main():
@@ -43,11 +44,14 @@ def main():
     with lock_path.open("a", encoding="utf-8") as lock:
         os.chmod(lock_path, 0o600)
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        try:
-            state = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if path.exists():
+            try:
+                state = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as error:
+                raise SystemExit("Backup status manifest is unreadable or corrupt; refusing to overwrite history.") from error
             if not isinstance(state, dict):
-                state = {}
-        except (OSError, json.JSONDecodeError):
+                raise SystemExit("Backup status manifest has an invalid structure; refusing to overwrite history.")
+        else:
             state = {}
 
         chains = state.setdefault("chains", {})

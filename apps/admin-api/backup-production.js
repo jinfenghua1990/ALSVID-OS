@@ -65,7 +65,9 @@ async function run(){
   const endpoint=new URL(env.OBJECT_STORAGE_ENDPOINT);
   if(endpoint.protocol!=='https:'||endpoint.pathname!=='/'||endpoint.search||endpoint.hash)throw Error('object storage endpoint invalid');
   const client=new S3Client({region:env.OBJECT_STORAGE_REGION||'auto',endpoint:endpoint.origin,credentials:{accessKeyId:env.OBJECT_STORAGE_ACCESS_KEY,secretAccessKey:env.OBJECT_STORAGE_SECRET_KEY}});
-  const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  const fields=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+  const stamp=`${fields.year}.${fields.month}${fields.day}.${fields.hour}${fields.minute}`;
   const key=`${BACKUP_PREFIX}alsvid-production-${stamp}-${randomUUID()}.dump`;
   let uploadId,child,dumpTimeout,bytes=0,partNumber=0;
   try{

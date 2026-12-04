@@ -92,9 +92,55 @@ GitHub `production` 环境使用 `CX23_DEPLOY_KEY`、`CX23_DB_APP_PASSWORD`、`C
 
 ---
 
-## 四、加密备份与灾备恢复
+## 四、自动备份与灾备恢复
 
-- **日常加密备份**：[infra/systemd/alsvid-backup.service](../../infra/systemd/alsvid-backup.service) 与 `timer` 每日 02:00 UTC 触发 `alsvid_backup` 只读导出并经 `age` 公钥加密上传至 Cloudflare R2 + SHA-256 校对（私钥仅保存在操作员 Mac，永不上传 CX23）。
-- **验证备份归档（操作员 Mac）**：使用 PostgreSQL 18（`export PATH="/opt/homebrew/opt/postgresql@18/bin:$PATH"`）运行 `scripts/cx23/verify-backup.sh` 解密并列出归档清单。
-- **空库灾备恢复（操作员 Mac → CX23）**：临时把 CX23 `/opt/alsvid/secrets/restore.env` 的 `ALSVID_ALLOW_CX23_RESTORE` 改为 `YES`，在 Mac 配置本地 env 运行 `scripts/cx23/restore-via-ssh.sh` 流式恢复，完成后恢复门禁为 `no`。
-- **宿主机巡检模板**：`infra/systemd/` 还包含 `alsvid-disk-check`（70/80/90%）、`alsvid-health-recovery`（仅重启无状态应用容器，PostgreSQL 异常只告警）和 `alsvid-image-prune`（仅清理 7 天以上 dangling 镜像，保留可回滚版本），按需接入监控告警后启用。
+ALSVID 使用两条独立备份链路，所有备份批次统一使用北京时间版本号 `YYYY.MMDD.HHmm`，例如 `2026.1204.2309`：
+
+- **对象存储**：正式 Cloudflare R2 → CX23 持久化对象副本 → Google Drive 异地归档。
+- **数据库**：CX23 PostgreSQL 正式库 → 独立 Neon 项目 `ALSVID-Backup` → Google Drive 加密归档。
+
+### 1. 频率与恢复目标
+
+- CX23 对象副本：每小时同步一次，变更和源端删除的旧对象移动到版本历史目录，不执行无历史保护的镜像删除。
+- Neon 数据库副本：每小时执行一次 PostgreSQL 18 自定义格式导出/恢复，恢复过程使用单事务，目标仅允许 `ALSVID-Backup` 项目中的 `alsvid_backup` 数据库。
+- Google Drive：每天北京时间首次成功的小时批次归档对象历史与加密数据库快照；若归档失败，下一小时自动重试，避免每小时上传完整数据库造成免费空间快速耗尽。
+- **RPO 目标**：第一备份层（CX23 对象副本 / Neon 数据库副本）不超过 60 分钟。Google Drive 是每日异地归档，单独发生 CX23 与第一备份层同时损坏时，Drive 的恢复点可能落后最多约 24 小时。
+- **RTO 目标**：4 小时；必须通过真实恢复演练后才能认定达到，当前代码部署不等于恢复能力已验收。
+
+Neon 当前 `ALSVID-Backup` 项目为免费方案，项目分支容量上限为 1 GiB，PITR 历史保留上限为 6 小时。备份脚本默认把安全上限设为 966,367,641 字节（约 90%），超过就停止，不会尝试覆盖 Neon。CX23 对象同步前也会检查磁盘可用空间，并至少保留 5 GiB 系统空间。Neon 每小时刷新的是第一备份副本，若需要回滚到上一次副本，必须在 6 小时 PITR 窗口内操作；更长期的历史依赖 Google Drive 日归档。
+
+### 2. CX23 备份配置
+
+在受保护的 `/opt/alsvid/secrets/backup.env` 中按 [infra/cx23.backup.env.example](../../infra/cx23.backup.env.example) 配置：
+
+- CX23 源库：`DATABASE_URL` 必须使用内部 `postgres` 服务、数据库 `alsvid` 和只读 `alsvid_backup` 角色。
+- Neon：`ALSVID_NEON_BACKUP_URL` 必须指向专用项目 endpoint `ep-bitter-band-bgozh9nt.c-9.eu-central-1.aws.neon.tech`、数据库 `alsvid_backup` 和 `alsvid_backup` 角色；禁止指向开发库或正式库。
+- 对象源：`ALSVID_OBJECT_SOURCE` 必须是正式 R2 桶，且与 Admin 正式配置的 `OBJECT_STORAGE_BUCKET` 完全一致。
+- 本地对象副本和状态清单位于 Docker 持久卷 `backup_store`，Admin 只读挂载，备份容器写入。
+- `ALSVID_BACKUP_RECIPIENT` 是 age 公钥；私钥只保存在操作员工作站，不得上传到 CX23 或 GitHub。
+
+`/opt/alsvid/secrets/rclone.conf` 必须同时配置两个 remote：
+
+- `[r2]`：Cloudflare R2 正式桶的只读访问密钥。
+- `[gdrive]`：Google Drive OAuth remote，需在可信工作站完成 rclone OAuth 授权后，将完整配置安全复制到 CX23。配置中包含 token，禁止提交到 Git。
+
+Google Drive remote 的 `root_folder_id` 固定指向已创建的 `ALSVID Backup` 文件夹；远程相对目录为：
+
+- `gdrive:Objects`
+- `gdrive:Database`
+
+### 3. 定时任务与状态界面
+
+`infra/systemd/alsvid-backup.timer` 每小时触发同一个批次任务；批次开始时生成一个北京时间版本号，并传给两条链路。每日 02:00 批次额外执行 Google Drive 归档。
+
+备份结果以非敏感状态清单写入 `/var/lib/alsvid-backups/state.json`，Admin 通过只读接口展示真实状态、版本、时间、容量和校验结果。没有记录时必须显示“暂无记录”，不得用模拟成功状态填充。
+
+### 4. 验证与恢复
+
+- 数据库归档在上传 Google Drive 前生成 SHA-256 文件并回读校验。
+- 对象文件在 CX23 与 Google Drive 完成同步后执行 rclone 单向完整性检查。
+- 每月在隔离环境执行一次恢复演练，检查迁移版本、关键表、序列、对象引用和应用访问。
+- 数据库归档可使用 [scripts/cx23/verify-backup.sh](./verify-backup.sh) 在操作员工作站验证；恢复到 CX23 时使用 [scripts/cx23/restore-via-ssh.sh](./restore-via-ssh.sh)。恢复脚本只允许恢复到经授权的空目标库，不会自动覆盖现有正式数据库。
+- 对象文件恢复必须从 CX23 历史目录或 Google Drive 历史目录选定版本后单独恢复；不得将历史目录整体镜像回正式 R2。
+- 恢复正式环境前，先在隔离环境验证，再安排维护窗口和人工确认。
+

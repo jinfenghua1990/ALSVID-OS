@@ -1,10 +1,10 @@
 [Unit]
-Description=Daily ALSVID encrypted PostgreSQL backup
+Description=Hourly ALSVID database and object storage backup
 
 [Timer]
-OnCalendar=*-*-* 02:00:00 UTC
+OnCalendar=hourly
 Persistent=true
-RandomizedDelaySec=5m
+AccuracySec=1m
 
 [Install]
 WantedBy=timers.target

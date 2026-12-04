@@ -54,14 +54,15 @@ def main():
         chain = chains.setdefault(args.chain, {})
         nodes = chain.setdefault("nodes", {})
         previous = nodes.get(args.node, {})
+        same_version = isinstance(previous, dict) and previous.get("version") == args.version
         record = {
             "status": args.status,
             "version": args.version,
-            "backupAt": args.backup_at or previous.get("backupAt") or now(),
-            "completedAt": args.completed_at or (now() if args.status == "success" else previous.get("completedAt")),
-            "bytes": args.bytes if args.bytes >= 0 else previous.get("bytes"),
-            "items": args.items if args.items >= 0 else previous.get("items"),
-            "verified": True if args.verified == "true" else False if args.verified == "false" else None,
+            "backupAt": args.backup_at or (previous.get("backupAt") if same_version else None) or now(),
+            "completedAt": args.completed_at or (now() if args.status == "success" else (previous.get("completedAt") if same_version else None)),
+            "bytes": args.bytes if args.bytes >= 0 else (previous.get("bytes") if same_version else None),
+            "items": args.items if args.items >= 0 else (previous.get("items") if same_version else None),
+            "verified": True if args.verified == "true" else False if args.verified == "false" else (previous.get("verified") if same_version else None),
             "message": args.message[:160] if args.message else None,
         }
         nodes[args.node] = record

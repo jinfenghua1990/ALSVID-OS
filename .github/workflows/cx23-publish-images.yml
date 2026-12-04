@@ -3,15 +3,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'apps/admin-api/**'
-      - 'apps/admin-web/**'
-      - 'apps/storefront/**'
-      - 'scripts/cx23/**'
-      - 'infra/docker/**'
-      - 'infra/postgres/**'
-      - '.dockerignore'
-      - '.github/workflows/cx23-publish-images.yml'
 permissions:
   contents: read
   packages: write
@@ -22,6 +13,8 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    outputs:
+      release: ${{ steps.publish.outputs.release }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -30,6 +23,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Build and push linux/amd64 CX23 images
+        id: publish
         run: |
           set -Eeuo pipefail
           owner=$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
@@ -68,3 +62,48 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           cat "$tmp_dir/digests.env"
+          schema=$(git ls-tree -r HEAD -- apps/admin-api/migrations apps/admin-api/schema.sql | sha256sum | cut -d ' ' -f1)
+          readarray -t digests < <(sed 's/^.*@sha256://' "$tmp_dir/digests.env")
+          printf 'release=%s %s %s %s %s\n' "$GITHUB_SHA" "$schema" "${digests[@]}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: publish
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - name: Deploy immutable images to CX23
+        env:
+          RELEASE: ${{ needs.publish.outputs.release }}
+          CX23_HOST: ${{ vars.CX23_HOST }}
+          CX23_DEPLOY_KEY: ${{ secrets.CX23_DEPLOY_KEY }}
+          CX23_KNOWN_HOSTS: ${{ vars.CX23_KNOWN_HOSTS }}
+          CX23_DB_APP_PASSWORD: ${{ secrets.CX23_DB_APP_PASSWORD }}
+          CX23_R2_ENDPOINT: ${{ secrets.CX23_R2_ENDPOINT }}
+          CX23_R2_BUCKET: ${{ secrets.CX23_R2_BUCKET }}
+          CX23_R2_ACCESS_KEY_ID: ${{ secrets.CX23_R2_ACCESS_KEY_ID }}
+          CX23_R2_SECRET_ACCESS_KEY: ${{ secrets.CX23_R2_SECRET_ACCESS_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
+            echo "A newer main commit is available. Skipping this deployment."
+            exit 0
+          fi
+          : "${CX23_HOST:?}" "${CX23_DEPLOY_KEY:?}" "${CX23_KNOWN_HOSTS:?}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$CX23_DEPLOY_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$CX23_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          {
+            printf '%s\n' "$RELEASE"
+            python3 -c 'import json, os; print(json.dumps({key: os.environ[key] for key in (
+              "CX23_DB_APP_PASSWORD", "CX23_R2_ENDPOINT", "CX23_R2_BUCKET",
+              "CX23_R2_ACCESS_KEY_ID", "CX23_R2_SECRET_ACCESS_KEY")}))'
+          } | ssh -T -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -i "$ssh_dir/key" "root@$CX23_HOST"

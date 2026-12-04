@@ -82,15 +82,13 @@ node scripts/check-storefront-connectivity.mjs \
 
 ## 三、日常开发同步与版本发布流程
 
-1. 本地使用 `apps/` 开发，在 Neon 测试库验证并通过 `node scripts/verify-v2.mjs`。
-2. 提交并推送 GitHub，合入 `main` 后等待 `cx23-publish-images.yml` 输出新 `@sha256:...` 镜像摘要。
-3. 在 CX23 更新 `/opt/alsvid/config/cx23.env` 中的新镜像摘要并执行 `docker compose ... pull`。
-4. **若本次发布包含新增 SQL 迁移**：先在维护窗口跑迁移：
-   ```sh
-   sudo ALSVID_ALLOW_DB_MIGRATION=YES /opt/alsvid/scripts/cx23/migrate-db.sh /opt/alsvid/config/cx23.env
-   ```
-5. 重新启动应用容器：`docker compose ... --profile app up -d`。
-6. 若需回退镜像，仅把 `cx23.env` 改回上一个摘要再 `up -d`（若含不兼容数据库结构变更，须另备兼容回退方案）。
+1. 在 Mac 的 `~/Projects/ALSVID-OS` 开发，以 Neon 测试库验证。Mac 登录期间，`com.alsvid.github-sync` 每 15 分钟检查一次已提交的本地 `main`，只允许快进推送到 GitHub。开发分支可通过 PR 合入 `main`。远端领先或分叉时先同步并审查差异。
+2. `main` 更新后，`cx23-publish-images.yml` 将镜像推送到 GHCR，并从 GitHub `production` 环境通过受限 SSH 命令把同次构建的镜像摘要交给 CX23。
+3. 现有 CX23 生产栈使用 `/opt/alsvid/config/compose.yml` 和 1Panel 已运行的 PostgreSQL。首次部署由 GitHub `production` 环境 Secrets 注入数据库应用角色密码和 R2 凭证，写入宿主机受保护的 Admin、Storefront 配置。后续发布沿用此配置。
+4. CX23 仅在镜像和网关健康检查通过后记录部署成功。失败时恢复上一套通过检查的镜像；首次部署失败时停止应用容器。
+5. 数据库结构变更会暂停自动部署。安排维护窗口、按部署实例的迁移规程验证并经授权执行后，再更新宿主机批准的 schema 摘要并重跑该版本。镜像回退不执行数据库回退。
+
+GitHub `production` 环境使用 `CX23_DEPLOY_KEY`、`CX23_DB_APP_PASSWORD`、`CX23_R2_ENDPOINT`、`CX23_R2_BUCKET`、`CX23_R2_ACCESS_KEY_ID`、`CX23_R2_SECRET_ACCESS_KEY` 六个 Secret。安装在 CX23 上的 `/opt/alsvid/bin/deploy-release` 对应该目录下的 `deploy-release.sh`，更新脚本时需要同步更新受限命令的安装副本。
 
 ---
 

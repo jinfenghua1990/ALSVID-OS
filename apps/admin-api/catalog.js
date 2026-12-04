@@ -502,7 +502,7 @@ function createCatalogStore(connectionString) {
     if(rows.length)fail('以下语言仍由已发布的 CMS 首页覆盖：'+rows.map(row=>row.locale).join('、')+'。请先在页面管理处理该首页，再从首页装修发布。',409);
   }
 
-  async function publishStorefrontLayoutDraft(input={}) {
+  async function publishStorefrontLayoutDraft(input={},reviewActor) {
     if(!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0)fail('请先读取最新云端草稿');
     const c=await pool.connect();
     try{
@@ -515,7 +515,7 @@ function createCatalogStore(connectionString) {
       const css=layoutText(input.css,'页面样式',2*1024*1024)||unpackText(old.css);
       if(!html||!String(html).trim())fail('当前草稿没有可发布的页面内容');
       const locales=cleanLocaleSnapshots(input.locales);
-      storefrontLayoutReview.approve({revision:old.version,actor:currentActor(),scope:'all',candidate:{html,css:cleanPageCss(css||''),locales},session:input.reviewSession,receipts:input.reviewReceipts});
+      storefrontLayoutReview.approve({revision:old.version,actor:reviewActor,scope:'all',candidate:{html,css:cleanPageCss(css||''),locales},session:input.reviewSession,receipts:input.reviewReceipts});
       await assertVisualHomeIsVisible(c,['zh','de','en']);
       // 快照与正文都按需压缩存储，读取端 unpackText 透明还原
       const packedLocales={};
@@ -561,7 +561,7 @@ function createCatalogStore(connectionString) {
     const locales=source.locales&&typeof source.locales==='object'?{...source.locales}:{};
     return {html:source.html||'',css:source.css||'',version:source.version||null,locales};
   }
-  async function publishStorefrontLocale(input={}){
+  async function publishStorefrontLocale(input={},reviewActor){
     const locale=String(input.locale||'').trim();
     if(locale!=='zh'&&!LAYOUT_LOCALES.includes(locale))fail('不支持的语言：'+(locale||'（空）'));
     if(!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0)fail('请先读取最新云端草稿');
@@ -582,7 +582,7 @@ function createCatalogStore(connectionString) {
       if(!old)fail('云端还没有装修草稿，请先保存草稿再发布');
       if(old.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再发布',409);
       const candidate=normalizedLayoutReviewCandidate({html:rawHtml,css:rawCss},locale);
-      storefrontLayoutReview.approve({revision:old.version,actor:currentActor(),scope:locale,candidate,session:input.reviewSession,receipts:input.reviewReceipts});
+      storefrontLayoutReview.approve({revision:old.version,actor:reviewActor,scope:locale,candidate,session:input.reviewSession,receipts:input.reviewReceipts});
       await assertVisualHomeIsVisible(c,[locale]);
       const snapshot=localeSnapshotOf(old.published);
       // 中文是源语言：它没发布过就先发中文，否则 /zh 会拿到空页面
@@ -1051,10 +1051,10 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
   route('POST','/api/site/layout-draft/release-review',req=>{if(req.user?.role!=='admin')fail('仅管理员可发布商城装修',403);return catalog.startStorefrontLayoutReview(req.body||{},req.user.id).then(data=>({data}))},false,5*1024*1024);
   route('GET','/api/site/layout-draft/release-review-preview',async(req,reply)=>{reply.header('Cache-Control','no-store');reply.header('X-Robots-Tag','noindex, nofollow');return catalog.storefrontLayoutReviewPreview(String(req.query?.token||''))},true);
   route('POST','/api/site/layout-draft/release-review-confirm',req=>storefrontLayoutReview.confirm(String(req.body?.token||'')),true);
-  route('POST','/api/site/layout-draft/publish',req=>{if(req.user?.role!=='admin')fail('仅管理员可发布商城装修',403);return catalog.publishStorefrontLayoutDraft(req.body||{}).then(data=>({data}))},false,5*1024*1024);
+  route('POST','/api/site/layout-draft/publish',req=>{if(req.user?.role!=='admin')fail('仅管理员可发布商城装修',403);return catalog.publishStorefrontLayoutDraft(req.body||{},req.user.id).then(data=>({data}))},false,5*1024*1024);
   route('POST','/api/site/layout-draft/unpublish',req=>{if(req.user?.role!=='admin')fail('仅管理员可发布商城装修',403);return catalog.unpublishStorefrontLayout()});
   // 单语言发布：只替换这一种语言的快照，其余语言保持线上原样
-  route('POST','/api/site/layout-draft/publish-locale',req=>{if(req.user?.role!=='admin')fail('仅管理员可发布商城装修',403);return catalog.publishStorefrontLocale(req.body||{}).then(data=>({data}))},false,5*1024*1024);
+  route('POST','/api/site/layout-draft/publish-locale',req=>{if(req.user?.role!=='admin')fail('仅管理员可发布商城装修',403);return catalog.publishStorefrontLocale(req.body||{},req.user.id).then(data=>({data}))},false,5*1024*1024);
   route('POST','/api/site/layout-draft/unpublish-locale',req=>{if(req.user?.role!=='admin')fail('仅管理员可发布商城装修',403);return catalog.unpublishStorefrontLocale(req.body||{}).then(data=>({data}))});
   route('GET','/api/site/layout-draft/locale-status',req=>{if(req.user?.role!=='admin')fail('仅管理员可管理商城装修',403);return catalog.storefrontLocaleStatus().then(data=>({data}))});
   // 装修文案自动翻译：只补缺失条目，已有译文（无论人工还是上次机翻）一律不覆盖。

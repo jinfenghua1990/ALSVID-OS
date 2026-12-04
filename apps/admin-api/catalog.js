@@ -86,7 +86,7 @@ function designOf(value){
   if (row.purchaseLayout != null) result.purchaseLayout = enumValue(row.purchaseLayout, ['standard', 'wide-gallery'], 'standard');
   if (row.coreLayout != null) result.coreLayout = enumValue(row.coreLayout, ['standard', 'cards'], 'standard');
   if (row.flatShowcaseLayout != null) result.flatShowcaseLayout = enumValue(row.flatShowcaseLayout, ['flat-full', 'flat-compact'], 'flat-full');
-  if(row.visual&&typeof row.visual==='object'){const v=row.visual;result.visual={...sceneOptions(v),mediaType:enumValue(v.mediaType,['image','video'],'image'),imageId:text(v.imageId??'',160),videoId:text(v.videoId??'',160),marketingEnabled:v.marketingEnabled===true,marketingText:text(v.marketingText??'',240),buttonText:text(v.buttonText??'',60)};}
+  if(row.visual&&typeof row.visual==='object'){const v=row.visual;result.visual={...sceneOptions(v),mediaType:enumValue(v.mediaType,['image','video'],'image'),imageId:text(v.imageId??'',160),videoId:text(v.videoId??'',160),marketingEnabled:v.marketingEnabled===true,marketingText:text(v.marketingText??'',240),buttonText:text(v.buttonText??'',60),...(v.placement==='hero-first'?{placement:'hero-first'}:{})};}
   return result;
 }
 function designMediaIds(document,kind){
@@ -106,7 +106,7 @@ function detailBlocksOf(value) {
   return value.map(row => {
     if (!row || typeof row !== 'object' || Array.isArray(row)) fail('图文详情格式无效');
     const options=sceneOptions(row);
-    if (row.type === 'image') return { type: 'image', imageId: text(row.imageId, 160, true), alt: text(row.alt ?? '', 160), ...options };
+    if (row.type === 'image') return { type: 'image', imageId: text(row.imageId, 160, true), alt: text(row.alt ?? '', 160), ...options, ...(row.presentation === 'layered' ? {presentation:'layered'} : {}) };
     if (row.type === 'video') return { type: 'video', videoId: text(row.videoId,160,true), ...options };
     if (row.type === 'text') return { type: 'text', text: text(row.text, 2000, true), ...options };
     return fail('图文详情类型无效');

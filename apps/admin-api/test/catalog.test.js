@@ -9,13 +9,28 @@ const { apiAccessHook } = require('../access-policy');
 const { runAsActor } = require('../audit-context');
 const { assertIsolatedTestDatabase } = require('./test-database');
 
-const document = () => ({ model: 'Public model', languages: { en: { title: 'Public title', description: '<script>literal text</script>', delivery: '', warranty: '', specifications: [{ label: 'Size', value: 'M' }] } }, mediaIds: ['catalog-image'] });
+const document = () => ({ model: 'Public model', languages: { en: { title: 'Public title', description: '<script>literal text</script>', delivery: '', warranty: '', specifications: [{ label: 'Size', value: 'M' }], detailBlocks: [] } }, mediaIds: ['catalog-image'] });
 test('publication accepts only explicit public fields', () => {
   const input = { ...document(), cost: 888, objectKey: 'private/key', bom: ['private'], languages: { en: { ...document().languages.en, stock: 100 } } };
   assert.deepEqual(documentOf(input), document());
   assert.throws(() => documentOf({ ...input, languages: {} }));
   assert.throws(() => documentOf({ ...input, mediaIds: ['catalog-image', 'catalog-image'] }));
   assert.throws(() => documentOf({ ...input, model: 'x'.repeat(101) }));
+});
+test('layered details keep the photo and localized copy separate without changing legacy scenes', () => {
+  const input = document();
+  input.languages.en.detailBlocks = [
+    { type: 'image', imageId: 'hinge-photo', title: 'Folding joint', caption: 'A close-up of the hinge.', presentation: 'layered' },
+    { type: 'image', imageId: 'legacy-photo', presentation: 'unknown' },
+    { type: 'text', text: 'Specification notes', presentation: 'layered' }
+  ];
+  const [layered, legacy, textNote] = documentOf(input).languages.en.detailBlocks;
+  assert.equal(layered.imageId, 'hinge-photo');
+  assert.equal(layered.title, 'Folding joint');
+  assert.equal(layered.caption, 'A close-up of the hinge.');
+  assert.equal(layered.presentation, 'layered');
+  assert.equal(legacy.presentation, undefined);
+  assert.equal(textNote.presentation, undefined);
 });
 test('marketplace SEO is validated and remains in the publication document', () => {
   const seo = { slug: 'a1-bike', title: 'A1', description: 'Product', keywords: 'bike', canonical: 'https://example.com/a1' };

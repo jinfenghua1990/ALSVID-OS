@@ -4,7 +4,8 @@ import type { CSSProperties } from 'react';
 import type { ProductScene } from '@/lib/alsvid-api';
 export function ImmersiveScene({scene,index,alt,anchor}:{scene:ProductScene;index:number;alt:string;anchor?:string}) {
   const root=useRef<HTMLElement>(null);
-  const motion=scene.animation||'fade';
+  const layered=scene.presentation==='layered'&&scene.type==='image'&&!!scene.url;
+  const motion=layered?'none':scene.animation||'fade';
   useEffect(()=>{
     const el=root.current;
     if(!el||motion==='none'||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -22,6 +23,14 @@ export function ImmersiveScene({scene,index,alt,anchor}:{scene:ProductScene;inde
   },[motion,scene.trigger,scene.scrollLinked]);
   const bg=scene.background==='solid'?scene.backgroundColor:scene.background==='gradient'?`linear-gradient(145deg,${scene.backgroundColor},${scene.backgroundEnd})`:scene.background==='image'&&scene.backgroundUrl?`url("${scene.backgroundUrl}") center/cover no-repeat`:undefined;
   const copy=scene.title||scene.subtitle||scene.caption||scene.text;
+  if (layered) return <figure className="product-detail-layer" data-module-id={'ALSVID-P04-'+String(index).padStart(2,'0')} style={{background:bg}}>
+    <img className="product-detail-layer__image" src={scene.url} loading="lazy" decoding="async" alt={scene.alt||alt}/>
+    {copy&&<figcaption className="product-detail-layer__copy" style={{color:scene.textColor||'#171717'}}>
+      {scene.title&&<h2 style={{fontSize:`clamp(24px,4vw,${scene.fontSize??48}px)`}}>{scene.title}</h2>}
+      {scene.subtitle&&<p className="product-detail-layer__subtitle">{scene.subtitle}</p>}
+      {(scene.caption||scene.text)&&<p>{scene.caption||scene.text}</p>}
+    </figcaption>}
+  </figure>;
   return <section ref={root} id={anchor} data-module-id={index>0?'ALSVID-P04-'+String(index).padStart(2,'0'):undefined} className={`immersive-scene motion-${motion} text-${scene.textPosition||'bottom-center'}`} style={{background:bg,color:scene.textColor||'#fff',minHeight:scene.hold?`${100+scene.hold}svh`:undefined,'--scene-duration':`${scene.duration??600}ms`} as CSSProperties}>
     <div className={'immersive-scene__stage'+(motion==='sticky'?' is-sticky':'')}>
       {scene.type==='video'&&scene.url?<video className="immersive-scene__media" src={scene.url} controls playsInline preload="metadata" style={{objectFit:scene.fit||'cover',objectPosition:scene.mediaPosition||'center',scale:(scene.scale??100)/100}}/>:scene.type==='image'&&scene.url?<img className="immersive-scene__media" src={scene.url} loading="lazy" alt={scene.alt||alt} style={{objectFit:scene.fit||'cover',objectPosition:scene.mediaPosition||'center',scale:(scene.scale??100)/100}}/>:null}

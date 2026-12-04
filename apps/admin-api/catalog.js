@@ -487,6 +487,21 @@ function createCatalogStore(connectionString) {
     return {html:await decorateProductCards(cleanPageHtml(draftHtml),locale),css:cleanPageCss(draftCss),version:row.version||null,publishedAt:null,locale,available:[],sourceLocale:'zh',preview:true};
   }
   // 发布：把当前草稿的 HTML/CSS 固化为访客可见快照；草稿继续可改，互不影响。
+  // Match publicPage(locale, '/'): a non-empty published CMS homepage would
+  // hide this visually reviewed snapshot from visitors. Do not report success.
+  async function assertVisualHomeIsVisible(client,locales) {
+    const rows=(await client.query(`SELECT requested.locale FROM unnest($1::text[]) AS requested(locale)
+      JOIN LATERAL (
+        SELECT published FROM site_pages
+        WHERE path='/' AND page_type IN ('home','custom') AND status='active'
+          AND published IS NOT NULL AND locale IN (requested.locale,'*')
+        ORDER BY (locale=requested.locale) DESC,updated_at DESC LIMIT 1
+      ) source ON true
+      WHERE CASE WHEN jsonb_typeof(source.published->'blocks')='array'
+        THEN jsonb_array_length(source.published->'blocks')>0 ELSE false END`,[locales])).rows;
+    if(rows.length)fail('以下语言仍由已发布的 CMS 首页覆盖：'+rows.map(row=>row.locale).join('、')+'。请先在页面管理处理该首页，再从首页装修发布。',409);
+  }
+
   async function publishStorefrontLayoutDraft(input={}) {
     if(!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<0)fail('请先读取最新云端草稿');
     const c=await pool.connect();
@@ -501,6 +516,7 @@ function createCatalogStore(connectionString) {
       if(!html||!String(html).trim())fail('当前草稿没有可发布的页面内容');
       const locales=cleanLocaleSnapshots(input.locales);
       storefrontLayoutReview.approve({revision:old.version,actor:currentActor(),scope:'all',candidate:{html,css:cleanPageCss(css||''),locales},session:input.reviewSession,receipts:input.reviewReceipts});
+      await assertVisualHomeIsVisible(c,['zh','de','en']);
       // 快照与正文都按需压缩存储，读取端 unpackText 透明还原
       const packedLocales={};
       for(const [code,entry] of Object.entries(locales||{})) packedLocales[code]={html:packText(entry?.html||''),css:packText(entry?.css||'')};
@@ -567,6 +583,7 @@ function createCatalogStore(connectionString) {
       if(old.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再发布',409);
       const candidate=normalizedLayoutReviewCandidate({html:rawHtml,css:rawCss},locale);
       storefrontLayoutReview.approve({revision:old.version,actor:currentActor(),scope:locale,candidate,session:input.reviewSession,receipts:input.reviewReceipts});
+      await assertVisualHomeIsVisible(c,[locale]);
       const snapshot=localeSnapshotOf(old.published);
       // 中文是源语言：它没发布过就先发中文，否则 /zh 会拿到空页面
       if(locale!=='zh'&&!unpackText(snapshot.html).trim())fail('请先发布中文首页，再发布其他语言');

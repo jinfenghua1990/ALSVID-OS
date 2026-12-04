@@ -66,14 +66,14 @@ def quote(value):
     return "'" + str(value).replace('\\', '\\\\').replace("'", "\\'") + "'"
 
 with open(os.environ['ALSVID_PGSERVICE_FILE'], 'w', encoding='utf-8') as output:
-    output.write('[alsvid_cx23_source]\\n')
+    output.write('[alsvid_cx23_source]\n')
     for key in ('host','port','dbname','user','password'):
-        output.write(f'{key}={quote(source[key])}\\n')
-    output.write('sslmode=disable\\n')
-    output.write('\\n[alsvid_neon_backup]\\n')
+        output.write(f'{key}={quote(source[key])}\n')
+    output.write('sslmode=disable\n')
+    output.write('\n[alsvid_neon_backup]\n')
     for key in ('host','port','dbname','user','password'):
         output.write(f'{key}={quote(target[key])}\\n')
-    output.write('sslmode=verify-full\\nsslrootcert=system\\n')
+    output.write('sslmode=verify-full\nsslrootcert=system\n')
 os.chmod(os.environ['ALSVID_PGSERVICE_FILE'], 0o600)
 PY
 
@@ -132,4 +132,4 @@ rclone cat "$destination/$filename" | sha256sum | awk '{print $1}' > "$tmp_dir/r
 awk '{print $1}' "$archive.sha256" | cmp -s - "$tmp_dir/remote.sha256" || { echo 'Google Drive database backup checksum mismatch' >&2; exit 1; }
 record drive success "" "$neon_size" true
 trap - ERR
-printf 'Database backup complete: version=%s Neon=verified GoogleDrive=verified bytes=%s\\n' "$version" "$neon_size"
+printf 'Database backup complete: version=%s Neon=verified GoogleDrive=verified bytes=%s\n' "$version" "$neon_size"

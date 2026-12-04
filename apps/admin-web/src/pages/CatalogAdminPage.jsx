@@ -10,6 +10,7 @@ import StorefrontPageAdmin from './StorefrontPageAdmin.jsx';
 import StorefrontListingsAdmin from './StorefrontListingsAdmin.jsx';
 import ProductModuleWorkspace from './ProductModuleWorkspace.jsx';
 import UnifiedDesignWorkspace from './UnifiedDesignWorkspace.jsx';
+import { HOME_DISPLAY_MODULES } from './design-module-registry.js';
 import SeoTrafficCenter from './SeoTrafficCenter.jsx';
 import PaymentProviders from './PaymentProviders.jsx';
 import ModuleLedger from './ModuleLedger.jsx';
@@ -60,9 +61,12 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   if (section === 'home-design' && user?.role !== 'admin') return <p>仅管理员可管理首页装修。</p>;
   if (section === 'home-design') return <>
     {isEditorWindow ? editorHeader : <ShopPageHead />}
+    <details className="card"><summary>首页模块编号（SY）</summary><p className="hint">在下方首页画布编辑和排序。编号用于识别内容，不改旧草稿里的模块 ID。</p><ul>{HOME_DISPLAY_MODULES.map(([code,label])=><li key={code}>{code} · {label}</li>)}</ul></details>
     <Suspense fallback={<p className="hint">正在载入装修工作区…</p>}><StorefrontBuilderAdmin active={active} user={user} onDirtyChange={setBuilderDirty} onClose={isEditorWindow ? closeEditorWindow : undefined}/></Suspense>
   </>;
-  // 店铺装修统一工作区
+  if (section === 'listing-design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor} scope="listing" />;
+  if (section === 'public-design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor} scope="public" />;
+  // 旧标签页仍可恢复，避免清掉已有工作区。
   if (section === 'shared-design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor} siteModulesOnly />;
   if (section === 'unified-design' || section === 'design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor} onProductDirty={setBuilderDirty} onOpenProductListing={id=>onSectionChange?.('product-listing-admin',{productId:id||''})}/>;
   if (section === 'orders') return <div className="shop-work">
@@ -88,7 +92,7 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   </>;
   // 页面管理列表（纯清单，不嵌入任何编辑器）
   if (section === 'pages') return <>
-    <ShopPageHead actions={user?.role === 'admin' && <button type="button" className="btn small" onClick={() => onSectionChange?.('shared-design')}>公共模块与模板</button>} />
+    <ShopPageHead />
     <PageManager active={active} user={user} initialQuery={pageQuery} onDirtyChange={setCmsDirty}
       onOpenBuilder={id=>{setEditingPage(id);setPageView('cms');}}
       onOpenHomeBuilder={()=>onSectionChange?.('home-design')}

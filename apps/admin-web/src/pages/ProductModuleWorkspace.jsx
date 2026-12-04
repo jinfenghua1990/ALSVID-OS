@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import UnifiedProductModuleEditor from './UnifiedProductModuleEditor.jsx';
-import { DESIGN_LOCALES, PRODUCT_WORKSPACE_GROUPS } from './design-module-registry.js';
+import { DESIGN_LOCALES, PRODUCT_WORKSPACE_GROUPS, PRODUCT_MANAGED_REFERENCE, PRODUCT_TEMPLATE_REFERENCE, designDisplayCode } from './design-module-registry.js';
 import './unified-design.css';
 
 export default function ProductModuleWorkspace({ active = true, user, initialProductId = '', initialLocale = 'zh', onDirtyChange, onBack, onOpenListing }) {
@@ -75,8 +75,9 @@ export default function ProductModuleWorkspace({ active = true, user, initialPro
     {current && PRODUCT_WORKSPACE_GROUPS.map(({ title, description, modules }) => <section key={title} className="udw-review">
       <h3>{title}</h3><p className="hint">{description}</p>
       <div className="row">{modules.map(module => <button key={module.id} type="button" className="btn small"
-        onClick={() => setEditing(module.id)}>{module.label}</button>)}</div>
+        onClick={() => setEditing(module.id)}>{designDisplayCode(module.id)} · {module.label}</button>)}</div>
     </section>)}
+    {current && <details className="udw-review"><summary>系统模块与商品公共模板</summary><p className="hint">这些内容由系统、评价管理或现有公共模板维护；不会随单个车型的装修版本一起切换。</p><ul>{[...PRODUCT_MANAGED_REFERENCE,...PRODUCT_TEMPLATE_REFERENCE].map(([code,label])=><li key={code}>{code} · {label}</li>)}</ul></details>}
     {onOpenListing && <button type="button" className="btn small" onClick={() => onOpenListing(current?.productId || initialProductId)}>商品资料与上架管理</button>}
   </section>;
 }

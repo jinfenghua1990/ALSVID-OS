@@ -323,6 +323,7 @@ function SceneFields({row,onChange,images,videos,visual=false}) {
 }
 
 const PRODUCT_COMPONENT_ANCHORS = {
+  'ALSVID-P02-GALLERY': 'product-configurator',
   'ALSVID-P01': 'product-configurator',
   'ALSVID-P01-01': 'product-configurator',
   'ALSVID-P01-02': 'product-core-specs',
@@ -459,6 +460,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const showAll = !moduleId;
   const { purchase: showPurchase, core: showCore, flatShowcase: showFlatShowcase } = productModuleVisibility(moduleId);
   const showP01 = showPurchase || showCore || showFlatShowcase;
+  const showGallery = showAll || moduleId === 'ALSVID-P02-GALLERY';
   const showP02 = showAll || moduleId === 'ALSVID-P02';
   const showP04 = showAll || moduleId === 'ALSVID-P04';
   const showOther = id => showAll || moduleId === `ALSVID-${id}`;
@@ -469,7 +471,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
     onChange={value => changeLayout(field, value)}/>;
   return <div className={componentAnchor && !componentWorkbench ? 'sdp sdp--component-layout' : 'sdp'}>
     <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishEnabled={publishEnabled && !!listing.draft && !reviewOpen} publishedVersion={listing.published ? (listing.publishedRevision || 1) : null} publishLabel={componentAnchor ? '预览与发布' : '发布前检查'}/>
-    {showP02 && <section className="sdp__module sdp__gallery">
+    {showGallery && <section className="sdp__module sdp__gallery">
       <header className="sdg__head">
         <div className="sdg__head-main">
           <strong>① 商品主图 / 图片图库</strong>

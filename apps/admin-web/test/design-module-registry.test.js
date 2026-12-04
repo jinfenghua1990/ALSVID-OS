@@ -47,7 +47,7 @@ test('P01 child editors expose only controls for their stable module ID',()=>{
 
 test('product workspace separates activities from enduring details without exposing site shell',()=>{
  const [operating,permanent]=PRODUCT_WORKSPACE_GROUPS;
- assert.deepEqual(operating.modules.map(m=>m.id),['ALSVID-P01-01','ALSVID-P02','ALSVID-P01-03']);
+ assert.deepEqual(operating.modules.map(m=>m.id),['ALSVID-P01-01','ALSVID-P02-GALLERY','ALSVID-P02','ALSVID-P01-03']);
  assert.ok(permanent.modules.some(m=>m.id==='ALSVID-P04'));
  assert.ok(permanent.modules.some(m=>m.id==='ALSVID-P05'));
  const ids=PRODUCT_WORKSPACE_GROUPS.flatMap(g=>g.modules.map(m=>m.id));

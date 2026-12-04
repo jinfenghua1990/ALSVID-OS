@@ -19,6 +19,11 @@ const web=path.join(root,exists('client')?'client':'apps/admin-web');
 const shop=path.join(root,exists('storefront')?'storefront':'apps/storefront');
 if(process.argv.includes('--install')) for(const dir of [api,web,shop]) run('安装 '+path.basename(dir),npm,['ci','--no-audit','--no-fund'],dir);
 for(const f of readdirSync(api).filter(f=>f.endsWith('.js')).sort()) run('语法 '+f,process.execPath,['--check',f],api);
+run('CX23 备份配置语法',process.execPath,['--check',path.join(root,'scripts/cx23/preflight-config.js')],root);
+for(const f of readdirSync(path.join(root,'scripts/cx23')).filter(f=>f.endsWith('.sh')).sort()) {
+ run('Shell 语法 '+f,'bash',['-n',path.join('scripts','cx23',f)],root);
+}
+run('备份状态 Python 语法','python3',['-c',`import pathlib; p=pathlib.Path(r'${path.join(root,'scripts/cx23/record-backup-state.py')}'); compile(p.read_text(encoding='utf-8'), str(p), 'exec')`],root);
 run('管理后台构建',npm,['run','build'],web);
 run('管理后台单测',process.execPath,['--test',...readdirSync(path.join(web,'test')).filter(f=>f.endsWith('.test.js')).map(f=>path.join('test',f))],web);
 run('商城 TypeScript',process.execPath,['node_modules/typescript/bin/tsc','--noEmit'],shop);

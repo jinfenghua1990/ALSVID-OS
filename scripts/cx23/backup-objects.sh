@@ -36,7 +36,7 @@ trap 'code=$?; record "$stage" failed "对象备份任务失败，退出码 $cod
 
 # A sync with --backup-dir moves overwritten/deleted destination files into a dated history folder.
 rclone sync "$ALSVID_OBJECT_SOURCE" "$current" \
-  --backup-dir "$history/$version" --create-empty-src-dirs \
+  --backup-dir "$history/$version" --create-empty-src-dirs --checksum \
   --transfers 4 --checkers 8 --retries 3 --low-level-retries 10
 rclone check "$ALSVID_OBJECT_SOURCE" "$current" --one-way
 size_json=$(rclone size "$current" --json)
@@ -52,7 +52,7 @@ fi
 stage=drive
 record drive running
 rclone sync "$current" "$drive_current" \
-  --backup-dir "$drive_history/$version" --create-empty-src-dirs \
+  --backup-dir "$drive_history/$version" --create-empty-src-dirs --checksum \
   --transfers 4 --checkers 8 --retries 3 --low-level-retries 10
 if find "$history" -type f -print -quit | grep -q .; then
   rclone copy "$history" "$drive_history" --create-empty-src-dirs --transfers 4 --checkers 8

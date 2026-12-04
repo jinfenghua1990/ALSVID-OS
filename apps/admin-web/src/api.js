@@ -87,6 +87,7 @@ export const api = {
   startProductTemplateReview: (id,body) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/product-template-review`,body),
   publishReviewedCmsPage: (id,body) => req('POST',`/api/cms/pages/${encodeURIComponent(id)}/review-publish`,body),
   systemConnections: () => req('GET','/api/system/connections'),
+  backupOverview: () => req('GET','/api/backups/overview'),
   meta: () => req('GET', '/api/meta'),
   procurement: () => req('GET','/api/procurement'),
   createProcurementSupplier: body => req('POST','/api/procurement/suppliers',body),

@@ -29,3 +29,22 @@ test('homepage release requires six confirmations bound to actor, scope, revisio
  assert.throws(()=>review.approve({revision:4,actor:'admin-a',scope:'all',candidate,session:other.session,receipts:otherReceipts.slice(0,5)}),/六项/);
  assert.throws(()=>review.content(session.slots[0].token),/失效/);
 });
+
+test('each single-language review uses its own draft and leaves the other languages on published snapshots',t=>{
+ const original=process.env.ALSVID_PREVIEW_SECRET;
+ process.env.ALSVID_PREVIEW_SECRET='test-secret-only-for-review-signature-123';
+ t.after(()=>{if(original===undefined)delete process.env.ALSVID_PREVIEW_SECRET;else process.env.ALSVID_PREVIEW_SECRET=original});
+ const review=require('../storefront-layout-review');
+ const published={html:'<main>旧中文</main>',css:'',locales:{en:{html:'<main>Old EN</main>',css:''},de:{html:'<main>Altes DE</main>',css:''}}};
+ for(const locale of ['zh','en','de']){
+   const page={html:'<main>New '+locale+'</main>',css:''};
+   const candidate=locale==='zh'?{...page,locales:{}}:{html:'',css:'',locales:{[locale]:page}};
+   const args={revision:42,actor:'admin-uuid',scope:locale,candidate,published};
+   const session=review.start(args);
+   const read=session.slots.map(slot=>review.content(slot.token));
+   assert.equal(read.filter(slot=>slot.draft).length,2);
+   for(const slot of read)assert.equal(slot.html,slot.locale===locale?page.html:slot.locale==='zh'?published.html:published.locales[slot.locale].html);
+   const receipts=read.map(slot=>review.confirm(slot.confirmationToken));
+   review.approve({...args,session:session.session,receipts:receipts.map(v=>v.receipt)});
+ }
+});

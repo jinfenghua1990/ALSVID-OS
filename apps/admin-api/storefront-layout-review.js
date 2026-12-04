@@ -17,7 +17,8 @@ function verify(token,type){
  return value;
 }
 function start({revision,actor,scope,candidate,published}){
- if(!Number.isSafeInteger(revision)||revision<0||!actor||!['all','zh','en','de'].includes(scope)||!candidate?.html)fail('首页草稿或发布范围无效');
+ const draftHtml=scope==='en'||scope==='de'?candidate?.locales?.[scope]?.html:candidate?.html;
+ if(!Number.isSafeInteger(revision)||revision<0||!actor||!['all','zh','en','de'].includes(scope)||!draftHtml)fail('首页草稿或发布范围无效');
  if(Buffer.byteLength(secret())<32)fail('预览密钥尚未配置',503);
  const session=randomBytes(16).toString('hex'),exp=Date.now()+30*60*1000;
  const draftLocales=scope==='all'?['zh',...Object.keys(candidate.locales)]:[scope];

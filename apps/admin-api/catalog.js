@@ -372,7 +372,7 @@ function createCatalogStore(connectionString) {
       const css=cleanPageCss(layoutText(input.css,'页面样式',2*1024*1024)||'');
       return {html,css,locales:cleanLocaleSnapshots(input.locales)};
     }
-    if(!LAYOUT_LOCALES.includes(scope))fail('发布范围无效');
+    if(scope!=='zh'&&!LAYOUT_LOCALES.includes(scope))fail('发布范围无效');
     const html=cleanPageHtml(stripUntranslatedMarkers(layoutText(input.html,'页面 HTML',2*1024*1024)||''));
     const css=cleanPageCss(layoutText(input.css,'页面样式',2*1024*1024)||'');
     return {html:scope==='zh'?html:'',css:scope==='zh'?css:'',locales:scope==='zh'?{}:{[scope]:{html,css}}};

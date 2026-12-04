@@ -1,7 +1,7 @@
 # PostgreSQL 18 client plus backup encryption and transfer tools.
 FROM postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
 RUN apt-get update \
- && apt-get install -y --no-install-recommends age rclone python3 \
+ && apt-get install -y --no-install-recommends age rclone python3 tzdata \
  && rm -rf /var/lib/apt/lists/*
 COPY scripts/cx23/backup.sh /usr/local/bin/alsvid-backup
 COPY scripts/cx23/backup-database.sh /usr/local/bin/alsvid-backup-database

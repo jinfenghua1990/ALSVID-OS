@@ -124,10 +124,10 @@ Neon 当前 `ALSVID-Backup` 项目为免费方案，项目分支容量上限为 
 - `[r2]`：Cloudflare R2 正式桶的只读访问密钥。
 - `[gdrive]`：Google Drive OAuth remote，需在可信工作站完成 rclone OAuth 授权后，将完整配置安全复制到 CX23。配置中包含 token，禁止提交到 Git。
 
-Google Drive 目标目录：
+Google Drive remote 的 `root_folder_id` 固定指向已创建的 `ALSVID Backup` 文件夹；远程相对目录为：
 
-- `ALSVID Backup/Objects`
-- `ALSVID Backup/Database`
+- `gdrive:Objects`
+- `gdrive:Database`
 
 ### 3. 定时任务与状态界面
 

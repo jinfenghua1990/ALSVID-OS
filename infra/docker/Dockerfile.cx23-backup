@@ -4,7 +4,11 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends age rclone python3 \
  && rm -rf /var/lib/apt/lists/*
 COPY scripts/cx23/backup.sh /usr/local/bin/alsvid-backup
+COPY scripts/cx23/backup-database.sh /usr/local/bin/alsvid-backup-database
+COPY scripts/cx23/backup-objects.sh /usr/local/bin/alsvid-backup-objects
+COPY scripts/cx23/record-backup-state.py /usr/local/bin/alsvid-record-backup-state
 COPY scripts/cx23/restore-cx23.sh /usr/local/bin/alsvid-restore-cx23
+RUN chmod 0755 /usr/local/bin/alsvid-backup /usr/local/bin/alsvid-backup-database /usr/local/bin/alsvid-backup-objects /usr/local/bin/alsvid-record-backup-state
 COPY scripts/cx23/snapshot-manifest.sh /usr/local/bin/alsvid-snapshot-manifest
 COPY infra/postgres/grant-restored-roles.sql /usr/local/share/alsvid/grant-restored-roles.sql
 COPY infra/postgres/verify-restored-roles.sql /usr/local/share/alsvid/verify-restored-roles.sql

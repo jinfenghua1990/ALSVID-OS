@@ -280,12 +280,20 @@ function copyModuleOf(value) {
   const row = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   return { enabled: row.enabled === true, title: text(row.title ?? '', 180), body: text(row.body ?? '', 4000) };
 }
-const PERFORMANCE_DEFAULT_FIELDS = ["@weight","@range","@frame","@folded"];
-const PERFORMANCE_ALIASES = {"@weight":["weight","net_weight","bike_weight","vehicle_weight","total_weight","整车重量","整车净重","净重","车重"],"@range":["range","max_range","range_km","range_max","续航","续航里程","最大续航","最大续航里程","助力续航","助力续航里程"],"@frame":["frame_material","frame_material_type","车架材质","车架材料"],"@folded":["folded_size","folding_size","folded_dimensions","folding_dimensions","折叠尺寸","折叠后尺寸","折叠体积尺寸"]};
+const PERFORMANCE_DEFAULT_FIELDS = ['@foldtime', '@folded', '@weight', '@unfolded'];
+const PERFORMANCE_ALIASES = {
+  '@foldtime': ['folding_time','fold_time','time_to_fold','折叠时间','折叠耗时'],
+  '@folded': ['folded_size','folding_size','folded_dimensions','folding_dimensions','折叠尺寸','折叠后尺寸','折叠体积尺寸'],
+  '@weight': ['weight','net_weight','bike_weight','vehicle_weight','total_weight','整车重量','整车净重','净重','车重'],
+  '@unfolded': ['unfolded_size','unfolded_dimensions','expanded_size','expanded_dimensions','展开尺寸','展开后尺寸','整车展开尺寸'],
+  // Existing saved layouts can intentionally select other public fields.
+  '@range': ['range','max_range','range_km','range_max','续航','续航里程','最大续航','最大续航里程','助力续航','助力续航里程'],
+  '@frame': ['frame_material','frame_material_type','车架材质','车架材料'],
+};
 function performanceOf(value) {
   const row = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const codes = row.fieldCodes ?? PERFORMANCE_DEFAULT_FIELDS;
-  if (!Array.isArray(codes) || codes.length !== 4 || new Set(codes).size !== 4 || codes.some(code => typeof code !== 'string' || (!PERFORMANCE_DEFAULT_FIELDS.includes(code) && !/^[a-z0-9_]{1,80}$/.test(code)))) fail('P03 必须选择四个不重复的参数字段');
+  if (!Array.isArray(codes) || codes.length !== 4 || new Set(codes).size !== 4 || codes.some(code => typeof code !== 'string' || (!Object.hasOwn(PERFORMANCE_ALIASES, code) && !/^[a-z0-9_]{1,80}$/.test(code)))) fail('P03 必须选择四个不重复的参数字段');
   return { showParameters: row.showParameters !== false, fieldCodes: [...codes], mediaType: row.mediaType === 'video' ? 'video' : 'image', imageId: assetId(row.imageId ?? ''), videoId: assetId(row.videoId ?? ''), headline: text(row.headline, 180), alignment: ['left','center','right'].includes(row.alignment) ? row.alignment : 'center' };
 }
 function performanceSpecifications(product, fields, locale, config) {
@@ -517,10 +525,11 @@ function createCmsStore(connectionString) {
     if (!data) fail('页面不存在', 404);
     return data;
   }
-  async function loadDesignData(productId, locale, config) {
-    if (!productId) return {performanceSpecs:[],masterSpecs:[],packageSpecs:[],downloads:[]};
+  async function loadDesignData(productId, locale, config, { requirePublishedProduct = false } = {}) {
+    const empty = requirePublishedProduct ? null : {performanceSpecs:[],masterSpecs:[],packageSpecs:[],downloads:[]};
+    if (!productId) return empty;
     const product = (await pool.query(`SELECT p.specs,p.product_type AS "productType" FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL WHERE (p.id::text=$1 OR l.slug=$1) AND p.kind='vehicle' AND p.status='启用' AND p.deleted_at IS NULL AND l.published->'languages' ? $2 LIMIT 1`, [productId, locale])).rows[0];
-    if (!product) return {performanceSpecs:[],masterSpecs:[],packageSpecs:[],downloads:[]};
+    if (!product) return empty;
     const fields = (await pool.query(`SELECT code,name_zh AS "nameZh",name_en AS "nameEn",name_de AS "nameDe",unit,level,templates,shop_visible AS "shopVisible",enabled FROM fields WHERE enabled=true AND shop_visible=true AND level='product' ORDER BY code`)).rows;
     const masterSpecs=publicProductSpecifications(product,fields,locale);
     const packageCodes=new Set(fields.filter(f=>['package_contents','packing_list','package_list','box_contents','packaging_contents','included_accessories'].includes(f.code)||['包装清单','包装内容','随车附件','包装内含','装箱清单'].includes(f.nameZh)).map(f=>f.code));
@@ -915,7 +924,7 @@ function createCmsStore(connectionString) {
         if (old.pageType === 'home' && old.path === '/') fail('首页历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if (old.pageType === 'custom') fail('自定义页面历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if (old.pageType === 'product_template') fail('商品模板历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
-        if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成六项预览发布',409);
+        if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成跨页面预览发布',409);
         const snapshot = (await c.query('SELECT snapshot,seo,label FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [id, version])).rows[0];
         if (!snapshot) fail('历史版本不存在', 404);
         const next = (await c.query('SELECT COALESCE(max(version),0)+1 AS version FROM site_page_versions WHERE page_id=$1', [id])).rows[0].version;
@@ -1078,7 +1087,7 @@ function createCmsStore(connectionString) {
     },
     async publicProductTemplate(locale, productId = '', options = {}) {
       if (!LANGUAGES.includes(locale)) fail('语言无效');
-      const { version = null, draft = false } = options;
+      const { version = null, draft = false, pageId = '', expectedRevision = null } = options;
       const productPath = productId ? normalizePath(`/products/${productId}`) : '';
       // 老数据没有 modules/catalogLayout 字段：读取时补默认值，保证发布前后前台一致。
       const payload = async (document, data) => ({
@@ -1104,8 +1113,18 @@ function createCmsStore(connectionString) {
         return data ? payload(data.document || {}, data) : null;
       }
       const data = (await pool.query("SELECT id::text AS id,page_name AS \"name\",published AS document,published_seo AS seo,(path=$2) AS \"isProductSpecific\" FROM site_pages WHERE page_type='product_template' AND locale=$1 AND status='active' AND published IS NOT NULL AND (path=$2 OR path NOT LIKE '/products/%') ORDER BY (path=$2) DESC,updated_at DESC LIMIT 1", [locale, productPath])).rows[0];
-      if (!data) return null;
-      return payload(data.document || {}, data);
+      if (data) return payload(data.document || {}, data);
+      // Product details can exist without a separate layout template. Reuse the
+      // allow-listed public master projection, never a draft or a private field.
+      const performance = performanceOf(null);
+      const master = await loadDesignData(productId, locale, performance, { requirePublishedProduct: true });
+      if (!master) return null;
+      const { masterSpecs, ...publicData } = master;
+      return {
+        id: '', name: '', locale, isProductSpecific: false, seo: {}, blocks: [], performance,
+        ...publicData,
+        ...(masterSpecs.length ? { masterSpecs } : {}),
+      };
     },
     async listTemplates(query = {}) {
       const targetType = query.targetType || '';
@@ -1372,7 +1391,7 @@ function registerCmsRoutes(app, cms) {
     const page=await cms.get(ticket.id);
     const receipt=shellReview.rendered(ticket,page);
     const source=ticket.locale===page.locale?{siteShell:page.draft.siteShell}:await cms.publicPage(ticket.locale,page.path);
-    return {locale:ticket.locale,device:ticket.device,kind:page.draft.siteShell.kind,config:source?.siteShell||null,draft:ticket.locale===page.locale,session:ticket.session,receipt};
+    return {locale:ticket.locale,device:ticket.device,context:ticket.context,kind:page.draft.siteShell.kind,config:source?.siteShell||null,draft:ticket.locale===page.locale,session:ticket.session,receipt};
   },true);
   route('POST', '/api/cms/pages/:id/review-publish', req => {if(!req.user?.id)fail('管理员身份无效',403);return cms.publish(req.params.id,req.body||{},req.user.id)});
   route('GET', '/api/cms/pages/:id/versions', req => cms.versions(req.params.id));

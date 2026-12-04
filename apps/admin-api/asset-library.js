@@ -100,7 +100,7 @@ const USAGE_ROLE = {
   technical: 'drawing', part: 'gallery', package: 'package', manual: 'gallery', other: 'gallery',
 };
 // 官网/商城把素材 id 直接写进 JSON 文本的表；用整行 ::text 扫描，自动覆盖后续新增列。
-const USAGE_TABLES = ['catalog_publications', 'storefront_listings', 'site_pages', 'site_page_versions', 'storefront_layout_drafts'];
+const USAGE_TABLES = ['catalog_publications', 'storefront_listings', 'storefront_listing_versions', 'site_pages', 'site_page_versions', 'storefront_layout_drafts'];
 
 const ASSET_COLUMNS = 'id::text AS id,object_key AS "objectKey",checksum,file_name AS "fileName",content_type AS "contentType",kind,category,folder,size_bytes::bigint AS "sizeBytes",label,tags,langs,markets,visibility,status,created_by AS "createdBy",created_at AS "createdAt",updated_at AS "updatedAt"';
 // 列表页附加字段：一次 SQL 带出产品关联、链接列表与引用状态，避免前端 N+1 请求。
@@ -369,6 +369,18 @@ function createAssetLibraryStore(url, objectStorage) {
       map.set(row.id, entry);
     }
     return map;
+  }
+
+  async function isDesignFrozen(client, id, objectKey) {
+    return Boolean( (await client.query(`SELECT 1 FROM (
+      SELECT document::text AS reference FROM storefront_listing_versions
+      UNION ALL SELECT published::text FROM storefront_listings WHERE published IS NOT NULL
+      UNION ALL SELECT snapshot::text FROM site_page_versions WHERE deleted_at IS NULL
+      UNION ALL SELECT published::text FROM site_pages WHERE published IS NOT NULL
+    ) saved WHERE position($1 in saved.reference)>0 OR position($2 in saved.reference)>0 LIMIT 1`,[id,objectKey])).rowCount);
+  }
+  async function assertNotFrozen(client,id,objectKey) {
+    if(await isDesignFrozen(client,id,objectKey))fail('这张素材已被正式页面或历史版本锁定。请上传为新素材，再另存新版，勿覆盖旧版。',409);
   }
 
   async function fetchActiveVehicles(client = pool) {
@@ -696,7 +708,7 @@ function createAssetLibraryStore(url, objectStorage) {
         shared: isSharedFolder(asset.folder),
         legacyRefCount: legacy.get(id) || 0,
         refs: refs.get(id) || { home: 0, detail: 0 },
-        links: await enrichLinks(links), versions,
+        links: await enrichLinks(links), versions, frozenForDesign:await isDesignFrozen(pool,id,asset.objectKey),
       };
     },
 
@@ -756,6 +768,7 @@ function createAssetLibraryStore(url, objectStorage) {
       if (body.length > type.max) fail(`文件不能超过 ${Math.round(type.max / 1024 / 1024)} MB`);
       if (!isUuidv7(id)) fail('素材不存在', 404);
       const current = await load(id);
+      await assertNotFrozen(pool,id,current.objectKey);
       const checksum = createHash('sha256').update(body).digest('hex');
       if (checksum === current.checksum) fail('新文件与当前版本完全相同');
       const occupied = (await pool.query('SELECT id::text AS id,label,file_name AS "fileName" FROM media_assets WHERE checksum=$1 AND id<>$2', [checksum, id])).rows[0];
@@ -769,6 +782,7 @@ function createAssetLibraryStore(url, objectStorage) {
         const result = await tx(async client => {
           const before = (await client.query(`SELECT ${ASSET_COLUMNS} FROM media_assets WHERE id=$1 FOR UPDATE`, [id])).rows[0];
           if (!before) fail('素材不存在', 404);
+          await assertNotFrozen(client,id,before.objectKey);
           if (before.checksum === checksum) fail('新文件与当前版本完全相同');
           const last = (await client.query('SELECT version FROM asset_versions WHERE asset_id=$1 ORDER BY version DESC LIMIT 1', [id])).rows[0];
           const version = (last?.version || 0) + 1;
@@ -819,6 +833,11 @@ function createAssetLibraryStore(url, objectStorage) {
       const visibility = input.visibility === undefined ? before.visibility : oneOf(input.visibility, VISIBILITIES, '素材可见性无效');
       const status = input.status === undefined ? before.status : oneOf(input.status, STATUSES, '素材状态无效');
       const after = await tx(async client => {
+        const locked = (await client.query(`SELECT ${ASSET_COLUMNS} FROM media_assets WHERE id=$1 FOR UPDATE`,[id])).rows[0];
+        if(!locked)fail('素材不存在',404);
+        if(locked.visibility==='public'&&locked.status==='published'&&(visibility!=='public'||status!=='published')){
+          await assertNotFrozen(client,id,locked.objectKey);
+        }
         const row = (await client.query(
           `UPDATE media_assets SET label=$2,category=$3,folder=$4,tags=$5,langs=$6,markets=$7,visibility=$8,status=$9,updated_at=now()
            WHERE id=$1 RETURNING ${ASSET_COLUMNS}`,
@@ -879,6 +898,10 @@ function createAssetLibraryStore(url, objectStorage) {
       }
       const versions = (await pool.query('SELECT object_key FROM asset_versions WHERE asset_id=$1', [id])).rows;
       await tx(async client => {
+        const pinned = (await client.query('SELECT object_key AS key FROM media_assets WHERE id=$1 FOR UPDATE',[id])).rows[0];
+        if(!pinned)fail('素材不存在',404);
+        if(pinned.key!==asset.objectKey)fail('素材已更新，请刷新后重试',409);
+        await assertNotFrozen(client,id,pinned.key);
         await client.query('DELETE FROM media_assets WHERE id=$1', [id]);
         await audit(client, 'asset.delete', `assets/${id}`, asset, null);
       });

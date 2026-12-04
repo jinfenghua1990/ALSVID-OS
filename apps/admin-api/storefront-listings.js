@@ -9,6 +9,7 @@ const { normalizeSeoProductId } = require('./seo-product-id');
 const { revalidateStorefront } = require('./storefront-revalidate');
 const { normalizePrice } = require('./listing-price-policy');
 const listingReview = require('./storefront-listing-review');
+const {assertWebsiteListingMedia}=require('./listing-media-release');
 
 function fail(message, statusCode = 400) { throw Object.assign(new Error(message), { statusCode }); }
 function sameSkuPrices(current, next) {
@@ -41,7 +42,7 @@ function normalizeListing(input) {
   return { channel, slug, document, skus };
 }
 
-function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
+function createStorefrontListingStore(url,{onPublicationChanged=()=>{},objectStorage=null}={}) {
   const pool=createPool(url,{max:3,connectionTimeoutMillis:10000});
   async function load(c,id,lock=false) {
     const row=(await c.query(`SELECT l.id,p.id AS "productId",p.kind AS "productKind",l.product_uuid AS "productUuid",l.channel,l.slug,l.is_default AS "isDefault",l.draft,l.published,l.revision,l.published_revision AS "publishedRevision",l.legacy_product_market AS "legacyMarket" FROM storefront_listings l JOIN products p ON p.entity_uuid=l.product_uuid WHERE l.id=$1${lock?' FOR UPDATE OF l,p':''}`,[id])).rows[0];
@@ -141,6 +142,8 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
       const before=await load(c,id,true);
       if(before.revision!==input.revision)fail('商品已更新，请重新加载',409);
       if(!before.draft)fail('请先保存商品草稿');
+      const ids=[...new Set([...(before.draft.mediaIds||[]),...designMediaIds(before.draft,'image'),...designMediaIds(before.draft,'video')])];
+      if(ids.length)await c.query('SELECT id FROM media_assets WHERE id::text=ANY($1::text[]) ORDER BY id FOR SHARE',[ids]);
       const after=(await c.query('UPDATE storefront_listings SET revision=revision+1,updated_at=now() WHERE id=$1 RETURNING revision',[id])).rows[0];
       await recordVersion(c,{...before,revision:after.revision},'snapshot',before.draft,null,label);
       await c.query('INSERT INTO audit_log(actor,action,target,after_json) VALUES($1,$2,$3,$4)',[currentActor(),'listing.snapshot','storefront-listings/'+id,JSON.stringify({revision:after.revision,label})]);
@@ -186,6 +189,7 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
       if(source.channel!==before.channel||source.slug!==before.slug)fail('渠道或 URL 已变化，禁止回滚',409);
       if(before.publishedRevision===input.targetRevision)fail('当前就是此版本',409);
       const document=await validateRollbackDocument(c,before,source.document);
+      if(before.channel==='website')await assertWebsiteListingMedia(c,before.productId,document,objectStorage);
       await c.query('UPDATE storefront_listings SET published=$1::jsonb,revision=revision+1,published_revision=revision+1,updated_at=now() WHERE id=$2',[JSON.stringify(document),id]);
       const after=await load(c,id);
       await recordVersion(c,after,'rollback',after.published,input.targetRevision,source.label);
@@ -207,7 +211,10 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{}}={}) {
         if(before.publishedRevision===input.targetRevision)fail('当前就是此版本',409);
         publishDocument=await validateRollbackDocument(c,before,source.document);sourceLabel=source.label;
       }
-      if(publish&&before.channel==='website')listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision??null);
+      if(publish&&before.channel==='website'){
+        listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision??null);
+        await assertWebsiteListingMedia(c,before.productId,publishDocument,objectStorage);
+      }
       if(publish){const p=(await c.query('SELECT status FROM products WHERE entity_uuid=$1 FOR SHARE',[before.productUuid])).rows[0];if(p.status!=='启用')fail('请先启用产品');documentOf(publishDocument);if(!before.skus.length)fail('请选择至少一个可销售 SKU');}
       else if(!before.published)fail('商品尚未发布');
       await c.query(`UPDATE storefront_listings SET published=$1::jsonb,revision=revision+1,published_revision=${publish?'revision+1':'NULL'},updated_at=now() WHERE id=$2`,[publish?JSON.stringify(publishDocument):null,id]);

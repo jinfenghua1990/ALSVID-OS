@@ -1620,6 +1620,7 @@ export default function AssetWorkspaceV2({
                         </div>
                         <div className="aw2-form-group">
                           <label className="aw2-form-label">发布状态</label>
+                          <p className="hint">商品前台使用的素材需同时设为「公开」与「已发布」；只设置图片状态不会发布商品。</p>
                           <select className="aw2-select" value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))}>
                             {STATUS_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                           </select>
@@ -1729,7 +1730,8 @@ export default function AssetWorkspaceV2({
                 </>
               ) : (
                 <>
-                  {canEdit && (
+                  {drawerDetail.frozenForDesign && <p className="hint">正式页面或装修历史已锁定此图。要换图，请上传为新素材并在装修中另存新版。</p>}
+                  {canEdit && !drawerDetail.frozenForDesign && (
                     <div className="aw2-version-upload-box">
                       <label className="aw2-form-label">上传新版本文件（保留历史版本记录）</label>
                       <input className="aw2-input" value={replaceNote} onChange={e => setReplaceNote(e.target.value)} placeholder="更新说明（如：已去阴影 4K 净版）" style={{ marginBottom: 10 }} />
@@ -1810,7 +1812,7 @@ export default function AssetWorkspaceV2({
                   <strong>线上引用安全保护</strong>
                   <p>
                     {(Number(reworkAsset.linkCount || 0) + Number(reworkAsset.legacyRefCount || 0)) > 0
-                      ? '该素材已被官网页面或商品引用：标为「需回炉」不会中断线上显示；上传新版后将自动覆盖原资产直链并解除回炉。'
+                      ? '该素材已被官网页面或商品引用：标为「需回炉」不会中断线上显示。若已被正式页或历史版本锁定，请上传新素材，不覆盖旧版。'
                       : '当前暂无引用，标为「需回炉」将转为草稿状态等待重做。'}
                   </p>
                 </div>

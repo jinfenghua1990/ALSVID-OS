@@ -36,7 +36,7 @@ export default function UnifiedDesignEditor({moduleId,locale,slug,user,workspace
  if(user?.role!=='admin'||!module||!shell||!DESIGN_LOCALES.some(([code])=>code===locale))return <p role="alert">无有效编辑权限或模块。</p>;
  return <div className="udw-edit">
    <header className="udw-top"><div><h2>{module.name}</h2><small>{designDisplayCode(moduleId)} · {DESIGN_LOCALES.find(([code])=>code===locale)?.[1]} · 全站共享</small></div><div className="udw-tabs"><button className="btn" onClick={onBack}>返回工作台</button><button className="btn" disabled={!value||busy||loading||(!dirty&&!!page)} onClick={save}>保存草稿</button><button className="btn primary" disabled={!page||dirty||busy||loading} onClick={()=>setReview(true)}>发布前检查</button></div></header>
-   <div className="hint">{page?.publishedVersion?'正式 v'+page.publishedVersion:'尚未发布'}{dirty?' · 有未保存修改':''} · 保存草稿后，完成六项真实预览确认即可发布当前语言。</div>
+   <div className="hint">{page?.publishedVersion?'正式 v'+page.publishedVersion:'尚未发布'}{dirty?' · 有未保存修改':''} · 保存草稿后，完成首页、商品详情和购物车的分语言、分设备预览，才能发布当前语言。</div>
    <p className="hint">{PUBLIC_DESIGN_RELEASE_NOTE}</p>
    {error&&<p role="alert" className="error-text">{error}</p>}{notice&&<p role="status">{notice}</p>}
    {loading?<p>正在读取…</p>:!value?<button className="btn" onClick={()=>setAttempt(n=>n+1)}>重新读取</button>:<>

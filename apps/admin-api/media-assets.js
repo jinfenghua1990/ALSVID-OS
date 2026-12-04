@@ -19,6 +19,7 @@ const CATEGORIES = ['product', 'page', 'other'];
 const USAGE_SOURCES = [
   ['catalog_publications', '官网商品发布'],
   ['storefront_listings', '渠道商品'],
+  ['storefront_listing_versions', '商品装修历史版本'],
   ['site_pages', '官网页面'],
   ['site_page_versions', '页面历史版本'],
   ['storefront_layout_drafts', '可视化装修草稿'],
@@ -36,6 +37,7 @@ async function findLegacyUsages(pool, id, objectKey) {
   const sources = [];
   for (const [table, label] of USAGE_SOURCES) {
     const textColumn = table === 'storefront_layout_drafts' ? 'project::text'
+      : table === 'storefront_listing_versions' ? "coalesce(document::text,'')"
       : table === 'site_page_versions' ? "coalesce(snapshot::text,'')"
       : table === 'site_pages' ? "coalesce(draft::text,'')||coalesce(published::text,'')"
       : "coalesce(draft::text,'')||coalesce(published::text,'')";

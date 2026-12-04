@@ -208,7 +208,7 @@ const orderStatuses:Record<Locale,Record<string,string>>={
  en:{submitted:'Request submitted, not paid',quoted:'Quote issued',accepted:'Quote accepted',allocated:'Stock allocated, awaiting payment',partially_paid:'Partially paid',paid:'Paid',shipped:'Shipped',delivered:'Delivered',cancelled:'Order cancelled',declined:'Quote declined'},
  de:{submitted:'Anfrage eingereicht, nicht bezahlt',quoted:'Angebot erstellt',accepted:'Angebot angenommen',allocated:'Bestand reserviert, Zahlung offen',partially_paid:'Teilweise bezahlt',paid:'Bezahlt',shipped:'Versandt',delivered:'Zugestellt',cancelled:'Bestellung storniert',declined:'Angebot abgelehnt'},
 };
-export function CartPage({ locale, initialStep = 1, initialOrderId }: { locale: Locale; initialStep?: 1 | 2; initialOrderId?: string }) {
+export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly = false }: { locale: Locale; initialStep?: 1 | 2; initialOrderId?: string; visualOnly?: boolean }) {
   const t = cartCopy[locale];
   const [items, setItems] = useState<CartItem[]>([]);
   const [details, setDetails] = useState<Record<string, { product: CartProduct; offers: CartOffer[] }>>({});
@@ -216,7 +216,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId }: { locale: 
   const [accountId, setAccountId] = useState('');
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!visualOnly);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState<'guest' | 'ownerOnly' | 'owner'>('guest');
@@ -246,6 +246,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId }: { locale: 
   const [quantities, setQuantities] = useState<Record<string, string>>({});
 
   const load = async () => {
+    if (visualOnly) return; // No account/cart reads or guest-to-owner merge in visual review.
     setLoading(true); setError('');
     try {
       if(initialOrderId){
@@ -324,7 +325,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId }: { locale: 
     finally { setLoading(false); }
   };
 
-  useEffect(() => { void load(); }, [locale,initialOrderId]);
+  useEffect(() => { void load(); }, [locale,initialOrderId,visualOnly]);
   useEffect(() => { setStep(initialOrderId?3:initialStep); }, [initialStep,initialOrderId]);
   const trackedCheckoutRef = useRef(false);
   useEffect(() => {

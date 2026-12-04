@@ -469,7 +469,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
     }
 
     if (targetRow.pageType !== 'home' && targetRow.pageType !== 'custom') {
-      setError('此页面类型请从对应商品或全局模块工作台启动六项发布审核。');
+      setError('此页面类型请从对应商品或全局模块工作台启动发布审核。');
       return;
     }
     setContentReviewPage(targetRow);
@@ -531,7 +531,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
               const currentRow = currentModule?.path ? records[currentModule.path] : null;
               handlePublishModule(currentModule, currentRow);
             }}
-            title={currentModule?.kind ? '对公共模块进行六项发布审核' : '进入当前模块编辑器进行六项发布审核'}
+            title={currentModule?.kind ? '对公共模块进行跨页面发布审核' : '进入当前模块编辑器进行六项发布审核'}
           >
             <span>{publishing ? "正在发布…" : currentModule?.kind ? "发布当前模块" : "进入模块编辑"}</span>
           </button>}

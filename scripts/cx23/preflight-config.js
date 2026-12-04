@@ -106,13 +106,17 @@ function validateCx23ComposeConfig(config, options = {}) {
   }
   for (const [source, target] of [
     ['backup.sh', 'alsvid-backup'],
+    ['backup-database.sh', 'alsvid-backup-database'],
+    ['backup-objects.sh', 'alsvid-backup-objects'],
+    ['record-backup-state.py', 'alsvid-record-backup-state'],
     ['restore-cx23.sh', 'alsvid-restore-cx23'],
     ['snapshot-manifest.sh', 'alsvid-snapshot-manifest'],
   ]) {
     const file = path.join(__dirname, source);
-    if (!fs.existsSync(file) || !(fs.statSync(file).mode & 0o111)
+    const chmoddedInImage = ['backup-database.sh', 'backup-objects.sh', 'record-backup-state.py'].includes(source);
+    if (!fs.existsSync(file) || (!chmoddedInImage && !(fs.statSync(file).mode & 0o111))
       || !backupDockerfileText.includes(`COPY scripts/cx23/${source} /usr/local/bin/${target}`)) {
-      fail(`${source} must be executable and copied to /usr/local/bin/${target} in the backup image`);
+      fail(`${source} must exist and be executable in the backup image at /usr/local/bin/${target}`);
     }
   }
   if (services.restore?.entrypoint?.[0] !== '/usr/local/bin/alsvid-restore-cx23') {
@@ -196,7 +200,12 @@ function validateCx23ComposeConfig(config, options = {}) {
     }
     const requiredKeys = name === 'admin' ? ['DATABASE_URL', 'ALSVID_REVALIDATE_TOKEN', 'ALSVID_PREVIEW_SECRET']
       : name === 'storefront' ? ['ALSVID_REVALIDATE_TOKEN']
-      : name === 'backup' ? ['DATABASE_URL', 'ALSVID_BACKUP_RECIPIENT', 'ALSVID_BACKUP_DESTINATION']
+      : name === 'backup' ? [
+        'DATABASE_URL', 'ALSVID_BACKUP_DB_HOST', 'ALSVID_BACKUP_DB_NAME',
+        'ALSVID_NEON_BACKUP_URL', 'ALSVID_NEON_BACKUP_HOST', 'ALSVID_BACKUP_RECIPIENT',
+        'ALSVID_DATABASE_DRIVE_DESTINATION', 'ALSVID_OBJECT_SOURCE',
+        'ALSVID_OBJECT_LOCAL_ROOT', 'ALSVID_OBJECT_DRIVE_DESTINATION', 'ALSVID_BACKUP_STATE_FILE'
+      ]
       : name === 'restore' ? ['DATABASE_URL', 'ALSVID_ALLOW_CX23_RESTORE'] : [];
     for (const key of requiredKeys) {
       if ((counts.get(key) || 0) !== 1) fail(`${name} must define ${key} exactly once`);
@@ -248,24 +257,54 @@ function validateCx23ComposeConfig(config, options = {}) {
     .map(secret => typeof secret === 'string' ? secret : secret.source);
   if (restoreSecrets.includes('restore_age_identity')) fail('Age private identity must remain on the operator workstation, not CX23');
 
-  const backupDestination = String(privateEnv.backup?.ALSVID_BACKUP_DESTINATION || '');
-  const backupRemote = backupDestination.match(/^([A-Za-z0-9_-]+):(.+)$/);
-  if (!backupRemote || !backupRemote[2].replace(/^\/+|\/+$/g, '')) {
-    fail('Backup destination must use an R2 rclone remote and explicit prefix');
+  const backupEnv = privateEnv.backup || {};
+  const objectSource = String(backupEnv.ALSVID_OBJECT_SOURCE || '');
+  const objectSourceMatch = objectSource.match(/^r2:([A-Za-z0-9._-]+)\/?$/);
+  if (!objectSourceMatch || objectSourceMatch[1] !== String(adminConfig.OBJECT_STORAGE_BUCKET || '')) {
+    fail('Object backup source must point to the configured formal Cloudflare R2 bucket');
   }
-  const remoteName = backupRemote?.[1] || '';
+  if (backupEnv.ALSVID_OBJECT_LOCAL_ROOT !== '/var/lib/alsvid-backups/objects'
+    || backupEnv.ALSVID_BACKUP_STATE_FILE !== '/var/lib/alsvid-backups/state.json') {
+    fail('Object backup and status paths must use the persistent backup volume');
+  }
+  if (backupEnv.ALSVID_OBJECT_DRIVE_DESTINATION !== 'gdrive:ALSVID Backup/Objects'
+    || backupEnv.ALSVID_DATABASE_DRIVE_DESTINATION !== 'gdrive:ALSVID Backup/Database') {
+    fail('Google Drive backup destinations must use the ALSVID Backup Objects and Database folders');
+  }
+  if (backupEnv.ALSVID_BACKUP_DB_HOST !== 'postgres' || backupEnv.ALSVID_BACKUP_DB_NAME !== expectedName) {
+    fail('Database backup source must be the internal CX23 PostgreSQL database');
+  }
+  const expectedNeonHost = 'ep-bitter-band-bgozh9nt.c-9.eu-central-1.aws.neon.tech';
+  if (backupEnv.ALSVID_NEON_BACKUP_HOST !== expectedNeonHost) fail('Neon backup host must be the isolated ALSVID-Backup project');
+  try {
+    const neonUrl = new URL(backupEnv.ALSVID_NEON_BACKUP_URL || '');
+    if (!['postgres:', 'postgresql:'].includes(neonUrl.protocol)
+      || neonUrl.hostname !== expectedNeonHost
+      || decodeURIComponent(neonUrl.pathname.replace(/^\/+/, '')) !== 'alsvid_backup'
+      || decodeURIComponent(neonUrl.username || '') !== 'alsvid_backup'
+      || !neonUrl.password || !['require', 'verify-full'].includes(neonUrl.searchParams.get('sslmode'))) {
+      fail('Neon backup URL must use the dedicated ALSVID-Backup project, database, role and TLS');
+    }
+  } catch {
+    fail('Neon backup URL must be a valid dedicated ALSVID-Backup connection');
+  }
+
   const remoteSection = (secretContents.backup_rclone_config || '').split(/^\[([^\]]+)\]\s*$/m);
-  let r2Config = '';
-  for (let index = 1; index < remoteSection.length; index += 2) {
-    if (remoteSection[index] === remoteName) r2Config = remoteSection[index + 1] || '';
-  }
+  const remotes = {};
+  for (let index = 1; index < remoteSection.length; index += 2) remotes[remoteSection[index]] = remoteSection[index + 1] || '';
+  const r2Config = remotes.r2 || '';
   if (!/\btype\s*=\s*s3\b/i.test(r2Config) || !/\bprovider\s*=\s*Cloudflare\b/i.test(r2Config)
     || !/\bendpoint\s*=\s*https:\/\/.+\.r2\.cloudflarestorage\.com\b/i.test(r2Config)
     || !/\baccess_key_id\s*=\s*\S+/i.test(r2Config) || !/\bsecret_access_key\s*=\s*\S+/i.test(r2Config)
     || /\b(access_key_id|secret_access_key|endpoint)\s*=\s*[^\r\n]*REPLACE/i.test(r2Config)) {
-    fail('backup destination remote must be configured for Cloudflare R2 through rclone');
+    fail('r2 remote must be configured for the formal Cloudflare R2 bucket');
   }
-  const ageRecipient = String(privateEnv.backup?.ALSVID_BACKUP_RECIPIENT || '');
+  const driveConfig = remotes.gdrive || '';
+  if (!/\btype\s*=\s*drive\b/i.test(driveConfig) || !/\bscope\s*=\s*drive\b/i.test(driveConfig)
+    || !/\btoken\s*=\s*\{[^\r\n]+\}/i.test(driveConfig) || /\btoken\s*=\s*[^\r\n]*REPLACE/i.test(driveConfig)) {
+    fail('gdrive remote must have a completed Google Drive OAuth token');
+  }
+  const ageRecipient = String(backupEnv.ALSVID_BACKUP_RECIPIENT || '');
   if (!/^age1[a-z0-9]+$/i.test(ageRecipient) || ageRecipient.length < 50) fail('backup age recipient must be a valid-looking age public key');
 
   if (privateEnv.admin?.ALSVID_REVALIDATE_TOKEN !== privateEnv.storefront?.ALSVID_REVALIDATE_TOKEN

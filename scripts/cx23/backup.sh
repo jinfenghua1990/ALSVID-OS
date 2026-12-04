@@ -35,7 +35,8 @@ PY
   fi
 fi
 [[ "$ALSVID_BACKUP_VERSION" =~ ^[0-9]{4}\.[0-9]{4}\.[0-9]{4}$ ]] || { echo 'Could not create a valid Beijing-time backup version' >&2; exit 1; }
-if [[ -s "$state_file" ]] && python3 - "$state_file" "$ALSVID_BACKUP_VERSION" <<'PY'
+if [[ -s "$state_file" ]]; then
+  if python3 - "$state_file" "$ALSVID_BACKUP_VERSION" <<'PY'
 import json, pathlib, sys
 try:
     state = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
@@ -49,13 +50,14 @@ for chain in (state.get('chains') or {}).values():
         if isinstance(node, dict) and node.get('version') == version:
             raise SystemExit(3)
 PY
-then
-  :
-else
-  status=$?
-  if [[ "$status" == 3 ]]; then echo "Backup version $ALSVID_BACKUP_VERSION already exists; refusing to overwrite it" >&2; exit 1; fi
-  echo 'Backup status manifest could not be checked safely' >&2
-  exit 1
+  then
+    :
+  else
+    status=$?
+    if [[ "$status" == "3" ]]; then echo "Backup version $ALSVID_BACKUP_VERSION already exists; refusing to overwrite it" >&2; exit 1; fi
+    echo 'Backup status manifest could not be checked safely' >&2
+    exit 1
+  fi
 fi
 
 set +e

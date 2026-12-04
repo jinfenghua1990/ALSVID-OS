@@ -308,8 +308,9 @@ function validateCx23ComposeConfig(config, options = {}) {
   }
   const driveConfig = remotes.gdrive || '';
   if (!/\btype\s*=\s*drive\b/i.test(driveConfig) || !/\bscope\s*=\s*drive\b/i.test(driveConfig)
+    || !/\broot_folder_id\s*=\s*10nx7LFAEAt3PbeMihFp8SEDc_xiQ5HDi\b/i.test(driveConfig)
     || !/\btoken\s*=\s*\{[^\r\n]+\}/i.test(driveConfig) || /\btoken\s*=\s*[^\r\n]*REPLACE/i.test(driveConfig)) {
-    fail('gdrive remote must have a completed Google Drive OAuth token');
+    fail('gdrive remote must use the ALSVID Backup root folder and a completed Google Drive OAuth token');
   }
   const neonMaxBytes = Number(backupEnv.ALSVID_NEON_BACKUP_MAX_BYTES);
   if (!Number.isSafeInteger(neonMaxBytes) || neonMaxBytes <= 0 || neonMaxBytes > 1073741824) {

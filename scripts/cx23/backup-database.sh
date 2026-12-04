@@ -99,37 +99,58 @@ cleanup() {
 }
 trap cleanup EXIT
 record neon running
-mkfifo "$fifo"
-age -r "$ALSVID_BACKUP_RECIPIENT" -o "$archive" < "$fifo" &
-age_pid=$!
-set +e
-PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=15 \
-  pg_dump --no-password --dbname=service=alsvid_cx23_source --format=custom --compress=6 --no-owner --no-privileges \
-  | tee "$fifo" \
-  | PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=20 pg_restore \
-      --dbname=service=alsvid_neon_backup --clean --if-exists --exit-on-error \
-      --single-transaction --no-owner --no-privileges -
-pipeline_status=$?
-wait "$age_pid"
-age_status=$?
-set -e
-[[ "$pipeline_status" == 0 && "$age_status" == 0 && -s "$archive" ]] || { echo 'Database dump, Neon restore, or archive encryption failed' >&2; exit 1; }
+if [[ "${ALSVID_BACKUP_DRIVE_ARCHIVE:-0}" == "1" ]]; then
+  mkfifo "$fifo"
+  age -r "$ALSVID_BACKUP_RECIPIENT" -o "$archive" < "$fifo" &
+  age_pid=$!
+  set +e
+  PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=15 \
+    pg_dump --no-password --dbname=service=alsvid_cx23_source --format=custom --compress=6 --no-owner --no-privileges \
+    | tee "$fifo" \
+    | PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=20 pg_restore \
+        --dbname=service=alsvid_neon_backup --clean --if-exists --exit-on-error \
+        --single-transaction --no-owner --no-privileges -
+  pipeline_status=$?
+  wait "$age_pid"
+  age_status=$?
+  set -e
+  [[ "$pipeline_status" == 0 && "$age_status" == 0 && -s "$archive" ]] || { echo 'Database dump, Neon restore, or archive encryption failed' >&2; exit 1; }
+else
+  set +e
+  PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=15 \
+    pg_dump --no-password --dbname=service=alsvid_cx23_source --format=custom --compress=6 --no-owner --no-privileges \
+    | PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=20 pg_restore \
+        --dbname=service=alsvid_neon_backup --clean --if-exists --exit-on-error \
+        --single-transaction --no-owner --no-privileges -
+  pipeline_status=$?
+  set -e
+  [[ "$pipeline_status" == 0 ]] || { echo 'Database dump or Neon restore failed' >&2; exit 1; }
+fi
 
 PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=20 \
   psql --dbname=service=alsvid_neon_backup -X -qAt -v ON_ERROR_STOP=1 \
   -c "SELECT current_database() = 'alsvid_backup' AND to_regclass('alsvid_v2.schema_migrations') IS NOT NULL" \
   | grep -qx t || { echo 'Neon backup database validation failed' >&2; exit 1; }
-neon_size=$(stat -c '%s' "$archive")
-record neon success "" "$neon_size" true
+database_size=$(PGSERVICEFILE="$tmp_dir/pg_service.conf" PGCONNECT_TIMEOUT=20 \
+  psql --dbname=service=alsvid_neon_backup -X -qAt -v ON_ERROR_STOP=1 \
+  -c "SELECT pg_database_size(current_database())")
+record neon success "" "$database_size" true
+
+if [[ "${ALSVID_BACKUP_DRIVE_ARCHIVE:-0}" != "1" ]]; then
+  printf 'Database first backup complete in Neon; Google Drive archive is scheduled daily. version=%s\\n' "$version"
+  trap - ERR
+  exit 0
+fi
 
 stage=drive
 record drive running
+archive_size=$(stat -c '%s' "$archive")
 (cd "$tmp_dir" && sha256sum "$filename" > "$filename.sha256")
 destination="${ALSVID_DATABASE_DRIVE_DESTINATION%/}"
 rclone copyto "$archive" "$destination/$filename"
 rclone copyto "$archive.sha256" "$destination/$filename.sha256"
 rclone cat "$destination/$filename" | sha256sum | awk '{print $1}' > "$tmp_dir/remote.sha256"
 awk '{print $1}' "$archive.sha256" | cmp -s - "$tmp_dir/remote.sha256" || { echo 'Google Drive database backup checksum mismatch' >&2; exit 1; }
-record drive success "" "$neon_size" true
+record drive success "" "$archive_size" true
 trap - ERR
-printf 'Database backup complete: version=%s Neon=verified GoogleDrive=verified bytes=%s\n' "$version" "$neon_size"
+printf 'Database backup complete: version=%s Neon=verified GoogleDrive=verified bytes=%s\\n' "$version" "$archive_size"

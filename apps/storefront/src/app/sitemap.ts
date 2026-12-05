@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { getCmsSitemap, getProducts, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { vehicleSearchLanguages } from '@/lib/seo';
 import { isPrivateSitemapPath } from '@/lib/sitemap-path-policy.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
   for (const [slug, languages] of bySlug) {
-    const alternates = Object.fromEntries([...languages].map((code) => [code, `${siteUrl}/${code}/e-bikes/${encodeURIComponent(slug)}`]));
+    const alternates = vehicleSearchLanguages(siteUrl, slug, languages);
     for (const locale of languages) {
       urls.push({ url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(slug)}`, alternates: { languages: alternates } });
     }

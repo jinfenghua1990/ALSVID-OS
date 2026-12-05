@@ -11,11 +11,13 @@ import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getP
 import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
+import { vehicleSearchLanguages, vehicleSearchTitle } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string;componentPreview?:string;style?:string}> };
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
-  if ((await searchParams)?.componentPreview !== undefined) {
+  const query = await searchParams;
+  if (query?.componentPreview !== undefined || query?.reviewToken !== undefined || query?.listingReviewToken !== undefined) {
     return { title: 'ALSVID · 组件预览', robots: { index: false, follow: false }, referrer: 'no-referrer' };
   }
   const { locale, slug } = await params;
@@ -25,11 +27,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   if (!product || product.kind !== 'vehicle') return { title: 'Product unavailable', robots: { index: false, follow: false } };
   return {
-    title: product.title,
+    title: vehicleSearchTitle(product.title),
     description: product.description,
     alternates: {
       canonical: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`,
-      languages: { ...Object.fromEntries(product.languages.filter(code => ['de','en','zh'].includes(code)).map(code => [code, `${siteUrl}/${code}/e-bikes/${encodeURIComponent(product.slug)}`])), 'x-default': `${siteUrl}/de/e-bikes/${encodeURIComponent(product.slug)}` },
+      languages: vehicleSearchLanguages(siteUrl, product.slug, product.languages),
     },
     openGraph: { title: product.title, description: product.description, images: product.images.slice(0, 1).map(image => image.url) },
   };

@@ -5,7 +5,7 @@ import { cookies, draftMode } from 'next/headers';
 import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
-import { pageTitle } from '@/lib/seo';
+import { homeSearchMetadata } from '@/lib/seo';
 import {StorefrontLayoutReviewConfirm} from '@/components/storefront-layout-review-confirm';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
 import { HomePage as LegacyHomepageFallback } from '@/website/_components/home/home-page';
@@ -59,8 +59,9 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   if(query?.reviewToken || query?.cmsReviewToken)return {title:localeLabels[locale].tagline,robots:{index:false,follow:false,nocache:true}};
   const cmsHome = await getCmsPage(locale, '/');
   const text = localeLabels[locale];
-  const title = cmsHome?.seo?.title ? pageTitle(cmsHome.seo.title) : text.tagline;
-  const description = cmsHome?.seo?.description || HOME_DESCRIPTION[locale];
+  const { title, description } = homeSearchMetadata(
+    locale, cmsHome?.seo?.title, cmsHome?.seo?.description, text.tagline, HOME_DESCRIPTION[locale],
+  );
   // 预览态绝不能进搜索引擎：即使运营误把预览链接分享出去，也不会污染索引。
   if ((await draftMode()).isEnabled) {
     return { title, description, robots: { index: false, follow: false, nocache: true } };

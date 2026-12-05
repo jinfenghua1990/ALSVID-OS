@@ -2,6 +2,7 @@
 const {createHmac,randomInt,timingSafeEqual}=require('node:crypto');
 const {uuidv7,isUuidv7}=require('./uuidv7');
 const {passwordHash}=require('./passwords');
+const {customerMail}=require('./customer-mail-template');
 const {randomBytes}=require('node:crypto');
 function fail(message,statusCode=400){throw Object.assign(new Error(message),{statusCode})}
 function emailOf(value){const email=typeof value==='string'?value.trim().toLowerCase():'';if(email.length>254||! /^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(email))fail('请输入有效邮箱');return email}
@@ -10,7 +11,7 @@ function config(env=process.env){return env.ALSVID_CONSUMER_REGISTRATION==='1'&&
 const copy={de:['ALSVID – E-Mail bestätigen','Ihr Bestätigungscode lautet: ','Der Code ist 10 Minuten gültig. Wenn Sie die Registrierung nicht angefordert haben, ignorieren Sie diese Nachricht.'],en:['ALSVID – Verify your email','Your verification code is: ','This code expires in 10 minutes. Ignore this message if you did not request registration.'],zh:['ALSVID 邮箱验证','您的验证码：','验证码10分钟内有效。如果并非本人发起，请忽略此邮件。']};
 async function sendCode(cfg,email,id,code,locale,fetcher=fetch){
  const t=copy[locale]||copy.de;
- const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+cfg.apiKey,'Content-Type':'application/json','Idempotency-Key':'alsvid-register/'+id},body:JSON.stringify({from:cfg.from,to:[email],subject:t[0],text:t[1]+code+'\n\n'+t[2]}),signal:AbortSignal.timeout(10000)});
+ const response=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+cfg.apiKey,'Content-Type':'application/json','Idempotency-Key':'alsvid-register/'+id},body:JSON.stringify(customerMail({from:cfg.from,to:[email],subject:t[0],text:t[1]+code+'\n\n'+t[2]},locale)),signal:AbortSignal.timeout(10000)});
  if(!response.ok)fail('邮件服务暂不可用',503);
  const result=await response.json();if(typeof result.id!=='string'||!result.id)fail('邮件服务未确认请求',503);
 }

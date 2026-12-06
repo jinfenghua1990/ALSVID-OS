@@ -243,6 +243,8 @@ h1 { max-width:900px; margin:14px 0 20px; font-size:clamp(42px,7vw,92px); font-w
 .account-ghost { display:inline-flex; align-items:center; min-height:40px; padding:8px 14px; border:1px solid #cfd6d0; border-radius:4px; background:#fff; color:#202725; font:inherit; font-size:13px; cursor:pointer; }
 .account-ghost:hover { border-color:#9fada5; }
 .account-ghost:disabled { opacity:.5; cursor:not-allowed; }
+.account-login-method { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+.account-login-method .account-ghost[aria-pressed="true"] { background:#1f2b27; border-color:#1f2b27; color:#fff; }
 .account-nav { display:flex; flex-wrap:wrap; gap:6px; margin:26px 0 34px; }
 .account-nav a { padding:9px 14px; border:1px solid transparent; border-radius:4px; color:#5e6963; font-size:13px; }
 .account-nav a:hover { background:#fff; border-color:#e1e5e1; color:#202725; }

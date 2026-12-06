@@ -103,6 +103,26 @@ function LoginGate({ locale, forbidden, username, onSignedIn, onLogout }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [emailLoginEnabled, setEmailLoginEnabled] = useState(false);
+  const [mode, setMode] = useState<'password' | 'email'>('password');
+  const [challenge, setChallenge] = useState('');
+  const [code, setCode] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiJson<{enabled:boolean}>('/api/auth/registration').then(value => {
+      if (active) setEmailLoginEnabled(value.enabled);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const changeMode = (next: 'password' | 'email') => {
+    setMode(next);
+    setChallenge('');
+    setCode('');
+    setError('');
+    setForm(current => ({...current, password:''}));
+  };
 
   // 改密成功后跳回这里并带 ?changed=1：会话已被后端销毁，需要明确告知用户重新登录。
   useEffect(() => {
@@ -115,13 +135,22 @@ function LoginGate({ locale, forbidden, username, onSignedIn, onLogout }: {
     setBusy(true);
     setError('');
     try {
-      await postJson('/api/auth/login', { username: form.username.trim(), password: form.password });
+      if (mode === 'email') {
+        if (!challenge) {
+          const result = await postJson<{challengeId:string}>('/api/auth/email-login/start', {email:form.username.trim(),locale});
+          setChallenge(result.challengeId);
+          return;
+        }
+        await postJson('/api/auth/email-login/verify',{email:form.username.trim(),challengeId:challenge,code});
+      } else {
+        await postJson('/api/auth/login', { username: form.username.trim(), password: form.password });
+      }
       const returnTo = safeReturnTo(new URLSearchParams(window.location.search).get('returnTo'));
       await onSignedIn();
       if (returnTo) router.replace(returnTo);
     } catch (cause) {
       const status = cause instanceof ApiError ? cause.status : 0;
-      setError(status === 401 ? LOGIN.invalid[locale] : status === 429 ? LOGIN.rateLimited[locale] : status === 503 ? LOGIN.unavailable[locale] : COMMON.requestFailed[locale]);
+      setError(status === 401 ? (mode === 'email' ? LOGIN.invalidCode[locale] : LOGIN.invalid[locale]) : status === 429 ? LOGIN.rateLimited[locale] : status === 503 ? LOGIN.unavailable[locale] : COMMON.requestFailed[locale]);
     } finally {
       setBusy(false);
     }
@@ -144,17 +173,25 @@ function LoginGate({ locale, forbidden, username, onSignedIn, onLogout }: {
     <h1 className="account-title">{LOGIN.title[locale]}</h1>
     <p className="lede">{LOGIN.lede[locale]}</p>
     {notice && <p className="account-success" role="status">{notice}</p>}
+    {emailLoginEnabled && <div className="account-login-method">
+      <button type="button" className="account-ghost" aria-pressed={mode==='password'} disabled={busy} onClick={()=>changeMode('password')}>{LOGIN.passwordLogin[locale]}</button>
+      <button type="button" className="account-ghost" aria-pressed={mode==='email'} disabled={busy} onClick={()=>changeMode('email')}>{LOGIN.emailLogin[locale]}</button>
+    </div>}
     <form className="account-form" onSubmit={submit}>
-      <label>{LOGIN.username[locale]}
-        <input required autoComplete="username" maxLength={254} value={form.username} onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))} />
+      <label>{mode === 'email' ? LOGIN.email[locale] : LOGIN.username[locale]}
+        <input required type={mode==='email'?'email':'text'} autoComplete="username" maxLength={254} disabled={busy || (mode==='email' && !!challenge)} value={form.username} onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))} />
       </label>
-      <label>{LOGIN.password[locale]}
+      {mode==='password' ? <label>{LOGIN.password[locale]}
         <input required type="password" autoComplete="current-password" maxLength={200} value={form.password} onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))} />
-      </label>
+      </label> : challenge && <>
+        <p className="account-muted" role="status">{LOGIN.codeSent[locale]}</p>
+        <label>{LOGIN.code[locale]}<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event=>setCode(event.target.value)}/></label>
+        <button type="button" className="account-ghost" disabled={busy} onClick={()=>changeMode('email')}>{LOGIN.resendCode[locale]}</button>
+      </>}
       {error && <p className="account-error" role="alert">{error}</p>}
-      <button className="button" type="submit" disabled={busy || !form.username.trim() || !form.password}>{busy ? COMMON.submitting[locale] : LOGIN.submit[locale]}</button>
+      <button className="button" type="submit" disabled={busy || !form.username.trim() || (mode==='password' ? !form.password : !!challenge && code.length!==6)}>{busy ? COMMON.submitting[locale] : mode==='email' && !challenge ? LOGIN.sendCode[locale] : LOGIN.submit[locale]}</button>
     </form>
-    <RegistrationForm locale={locale} onRegistered={email=>{setForm({username:email,password:''});setNotice(locale==='de'?'E-Mail bestätigt. Bitte melden Sie sich an.':locale==='en'?'Email verified. Please sign in.':'邮箱验证成功，请登录。')}}/>
+    <RegistrationForm locale={locale} onRegistered={email=>{changeMode('password');setForm({username:email,password:''});setNotice(locale==='de'?'E-Mail bestätigt. Bitte melden Sie sich an.':locale==='en'?'Email verified. Please sign in.':'邮箱验证成功，请登录。')}}/>
     <p className="account-note">{LOGIN.notice[locale]}</p>
   </main>;
 }

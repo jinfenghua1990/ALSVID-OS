@@ -24,3 +24,45 @@ test('customer verification email replies go to the existing Feishu service mail
   assert.match(body.text,/12345678/);
  }
 });
+
+test('registration send quotas allow 5/minute, 10/10 minutes and 15/24 hours per normalized email',async()=>{
+ const {createConsumerRegistration}=require('../consumer-registration');
+ const now=Date.now(),email='user@example.com';
+ const makeHistory=(minutes,account=email)=>minutes.map(age=>({email:account,created:now-age*60000}));
+ async function attempt(history,allowed){
+  let inserted=0,delivered=0,locked=false;
+  const client={release(){},async query(sql,params){
+   if(sql.includes('pg_advisory_xact_lock')){locked=true;return {}}
+   if(sql.includes('SELECT 1 FROM app_users'))return {rowCount:1};
+   if(sql.startsWith('SELECT\n')){
+    assert.equal(locked,true);
+    assert.deepEqual(params,[email]);
+    // Interpret the exact rolling windows configured in the SQL against the fixture.
+    const count=(minutes,account)=>history.filter(r=>r.created>now-minutes*60000&&(!account||r.email===account)).length;
+    const rows={};
+    for(const m of sql.matchAll(/count\(\*\) FILTER\(WHERE (email=\$1 AND )?created_at>now\(\)-interval '(\d+) (minutes?|hours?)'\)::int AS (\w+)/g)){
+      rows[m[4]]=count(Number(m[2])*(m[3].startsWith('hour')?60:1),m[1]?email:null);
+    }
+    assert.deepEqual(Object.keys(rows).sort(),['email_day','email_minute','email_ten_minutes','hourly']);
+    return {rows:[rows]};
+   }
+   if(sql.startsWith('INSERT INTO consumer_registration_challenges')){assert.equal(locked,true);inserted++;assert.equal(params[1],email)}
+   return {};
+  }};
+  const pool={connect:async()=>client,query:async()=>({})};
+  const registration=createConsumerRegistration(pool,{getConfig:()=>({secret:'unit-test-secret'}),deliver:async()=>{delivered++}});
+  const promise=registration.start({email:' USER@Example.com ',locale:'zh'});
+  if(allowed){const r=await promise;assert.equal(r.expiresIn,600);assert.match(r.challengeId,/^[a-f0-9-]{36}$/);}
+  else await assert.rejects(promise,{statusCode:429});
+  assert.equal(inserted,allowed?1:0);assert.equal(delivered,allowed?1:0);
+ }
+ await attempt(makeHistory([0.1,0.2,0.3,0.4]),true);
+ await attempt(makeHistory([0.1,0.2,0.3,0.4,0.5]),false);
+ await attempt(makeHistory([1,2,3,4,5,6,7,8,9]),true);
+ await attempt(makeHistory([1,2,3,4,5,6,7,8,9,9.5]),false);
+ await attempt(makeHistory(Array.from({length:14},(_,i)=>11+i*10)),true);
+ await attempt(makeHistory(Array.from({length:15},(_,i)=>11+i*10)),false);
+ await attempt(makeHistory(Array.from({length:15},(_,i)=>1440+i)),true);
+ await attempt(makeHistory([0.1,0.2,0.3,0.4,0.5],'other@example.com'),true);
+ await attempt(makeHistory(Array(60).fill(20),'other@example.com'),false);
+});

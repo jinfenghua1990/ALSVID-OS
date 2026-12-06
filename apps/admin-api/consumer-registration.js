@@ -25,8 +25,13 @@ function createConsumerRegistration(pool,{getConfig=config,deliver=sendCode}={})
    await c.query('SELECT pg_advisory_xact_lock(912603322)');
    if(!(await c.query("SELECT 1 FROM app_users WHERE role='admin' AND enabled LIMIT 1")).rowCount)fail('系统尚未初始化',503);
    await c.query("DELETE FROM consumer_registration_challenges WHERE created_at<now()-interval '24 hours'");
-   const counts=(await c.query("SELECT count(*) FILTER(WHERE created_at>now()-interval '1 hour')::int AS hourly,count(*) FILTER(WHERE email=$1 AND created_at>now()-interval '1 hour')::int AS email_hour,count(*) FILTER(WHERE email=$1 AND created_at>now()-interval '60 seconds')::int AS recent FROM consumer_registration_challenges",[email])).rows[0];
-   if(counts.hourly>=60||counts.email_hour>=5||counts.recent>0)fail('发送次数过多，请稍后重试',429);
+   const counts=(await c.query(`SELECT
+    count(*) FILTER(WHERE created_at>now()-interval '1 hour')::int AS hourly,
+    count(*) FILTER(WHERE email=$1 AND created_at>now()-interval '1 minute')::int AS email_minute,
+    count(*) FILTER(WHERE email=$1 AND created_at>now()-interval '10 minutes')::int AS email_ten_minutes,
+    count(*) FILTER(WHERE email=$1 AND created_at>now()-interval '24 hours')::int AS email_day
+    FROM consumer_registration_challenges WHERE created_at>now()-interval '24 hours'`,[email])).rows[0];
+   if(counts.hourly>=60||counts.email_minute>=5||counts.email_ten_minutes>=10||counts.email_day>=15)fail('发送次数过多，请稍后重试',429);
    await c.query("INSERT INTO consumer_registration_challenges(id,email,code_hash,expires_at) VALUES($1,$2,$3,now()+interval '10 minutes')",[id,email,codeHash(cfg.secret,id,email,code)]);
    await c.query('COMMIT');
   }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}

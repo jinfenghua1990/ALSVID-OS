@@ -120,6 +120,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
         url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`,
         hasVariant: offers.map(offer => ({
           '@type': 'Product', name: `${product.title} ${offer.spec} ${offer.color}`.trim(), sku: offer.sku, color: offer.color, model: product.model,
+          description: product.description,
+          image: (offer.images?.length ? offer.images : product.images).filter(item => item.url?.trim()).map(item => absoluteApiUrl(item.url)),
           isVariantOf: { '@id': `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}#group` },
           offers: { '@type': 'Offer', sku: offer.sku, priceCurrency: offer.currency, price: offer.unitPrice, url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`, ...(availability?.items?.find(item => item.sku === offer.sku) ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } : availability?.available === null || availability === null ? {} : { availability: availability.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' }) },
         })),

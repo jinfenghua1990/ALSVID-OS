@@ -103,7 +103,7 @@ test('email-code sign-in issues one session only to an enabled verified consumer
  const {createConsumerRegistration}=require('../consumer-registration');
  const {createHash}=require('node:crypto');
  const cfg={secret:'test-secret'},email='customer@example.com';
- let challenge,recipient,code,mode,eligible=true,session=null;
+ let challenge,recipient,code,mode,eligible=true,session=null,loginAudit=null;
  const client={release(){},async query(sql,params){
   if(sql.includes('pg_advisory_xact_lock'))return {};
   if(sql.startsWith('SELECT 1 FROM app_users'))return {rowCount:1};
@@ -121,6 +121,7 @@ test('email-code sign-in issues one session only to an enabled verified consumer
    return {rows:eligible?[{id:'consumer',username:email,role:'owner'}]:[]};
   }
   if(sql.startsWith('INSERT INTO app_sessions')){session=params;return {}}
+  if(sql.startsWith('INSERT INTO audit_log')){loginAudit=params;return {}}
   if(sql.startsWith('INSERT INTO app_users'))assert.fail('OTP login must never create a user');
   return {};
  }};
@@ -148,6 +149,7 @@ test('email-code sign-in issues one session only to an enabled verified consumer
  assert.deepEqual(result.user,{username:email,role:'owner'});
  assert.match(result.token,/^[A-Za-z0-9_-]{43}$/);
  assert.deepEqual(session,[createHash('sha256').update(result.token).digest('hex'),'consumer']);
+ assert.deepEqual(loginAudit,[email,'consumer.login','accounts/consumer',JSON.stringify({method:'email_code'})]);
  await assert.rejects(registration.loginVerify(input),{statusCode:401});
  session=null;input=await begin();challenge.valid=false;
  await assert.rejects(registration.loginVerify(input),{statusCode:401});

@@ -34,6 +34,7 @@ const { createStorefrontOrders, registerStorefrontOrderRoutes } = require('./sto
 const { createStorefrontReviews, registerStorefrontReviewRoutes } = require('./storefront-reviews');
 const { createStorefrontFavorites, registerStorefrontFavoriteRoutes } = require('./storefront-favorites');
 const { createConsumerNotifications, registerConsumerNotificationRoutes } = require('./consumer-notifications');
+const { createConsumerManagement, registerConsumerManagementRoutes } = require('./consumer-management');
 const { createStorefrontAddresses, registerStorefrontAddressRoutes } = require('./storefront-addresses');
 const { createPortalStore, registerPortalRoutes } = require('./portal');
 const { createDealerReturns, registerDealerReturnRoutes } = require('./dealer-returns');
@@ -382,6 +383,7 @@ if (orderStore) payments.setOrderStore(orderStore);
 registerStorefrontReviewRoutes(app,process.env.DATABASE_URL ? createStorefrontReviews(process.env.DATABASE_URL) : null);
 registerStorefrontFavoriteRoutes(app,process.env.DATABASE_URL ? createStorefrontFavorites(process.env.DATABASE_URL) : null);
 registerConsumerNotificationRoutes(app,process.env.DATABASE_URL ? createConsumerNotifications(process.env.DATABASE_URL) : null);
+registerConsumerManagementRoutes(app,process.env.DATABASE_URL ? createConsumerManagement(process.env.DATABASE_URL) : null);
 registerStorefrontAddressRoutes(app,process.env.DATABASE_URL ? createStorefrontAddresses(process.env.DATABASE_URL) : null);
 const portal = process.env.DATABASE_URL ? createPortalStore(process.env.DATABASE_URL) : null;
 registerPortalRoutes(app, { portal, auth });

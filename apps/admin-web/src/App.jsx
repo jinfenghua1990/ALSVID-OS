@@ -5,6 +5,7 @@ import { StorageBadge } from './cloud.jsx';
 
 const CustomersPage = lazy(() => import('./pages/CustomersPage.jsx'));
 const B2BCustomersPage = lazy(() => import('./pages/B2BCustomersPage.jsx'));
+const ConsumerManagementPage = lazy(() => import('./pages/ConsumerManagementPage.jsx'));
 const ListPage = lazy(() => import('./pages/ListPage.jsx').then(module => ({ default: module.ListPage })));
 const CreateProductPage = lazy(() => import('./pages/CreateProductPage.jsx'));
 const CreateVehicleWizard = lazy(() => import('./pages/CreateVehicleWizard.jsx'));
@@ -147,7 +148,7 @@ function viewTitle(view) {
   if (view.type === 'production-overview') return '生产总览';
   if (view.type === 'logistics') return '物流跟踪';
   if (view.type === 'assets') return '整车台账';
-  return ({workbench:'经营概览',production:'工厂订单',procurement:'采购管理',inventory:'库存总览','inventory-ledger':'出入库流水','warehouse-settings':'仓库设置','shipping-rate-templates':'运费模板',factories:'合作工厂',deliveries:'工厂订单',materials:'工厂订单',attachments:'生产附件',finance:'财务对账',catalog:'官网商城',accounts:'内部账号','portal-admin':'门户权限',audit:'操作审计',rules:'规则与接口','system-connections':'连接状态','backup-center':'数据安全中心','b2b-customers':'客户档案'})[view.type] || '业务页面';
+  return ({workbench:'经营概览',production:'工厂订单',procurement:'采购管理',inventory:'库存总览','inventory-ledger':'出入库流水','warehouse-settings':'仓库设置','shipping-rate-templates':'运费模板',factories:'合作工厂',deliveries:'工厂订单',materials:'工厂订单',attachments:'生产附件',finance:'财务对账',catalog:'官网商城',accounts:'内部账号','portal-admin':'门户权限',audit:'操作审计',rules:'规则与接口','system-connections':'连接状态','backup-center':'数据安全中心','b2b-customers':'客户档案','consumer-management':'消费者管理'})[view.type] || '业务页面';
 }
 
 function restoreWorkspaces(storageKey) {
@@ -291,7 +292,7 @@ export default function App({ user, onLogout }) {
     setDomain(key);
     if (key === 'operations') setView({ type: 'workbench' });
     else if (key === 'service') { const section = ['repair', 'fit', 'substitute'].includes(serviceSection) ? serviceSection : 'repair'; setServiceSection(section); setView({ type: 'service', section }); }
-    else if (key === 'customers') { setServiceSection('customers'); setView({ type: 'service', section: 'customers' }); }
+    else if (key === 'customers') { if(user.role==='admin')setView({type:'consumer-management'});else {setServiceSection('customers');setView({type:'service',section:'customers'});} }
     else if (key === 'marketing') setView({ type: 'marketing-center', section: 'overview' });
     else if (key === 'b2b-channels') setView({ type: 'sales-orders-overview' });
     else if (key === 'b2b') setView({ type: 'dealer', section: 'companies' });
@@ -427,6 +428,7 @@ export default function App({ user, onLogout }) {
             {[['repair','维修工单'],['fit','配件适配'],['substitute','配件替代']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === 'service' && serviceSection === k ? ' is-active' : '')} onClick={() => { setServiceSection(k); setView({ type: 'service', section: k }); }}>{sideIcon(label)}{label}</button>)}
           </>
         : domain === 'customers' ? <>
+            {user.role === 'admin' && <button className={'side__item' + (view.type === 'consumer-management' ? ' is-active' : '')} onClick={() => setView({ type: 'consumer-management' })}>{sideIcon('客户档案')}消费者管理</button>}
             <button className={'side__item' + (view.type === 'service' && serviceSection === 'customers' ? ' is-active' : '')} onClick={() => { setServiceSection('customers'); setView({ type: 'service', section: 'customers' }); }}>{sideIcon('车主档案')}车主档案</button>
             <button className={'side__item' + (view.type === 'service' && serviceSection === 'vin' ? ' is-active' : '')} onClick={() => { setServiceSection('vin'); setView({ type: 'service', section: 'vin' }); }}>{sideIcon('车辆绑定与归属')}车辆绑定与归属</button>
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'owner-leads' ? ' is-active' : '')} onClick={() => setView({ type: 'owner-leads' })}>{sideIcon('试骑与线索')}试骑与线索</button>}
@@ -468,6 +470,7 @@ export default function App({ user, onLogout }) {
             {page.type==='workbench'&&<WorkbenchPage active={item.key===activeViewKey} user={user} onOpen={openWorkbenchItem}/>}
             {page.type==='service'&&page.section==='customers'&&<CustomersPage active={item.key===activeViewKey} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty}/>}
             {page.type==='b2b-customers'&&<B2BCustomersPage active={item.key===activeViewKey} user={user}/>}
+            {page.type==='consumer-management'&&<ConsumerManagementPage active={item.key===activeViewKey} user={user}/>}
             {page.type==='dealer'&&<DealerChannelPage active={item.key===activeViewKey} user={user} section={page.section||'companies'}/>}
             {page.type==='service-requests'&&<ServiceRequestsAdmin active={item.key===activeViewKey} user={user}/>}
             {page.type==='test-rides'&&<TestRidesAdmin active={item.key===activeViewKey} user={user}/>}

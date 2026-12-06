@@ -82,6 +82,7 @@ function createConsumerRegistration(pool,{getConfig=config,deliver=(cfg,email,id
    if(!user){await c.query('COMMIT');fail('验证码无效或已过期',401)}
    const token=randomBytes(32).toString('base64url');
    await c.query("INSERT INTO app_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '12 hours')",[createHash('sha256').update(token).digest('hex'),user.id]);
+   await c.query('INSERT INTO audit_log(actor,action,target,after_json) VALUES($1,$2,$3,$4)',[user.username,'consumer.login','accounts/'+user.id,JSON.stringify({method:'email_code'})]);
    await c.query('COMMIT');
    return {token,user:{username:user.username,role:user.role}};
   }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}

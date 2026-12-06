@@ -86,6 +86,7 @@ jobs:
           CX23_R2_BUCKET: ${{ secrets.CX23_R2_BUCKET }}
           CX23_R2_ACCESS_KEY_ID: ${{ secrets.CX23_R2_ACCESS_KEY_ID }}
           CX23_R2_SECRET_ACCESS_KEY: ${{ secrets.CX23_R2_SECRET_ACCESS_KEY }}
+          CX23_RESEND_API_KEY: ${{ secrets.CX23_RESEND_API_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -93,7 +94,7 @@ jobs:
             echo "A newer main commit is available. Skipping this deployment."
             exit 0
           fi
-          : "${CX23_HOST:?}" "${CX23_DEPLOY_KEY:?}" "${CX23_KNOWN_HOSTS:?}"
+          : "${CX23_HOST:?}" "${CX23_DEPLOY_KEY:?}" "${CX23_KNOWN_HOSTS:?}" "${CX23_RESEND_API_KEY:?Missing production Resend key}"
           umask 077
           ssh_dir=$(mktemp -d)
           trap 'rm -rf "$ssh_dir"' EXIT
@@ -103,7 +104,7 @@ jobs:
             printf '%s\n' "$RELEASE"
             python3 -c 'import json, os; print(json.dumps({key: os.environ[key] for key in (
               "CX23_DB_APP_PASSWORD", "CX23_R2_ENDPOINT", "CX23_R2_BUCKET",
-              "CX23_R2_ACCESS_KEY_ID", "CX23_R2_SECRET_ACCESS_KEY")}))'
+              "CX23_R2_ACCESS_KEY_ID", "CX23_R2_SECRET_ACCESS_KEY", "CX23_RESEND_API_KEY")}))'
           } | ssh -T -o BatchMode=yes -o IdentitiesOnly=yes \
             -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
             -i "$ssh_dir/key" "root@$CX23_HOST"

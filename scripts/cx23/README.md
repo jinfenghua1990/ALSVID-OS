@@ -88,7 +88,7 @@ node scripts/check-storefront-connectivity.mjs \
 4. CX23 仅在镜像和网关健康检查通过后记录部署成功。失败时恢复上一套通过检查的镜像；首次部署失败时停止应用容器。
 5. 数据库结构变更会暂停自动部署。安排维护窗口、按部署实例的迁移规程验证并经授权执行后，再更新宿主机批准的 schema 摘要并重跑该版本。镜像回退不执行数据库回退。
 
-GitHub `production` 环境使用 `CX23_DEPLOY_KEY`、`CX23_DB_APP_PASSWORD`、`CX23_R2_ENDPOINT`、`CX23_R2_BUCKET`、`CX23_R2_ACCESS_KEY_ID`、`CX23_R2_SECRET_ACCESS_KEY` 六个 Secret。安装在 CX23 上的 `/opt/alsvid/bin/deploy-release` 对应该目录下的 `deploy-release.sh`，更新脚本时需要同步更新受限命令的安装副本。
+GitHub `production` 环境使用 `CX23_DEPLOY_KEY`、`CX23_DB_APP_PASSWORD`、`CX23_R2_ENDPOINT`、`CX23_R2_BUCKET`、`CX23_R2_ACCESS_KEY_ID`、`CX23_R2_SECRET_ACCESS_KEY` 六个基础 Secret；启用注册邮件还需要 `CX23_RESEND_API_KEY`（Resend 仅发信权限）。安装在 CX23 上的 `/opt/alsvid/bin/deploy-release` 对应该目录下的 `deploy-release.sh`，更新脚本时需要同步更新受限命令的安装副本。邮件配置变更必须先由获授权的宿主机管理员审核并安装新版 `/opt/alsvid/bin/deploy-release`，再合并启用密钥的工作流。新版脚本通过既有受限 SSH 标准输入接收密钥，保留其他 `admin.env` 设置和已有验证码签名密钥，原子更新邮件配置；失败时还原环境文件并回滚镜像。旧版脚本不会将新密钥写入已部署的服务器。发布健康检查仅确认邮件配置就绪，不代表外部投递成功；发布后还须实测官网注册邮件及 Reply-To。
 
 ---
 

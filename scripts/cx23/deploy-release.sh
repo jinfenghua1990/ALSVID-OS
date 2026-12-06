@@ -62,10 +62,20 @@ for name, settings in (("admin.env", admin), ("storefront.env", {"ALSVID_REVALID
     pending.replace(root / name)
 PY_RUNTIME
 fi
-unset runtime
-
 candidate=$(mktemp .release.XXXXXX.yml)
-trap 'rm -f "$candidate"' EXIT
+admin_env=/opt/alsvid/secrets/admin.env
+env_backup=''
+rollback_env() {
+  if [[ -n "$env_backup" && -f "$env_backup" ]]; then
+    mv -f "$env_backup" "$admin_env"
+    env_backup=''
+  fi
+}
+cleanup() {
+  rollback_env
+  rm -f "$candidate"
+}
+trap cleanup EXIT
 cat > "$candidate" <<YAML
 services:
   admin:
@@ -78,6 +88,62 @@ compose=(docker compose -f compose.yml)
 next=("${compose[@]}" -f "$candidate")
 "${next[@]}" config --quiet
 "${next[@]}" pull --policy missing admin storefront
+
+# Existing installations retain all unrelated runtime settings. A missing new
+# field means an older publishing workflow is still in use; do not change mail.
+mail_requested=$(python3 -c 'import json,sys; print(int(bool(json.load(sys.stdin).get("CX23_RESEND_API_KEY"))))' <<< "$runtime")
+if [[ "$mail_requested" == 1 ]]; then
+  env_backup=$(mktemp /opt/alsvid/secrets/.admin.env.previous.XXXXXX)
+  if ! cp -p "$admin_env" "$env_backup"; then
+    rm -f "$env_backup"
+    env_backup=''
+    exit 1
+  fi
+  python3 - 3<<< "$runtime" <<'PY_MAIL'
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import tempfile
+
+with os.fdopen(3) as incoming:
+    key = json.load(incoming)["CX23_RESEND_API_KEY"]
+if not isinstance(key, str) or not re.fullmatch(r"re_[A-Za-z0-9_-]+", key):
+    raise SystemExit("Invalid Resend sending key format.")
+
+path = Path("/opt/alsvid/secrets/admin.env")
+lines = path.read_text().splitlines()
+settings = {}
+for line in lines:
+    name, sep, value = line.partition("=")
+    if sep and name in {"RESEND_API_KEY", "ALSVID_MAIL_FROM", "ALSVID_REGISTRATION_SECRET", "ALSVID_CONSUMER_REGISTRATION"}:
+        if name in settings:
+            raise SystemExit("Duplicate mail setting; resolve before release.")
+        settings[name] = value
+signing_secret = settings.get("ALSVID_REGISTRATION_SECRET") or secrets.token_hex(32)
+if len(signing_secret) < 32 or any(ord(c) < 32 or ord(c) == 127 for c in signing_secret):
+    raise SystemExit("Existing registration secret needs operator review.")
+updates = {
+    "RESEND_API_KEY": key,
+    "ALSVID_MAIL_FROM": "noreply@alsvidbike.com",
+    "ALSVID_REGISTRATION_SECRET": signing_secret,
+    "ALSVID_CONSUMER_REGISTRATION": "1",
+}
+retained = [line for line in lines if line.partition("=")[0] not in updates]
+fd, pending = tempfile.mkstemp(prefix=".admin.env.mail.", dir=path.parent)
+try:
+    with os.fdopen(fd, "w") as out:
+        out.write("\n".join(retained + [f"{k}={v}" for k, v in updates.items()]) + "\n")
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(pending, path)
+finally:
+    if os.path.exists(pending):
+        os.unlink(pending)
+PY_MAIL
+fi
+unset runtime
 
 if ! "${next[@]}" up -d --wait --wait-timeout 150 admin storefront gateway ||
    ! timeout 30 "${next[@]}" exec -T admin node -e '
@@ -92,8 +158,16 @@ if ! "${next[@]}" up -d --wait --wait-timeout 150 admin storefront gateway ||
         process.exit(1);
       });
   ' ||
+   { [[ "$mail_requested" == 1 ]] &&
+     ! timeout 15 "${next[@]}" exec -T admin node -e '
+       if (!require("./consumer-registration").config()) {
+         console.error("Production registration mail is not configured.");
+         process.exit(1);
+       }
+     '; } ||
    ! curl -fsS --max-time 10 -o /dev/null -H 'Host: www.alsvidbike.com' http://127.0.0.1:18088/robots.txt ||
    ! curl -fsS --max-time 10 -o /dev/null -H 'Host: admin.alsvidbike.com' http://127.0.0.1:18088/api/health; then
+  rollback_env
   if [[ -s release.yml ]]; then
     "${compose[@]}" -f release.yml up -d --wait --wait-timeout 150 admin storefront gateway
   else
@@ -103,6 +177,10 @@ if ! "${next[@]}" up -d --wait --wait-timeout 150 admin storefront gateway ||
   exit 1
 fi
 mv "$candidate" release.yml
+if [[ -n "$env_backup" ]]; then
+  rm -f "$env_backup"
+  env_backup=''
+fi
 printf '%s %s %s %s\n' "$commit" "$admin" "$storefront" "$backup" > release.state.tmp
 mv release.state.tmp release.state
 printf 'CX23 release healthy: %s\n' "$commit"

@@ -33,7 +33,7 @@ test('V1 login and password change preserve role, disabled status and V2 credent
   const db = require(dbPath);
   const originalCreatePool = db.createPool;
   const user = { id: 'synthetic-user', username: 'owner@example.invalid', role: 'owner', enabled: true, password_salt: V1_SCRYPT_SALT, password_hash: v1Hash('legacy password') };
-  let sessions = 0;
+  let sessions = 0; const loginAudits = [];
   let lockedOverride = null;
   const pool = {
     async query(sql) {
@@ -46,6 +46,7 @@ test('V1 login and password change preserve role, disabled status and V2 credent
           if (sql.startsWith('SELECT password_hash,password_salt,enabled,role')) return { rows: [{ ...user, ...lockedOverride }] };
           if (sql.startsWith('SELECT id,username,password_salt,password_hash')) return { rows: [{ ...user }] };
           if (sql.startsWith('INSERT INTO app_sessions')) { sessions++; return { rows: [] }; }
+          if (sql.startsWith('INSERT INTO audit_log') && params[1]==='consumer.login') { loginAudits.push(params); return {rows:[]}; }
           if (sql.startsWith('UPDATE app_users SET password_salt')) { user.password_salt = params[0]; user.password_hash = params[1]; return { rows: [] }; }
           if (/^(BEGIN|COMMIT|ROLLBACK|DELETE FROM app_sessions|INSERT INTO audit_log)/.test(sql)) return { rows: [] };
           throw new Error(`Unexpected transaction query: ${sql}`);
@@ -64,6 +65,7 @@ test('V1 login and password change preserve role, disabled status and V2 credent
   const loggedIn = await auth.login(user.username, 'legacy password');
   assert.equal(loggedIn.user.role, 'owner');
   assert.equal(sessions, 1);
+  assert.deepEqual(loginAudits,[[user.username,'consumer.login','accounts/'+user.id,JSON.stringify({method:'password'})]]);
   user.enabled = false;
   assert.equal(await auth.login(user.username, 'legacy password'), null);
   assert.equal(sessions, 1);

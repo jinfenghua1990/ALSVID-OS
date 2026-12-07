@@ -754,7 +754,7 @@ function createAssetLibraryStore(url, objectStorage) {
         await objectStorage.remove(key).catch(() => {});
         if (error.code === '23505') {
           const raced = (await pool.query(`SELECT ${ASSET_COLUMNS} FROM media_assets WHERE checksum=$1`, [checksum])).rows[0];
-          if (raced) return { asset: await mergeReused(raced, { label, tags, langs, markets }), reused: true };
+          if (raced) return { asset: await mergeReused(raced, { label, folder, tags, langs, markets }), reused: true };
         }
         throw error;
       }

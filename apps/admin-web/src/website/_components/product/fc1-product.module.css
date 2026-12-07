@@ -50,7 +50,7 @@
 .foldMeasure small { font-size:14px; font-weight:400; }
 .foldPreview>.smallNote { order:3; margin:0; max-width:470px; text-align:center; }
 .smallNote,.rangeNote { color:var(--muted); font-size:12px; line-height:1.8; }
-.sceneBand { position:relative; display:flex; align-items:flex-start; justify-content:flex-end; min-height:720px; padding:90px 10%; background:#26333a url('/home/fc1-poster-clean.png') center/cover no-repeat; color:#fff; text-align:center; }
+.sceneBand { position:relative; display:flex; align-items:flex-start; justify-content:flex-end; min-height:720px; padding:90px 10%; background:#26333a url('/home/fc1-poster-clean.webp') center/cover no-repeat; color:#fff; text-align:center; }
 .sceneBand::before { position:absolute; inset:0; content:""; background:linear-gradient(180deg,#07101730,transparent 60%); }
 .sceneBand>div { position:relative; width:min(630px,55%); }
 .sceneBand .eyebrow { color:#dfebe2; }

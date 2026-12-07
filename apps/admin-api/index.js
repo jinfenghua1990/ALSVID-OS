@@ -43,6 +43,7 @@ const { createDealerApplications } = require('./dealer-applications');
 const { createDealerApplicationArchive, registerDealerApplicationArchiveRoutes } = require('./dealer-application-archive');
 const { createProductDrafts, registerProductDraftRoutes } = require('./product-drafts');
 const { createNetworkPolicy } = require('./network-policy');
+const { applyAdminSecurityHeaders, applyAdminStaticHeaders } = require('./security-headers');
 const { registerProductLinkRoutes } = require('./product-links');
 const { createColourInterestStore, registerColourInterestRoutes } = require('./colour-interest');
 const { createPublicLocationsStore, registerPublicLocationRoutes } = require('./public-locations');
@@ -100,6 +101,7 @@ const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const gzipAsync = promisify(zlib.gzip);
 app.addHook('onSend', async (request, reply, payload) => {
+  applyAdminSecurityHeaders(reply, request, networkPolicy);
   if (process.env.ALSVID_DISABLE_ORIGIN_COMPRESSION === '1') return payload;
   if (typeof payload !== 'string' || payload.length < 4096) return payload;
   if (reply.getHeader('content-encoding')) return payload;
@@ -457,6 +459,7 @@ const DIST_ASSETS = path.join(DIST, 'assets');
 app.register(fastifyStatic, {
   root: DIST,
   setHeaders(res, filePath) {
+    applyAdminStaticHeaders(res);
     // 带内容哈希的构建产物长缓存；HTML 入口保持 no-cache，确保发布后立即可见新版本。
     if (filePath.startsWith(DIST_ASSETS + path.sep)) {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

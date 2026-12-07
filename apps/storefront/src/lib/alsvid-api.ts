@@ -132,7 +132,7 @@ async function getJsonLive<T>(path: string): Promise<T | null> {
 export async function getProducts(locale: Locale, sort?: 'sales', kind?: 'vehicle' | 'part') {
   const items: CatalogProduct[] = [];
   for (let page = 1; page <= 100; page += 1) {
-    const result = await getJsonLive<{ items: CatalogProduct[]; hasMore: boolean }>(`/api/catalog/products?lang=${locale}&page=${page}${sort === 'sales' ? '&sort=sales' : ''}${kind ? `&kind=${kind}` : ''}`);
+    const result = await getJson<{ items: CatalogProduct[]; hasMore: boolean }>(`/api/catalog/products?lang=${locale}&page=${page}${sort === 'sales' ? '&sort=sales' : ''}${kind ? `&kind=${kind}` : ''}`);
     if (!result) break;
     items.push(...result.items);
     if (!result.hasMore) break;
@@ -142,7 +142,7 @@ export async function getProducts(locale: Locale, sort?: 'sales', kind?: 'vehicl
 
 // Legacy homepage content is retained as a fallback until its editor is migrated.
 export async function getLegacyHomepage(locale: Locale) {
-  return getJsonLive<{ eyebrow?: string; title?: string; intro?: string; browse?: string; products?: CatalogProduct[] }>(`/api/catalog/homepage?lang=${locale}`);
+  return getJson<{ eyebrow?: string; title?: string; intro?: string; browse?: string; products?: CatalogProduct[] }>(`/api/catalog/homepage?lang=${locale}`);
 }
 
 export async function searchProducts(locale: Locale, query: string) {

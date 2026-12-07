@@ -152,6 +152,36 @@ test('conversionOverview queries all order statuses, isolates per-currency AOV, 
   registerCatalogRoutes(app, { catalog: {}, objectStorage: null });
   const robotsRes = await app.inject({ method: 'GET', url: '/robots.txt' });
   assert.equal(robotsRes.statusCode, 200);
+  assert.equal(robotsRes.headers['cache-control'], 'public, max-age=300, must-revalidate');
   assert.equal(robotsRes.headers['x-robots-tag'], 'noindex, nofollow');
   assert.equal(robotsRes.body, 'User-agent: *\nDisallow: /\n');
+});
+
+test('applyAdminSecurityHeaders protects admin routes without blocking public storefront media indexing', async (t) => {
+  const { applyAdminSecurityHeaders, applyAdminStaticHeaders } = require('../security-headers');
+  const app = Fastify();
+  t.after(() => app.close());
+  const networkPolicy = { isPublicHost: (host) => String(host || '').includes('admin.alsvidbike.com') };
+  app.addHook('onSend', async (request, reply, payload) => {
+    applyAdminSecurityHeaders(reply, request, networkPolicy);
+    return payload;
+  });
+  app.get('/api/health', async () => ({ ok: true }));
+  app.get('/api/public/cms-media/1', async () => ({ ok: true }));
+
+  const adminRes = await app.inject({ method: 'GET', url: '/api/health', headers: { host: 'admin.alsvidbike.com' } });
+  assert.equal(adminRes.headers['x-content-type-options'], 'nosniff');
+  assert.equal(adminRes.headers['referrer-policy'], 'strict-origin-when-cross-origin');
+  assert.equal(adminRes.headers['x-frame-options'], 'SAMEORIGIN');
+  assert.equal(adminRes.headers['strict-transport-security'], 'max-age=31536000; includeSubDomains');
+  assert.equal(adminRes.headers['x-robots-tag'], 'noindex, nofollow');
+
+  const publicRes = await app.inject({ method: 'GET', url: '/api/public/cms-media/1', headers: { host: 'admin.alsvidbike.com' } });
+  assert.equal(publicRes.headers['x-content-type-options'], 'nosniff');
+  assert.equal(publicRes.headers['x-robots-tag'], undefined);
+
+  const staticHeaders = new Map();
+  applyAdminStaticHeaders({ setHeader: (k, v) => staticHeaders.set(k, v) });
+  assert.equal(staticHeaders.get('X-Frame-Options'), 'SAMEORIGIN');
+  assert.equal(staticHeaders.get('X-Robots-Tag'), 'noindex, nofollow');
 });

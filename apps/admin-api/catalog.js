@@ -1013,8 +1013,8 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
   }
   function language(req) { const lang = req.query.lang || 'en'; if (!LANGUAGES.includes(lang)) fail('不支持的语言'); return lang; }
   const xml=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char]));
-  // 管理后台域名与 API 入口绝不允许被搜索引擎收录，也不应在后台域下声明前台 sitemap。
-  route('GET','/robots.txt',(req,reply)=>reply.type('text/plain; charset=utf-8').header('Cache-Control','public, max-age=3600').header('X-Robots-Tag','noindex, nofollow').send('User-agent: *\nDisallow: /\n'),true);
+  // 管理后台域名与 API 入口绝不允许被搜索引擎收录，也不应在后台域下声明前台 sitemap；短缓存便于配置修改后快速失效。
+  route('GET','/robots.txt',(req,reply)=>reply.type('text/plain; charset=utf-8').header('Cache-Control','public, max-age=300, must-revalidate').header('X-Robots-Tag','noindex, nofollow').send('User-agent: *\nDisallow: /\n'),true);
   route('GET','/sitemap.xml',async(req,reply)=>{
     const alternates=[{lang:'en',path:'/'},{lang:'zh',path:'/www/zh'},{lang:'de',path:'/www/de'},{lang:'x-default',path:'/'}];
     const urlRow=(path,links=[])=>`<url><loc>${xml(new URL(path,SITE_ORIGIN).toString())}</loc>${links.map(link=>`<xhtml:link rel="alternate" hreflang="${xml(link.lang)}" href="${xml(new URL(link.path,SITE_ORIGIN).toString())}"/>`).join('')}</url>`;

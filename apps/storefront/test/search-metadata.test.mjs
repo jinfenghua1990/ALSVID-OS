@@ -148,4 +148,9 @@ test('critical technical SEO fixes remain wired across storefront routes', () =>
   assert.equal(fs.existsSync(path.join(process.cwd(), 'public/a1-ultra-preview.html')), false);
   assert.equal(fs.existsSync(path.join(process.cwd(), 'public/l1-pro-preview.html')), false);
   assert.equal(fs.existsSync(path.join(process.cwd(), 'public/admin-rounding.css')), false);
+
+  const apiClient = readSrc('lib/alsvid-api.ts');
+  const getProductsFn = apiClient.match(/export async function getProducts[\s\S]*?\n\}/)?.[0] || '';
+  assert.ok(getProductsFn.includes('getJson<'));
+  assert.doesNotMatch(getProductsFn, /getJsonLive/);
 });

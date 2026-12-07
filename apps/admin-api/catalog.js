@@ -1174,7 +1174,11 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
   route('POST', '/api/seo/sources/:source/test', (req) => traffic.testSource(req.params.source));
   // 统一拉取入口：适配器未接入时返回 501 + 明确文案，前端显示「拉取适配器未接入」
   route('POST', '/api/seo/sources/:source/sync', (req) => traffic.syncSource(req.params.source, traffic.normalizeRange(req.query || {})));
-  route('GET', '/api/seo/sync-log', () => traffic.syncStatus(Number(req.query?.limit || 60)));
+  route('GET', '/api/seo/sync-log', (req) => {
+    const raw = Number(req.query?.limit || 60);
+    const limit = Number.isSafeInteger(raw) && raw > 0 ? Math.min(raw, 200) : 60;
+    return traffic.syncStatus(limit);
+  });
   // 电商转化分析：漏斗/金额以本系统订单与收款台账为准
   route('GET', '/api/seo/conversion', async (req) => {
     const range = traffic.normalizeRange(req.query || {});

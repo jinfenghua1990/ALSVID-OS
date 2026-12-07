@@ -3,7 +3,9 @@
 const crypto = require('node:crypto');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const Fastify = require('fastify');
 const traffic = require('../traffic');
+const { registerCatalogRoutes } = require('../catalog');
 const { createPlausibleAdapter } = require('../adapters/traffic/plausible');
 const { createGscAdapter } = require('../adapters/traffic/gsc');
 const { createSerpBearAdapter } = require('../adapters/traffic/serpbear');
@@ -73,4 +75,34 @@ test('Plausible, SerpBear, GoAccess, Cloudflare, Lighthouse, CrUX & GSC adapters
 
   const cr = createCruxAdapter({ fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ record: { metrics: { largest_contentful_paint: { percentiles: { p75: 2100 } } } } }) }) });
   assert.equal((await cr.fetch({ config: { apiKey: 'k', origin: 'https://www.alsvidbike.com' } })).metrics.lcp, 2100);
+});
+
+test('GET /api/seo/sync-log reads req.query.limit safely without ReferenceError', async (t) => {
+  const limits = [];
+  const mockPool = {
+    async query(sql, params = []) {
+      if (sql.includes('FROM seo_traffic_sync_log')) {
+        limits.push(params[0]);
+        return { rows: [{ source: 'plausible', status: 'ok', rowsSynced: 12 }] };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+  };
+  const app = Fastify();
+  t.after(() => app.close());
+  traffic.setPool(mockPool);
+  t.after(() => traffic.setPool(null));
+  registerCatalogRoutes(app, { catalog: {}, objectStorage: null });
+
+  const res1 = await app.inject({ method: 'GET', url: '/api/seo/sync-log?limit=15' });
+  assert.equal(res1.statusCode, 200);
+  assert.equal(res1.json()[0].source, 'plausible');
+
+  const res2 = await app.inject({ method: 'GET', url: '/api/seo/sync-log?limit=not-a-number' });
+  assert.equal(res2.statusCode, 200);
+
+  const res3 = await app.inject({ method: 'GET', url: '/api/seo/sync-log?limit=999' });
+  assert.equal(res3.statusCode, 200);
+
+  assert.deepEqual(limits, [15, 60, 200]);
 });

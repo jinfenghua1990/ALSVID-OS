@@ -205,3 +205,64 @@ test('asset-library normal vehicle productIndex, auto subfolders, vehicle upload
   });
   delete require.cache[assetLibPath];
 });
+
+test('asset-library concurrent upload 23505 fallback retains folder when merging reused asset', async () => {
+  const assetLibPath = require.resolve('../asset-library');
+  delete require.cache[assetLibPath];
+  let checksumLookups = 0;
+  const racedAsset = {
+    id: '01950000-0000-7000-8000-000000000099',
+    objectKey: 'media/raced',
+    checksum: 'abc',
+    fileName: 'a1-hero.png',
+    contentType: 'image/png',
+    kind: 'image',
+    category: 'product',
+    folder: '',
+    sizeBytes: 4,
+    label: '',
+    createdBy: 'admin',
+    tags: [],
+    langs: [],
+    markets: [],
+    visibility: 'public',
+    status: 'published',
+  };
+  await withMockedPool(async (sql, params) => {
+    if (sql.includes('FROM products p')) {
+      return { rows: [{ id: 'v-a1', name: 'ALSVID A1', model: 'A1', kind: 'vehicle', status: '启用' }] };
+    }
+    if (sql.includes('WHERE checksum=$1')) {
+      checksumLookups += 1;
+      return { rows: checksumLookups === 1 ? [] : [racedAsset] };
+    }
+    if (sql.startsWith('INSERT INTO media_assets')) {
+      throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+    }
+    if (sql.startsWith('UPDATE media_assets SET label=$2,folder=$3')) {
+      return { rows: [{ ...racedAsset, label: params[1], folder: params[2], tags: params[3], langs: params[4], markets: params[5] }] };
+    }
+    return { rows: [], rowCount: 0 };
+  }, async (calls) => {
+    const { createAssetLibraryStore } = require('../asset-library');
+    const removed = [];
+    const store = createAssetLibraryStore('postgres://unit-test', {
+      async put() {},
+      async head() { return { size: 4 }; },
+      async remove(key) { removed.push(key); },
+    });
+    const res = await store.upload({
+      contentType: 'image/png',
+      fileName: 'a1-hero.png',
+      meta: { category: 'product', usage: 'hero', productId: 'v-a1', label: '主图', tags: ['hero'], langs: ['de'], markets: ['DE'] },
+      body: Buffer.from([1, 2, 3, 4]),
+    });
+    assert.equal(res.reused, true);
+    assert.equal(res.asset.folder, 'A1/主图');
+    assert.equal(removed.length, 1);
+    const updateCall = calls.find(c => c.sql.startsWith('UPDATE media_assets SET label=$2,folder=$3'));
+    assert.ok(updateCall);
+    assert.equal(updateCall.params[2], 'A1/主图');
+  });
+  delete require.cache[assetLibPath];
+});

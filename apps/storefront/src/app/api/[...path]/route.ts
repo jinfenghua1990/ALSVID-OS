@@ -66,8 +66,7 @@ const PUBLIC_RULES: Rule[] = [
 ];
 
 // 消费者（owner）接口：用户身份与数据归属由 8089 侧的 portalRoles:['owner'] 再校验。
-// 这里只做「入口收敛」——不放行任何 dealer / supplier / 后台运营端点，
-// 也不放行 /api/storefront/*（同前缀的管理端订单操作）与 /api/auth/setup（管理员初始化）。
+// 这里只做「入口收敛」——不放行管理端 /api/storefront/*、/api/portal-management/* 与 /api/auth/setup。
 const CONSUMER_RULES: Rule[] = [
   { method: 'GET', pattern: /^\/api\/auth\/status$/ },
   { method: 'POST', pattern: /^\/api\/auth\/login$/ },
@@ -106,7 +105,19 @@ const CONSUMER_RULES: Rule[] = [
   { method: 'GET', pattern: /^\/api\/service-centers$/ },
 ];
 
-const RULES: Rule[] = [...PUBLIC_RULES, ...CONSUMER_RULES];
+// 经销商工作台（/{locale}/dealers/center）专用接口，由 8089 的 portalRoles:['dealer'] 再校验。
+// 不放行任何管理后台接口或历史门户接口。
+const DEALER_RULES: Rule[] = [
+  { method: 'GET', pattern: /^\/api\/portal\/dealer\/center\/(profile|catalog|orders|vehicles|vehicle-requests|service-requests|store-appointments|resources|notices|benefits|notifications)$/ },
+  { method: 'GET', pattern: /^\/api\/portal\/dealer\/center\/resources\/[0-9a-fA-F-]{36}\/file$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/dealer\/center\/(orders|vehicle-requests|service-requests)$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/dealer\/center\/orders\/[0-9a-fA-F-]{36}\/(respond|receive)$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/dealer\/center\/(notices|notifications)\/[0-9a-fA-F-]{36}\/read$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/dealer\/center\/store-appointments\/(slots|slots\/[0-9a-fA-F-]{36}\/close|[0-9a-fA-F-]{36}\/status)$/ },
+  { method: 'POST', pattern: /^\/api\/portal\/dealer\/center\/benefits\/awards$/ },
+];
+
+const RULES: Rule[] = [...PUBLIC_RULES, ...CONSUMER_RULES, ...DEALER_RULES];
 
 function isAllowed(method: string, pathname: string) {
   if (!supportsApiProxyMethod(method)) return false;

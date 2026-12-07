@@ -1,29 +1,46 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CollectionCards } from '@/components/collection-cards';
-import { getProducts, siteUrl, type Locale } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getProducts, localeLabels, siteUrl, type Locale } from '@/lib/alsvid-api';
+import { buildCollectionPageGraph, buildSocialMetadata, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 
 const copy = {
-  zh: { title: 'ALSVID 配件', description: '查看当前已发布的 ALSVID 原厂配件。', empty: '目前没有已发布的配件商品。请稍后再来查看。', bikes: '浏览整车' },
-  en: { title: 'ALSVID Accessories', description: 'Browse currently published ALSVID accessories.', empty: 'There are no published accessories at the moment. Please check again later.', bikes: 'Browse bikes' },
-  de: { title: 'ALSVID Zubehör', description: 'Entdecken Sie aktuell veröffentlichte ALSVID Zubehörprodukte.', empty: 'Derzeit sind keine Zubehörprodukte veröffentlicht. Bitte schauen Sie später wieder vorbei.', bikes: 'E-Bikes ansehen' },
+  zh: { title: 'ALSVID 原厂配件与折叠车装备', description: '查看当前已发布的 ALSVID 碳纤维折叠电动自行车原厂配件与实用骑行装备。', empty: '目前没有已发布的配件商品。请稍后再来查看。', bikes: '浏览整车' },
+  en: { title: 'ALSVID Accessories & Folding E-Bike Gear', description: 'Browse currently published original ALSVID accessories and equipment for folding carbon e-bikes.', empty: 'There are no published accessories at the moment. Please check again later.', bikes: 'Browse bikes' },
+  de: { title: 'ALSVID Zubehör für Carbon-E-Falträder', description: 'Entdecken Sie aktuell veröffentlichtes Original-Zubehör für ALSVID Carbon-E-Falträder.', empty: 'Derzeit sind keine Zubehörprodukte veröffentlicht. Bitte schauen Sie später wieder vorbei.', bikes: 'E-Bikes ansehen' },
 } as const;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
   const { locale } = await params;
   const text = copy[locale];
   return {
-    title: text.title,
+    title: pageTitle(text.title),
     description: text.description,
-    alternates: { canonical: `${siteUrl}/${locale}/accessories` },
+    alternates: localeAlternates(siteUrl, locale, '/accessories'),
+    ...buildSocialMetadata({ siteUrl, locale, path: '/accessories', title: text.title, description: text.description }),
   };
 }
 
 export default async function AccessoriesPage({ params }: { params: Promise<{ locale: Locale }> }) {
   const { locale } = await params;
   const [text, products] = [copy[locale], await getProducts(locale, undefined, 'part')];
+  const jsonLd = buildCollectionPageGraph({
+    siteUrl,
+    locale,
+    path: '/accessories',
+    name: text.title,
+    description: text.description,
+    homeLabel: localeLabels[locale].home,
+    sectionLabel: text.title,
+    items: products.map(item => ({
+      name: item.title,
+      url: `${siteUrl}/${locale}/products/${encodeURIComponent(item.slug)}`,
+      ...(item.images[0]?.url ? { image: absoluteApiUrl(item.images[0].url) } : {}),
+    })),
+  });
 
   return <main className="container catalog">
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
     <p className="eyebrow">ALSVID / ACCESSORIES</p>
     <h1>{text.title}</h1>
     {products.length > 0

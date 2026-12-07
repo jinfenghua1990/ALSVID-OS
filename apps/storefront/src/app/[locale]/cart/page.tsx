@@ -1,7 +1,24 @@
+import type { Metadata } from 'next';
 import { isShellReviewVisualOnly } from '@/lib/shell-review-context';
 import { notFound } from 'next/navigation';
 import { CartPage } from '@/components/cart-actions';
-import type { Locale } from '@/lib/alsvid-api';
+import { siteUrl, type Locale } from '@/lib/alsvid-api';
+
+const CART_TITLES: Record<Locale, string> = {
+  de: 'Warenkorb',
+  en: 'Shopping Bag',
+  zh: '购物袋',
+};
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  const lang: Locale = ['de', 'en', 'zh'].includes(locale) ? (locale as Locale) : 'de';
+  return {
+    title: CART_TITLES[lang],
+    robots: { index: false, follow: false, nocache: true },
+    alternates: { canonical: `${siteUrl}/${lang}/cart` },
+  };
+}
 
 export default async function CartRoute({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ step?: string; order?: string }> }) {
   const { locale } = await params;

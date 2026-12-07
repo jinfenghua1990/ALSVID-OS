@@ -4,6 +4,7 @@ import { CartDrawer } from '@/components/cart-drawer';
 import { SiteHeader } from '@/components/site-header';
 import {
   getCmsProductTemplate,
+  getProducts,
   getPublishedLegalPaths,
   getSiteShell,
   type Locale,
@@ -66,9 +67,6 @@ const FOOTER_COLUMNS: Record<
         title: '配件',
         links: [
           { label: '配件总览', href: '/zh/accessories' },
-          { label: '前置车篮', href: '/zh/accessories/front-basket' },
-          { label: '后货架', href: '/zh/accessories/rear-rack' },
-          { label: '车灯', href: '/zh/accessories/lighting' },
         ],
       },
       {
@@ -115,9 +113,6 @@ const FOOTER_COLUMNS: Record<
         title: 'Zubehör',
         links: [
           { label: 'Zubehör-Übersicht', href: '/de/accessories' },
-          { label: 'Vorderkorb', href: '/de/accessories/front-basket' },
-          { label: 'Gepäckträger', href: '/de/accessories/rear-rack' },
-          { label: 'Beleuchtung', href: '/de/accessories/lighting' },
         ],
       },
       {
@@ -164,9 +159,6 @@ const FOOTER_COLUMNS: Record<
         title: 'Accessories',
         links: [
           { label: 'All Accessories', href: '/en/accessories' },
-          { label: 'Front Basket', href: '/en/accessories/front-basket' },
-          { label: 'Rear Rack', href: '/en/accessories/rear-rack' },
-          { label: 'Bike Lighting', href: '/en/accessories/lighting' },
         ],
       },
       {
@@ -226,7 +218,12 @@ export async function SiteShellFrame({
     config: SiteAnnouncementConfig | SiteHeaderConfig | SiteFooterConfig | null;
   };
 }) {
-  const [template, live, legalPaths] = await Promise.all([getCmsProductTemplate(lang), getSiteShell(lang), getPublishedLegalPaths(lang)]);
+  const [template, live, legalPaths, publishedParts] = await Promise.all([
+    getCmsProductTemplate(lang),
+    getSiteShell(lang),
+    getPublishedLegalPaths(lang),
+    getProducts(lang, undefined, 'part'),
+  ]);
   const shell = { ...live };
   if (override?.kind === 'announcement') shell.announcement = override.config?.kind === 'announcement' ? override.config : null;
   if (override?.kind === 'header') shell.header = override.config?.kind === 'header' ? override.config : null;
@@ -234,13 +231,31 @@ export async function SiteShellFrame({
 
   const copy = LEGAL_TEXT[lang];
   const footerData = FOOTER_COLUMNS[lang];
-  const footerGroups = shell.footer?.groups ?? footerData.cols;
+  const publishedPartSlugs = new Set(publishedParts.map(item => item.slug).filter(Boolean));
+  const defaultPartLinks = publishedParts.slice(0, 4).map(part => ({
+    label: part.title,
+    href: `/${lang}/products/${encodeURIComponent(part.slug)}`,
+  }));
+  const fallbackCols = footerData.cols.map((col, idx) =>
+    idx === 1 && defaultPartLinks.length > 0
+      ? { ...col, links: [...col.links, ...defaultPartLinks] }
+      : col,
+  );
+  const footerGroups = shell.footer?.groups ?? fallbackCols;
   const publishedLegalPaths = new Set(legalPaths);
   const availableFooterGroups = footerGroups.map(group => ({
     ...group,
     links: group.links.filter(link => {
-      const match = link.href.match(/^\/(de|en|zh)\/legal\/([^?#]+)$/);
-      return !match || match[1] !== lang || publishedLegalPaths.has(`/legal/${match[2]}`);
+      const legalMatch = link.href.match(/^\/(de|en|zh)\/legal\/([^?#]+)$/);
+      if (legalMatch) {
+        const match = legalMatch;
+        return match[1] !== lang || publishedLegalPaths.has(`/legal/${match[2]}`);
+      }
+      const partMatch = link.href.match(/^\/(?:de|en|zh)\/(?:accessories|products)\/([^?#]+)$/);
+      if (partMatch) {
+        return publishedPartSlugs.has(decodeURIComponent(partMatch[1]));
+      }
+      return true;
     }),
   })).filter(group => group.links.length > 0);
 

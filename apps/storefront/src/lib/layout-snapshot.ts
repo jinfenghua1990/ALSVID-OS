@@ -34,7 +34,12 @@ export function localizeSnapshotLinks(html: string, locale: Locale): string {
     // 带语言段：…/de/xxx → /zh/xxx（顺序必须在裸域名规则之前）
     .replace(/(?:https?:)?\/\/(?:www\.)?alsvidbike\.com\/(?:de|en|zh)(?=[/?#"'])/gi, `/${locale}`)
     // 裸域名：…/xxx → /zh/xxx；…com" → /zh"
-    .replace(PROD_HOST, `/${locale}`);
+    .replace(PROD_HOST, `/${locale}`)
+    // 将历史快照内仍残留的旧路径直接对齐至规范落地页，减少站内 308 跳转损耗
+    .replace(/(["'])\/(de|en|zh)\/bikes#accessories\1/gi, '$1/$2/accessories$1')
+    .replace(/(["'])\/(de|en|zh)\/bikes(?=[#?"'])/gi, '$1/$2/e-bikes')
+    .replace(/(["'])\/(de|en|zh)\/service-locations(?=[#?"'])/gi, '$1/$2/dealers')
+    .replace(/(["'])\/(de|en|zh)\/explore\/accessory-cup-holder(?=[#?"'])/gi, '$1/$2/explore/cup-holder');
 }
 
 // 注入前的唯一入口：剥外壳 + 链接本地化。

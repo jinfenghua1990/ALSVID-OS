@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { type Locale, siteUrl } from '@/lib/alsvid-api';
-import { pageTitle } from '@/lib/seo';
+import { getCmsPage, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { buildSocialMetadata, buildWebPageGraph, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 import { DealersView } from './dealers-view';
 
 type Props = {
@@ -25,29 +25,41 @@ const SEO_COPY: Record<Locale, { title: string; description: string }> = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const seo = SEO_COPY[locale] || SEO_COPY.de;
+  const cmsPage = await getCmsPage(locale, '/dealers');
+  const title = cmsPage?.seo.title ? pageTitle(cmsPage.seo.title, seo.title) : pageTitle(seo.title);
+  const description = cmsPage?.seo.description?.trim() || seo.description;
 
   return {
-    title: pageTitle(seo.title),
-    description: seo.description,
-    alternates: {
-      canonical: `${siteUrl}/${locale}/dealers`,
-      languages: {
-        de: `${siteUrl}/de/dealers`,
-        en: `${siteUrl}/en/dealers`,
-        zh: `${siteUrl}/zh/dealers`,
-        'x-default': `${siteUrl}/de/dealers`,
-      },
-    },
+    title,
+    description,
+    alternates: localeAlternates(siteUrl, locale, '/dealers'),
+    ...buildSocialMetadata({ siteUrl, locale, path: '/dealers', title, description }),
   };
 }
 
 export default async function DealersPage({ params }: Props) {
   const { locale } = await params;
+  const seo = SEO_COPY[locale] || SEO_COPY.de;
   const configured = process.env.ALSVID_DEALER_PORTAL_URL?.trim() || '';
   let portalUrl = '';
   try {
     const url = new URL(configured);
     if ((url.protocol === 'https:' || (process.env.NODE_ENV !== 'production' && url.protocol === 'http:')) && !url.username && !url.password) portalUrl = url.href;
   } catch { /* No public portal URL is configured. */ }
-  return <DealersView locale={locale} portalUrl={portalUrl} />;
+  const jsonLd = buildWebPageGraph({
+    siteUrl,
+    locale,
+    path: '/dealers',
+    name: seo.title,
+    description: seo.description,
+    homeLabel: localeLabels[locale].home,
+    pageLabel: seo.title,
+    type: 'ContactPage',
+  });
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+      <DealersView locale={locale} portalUrl={portalUrl} />
+    </>
+  );
 }

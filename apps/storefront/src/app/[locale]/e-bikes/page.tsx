@@ -3,14 +3,38 @@ import Link from 'next/link';
 import { CollectionCards } from '@/components/collection-cards';
 import { CatalogCategoryNav } from '@/components/catalog-category-nav';
 import { CmsBlocks } from '@/components/cms-blocks';
-import { getCmsPage, getCmsProductTemplate, getProductTemplateReviewPreview, getProducts, siteUrl, type Locale } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getCmsPage, getCmsProductTemplate, getProductTemplateReviewPreview, getProducts, localeLabels, siteUrl, type Locale } from '@/lib/alsvid-api';
 import { UI } from '@/lib/ui-text';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
+import { buildCollectionPageGraph, buildSocialMetadata, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
+
+const CATALOG_META: Record<Locale, { title: string; description: string }> = {
+  de: {
+    title: 'Carbon E-Bike Falträder · Modelle vergleichen',
+    description: 'Alle faltbaren Carbon-E-Bikes von ALSVID im Überblick: A1, A1 Ultra, L1 und L1 Pro vergleichen, technische Daten prüfen und konfigurieren.',
+  },
+  en: {
+    title: 'Carbon Folding E-Bikes · Compare Models',
+    description: 'Explore all ALSVID lightweight carbon folding e-bikes: compare A1, A1 Ultra, L1, and L1 Pro specs, weight, motor options, and prices.',
+  },
+  zh: {
+    title: '碳纤维折叠电动自行车 · 车型全览与对比',
+    description: '浏览 ALSVID 全系轻量碳纤维折叠电助力自行车：对比 A1、A1 Ultra、L1 与 L1 Pro 规格、电机与价格。',
+  },
+};
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
   const { locale } = await params;
-  const page=await getCmsPage(locale,'/e-bikes');
-  return { title: page?.seo.title||page?.name||'E-Bikes',description:page?.seo.description, alternates: { canonical: `${siteUrl}/${locale}/e-bikes`, languages: { de: `${siteUrl}/de/e-bikes`, en: `${siteUrl}/en/e-bikes`, zh: `${siteUrl}/zh/e-bikes`, 'x-default': `${siteUrl}/de/e-bikes` } } };
+  const page = await getCmsPage(locale, '/e-bikes');
+  const fallback = CATALOG_META[locale];
+  const title = page?.seo.title ? pageTitle(page.seo.title, fallback.title) : fallback.title;
+  const description = page?.seo.description?.trim() || fallback.description;
+  return {
+    title,
+    description,
+    alternates: localeAlternates(siteUrl, locale, '/e-bikes'),
+    ...buildSocialMetadata({ siteUrl, locale, path: '/e-bikes', title, description }),
+  };
 }
 
 const accessoriesCopy={
@@ -45,7 +69,23 @@ export default async function EbikeListing({ params, searchParams }: { params: P
   const activeIndex = Number(cat);
   const active = Number.isInteger(activeIndex) && activeIndex >= 0 && activeIndex < categories.length ? activeIndex : -1;
   const shown = active >= 0 ? products.filter(product => categories[active].productIds.includes(product.productId)) : products;
+  const fallbackMeta = CATALOG_META[locale];
+  const catalogJsonLd = buildCollectionPageGraph({
+    siteUrl,
+    locale,
+    path: '/e-bikes',
+    name: page?.seo.title ? pageTitle(page.seo.title, fallbackMeta.title) : fallbackMeta.title,
+    description: page?.seo.description?.trim() || fallbackMeta.description,
+    homeLabel: localeLabels[locale].home,
+    sectionLabel: 'E-Bikes',
+    items: products.map(item => ({
+      name: item.title,
+      url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(item.slug)}`,
+      ...(item.images[0]?.url ? { image: absoluteApiUrl(item.images[0].url) } : {}),
+    })),
+  });
   return <main className="container catalog">
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(catalogJsonLd) }} />
     <p className="eyebrow">ALSVID / E-BIKES</p>
     <h1>{UI.catalogTitle[locale]}</h1>
     <CatalogCategoryNav locale={locale} categories={categories} activeCategory={active} accessories={true} services={true}/>

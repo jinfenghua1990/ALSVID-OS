@@ -11,7 +11,7 @@ import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getP
 import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
-import { vehicleSearchLanguages, vehicleSearchTitle } from '@/lib/seo';
+import { buildBreadcrumbNode, buildSocialMetadata, humanizeColorCode, serializeJsonLd, vehicleSearchLanguages, vehicleSearchTitle } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string;componentPreview?:string;style?:string}> };
 
@@ -26,14 +26,23 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     product = getA1UltraStaticProduct(locale).product;
   }
   if (!product || product.kind !== 'vehicle') return { title: 'Product unavailable', robots: { index: false, follow: false } };
+  const slugPath = `/e-bikes/${encodeURIComponent(product.slug)}`;
+  const social = buildSocialMetadata({
+    siteUrl,
+    locale,
+    path: slugPath,
+    title: product.title,
+    description: product.description,
+    imageUrl: product.images[0]?.url ? absoluteApiUrl(product.images[0].url) : undefined,
+  });
   return {
     title: vehicleSearchTitle(product.title),
     description: product.description,
     alternates: {
-      canonical: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`,
+      canonical: `${siteUrl}/${locale}${slugPath}`,
       languages: vehicleSearchLanguages(siteUrl, product.slug, product.languages),
     },
-    openGraph: { title: product.title, description: product.description, images: product.images.slice(0, 1).map(image => image.url) },
+    ...social,
   };
 }
 
@@ -118,20 +127,23 @@ export default async function ProductPage({ params, searchParams }: Props) {
         brand: { '@type': 'Brand', name: 'ALSVID' }, model: product.model,
         image: product.images.map(item => absoluteApiUrl(item.url)),
         url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`,
-        hasVariant: offers.map(offer => ({
-          '@type': 'Product', name: `${product.title} ${offer.spec} ${offer.color}`.trim(), sku: offer.sku, color: offer.color, model: product.model,
-          description: product.description,
-          image: (offer.images?.length ? offer.images : product.images).filter(item => item.url?.trim()).map(item => absoluteApiUrl(item.url)),
-          isVariantOf: { '@id': `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}#group` },
-          offers: { '@type': 'Offer', sku: offer.sku, priceCurrency: offer.currency, price: offer.unitPrice, url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`, ...(availability?.items?.find(item => item.sku === offer.sku) ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } : availability?.available === null || availability === null ? {} : { availability: availability.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' }) },
-        })),
+        hasVariant: offers.map(offer => {
+          const colorLabel = humanizeColorCode(offer.color, locale);
+          return {
+            '@type': 'Product', name: `${product.title} ${offer.spec} ${colorLabel}`.trim(), sku: offer.sku, color: colorLabel, model: product.model,
+            description: product.description,
+            image: (offer.images?.length ? offer.images : product.images).filter(item => item.url?.trim()).map(item => absoluteApiUrl(item.url)),
+            isVariantOf: { '@id': `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}#group` },
+            offers: { '@type': 'Offer', sku: offer.sku, priceCurrency: offer.currency, price: offer.unitPrice, itemCondition: 'https://schema.org/NewCondition', url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`, ...(availability?.items?.find(item => item.sku === offer.sku) ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' } : availability?.available === null || availability === null ? {} : { availability: availability.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' }) },
+          };
+        }),
         ...(reviews?.counts.total ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: reviews.counts.average, reviewCount: reviews.counts.total } } : {}),
       },
-      { '@type': 'BreadcrumbList', itemListElement: [
-        { '@type': 'ListItem', position: 1, name: UI.home[locale], item: `${siteUrl}/${locale}` },
-        { '@type': 'ListItem', position: 2, name: 'E-Bikes', item: `${siteUrl}/${locale}/e-bikes` },
-        { '@type': 'ListItem', position: 3, name: product.title, item: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}` },
-      ] },
+      buildBreadcrumbNode([
+        { name: UI.home[locale], item: `${siteUrl}/${locale}` },
+        { name: 'E-Bikes', item: `${siteUrl}/${locale}/e-bikes` },
+        { name: product.title, item: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}` },
+      ]),
     ],
   };
   const productContentKeys = new Set(['hero', 'twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'features', 'faq', 'cta', 'promoBanner', 'comparison', 'reviews', 'accessories', 'manuals']);
@@ -162,7 +174,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const bannerHref = (href: string) => href.replace(/^\/www\/(de|en|zh)\/products(?:\/|$)/, (_, lang: string) => `/${lang}/e-bikes/`);
   return (
     <main className="container product-page product-page--with-nav" data-product-id={product.productId} data-product-slug={product.slug}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}></script>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}></script>
       <ProductPageNav locale={locale} model={product.model||product.title} hasSpecs={visible('P05')&&specifications.length>0} hasVideo={(visible('P04')&&detailBlocks.some(b=>b.type==='video'))||templateBlocks.some(block=>block.componentKey==='video' && !!block.data?.videoUrl)} purchaseHref={purchaseHref} overviewHref={visible('P02')?'#product-overview':showPurchase||coreContent?'#product-configurator':'#product-details'} hasDownloads={visible('P07')&&!!template?.downloads?.length} />
       {heroFirst && <section id="product-overview" className="product-kv-first" data-module-id="ALSVID-P02" data-module="marketing" aria-label={product.title} style={{backgroundColor:visual?.backgroundColor}}>
         {/* Native source preserves the selected PNG and never crops the full bike. */}
@@ -194,7 +206,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         const isVideo=block.componentKey==='video' && !!block.data?.videoUrl;
         const firstVideo=isVideo && !(visible('P04')&&detailBlocks.some(b=>b.type==='video')) && block.id===templateBlocks.find(item=>item.componentKey==='video' && !!item.data?.videoUrl)?.id;
         const anchor=firstVideo?'product-video':null;
-        return anchor ? <div id={anchor} key={block.id}><CmsBlocks blocks={[block]} locale={locale}/></div> : <CmsBlocks key={block.id} blocks={[block]} locale={locale}/>;
+        return anchor ? <div id={anchor} key={block.id}><CmsBlocks blocks={[block]} locale={locale} allowPrimaryHeading={false}/></div> : <CmsBlocks key={block.id} blocks={[block]} locale={locale} allowPrimaryHeading={false}/>;
       })}
       {!!product.relatedAccessories?.length && <section className="product-related"><p className="eyebrow">{UI.relatedAccessories[locale]}</p><h2>{UI.fitsThisModel[locale]}</h2><div className="product-related__grid">{product.relatedAccessories.map(item => <a key={item.productId} href={`/${locale}/products/${encodeURIComponent(item.slug)}`}><div>{item.images[0] ? <img src={publicApiUrl(item.images[0].url)} alt={item.title} loading="lazy"/> : item.title}</div><strong>{item.title}</strong>{item.prices.length>0&&<small>{item.prices.map(price=>`${price.currency} ${price.unitPrice}`).join(' · ')}</small>}</a>)}</div></section>}
       {reviewsConfig.enabled && <section className={`reviews reviews--${productLayout.reviews}`} id="product-reviews" data-module-id="ALSVID-P11" data-module="reviews">

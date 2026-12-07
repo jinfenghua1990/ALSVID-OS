@@ -5,7 +5,7 @@ import { cookies, draftMode } from 'next/headers';
 import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
-import { homeSearchMetadata } from '@/lib/seo';
+import { buildOrganizationGraph, buildSocialMetadata, homeSearchMetadata, localeAlternates, serializeJsonLd } from '@/lib/seo';
 import {StorefrontLayoutReviewConfirm} from '@/components/storefront-layout-review-confirm';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
 import { HomePage as LegacyHomepageFallback } from '@/website/_components/home/home-page';
@@ -33,9 +33,15 @@ const PREVIEW_TEXT: Record<Locale, { label: string; hint: string; sourceMismatch
 };
 
 const HOME_DESCRIPTION: Record<Locale, string> = {
-  de: 'Entdecke ALSVID E-Bikes und elektrische Mobilität.',
-  en: 'Explore ALSVID electric bikes and mobility.',
-  zh: '探索 ALSVID 电动自行车与城市出行解决方案。',
+  de: 'Entdecke die faltbaren Carbon-E-Bikes von ALSVID. Vergleiche Modelle, Faltmaße und technische Daten.',
+  en: 'Explore ALSVID lightweight carbon folding e-bikes for urban commuting. Compare models, folding dimensions, motor specs, and prices.',
+  zh: '探索 ALSVID 轻量碳纤维折叠电助力自行车系列，对比 A1、A1 Ultra、L1 与 L1 Pro 的折叠尺寸、电机配置与整车价格。',
+};
+
+const HOME_HEADINGS: Record<Locale, string> = {
+  de: 'ALSVID Carbon-E-Falträder',
+  en: 'ALSVID Carbon Folding E-Bikes',
+  zh: 'ALSVID 碳纤维折叠电动自行车',
 };
 
 function homepageModuleIds(blocks: { id: string; componentKey: string; moduleId?: string; visible?: boolean }[]) {
@@ -69,10 +75,14 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   return {
     title,
     description,
-    alternates: {
-      canonical: `${siteUrl}/${locale}`,
-      languages: { de: `${siteUrl}/de`, en: `${siteUrl}/en`, zh: `${siteUrl}/zh`, 'x-default': `${siteUrl}/de` },
-    },
+    alternates: localeAlternates(siteUrl, locale, ''),
+    ...buildSocialMetadata({
+      siteUrl,
+      locale,
+      path: '',
+      title,
+      description,
+    }),
   };
 }
 
@@ -108,19 +118,25 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   // 原样注入会出现两条导航、两个页脚，所以注入前先剥掉站点外壳、把线上绝对链接本地化。
   const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale) : '';
 
+  const orgJsonLd = buildOrganizationGraph(siteUrl, locale, HOME_DESCRIPTION[locale]);
+
   // 优先尝试读取 CMS 统一页面系统配置的首页（支持与内容页统一的模块化编排）
   const cmsHome = cmsReview ? cmsReview.page : (layoutReview || preview ? null : await getCmsPage(locale, '/'));
   // An empty reviewed draft is still the exact draft: falling back to a
   // published layout would let an operator confirm the wrong content.
   if (cmsHome?.blocks && (cmsReview || cmsHome.blocks.length > 0)) {
     return <main data-alsvid-layout-source="cms-page">
+      {!cmsReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }} />}
       <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }
 
   const legacyHome = snapshotHtml ? null : await getLegacyHomepage(locale);
+  const needsFallbackH1 = Boolean(snapshotHtml) && !/<h1\b/i.test(snapshotHtml);
   return <main data-alsvid-layout-version={layoutReview?.revision??layout?.version??'unpublished'} data-alsvid-preview={preview?'draft':layoutReview?'release-review':'live'}>
+    {!preview && !layoutReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }} />}
+    {needsFallbackH1 && <h1 className="sr-only">{HOME_HEADINGS[locale]}</h1>}
     {preview && <div className="preview-banner" role="status">
       <strong>{PREVIEW_TEXT[locale].label}</strong>
       <span>{previewSourceMismatch ? PREVIEW_TEXT[locale].sourceMismatch : PREVIEW_TEXT[locale].hint}</span>

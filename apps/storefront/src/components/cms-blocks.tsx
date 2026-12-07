@@ -16,7 +16,8 @@ function CtaLink({ href, children, locale }: { href: string; children: React.Rea
   return <Link href={target}>{children}</Link>;
 }
 
-export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock[]; locale: Locale; moduleIds?: Record<string, string> }) {
+export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading = true }: { blocks: CmsBlock[]; locale: Locale; moduleIds?: Record<string, string>; allowPrimaryHeading?: boolean }) {
+  const Heading = allowPrimaryHeading ? 'h1' : 'h2';
   return <div className="cms-blocks">{blocks.filter(block => block.visible !== false).map(block => {
     const { props = {}, data = {} } = block;
     const moduleId=moduleIds[block.id]||moduleIds[block.componentKey]||block.moduleId;
@@ -40,7 +41,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
         return (
           <section className="container hero" key={block.id} data-module-id={moduleId}>
             <p className="eyebrow">{props.eyebrow}</p>
-            <h1>{props.title}</h1>
+            <Heading>{props.title}</Heading>
             <p className="lede">{props.intro}</p>
             {props.ctaLabel && <CtaLink locale={locale} href={props.ctaHref}>{props.ctaLabel} →</CtaLink>}
           </section>
@@ -95,7 +96,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
                 {props.eyebrow}
               </p>
             )}
-            <h1 style={{
+            <Heading style={{
               color: 'inherit',
               margin: '0 0 18px',
               fontWeight: 700,
@@ -104,7 +105,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
               letterSpacing: '-0.02em'
             }}>
               {props.title}
-            </h1>
+            </Heading>
             {props.intro && (
               <p style={{
                 color: props.theme === 'light' ? '#4b5563' : 'rgba(255,255,255,0.82)',
@@ -163,7 +164,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
     if (block.componentKey === 'faq') return <section className="container cms-faq" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2>{(props.items || []).map((item: any, i: number) => <details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
     if (block.componentKey === 'cta') return <section className="container cms-cta" key={block.id} data-module-id={moduleId}><h2>{props.title}</h2><p>{props.text}</p>{props.buttonLabel && <CtaLink locale={locale} href={props.buttonHref}>{props.buttonLabel} →</CtaLink>}</section>;
     if (block.componentKey === 'article') return <article className="container cms-article" key={block.id} data-module-id={moduleId}>
-      {props.heading && <h1>{props.heading}</h1>}
+      {props.heading && <Heading>{props.heading}</Heading>}
       {props.intro && <p className="lede">{props.intro}</p>}
       {props.imageId && <Image className="cms-article__hero" src={publicAssetUrl(props.imageId)} alt={props.imageAlt || props.heading || ''} width={1536} height={1024} sizes="(max-width:900px) 94vw, 860px" priority/>}
       {(props.sections || []).map((section: any, i: number) => <section className="cms-article__section" id={`abschnitt-${i + 1}`} key={i}>
@@ -304,7 +305,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {} }: { blocks: CmsBlock
     if (block.componentKey === 'pageHeader') {
       return <header className="container hero" key={block.id} data-module-id={moduleId} style={{ textAlign: props.align === 'center' ? 'center' : 'left' }}>
         {props.eyebrow && <p className="eyebrow">{props.eyebrow}</p>}
-        <h1>{props.title}</h1>
+        <Heading>{props.title}</Heading>
         {props.subtitle && <p className="lede">{props.subtitle}</p>}
       </header>;
     }

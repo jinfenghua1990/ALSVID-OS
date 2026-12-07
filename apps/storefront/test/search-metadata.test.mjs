@@ -133,4 +133,19 @@ test('critical technical SEO fixes remain wired across storefront routes', () =>
 
   const footer = readSrc('components/site-shell-frame.tsx');
   assert.doesNotMatch(footer, /accessories\/front-basket|accessories\/rear-rack|accessories\/lighting/);
+
+  const newsletter = readSrc('app/[locale]/newsletter/page.tsx');
+  assert.doesNotMatch(newsletter, /method="get"|<form\b|query\.email/);
+
+  const ebikeDetail = readSrc('app/[locale]/e-bikes/[slug]/page.tsx');
+  assert.doesNotMatch(ebikeDetail, /slug\.includes\(['"]a1-ultra['"]\)/);
+
+  const localeLayout = readSrc('app/[locale]/layout.tsx');
+  assert.doesNotMatch(localeLayout, /robots\s*:\s*\{\s*index\s*:\s*true/);
+
+  assert.equal(fs.existsSync(path.join(process.cwd(), 'src/app/favicon.ico')), true);
+  assert.equal(fs.existsSync(path.join(process.cwd(), 'src/app/not-found.tsx')), true);
+  assert.equal(fs.existsSync(path.join(process.cwd(), 'public/a1-ultra-preview.html')), false);
+  assert.equal(fs.existsSync(path.join(process.cwd(), 'public/l1-pro-preview.html')), false);
+  assert.equal(fs.existsSync(path.join(process.cwd(), 'public/admin-rounding.css')), false);
 });

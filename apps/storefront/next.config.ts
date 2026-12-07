@@ -41,6 +41,26 @@ const LEGACY_MODEL_TO_CATALOG = ['l1'];
 const nextConfig: NextConfig = {
   output: 'standalone',
   compress: false,
+  poweredByHeader: false,
+  async headers() {
+    const adminOrigins = new Set(['https://admin.alsvidbike.com', 'http://localhost:*', 'http://127.0.0.1:*']);
+    const rawAdminOrigin = String(process.env.ALSVID_ADMIN_PUBLIC_ORIGIN || '').trim();
+    if (rawAdminOrigin) {
+      try { adminOrigins.add(new URL(rawAdminOrigin).origin); } catch {}
+    }
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+          { key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${[...adminOrigins].join(' ')}` },
+        ],
+      },
+    ];
+  },
   images: {
     // Allow internal API media routes (including draft review tokens in query strings)
     // alongside static files in public/ without query strings.

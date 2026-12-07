@@ -12,6 +12,59 @@ const SITE_CHROME = /<(header|footer)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 // 并把语言段对齐到当前 locale。
 const PROD_HOST = /(?:https?:)?\/\/(?:www\.)?alsvidbike\.com/gi;
 
+// Deduplicate exact identical top-level CSS statements (such as repeated GrapesJS reset blocks)
+// while keeping the last occurrence of each statement so cascade precedence is preserved.
+export function dedupeSnapshotCss(css: string): string {
+  if (!css) return '';
+  const statements: string[] = [];
+  let i = 0;
+  let start = 0;
+  let depth = 0;
+  let quote = '';
+  while (i < css.length) {
+    const ch = css[i];
+    if (quote) {
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === quote) quote = '';
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; i++; continue; }
+    if (ch === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      i = end === -1 ? css.length : end + 2;
+      continue;
+    }
+    if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) {
+        const chunk = css.slice(start, i + 1).trim();
+        if (chunk) statements.push(chunk);
+        start = i + 1;
+      }
+    } else if (ch === ';' && depth === 0) {
+      const chunk = css.slice(start, i + 1).trim();
+      if (chunk) statements.push(chunk);
+      start = i + 1;
+    }
+    i++;
+  }
+  const rest = css.slice(start).trim();
+  if (rest) statements.push(rest);
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (let idx = statements.length - 1; idx >= 0; idx--) {
+    const stmt = statements[idx];
+    if (seen.has(stmt)) continue;
+    seen.add(stmt);
+    kept.push(stmt);
+  }
+  kept.reverse();
+  return kept.join('');
+}
+
 // Preserve the legacy layout's explicit link colors when the site shell sets
 // a more specific inherited anchor color.
 export function snapshotAnchorColors(css: string): string {

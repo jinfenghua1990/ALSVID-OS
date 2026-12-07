@@ -18,7 +18,7 @@ const FOOTER_PRESETS = {
       {
         title: "关于品牌",
         links: [
-          { label: "企业信息", href: "/zh/about" },
+          { label: "品牌故事", href: "/zh/brand" },
           { label: "联系我们", href: "/zh/dealers" },
           { label: "社交媒体", href: "https://instagram.com/alsvid_official" }
         ]
@@ -40,9 +40,10 @@ const FOOTER_PRESETS = {
         ]
       },
       {
-        title: "动态资讯",
+        title: "支持与体验",
         links: [
-          { label: "邮件订阅", href: "/zh/newsletter" }
+          { label: "服务与支持", href: "/zh/services" },
+          { label: "预约试骑", href: "/zh/test-ride" }
         ]
       }
     ]
@@ -53,7 +54,7 @@ const FOOTER_PRESETS = {
       {
         title: "About Us",
         links: [
-          { label: "Company Information", href: "/en/about" },
+          { label: "Brand Story", href: "/en/brand" },
           { label: "Contact Us", href: "/en/dealers" },
           { label: "Social Media", href: "https://instagram.com/alsvid_official" }
         ]
@@ -75,9 +76,10 @@ const FOOTER_PRESETS = {
         ]
       },
       {
-        title: "Stay Connected",
+        title: "Support & Test Ride",
         links: [
-          { label: "Newsletter", href: "/en/newsletter" }
+          { label: "Service & Support", href: "/en/services" },
+          { label: "Book a Test Ride", href: "/en/test-ride" }
         ]
       }
     ]
@@ -88,7 +90,7 @@ const FOOTER_PRESETS = {
       {
         title: "Über uns",
         links: [
-          { label: "Unternehmensinformationen", href: "/de/about" },
+          { label: "Markengeschichte", href: "/de/brand" },
           { label: "Kontakt", href: "/de/dealers" },
           { label: "Social Media", href: "https://instagram.com/alsvid_official" }
         ]
@@ -110,9 +112,10 @@ const FOOTER_PRESETS = {
         ]
       },
       {
-        title: "Newsletter",
+        title: "Service & Probefahrt",
         links: [
-          { label: "Newsletter abonnieren", href: "/de/newsletter" }
+          { label: "Service & Support", href: "/de/services" },
+          { label: "Probefahrt buchen", href: "/de/test-ride" }
         ]
       }
     ]
@@ -136,7 +139,7 @@ export default function FooterModuleEditor({ locale: initialLocale = 'zh', onClo
   const applyPreset = () => {
     const preset = FOOTER_PRESETS[locale] || FOOTER_PRESETS.zh;
     setValue({ kind: "footer", brand: preset.brand, groups: JSON.parse(JSON.stringify(preset.groups)) });
-    setNotice("已一键填入 " + (locale === "zh" ? "中文" : locale === "en" ? "英文" : "德文") + " 规范页脚内容，包含企业信息、联系我们、政策条款与订阅！");
+    setNotice("已一键填入 " + (locale === "zh" ? "中文" : locale === "en" ? "英文" : "德文") + " 规范页脚内容，包含品牌故事、政策条款与支持入口！");
   };
 
   const dirty = value !== null && JSON.stringify(value) !== baseline;

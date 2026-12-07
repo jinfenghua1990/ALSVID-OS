@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cookies, draftMode } from 'next/headers';
 import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
-import { prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
+import { dedupeSnapshotCss, prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { buildOrganizationGraph, buildSocialMetadata, homeSearchMetadata, localeAlternates, serializeJsonLd } from '@/lib/seo';
 import {StorefrontLayoutReviewConfirm} from '@/components/storefront-layout-review-confirm';
@@ -133,6 +133,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   }
 
   const legacyHome = snapshotHtml ? null : await getLegacyHomepage(locale);
+  const snapshotCss = snapshotHtml && layout?.css ? dedupeSnapshotCss(layout.css) : '';
   const needsFallbackH1 = Boolean(snapshotHtml) && !/<h1\b/i.test(snapshotHtml);
   return <main data-alsvid-layout-version={layoutReview?.revision??layout?.version??'unpublished'} data-alsvid-preview={preview?'draft':layoutReview?'release-review':'live'}>
     {!preview && !layoutReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }} />}
@@ -142,7 +143,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
       <span>{previewSourceMismatch ? PREVIEW_TEXT[locale].sourceMismatch : PREVIEW_TEXT[locale].hint}</span>
       <a href={`/api/preview/exit?locale=${locale}`}>{PREVIEW_TEXT[locale].exit}</a>
     </div>}
-    {snapshotHtml ? <><style>{(layout?.css || '') + snapshotAnchorColors(layout?.css || '')}</style><div className="home-route-layout" dangerouslySetInnerHTML={{ __html: snapshotHtml }} /></> : <LegacyHomepageFallback locale={locale} myUrl={`/${locale}/account`} dealerUrl={`/${locale}/dealers`} content={legacyHome} />}
+    {snapshotHtml ? <><style>{snapshotCss + snapshotAnchorColors(snapshotCss)}</style><div className="home-route-layout" dangerouslySetInnerHTML={{ __html: snapshotHtml }} /></> : <LegacyHomepageFallback locale={locale} myUrl={`/${locale}/account`} dealerUrl={`/${locale}/dealers`} content={legacyHome} />}
     {layoutReview&&<StorefrontLayoutReviewConfirm confirmationToken={layoutReview.confirmationToken} session={layoutReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={layoutReview.draft} parentOrigin={query.parent||''}/>}
     {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
 

@@ -106,3 +106,52 @@ test('GET /api/seo/sync-log reads req.query.limit safely without ReferenceError'
 
   assert.deepEqual(limits, [15, 60, 200]);
 });
+
+test('conversionOverview queries all order statuses, isolates per-currency AOV, saveSource preserves secrets, and admin /robots.txt disallows crawling', async (t) => {
+  const queries = [];
+  const mockPool = {
+    async query(sql, params = []) {
+      queries.push(sql);
+      if (sql.includes('FROM ecom_events')) return { rows: [{ event: 'ViewProduct', total: 100 }, { event: 'AddToCart', total: 20 }] };
+      if (sql.includes('AS pending')) return { rows: [{ paid: 3, pending: 2, cancelled: 1 }] };
+      if (sql.includes('GROUP BY o.currency')) {
+        return {
+          rows: [
+            { currency: 'EUR', paid_count: 2, received_minor: 500000, refunded_minor: 0 },
+            { currency: 'USD', paid_count: 1, received_minor: 300000, refunded_minor: 0 },
+          ],
+        };
+      }
+      if (sql.includes('AS refund_orders')) return { rows: [{ refund_orders: 0 }] };
+      if (sql.includes('SELECT config FROM seo_traffic_sources')) {
+        return { rows: [{ config: { baseUrl: 'https://plausible.test/', siteId: 'alsvidbike.com', apiToken: 'existing-secret-token' } }] };
+      }
+      if (sql.includes('INSERT INTO seo_traffic_sources')) {
+        const stored = JSON.parse(params[3]);
+        assert.equal(stored.apiToken, 'existing-secret-token');
+        return { rows: [] };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+  };
+  traffic.setPool(mockPool);
+  t.after(() => traffic.setPool(null));
+
+  const overview = await traffic.conversionOverview(traffic.normalizeRange({ days: 30 }));
+  const orderSql = queries.find((s) => s.includes('AS pending'));
+  const outerWhereClause = orderSql.split(/FROM\s+storefront_orders/i)[1] || '';
+  assert.ok(!outerWhereClause.includes('status IN'), 'conversionOverview must not filter out pending/cancelled in outer WHERE');
+  assert.deepEqual(overview.orders, { paid: 3, pending: 2, cancelled: 1 });
+  assert.equal(overview.money.byCurrency.find((c) => c.currency === 'EUR').aov, 2500);
+  assert.equal(overview.money.byCurrency.find((c) => c.currency === 'USD').aov, 3000);
+
+  await traffic.saveSource('plausible', { config: { baseUrl: 'https://plausible.test', siteId: 'alsvidbike.com', apiToken: '' }, enabled: true });
+
+  const app = Fastify();
+  t.after(() => app.close());
+  registerCatalogRoutes(app, { catalog: {}, objectStorage: null });
+  const robotsRes = await app.inject({ method: 'GET', url: '/robots.txt' });
+  assert.equal(robotsRes.statusCode, 200);
+  assert.equal(robotsRes.headers['x-robots-tag'], 'noindex, nofollow');
+  assert.equal(robotsRes.body, 'User-agent: *\nDisallow: /\n');
+});

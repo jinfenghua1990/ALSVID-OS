@@ -1,6 +1,6 @@
 import { isShellReviewVisualOnly } from '@/lib/shell-review-context';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { ProductPurchaseSection } from '@/components/product-purchase-section';
 import { ProductFlatShowcase } from '@/components/product-flat-showcase';
@@ -15,6 +15,8 @@ import { buildBreadcrumbNode, buildSocialMetadata, humanizeColorCode, serializeJ
 
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string;componentPreview?:string;style?:string}> };
 
+const A1_ULTRA_CANONICAL_SLUG = 'carbon-e-bike-klapprad-a1-ultra';
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const query = await searchParams;
   if (query?.componentPreview !== undefined || query?.reviewToken !== undefined || query?.listingReviewToken !== undefined) {
@@ -22,7 +24,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   const { locale, slug } = await params;
   let product = await getProduct(slug, locale);
-  if (!product && (slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra'))) {
+  if (!product && (slug === A1_ULTRA_CANONICAL_SLUG || slug === 'a1-ultra')) {
     product = getA1UltraStaticProduct(locale).product;
   }
   if (!product || product.kind !== 'vehicle') return { title: 'Product unavailable', robots: { index: false, follow: false } };
@@ -56,7 +58,6 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const coreTrial = previewField === 'coreLayout' && (style === 'standard' || style === 'cards');
   const flatTrial = previewField === 'flatShowcaseLayout' && (style === 'flat-full' || style === 'flat-compact');
   if (previewField !== undefined && ((!purchaseTrial && !coreTrial && !flatTrial) || query?.reviewToken || query?.listingReviewToken)) notFound();
-  const isA1Ultra = slug === 'carbon-e-bike-klapprad-a1-ultra' || slug.includes('a1-ultra');
   let product = await getProduct(slug, locale);
   const listingReview = query?.listingReviewToken ? await getStorefrontListingReviewPreview(query.listingReviewToken) : null;
   if (query?.listingReviewToken && (!listingReview || listingReview.slug !== slug || listingReview.locale !== locale || !listingReview.document?.languages?.[locale])) return <main role="alert" style={{ padding: 32 }}>商品审核凭证无效或草稿已更新，请回到装修工作台重新开始审核。</main>;
@@ -69,6 +70,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
       kind: 'vehicle',
     });
   }
+  if (!product && slug === 'a1-ultra' && !listingReview && !previewField && !query?.reviewToken) {
+    permanentRedirect(`/${locale}/e-bikes/${A1_ULTRA_CANONICAL_SLUG}`);
+  }
+  const isA1Ultra = slug === A1_ULTRA_CANONICAL_SLUG;
   let staticData = isA1Ultra && !listingReview && !product ? getA1UltraStaticProduct(locale) : null;
   if (!product && staticData) {
     product = staticData.product;

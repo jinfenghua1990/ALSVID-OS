@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { getCmsContentReviewPreview, getCmsPage, type Locale, siteUrl } from '@/lib/alsvid-api';
-import { pageTitle } from '@/lib/seo';
+import { buildSocialMetadata, pageTitle } from '@/lib/seo';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
 
 type Props = { params: Promise<{ locale: Locale; slug: string[] }>; searchParams: Promise<{ cmsReviewToken?: string; parent?: string; device?: string }> };
@@ -11,8 +11,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   const page = await getCmsPage(locale, `/${slug.join('/')}`);
   if (!page) return { title: 'Page not found', robots: { index: false, follow: false } };
-  const path = `/${locale}/${slug.map(encodeURIComponent).join('/')}`;
-  return { title: pageTitle(page.seo.title, page.name), description: page.seo.description, alternates: { canonical: `${siteUrl}${path}` } };
+  const suffix = `/${slug.map(encodeURIComponent).join('/')}`;
+  const path = `/${locale}${suffix}`;
+  const title = pageTitle(page.seo.title, page.name);
+  return {
+    title,
+    description: page.seo.description,
+    alternates: { canonical: `${siteUrl}${path}` },
+    ...buildSocialMetadata({ siteUrl, locale, path: suffix, title, description: page.seo.description }),
+  };
 }
 
 export default async function CmsPage({ params, searchParams }: Props) {

@@ -136,12 +136,23 @@ function SourceDialog({ status, onClose, onSaved }) {
         <div className="dialog__head"><strong>连接设置 · {status.displayName}</strong><button className="btn small" type="button" onClick={onClose}>关闭</button></div>
         {status.docs && <p className="hint">{status.docs}</p>}
         {status.required.length === 0 && <p className="hint">该数据源无需凭据。</p>}
-        {status.required.map(key => (
-          <label key={key} className="field">
-            <span>{labels[key] || key}</span>
-            <input value={config[key] || ''} onChange={event => setConfig(current => ({ ...current, [key]: event.target.value }))} autoComplete="off" spellCheck={false} />
-          </label>
-        ))}
+        {status.required.map(key => {
+          const isSecret = ['apiToken', 'apiKey', 'serviceAccountKey', 'token', 'secret', 'password'].includes(key);
+          const hasSavedSecret = isSecret && status.config?.[key] === true;
+          return (
+            <label key={key} className="field">
+              <span>{labels[key] || key}</span>
+              <input
+                type={isSecret ? 'password' : 'text'}
+                placeholder={hasSavedSecret ? '已保存（留空则保持不变）' : ''}
+                value={config[key] || ''}
+                onChange={event => setConfig(current => ({ ...current, [key]: event.target.value }))}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+          );
+        })}
         <label className="field field--inline"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /><span>启用该数据源</span></label>
         {error && <p className="error-text" role="alert">{error}</p>}
         {testResult && <p className={testResult.ok ? 'hint' : 'error-text'} role="status">连通性测试：{testResult.ok ? '通过' : '失败'}{testResult.status ? `（HTTP ${testResult.status}）` : ''}{testResult.reason ? ` · ${testResult.reason}` : ''}{testResult.ms ? ` · ${testResult.ms}ms` : ''}</p>}

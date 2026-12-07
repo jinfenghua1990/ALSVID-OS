@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Locale } from '@/website/_lib/i18n';
 import { CmsBlocks } from '@/components/cms-blocks';
-import { getCmsPage } from '@/lib/alsvid-api';
-import { pageTitle } from '@/lib/seo';
+import { getCmsPage, siteUrl } from '@/lib/alsvid-api';
+import { buildSocialMetadata, localeAlternates, pageTitle } from '@/lib/seo';
 import { exploreFallback } from '@/lib/legacy-explore';
 import { Fc1StoryPage } from '@/website/_components/product/fc1-story-v4';
 import { Fc2ProductPage } from '@/website/_components/product/fc2-product';
@@ -79,36 +79,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lang = asLocale(locale);
   const key = asModel(model);
   if (key) {
+    const title = META[key].title[lang];
+    const description = META[key].description[lang];
     return {
-      title: META[key].title[lang],
-      description: META[key].description[lang],
-      alternates: {
-        canonical: `/${lang}/explore/${key}`,
-        languages: {
-          de: `/de/explore/${key}`,
-          en: `/en/explore/${key}`,
-          zh: `/zh/explore/${key}`,
-          'x-default': `/de/explore/${key}`,
-        },
-      },
+      title,
+      description,
+      alternates: localeAlternates(siteUrl, lang, `/explore/${key}`),
+      ...buildSocialMetadata({ siteUrl, locale: lang, path: `/explore/${key}`, title, description }),
     };
   }
   // 逐页判断：CMS 有这一页就用它自己的 SEO 资料（保留原 title/description），
   // 没有才走兜底 —— 这样每迁一页，SEO 就自动按页生效，不需要任何全局开关。
   const page = await getCmsPage(lang, `/explore/${model}`);
   if (page) {
+    const title = pageTitle(page.seo.title, page.name);
+    const description = page.seo.description;
     return {
-      title: pageTitle(page.seo.title, page.name),
-      description: page.seo.description,
-      alternates: {
-        canonical: `/${lang}/explore/${model}`,
-        languages: {
-          de: `/de/explore/${model}`,
-          en: `/en/explore/${model}`,
-          zh: `/zh/explore/${model}`,
-          'x-default': `/de/explore/${model}`,
-        },
-      },
+      title,
+      description,
+      alternates: localeAlternates(siteUrl, lang, `/explore/${model}`),
+      ...buildSocialMetadata({ siteUrl, locale: lang, path: `/explore/${model}`, title, description }),
     };
   }
   return { title: 'Seite nicht gefunden · ALSVID', robots: { index: false, follow: false } };

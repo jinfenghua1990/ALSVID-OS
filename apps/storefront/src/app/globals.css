@@ -1259,3 +1259,15 @@ h1 { max-width:900px; margin:14px 0 20px; font-size:clamp(42px,7vw,92px); font-w
 .product-detail-layer__copy h2{color:inherit;margin:0 0 .3em;line-height:1.16}
 .product-detail-layer__copy p{color:inherit;margin:.4em auto 0;line-height:1.65;font-size:clamp(15px,2vw,19px);white-space:pre-line}
 .product-detail-layer__subtitle{font-weight:600}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

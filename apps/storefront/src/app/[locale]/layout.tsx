@@ -4,7 +4,9 @@ import '../globals.css';
 import { type Locale, siteUrl } from '@/lib/alsvid-api';
 import {SiteShellFrame} from '@/components/site-shell-frame';
 
-export const metadata: Metadata = {metadataBase:new URL(siteUrl),robots:{index:true,follow:true}};
+// Do not set robots index:true at the layout level so notFound() / noindex routes
+// never emit conflicting robots meta directives in SSR HTML.
+export const metadata: Metadata = { metadataBase: new URL(siteUrl) };
 
 export default async function LocaleLayout({ children, params }: Readonly<{ children: React.ReactNode; params: Promise<{ locale: string }> }>) {
   const {locale}=await params;

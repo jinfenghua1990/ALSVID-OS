@@ -104,7 +104,17 @@ function validateConfig(meta, config) {
 async function saveSource(source, input) {
   const meta = SOURCES.find((item) => item.source === source);
   if (!meta) fail('数据源不存在', 404);
-  const config = validateConfig(meta, input.config || {});
+  const rawInput = input?.config && typeof input.config === 'object' && !Array.isArray(input.config) ? { ...input.config } : {};
+  const needsStoredSecrets = meta.required.some((key) => SECRET_KEYS.has(key) && (typeof rawInput[key] !== 'string' || !rawInput[key].trim()));
+  if (needsStoredSecrets) {
+    const existing = (await getPool().query('SELECT config FROM seo_traffic_sources WHERE source=$1', [source])).rows[0]?.config || {};
+    for (const key of meta.required) {
+      if (SECRET_KEYS.has(key) && (typeof rawInput[key] !== 'string' || !rawInput[key].trim()) && typeof existing[key] === 'string' && existing[key]) {
+        rawInput[key] = existing[key];
+      }
+    }
+  }
+  const config = validateConfig(meta, rawInput);
   const enabled = Boolean(input.enabled);
   const secrets = Object.keys(config).filter((key) => SECRET_KEYS.has(key) && typeof config[key] === 'string');
   const hint = secrets.length ? `已配置凭据（末 4 位 ····${String(config[secrets[0]]).slice(-4)}）` : null;
@@ -132,9 +142,10 @@ async function testSource(source) {
   const startedAt = Date.now();
   try {
     let response;
-    if (source === 'plausible') response = await fetch(`${config.baseUrl}/api/v1/stats/realtime/visitors?site_id=${encodeURIComponent(config.siteId)}`, { headers: { Authorization: `Bearer ${config.apiToken}` }, signal: controller.signal });
+    const baseUrl = String(config.baseUrl || '').replace(/\/+$/, '');
+    if (source === 'plausible') response = await fetch(`${baseUrl}/api/v1/stats/realtime/visitors?site_id=${encodeURIComponent(config.siteId)}`, { headers: { Authorization: `Bearer ${config.apiToken}` }, signal: controller.signal });
     else if (source === 'cloudflare') response = await fetch(`https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(config.zoneId)}`, { headers: { Authorization: `Bearer ${config.apiToken}` }, signal: controller.signal });
-    else if (source === 'serpbear') response = await fetch(`${config.baseUrl}/api/keywords`, { headers: { Authorization: `Bearer ${config.apiKey}` }, signal: controller.signal });
+    else if (source === 'serpbear') response = await fetch(`${baseUrl}/api/keywords`, { headers: { Authorization: `Bearer ${config.apiKey}` }, signal: controller.signal });
     else if (source === 'goaccess') response = await fetch(config.reportUrl, { signal: controller.signal });
     else if (source === 'gsc') response = await fetch('https://searchconsole.googleapis.com/', { signal: controller.signal });
     else if (source === 'crux') response = await fetch('https://chromeuxreport.googleapis.com/', { signal: controller.signal });
@@ -212,12 +223,12 @@ async function conversionOverview(range) {
   const byEvent = Object.fromEntries(events.map((row) => [row.event, row.total]));
   const views = byEvent.ViewProduct || 0, carts = byEvent.AddToCart || 0, checkouts = byEvent.BeginCheckout || 0;
 
-  // 成交：以订单状态为准（paid/shipped/delivered = 已付清）
+  // 成交与订单状态分布：必须统计全状态再按 status 条件计数，避免外层过滤掉待付款和已取消订单
   const orders = (await getPool().query(
-    `SELECT count(*)::int AS paid,
+    `SELECT count(*) FILTER (WHERE status IN ${PAID_STATUSES})::int AS paid,
             count(*) FILTER (WHERE status IN ('allocated','partially_paid'))::int AS pending,
             count(*) FILTER (WHERE status='cancelled')::int AS cancelled
-     FROM storefront_orders WHERE created_at >= $1 AND created_at <= $2 AND status IN ${PAID_STATUSES}`,
+     FROM storefront_orders WHERE created_at >= $1 AND created_at <= $2`,
     [range.start, range.end],
   )).rows[0] || {};
   const paidCount = Number(orders.paid || 0);
@@ -226,6 +237,7 @@ async function conversionOverview(range) {
   // 这是财务台账口径，不是统计工具估算。
   const money = (await getPool().query(
     `SELECT o.currency,
+            count(DISTINCT o.id)::int AS paid_count,
             COALESCE(sum(p.amount_minor),0)::bigint AS received_minor,
             COALESCE(sum(r.amount_minor),0)::bigint AS refunded_minor
      FROM storefront_orders o
@@ -237,13 +249,13 @@ async function conversionOverview(range) {
   )).rows;
   const byCurrency = money.map((row) => {
     const received = Number(row.received_minor || 0), refunded = Number(row.refunded_minor || 0);
-    const unit = row.currency === 'CNY' ? 1 : 100; // CNY 以分记，EUR 同以分记（统一 /100）
+    const currencyPaidCount = Number(row.paid_count || 0);
     return {
       currency: row.currency,
       received: Number((received / 100).toFixed(2)),
       refunded: Number((refunded / 100).toFixed(2)),
       net: Number(((received - refunded) / 100).toFixed(2)),
-      aov: paidCount ? Number((received / 100 / paidCount).toFixed(2)) : null,
+      aov: currencyPaidCount ? Number((received / 100 / currencyPaidCount).toFixed(2)) : null,
     };
   });
   const refunds = (await getPool().query(

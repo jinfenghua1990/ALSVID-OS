@@ -1,12 +1,43 @@
-// 页面标题归一。
+// 共享 SEO 工具：标题归一、多语言 hreflang/canonical、社交分享卡片、JSON-LD 结构化数据与分析脚本校验。
 //
 // 问题来源：从正式站迁过来的 SEO 标题本身就是「电池设计 | ALSVID」这种带品牌后缀的
 // 完整标题，而 layout 的 title template 又会补一次 `%s · ALSVID`，渲染出来变成
 // 「电池设计 | ALSVID · ALSVID」——重复品牌后缀会稀释标题的相关性。
 //
-// 处理原则：CMS 里**保留原文**（它是对照正式站的依据），只在渲染时去掉后缀，
+// 处理原则：CMS 里保留原文（它是对照正式站的依据），只在渲染时去掉后缀，
 // 由 template 统一补一次。这样后台手填的标题也不会出问题。
 const BRAND_SUFFIX = /\s*[|·—–-]\s*ALSVID\s*$/i;
+
+export const SUPPORTED_LOCALES = ['de', 'en', 'zh'] as const;
+export type SeoLocale = (typeof SUPPORTED_LOCALES)[number];
+
+const OG_LOCALE_MAP: Record<SeoLocale, string> = {
+  de: 'de_DE',
+  en: 'en_US',
+  zh: 'zh_CN',
+};
+
+const DEFAULT_SHARE_IMAGE_PATH = '/images/a1-ultra/a1-ultra-studio-kv-4k.jpg';
+
+const COLOR_NAMES: Record<string, Record<SeoLocale, string>> = {
+  BLK: { de: 'Schwarz', en: 'Black', zh: '黑色' },
+  BLACK: { de: 'Schwarz', en: 'Black', zh: '黑色' },
+  GRY: { de: 'Grau', en: 'Grey', zh: '灰色' },
+  GREY: { de: 'Grau', en: 'Grey', zh: '灰色' },
+  GRAY: { de: 'Grau', en: 'Grey', zh: '灰色' },
+  SIL: { de: 'Silber', en: 'Silver', zh: '银色' },
+  SLV: { de: 'Silber', en: 'Silver', zh: '银色' },
+  SILVER: { de: 'Silber', en: 'Silver', zh: '银色' },
+  BLU: { de: 'Blau', en: 'Blue', zh: '蓝色' },
+  BLUE: { de: 'Blau', en: 'Blue', zh: '蓝色' },
+  RED: { de: 'Rot', en: 'Red', zh: '红色' },
+  WHT: { de: 'Weiß', en: 'White', zh: '白色' },
+  WHITE: { de: 'Weiß', en: 'White', zh: '白色' },
+  GRN: { de: 'Grün', en: 'Green', zh: '绿色' },
+  GREEN: { de: 'Grün', en: 'Green', zh: '绿色' },
+  PUR: { de: 'Violett', en: 'Purple', zh: '紫色' },
+  PURPLE: { de: 'Violett', en: 'Purple', zh: '紫色' },
+};
 
 export function pageTitle(raw: string | undefined | null, fallback = ''): string {
   const value = String(raw || '').trim();
@@ -14,7 +45,6 @@ export function pageTitle(raw: string | undefined | null, fallback = ''): string
   const stripped = value.replace(BRAND_SUFFIX, '').trim();
   return stripped || value;
 }
-
 
 const GERMAN_HOME_TITLE = 'Carbon-E-Falträder';
 const GERMAN_HOME_DESCRIPTION = 'Entdecke die faltbaren Carbon-E-Bikes von ALSVID. Vergleiche Modelle, Faltmaße und technische Daten.';
@@ -29,18 +59,244 @@ export function homeSearchMetadata(locale: string, title: string | undefined, de
   };
 }
 
-export function vehicleSearchLanguages(siteUrl: string, slug: string, available: Iterable<string>) {
+function normalizePathSuffix(pathSuffix: string): string {
+  const trimmed = String(pathSuffix || '').trim();
+  if (!trimmed || trimmed === '/') return '';
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+}
+
+export function localeSearchLanguages(siteUrl: string, pathSuffix: string, available: Iterable<string> = SUPPORTED_LOCALES) {
   const languages = new Set(available);
-  const path = `/e-bikes/${encodeURIComponent(slug)}`;
+  const suffix = normalizePathSuffix(pathSuffix);
   const result: Record<string, string> = {};
-  for (const locale of ['de', 'en', 'zh']) {
-    if (languages.has(locale)) result[locale] = `${siteUrl}/${locale}${path}`;
+  for (const locale of SUPPORTED_LOCALES) {
+    if (languages.has(locale)) result[locale] = `${siteUrl}/${locale}${suffix}`;
   }
   if (result.de) result['x-default'] = result.de;
   return result;
 }
 
+export function localeAlternates(siteUrl: string, locale: SeoLocale, pathSuffix: string, available: Iterable<string> = SUPPORTED_LOCALES) {
+  const suffix = normalizePathSuffix(pathSuffix);
+  return {
+    canonical: `${siteUrl}/${locale}${suffix}`,
+    languages: localeSearchLanguages(siteUrl, suffix, available),
+  };
+}
+
+export function vehicleSearchLanguages(siteUrl: string, slug: string, available: Iterable<string>) {
+  return localeSearchLanguages(siteUrl, `/e-bikes/${encodeURIComponent(slug)}`, available);
+}
+
 export function vehicleSearchTitle(title: string) {
   const normalized = pageTitle(title);
   return /^ALSVID\b/i.test(normalized) ? { absolute: normalized } : normalized;
+}
+
+export function buildSocialMetadata({
+  siteUrl,
+  locale,
+  path,
+  title,
+  description,
+  imageUrl,
+}: {
+  siteUrl: string;
+  locale: SeoLocale;
+  path: string;
+  title: string;
+  description?: string;
+  imageUrl?: string;
+}) {
+  const normalizedTitle = title.includes('ALSVID') ? title : `${pageTitle(title)} · ALSVID`;
+  const url = `${siteUrl}/${locale}${normalizePathSuffix(path)}`;
+  const rawImage = imageUrl?.trim() || `${siteUrl}${DEFAULT_SHARE_IMAGE_PATH}`;
+  const resolvedImage = /^https?:\/\//i.test(rawImage)
+    ? rawImage
+    : `${siteUrl}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`;
+
+  return {
+    openGraph: {
+      title: normalizedTitle,
+      ...(description ? { description } : {}),
+      url,
+      siteName: 'ALSVID',
+      locale: OG_LOCALE_MAP[locale],
+      type: 'website' as const,
+      images: [resolvedImage],
+    },
+    twitter: {
+      card: 'summary_large_image' as const,
+      title: normalizedTitle,
+      ...(description ? { description } : {}),
+      images: [resolvedImage],
+    },
+  };
+}
+
+export function humanizeColorCode(color: string | undefined | null, locale: SeoLocale): string {
+  const raw = String(color || '').trim();
+  if (!raw) return '';
+  return COLOR_NAMES[raw.toUpperCase()]?.[locale] || raw;
+}
+
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+export function buildBreadcrumbNode(items: { name: string; item: string }[]) {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((entry, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: entry.name,
+      item: entry.item,
+    })),
+  };
+}
+
+export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, description: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': `${siteUrl}/#organization`,
+        name: 'ALSVID',
+        legalName: 'ALSVID Electric Mobility GmbH',
+        url: siteUrl,
+        logo: `${siteUrl}/alsvid-logo.png`,
+        description,
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl}/#website`,
+        url: siteUrl,
+        name: 'ALSVID',
+        inLanguage: locale,
+        publisher: { '@id': `${siteUrl}/#organization` },
+      },
+    ],
+  };
+}
+
+export function buildCollectionPageGraph({
+  siteUrl,
+  locale,
+  path,
+  name,
+  description,
+  homeLabel,
+  sectionLabel,
+  items,
+}: {
+  siteUrl: string;
+  locale: SeoLocale;
+  path: string;
+  name: string;
+  description: string;
+  homeLabel: string;
+  sectionLabel?: string;
+  items: { name: string; url: string; image?: string }[];
+}) {
+  const suffix = normalizePathSuffix(path);
+  const pageUrl = `${siteUrl}/${locale}${suffix}`;
+  const breadcrumbs = [
+    { name: homeLabel, item: `${siteUrl}/${locale}` },
+    { name: sectionLabel || name, item: pageUrl },
+  ];
+  const graph: Record<string, unknown>[] = [
+    {
+      '@type': 'CollectionPage',
+      '@id': `${pageUrl}#webpage`,
+      url: pageUrl,
+      name,
+      description,
+      inLanguage: locale,
+      isPartOf: { '@id': `${siteUrl}/#website` },
+    },
+    buildBreadcrumbNode(breadcrumbs),
+  ];
+  if (items.length > 0) {
+    graph.push({
+      '@type': 'ItemList',
+      itemListElement: items.map((item, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: item.name,
+        url: item.url,
+        ...(item.image ? { image: item.image } : {}),
+      })),
+    });
+  }
+  return { '@context': 'https://schema.org', '@graph': graph };
+}
+
+export function buildWebPageGraph({
+  siteUrl,
+  locale,
+  path,
+  name,
+  description,
+  homeLabel,
+  pageLabel,
+  type = 'WebPage',
+}: {
+  siteUrl: string;
+  locale: SeoLocale;
+  path: string;
+  name: string;
+  description: string;
+  homeLabel: string;
+  pageLabel: string;
+  type?: 'WebPage' | 'AboutPage' | 'ContactPage';
+}) {
+  const suffix = normalizePathSuffix(path);
+  const pageUrl = `${siteUrl}/${locale}${suffix}`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': type,
+        '@id': `${pageUrl}#webpage`,
+        url: pageUrl,
+        name,
+        description,
+        inLanguage: locale,
+        isPartOf: { '@id': `${siteUrl}/#website` },
+      },
+      buildBreadcrumbNode([
+        { name: homeLabel, item: `${siteUrl}/${locale}` },
+        { name: pageLabel, item: pageUrl },
+      ]),
+    ],
+  };
+}
+
+export function analyticsConfigFromEnv(env: Record<string, string | undefined>) {
+  const rawDomain = (env.PLAUSIBLE_DOMAIN || env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN || '').trim();
+  const rawScript = (env.PLAUSIBLE_SCRIPT_URL || env.NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL || '').trim();
+  const googleVerification = (env.GOOGLE_SITE_VERIFICATION || '').trim();
+
+  const plausibleDomain = /^[a-z0-9][a-z0-9.-]{1,252}$/i.test(rawDomain) ? rawDomain : '';
+  let plausibleScriptUrl = '';
+  if (plausibleDomain && rawScript) {
+    if (rawScript.startsWith('/') && !rawScript.startsWith('//')) {
+      plausibleScriptUrl = rawScript;
+    } else {
+      try {
+        const parsed = new URL(rawScript);
+        if (parsed.protocol === 'https:') plausibleScriptUrl = parsed.toString();
+      } catch {
+        plausibleScriptUrl = '';
+      }
+    }
+  }
+
+  return {
+    plausibleDomain: plausibleScriptUrl ? plausibleDomain : '',
+    plausibleScriptUrl,
+    googleVerification,
+  };
 }

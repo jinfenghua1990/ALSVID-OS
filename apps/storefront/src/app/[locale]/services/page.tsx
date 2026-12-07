@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ServicesView } from './services-view';
-import { getCmsPage, getCmsProductTemplate, siteUrl, type Locale } from '@/lib/alsvid-api';
+import { getCmsPage, getCmsProductTemplate, localeLabels, siteUrl, type Locale } from '@/lib/alsvid-api';
 import { SERVICE_MODELS } from './services-models';
+import { buildSocialMetadata, buildWebPageGraph, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 
 const TITLES: Record<Locale, string> = {
-  zh: '服务与支持 · 产品资料与常见问题 · ALSVID',
-  de: 'Service & Support · Produktinformationen & FAQ · ALSVID',
-  en: 'Service & Support · Product Information & FAQ · ALSVID',
+  zh: '服务与支持 · 产品资料与常见问题',
+  de: 'Service & Support · Produktinformationen & FAQ',
+  en: 'Service & Support · Product Information & FAQ',
 };
 
 const DESCRIPTIONS: Record<Locale, string> = {
@@ -20,13 +21,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   if (!['de', 'en', 'zh'].includes(locale)) return {};
   const l = locale as Locale;
+  const title = pageTitle(TITLES[l]);
   return {
-    title: TITLES[l],
+    title,
     description: DESCRIPTIONS[l],
-    alternates: {
-      canonical: `${siteUrl}/${locale}/services`,
-      languages: { de: `${siteUrl}/de/services`, en: `${siteUrl}/en/services`, zh: `${siteUrl}/zh/services`, 'x-default': `${siteUrl}/de/services` },
-    },
+    alternates: localeAlternates(siteUrl, l, '/services'),
+    ...buildSocialMetadata({ siteUrl, locale: l, path: '/services', title, description: DESCRIPTIONS[l] }),
   };
 }
 
@@ -41,5 +41,19 @@ export default async function ServicesPage({ params }: { params: Promise<{ local
   const withdrawalPublished = !!withdrawalPage && !/\{\{TODO_[A-Z_]+\}\}/i.test(JSON.stringify(withdrawalPage));
   const configuredEmail = process.env.ALSVID_SERVICE_EMAIL?.trim() || '';
   const contactEmail = /^[^\s@?#<>]+@[^\s@?#<>]+\.[^\s@?#<>]+$/.test(configuredEmail) ? configuredEmail : '';
-  return <ServicesView locale={currentLocale} downloads={Object.fromEntries(downloads)} withdrawalPublished={withdrawalPublished} contactEmail={contactEmail} />;
+  const jsonLd = buildWebPageGraph({
+    siteUrl,
+    locale: currentLocale,
+    path: '/services',
+    name: TITLES[currentLocale],
+    description: DESCRIPTIONS[currentLocale],
+    homeLabel: localeLabels[currentLocale].home,
+    pageLabel: TITLES[currentLocale],
+  });
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+      <ServicesView locale={currentLocale} downloads={Object.fromEntries(downloads)} withdrawalPublished={withdrawalPublished} contactEmail={contactEmail} />
+    </>
+  );
 }

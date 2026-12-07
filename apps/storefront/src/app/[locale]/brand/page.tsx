@@ -3,13 +3,13 @@ import { notFound } from 'next/navigation';
 import { BrandView } from './brand-view';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
-import { getCmsContentReviewPreview, getCmsPage, siteUrl, type Locale } from '@/lib/alsvid-api';
-import { pageTitle } from '@/lib/seo';
+import { getCmsContentReviewPreview, getCmsPage, localeLabels, siteUrl, type Locale } from '@/lib/alsvid-api';
+import { buildSocialMetadata, buildWebPageGraph, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 
 const TITLES: Record<Locale, string> = {
-  zh: '品牌形象与品牌故事 · ALSVID',
-  de: 'Markenwelt & Geschichte · ALSVID',
-  en: 'Brand Story & Philosophy · ALSVID',
+  zh: '品牌形象与品牌故事',
+  de: 'Markenwelt & Geschichte',
+  en: 'Brand Story & Philosophy',
 };
 
 const DESCRIPTIONS: Record<Locale, string> = {
@@ -26,13 +26,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const l = locale as Locale;
   if ((await searchParams).cmsReviewToken) return { title: TITLES[l], robots: { index: false, follow: false, nocache: true } };
   const page = await getCmsPage(l, '/brand');
+  const title = page ? pageTitle(page.seo.title, page.name || TITLES[l]) : TITLES[l];
+  const description = page?.seo.description || DESCRIPTIONS[l];
   return {
-    title: page ? pageTitle(page.seo.title, page.name) : TITLES[l],
-    description: page?.seo.description || DESCRIPTIONS[l],
-    alternates: {
-      canonical: `${siteUrl}/${locale}/brand`,
-      languages: { de: `${siteUrl}/de/brand`, en: `${siteUrl}/en/brand`, zh: `${siteUrl}/zh/brand`, 'x-default': `${siteUrl}/de/brand` },
-    },
+    title,
+    description,
+    alternates: localeAlternates(siteUrl, l, '/brand'),
+    ...buildSocialMetadata({ siteUrl, locale: l, path: '/brand', title, description }),
   };
 }
 
@@ -44,6 +44,29 @@ export default async function BrandPage({ params, searchParams }: Props) {
   const review = query.cmsReviewToken ? await getCmsContentReviewPreview(lang, query.cmsReviewToken) : null;
   if (query.cmsReviewToken && !review) return <main className="container"><h1>页面草稿预览不可用</h1><p>预览凭证无效、已过期，或草稿已更新。请回到装修工作台重新开始审核。</p></main>;
   const page = review?.page || await getCmsPage(lang, '/brand');
-  if (page) return <main><CmsBlocks blocks={page.blocks} locale={lang}/>{review && <CmsHomeReviewConfirm receipt={review.receipt} session={review.session} locale={lang} device={query.device === 'mobile' ? 'mobile' : 'desktop'} draft={review.draft} parentOrigin={query.parent || ''}/>}</main>;
-  return <BrandView locale={locale as Locale} />;
+  const jsonLd = buildWebPageGraph({
+    siteUrl,
+    locale: lang,
+    path: '/brand',
+    name: page ? pageTitle(page.seo.title, page.name || TITLES[lang]) : TITLES[lang],
+    description: page?.seo.description || DESCRIPTIONS[lang],
+    homeLabel: localeLabels[lang].home,
+    pageLabel: TITLES[lang],
+    type: 'AboutPage',
+  });
+  if (page) {
+    return (
+      <main>
+        {!review && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />}
+        <CmsBlocks blocks={page.blocks} locale={lang}/>
+        {review && <CmsHomeReviewConfirm receipt={review.receipt} session={review.session} locale={lang} device={query.device === 'mobile' ? 'mobile' : 'desktop'} draft={review.draft} parentOrigin={query.parent || ''}/>}
+      </main>
+    );
+  }
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+      <BrandView locale={locale as Locale} />
+    </>
+  );
 }

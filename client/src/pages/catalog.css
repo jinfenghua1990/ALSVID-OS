@@ -1,0 +1,479 @@
+.catalog-site{min-height:100vh;background:#f5f4ef;color:#183b36;font-family:Arial,"Microsoft YaHei",sans-serif}
+.catalog-gallery__main{position:relative}.catalog-gallery__arrow{position:absolute;top:50%;display:grid;place-items:center;width:42px;height:42px;border:1px solid #d9ded7;border-radius:50%;background:rgba(255,255,255,.92);color:#183b36;font-size:28px;line-height:1;cursor:pointer;transform:translateY(-50%)}.catalog-gallery__arrow.is-prev{left:14px}.catalog-gallery__arrow.is-next{right:14px}.catalog-gallery--immersive .catalog-gallery__main{aspect-ratio:4/3;background:#e8ebe2}.catalog-gallery--immersive .catalog-gallery__main>img{object-fit:cover}.catalog-gallery--columns{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px}.catalog-gallery--columns .catalog-gallery__main{grid-column:2;grid-row:1}.catalog-gallery--columns .catalog-gallery__thumbs{grid-column:1;grid-row:1;display:flex;flex-direction:column;max-height:100%;overflow:auto}.catalog-gallery__mosaic{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.catalog-gallery__mosaic button{min-width:0;aspect-ratio:1.1;border:0;padding:0;background:#fff;cursor:pointer;overflow:hidden}.catalog-gallery__mosaic button:first-child{grid-column:span 2;aspect-ratio:16/10}.catalog-gallery__mosaic img{display:block;width:100%;height:100%;object-fit:cover}.catalog-specs--table table,.catalog-specs--accordion table{width:100%;border-collapse:collapse}.catalog-specs--table th,.catalog-specs--table td{padding:12px;text-align:left;border:1px solid #ced6cc}.catalog-specs--table th{background:#e8ebe2}.catalog-specs--accordion summary{padding:12px 0;cursor:pointer;font-weight:650}.catalog-reviews{margin:48px 0;padding:28px;border-top:1px solid #ced6cc}.catalog-reviews h2{font-size:22px}.catalog-reviews article{padding:18px;margin-top:14px;border-top:1px solid #ced6cc}.catalog-reviews--cards article{border:1px solid #d8ded5;border-radius:12px;background:#fff}.catalog-reviews article p{line-height:1.7;white-space:pre-wrap}.catalog-reviews__reply{color:#56645b;font-size:13px}.cms-product-standard-preview{margin-top:12px;padding:12px;border:1px solid #dce4da;border-radius:8px;background:#fff}.cms-product-standard-preview h3{margin:0 0 8px;font-size:14px}.cms-product-standard-preview p{margin:0;color:#56645b}.cms-product-standard-preview table{width:100%;border-collapse:collapse}.cms-product-standard-preview th,.cms-product-standard-preview td{padding:8px;border:1px solid #dce4da;text-align:left}.cms-product-standard-preview--cards{border-radius:14px}.cms-product-fixed-preview__pending{font-size:12px;color:#68766b}
+.catalog-business-module{margin-top:26px;padding:18px 20px;border:1px solid #d8ded5;background:#fff}.catalog-business-module h2{margin:0 0 10px;font-size:16px}.catalog-business-module p{margin:0;white-space:pre-wrap;line-height:1.75;font-size:13px;color:#56645b}.catalog-related{margin:48px 0}.catalog-related>h2{font-size:24px}.catalog-related__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}.catalog-related__card{display:grid;gap:9px;padding:12px;border:1px solid #d8ded5;background:#fff}.catalog-related__card>div{aspect-ratio:4/3;display:grid;place-items:center;background:#f2f3ee}.catalog-related__card img{width:100%;height:100%;object-fit:contain}.catalog-related__card small{color:#56645b}
+.catalog-quantity{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,140px);align-items:center;gap:12px;margin-top:16px;font-size:13px}.catalog-quantity input{width:100%;min-height:44px;padding:8px 10px;border:1px solid #ced6cc;background:#fff;color:#183b36;font:inherit}
+.catalog-related-source{margin:20px 0;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.catalog-related-source h3{margin:0 0 8px}.catalog-related-source ul{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}.catalog-related-source li{padding:6px 10px;border:1px solid var(--line);border-radius:999px}
+.catalog-site *{box-sizing:border-box}.catalog-site a{color:inherit;text-decoration:none}.catalog-site a:focus-visible,.catalog-site button:focus-visible{outline:3px solid #2c8172;outline-offset:5px}
+.catalog-header{max-width:1440px;margin:auto;padding:28px 5%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ced6cc}
+.catalog-brand{font-size:24px;font-weight:800;letter-spacing:4px}.catalog-brand span{display:block;font-size:10px;font-weight:400;letter-spacing:2px;margin-top:6px}.catalog-header nav{display:flex;gap:20px;font-size:13px}.catalog-header [aria-current]{border-bottom:2px solid;padding-bottom:6px}.catalog-cart-count{display:inline-grid;min-width:18px;height:18px;margin-left:6px;padding:0 5px;place-items:center;border-radius:999px;background:#183b36;color:#fff;font-size:11px;line-height:1;letter-spacing:0}
+.catalog-site main{max-width:1440px;margin:auto;padding:0 5% 64px;min-height:70vh}.catalog-intro{padding:70px 0 40px}.catalog-eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:2px;line-height:1.8}.catalog-site h1{font-size:clamp(32px,5vw,64px);font-weight:500;line-height:1.15;margin:18px 0 24px;overflow-wrap:anywhere}.catalog-intro>p:last-child{font-size:15px;color:#536860}
+.catalog-filters{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.catalog-filters a{padding:9px 16px;border:1px solid #ced6cc;border-radius:2px;color:#536860;font-size:13px}.catalog-filters a[aria-current="page"]{border-color:#183b36;background:#183b36;color:#fff}
+.catalog-search{display:flex;flex-wrap:wrap;gap:10px;max-width:640px;margin-top:28px}.catalog-search input{flex:1 1 260px;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #ced6cc;background:#fff;color:#183b36;font:inherit}.catalog-search button{min-height:42px;padding:0 20px;border:1px solid #183b36;background:#183b36;color:#fff;cursor:pointer}.catalog-search a{align-self:center;padding:8px;color:#536860;font-size:13px}
+.catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:28px}.catalog-card{background:#fff;border:1px solid #e0e4db;transition:transform .15s}.catalog-card:hover{transform:translateY(-3px)}.catalog-card-image{aspect-ratio:4/3;background:#e8ebe2;padding:16px}.catalog-card img{width:100%;height:100%;object-fit:contain}.catalog-card-copy{padding:24px}.catalog-card h2{font-size:24px;font-weight:500;margin:12px 0;overflow-wrap:anywhere}.catalog-card-price{margin:0 0 16px;font-size:15px;font-weight:600}.catalog-card-price--empty{color:#657268;font-size:13px;font-weight:400}.catalog-card-copy>span{font-size:13px}
+.catalog-no-image{display:flex;align-items:center;justify-content:center;min-height:180px;height:100%;color:#657268;font-size:13px;background:#e8ebe2}.catalog-state{padding:70px 0;color:#536860;font-size:16px;line-height:1.8}.catalog-state button{background:#183b36;color:white;border:0;padding:12px 24px;cursor:pointer;margin-right:20px}.catalog-pagination{display:flex;justify-content:space-between;gap:24px;padding-top:40px}.catalog-back{display:inline-block;margin:24px 0;font-size:13px}.catalog-product{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(360px,.88fr);align-items:start;gap:clamp(32px,5vw,72px)}.catalog-gallery{min-width:0}.catalog-gallery__main{aspect-ratio:1/1;display:grid;place-items:center;background:#fff;overflow:hidden}.catalog-gallery__main>img{width:100%;height:100%;max-height:760px;object-fit:contain;margin:0}.catalog-gallery__thumbs{display:flex;gap:10px;overflow-x:auto;padding:14px 0;scroll-snap-type:x mandatory}.catalog-gallery__thumbs button{flex:0 0 clamp(68px,10vw,104px);aspect-ratio:1;border:1px solid #d9ded7;background:#fff;padding:4px;cursor:pointer;scroll-snap-align:start}.catalog-gallery__thumbs button.is-active{border:2px solid #183b36;padding:3px}.catalog-gallery__thumbs img{display:block;width:100%;height:100%;object-fit:contain}.catalog-product__details{min-width:0;position:sticky;top:24px;padding:10px 0 28px}.catalog-product__details h1{font-size:clamp(30px,3.2vw,48px);margin:10px 0 16px}.catalog-description{white-space:pre-wrap;font-size:15px;line-height:1.8;overflow-wrap:anywhere;color:#56645b}.catalog-buybox{margin-top:26px;padding:22px;border:1px solid #d8ded5;background:#fff}.catalog-product .catalog-buybox h2,.catalog-product .catalog-specs h2{font-size:16px;margin:0 0 16px}.catalog-offers{display:grid;gap:9px;max-height:320px;overflow:auto}.catalog-offers button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;text-align:left;padding:12px 14px;border:1px solid #d7ddd5;background:#fff;color:#183b36;cursor:pointer}.catalog-offers button.is-selected{border-color:#183b36;box-shadow:inset 0 0 0 1px #183b36;background:#f6f8f3}.catalog-offers button span{font-size:13px;font-weight:650}.catalog-offers button small{grid-column:1;color:#68766b;font-size:12px}.catalog-offers button strong{grid-column:2;grid-row:1/3;align-self:center;font-size:14px;white-space:nowrap}.catalog-add{width:100%;min-height:50px;margin-top:16px;border:1px solid #183b36;background:#183b36;color:#fff;font:inherit;font-size:13px;font-weight:650;cursor:pointer;transition:background .2s,transform .2s}.catalog-add:hover:not(:disabled){background:#28554a;transform:translateY(-1px)}.catalog-add:disabled{opacity:.6;cursor:wait}.catalog-buybox__note{font-size:12px;line-height:1.7;color:#69766c}.catalog-buybox__cart{display:inline-block;margin-top:6px;border-bottom:1px solid #9da99d;padding-bottom:4px;font-size:12px}.catalog-cart-message{padding:10px 12px;background:#edf4e6;font-size:12px}.catalog-cart-message a{font-weight:700;text-decoration:underline}.catalog-specs{margin-top:36px}.catalog-product dl{margin:0}.catalog-product dl>div{display:grid;grid-template-columns:minmax(100px,.8fr) minmax(0,1.2fr);gap:18px;padding:13px 0;border-top:1px solid #ced6cc;font-size:13px;overflow-wrap:anywhere}.catalog-product dd{margin:0}.catalog-footer{max-width:1440px;margin:auto;border-top:1px solid #ced6cc;padding:24px 5%;display:flex;justify-content:space-between;font-size:12px;letter-spacing:2px}
+@media(max-width:800px){.catalog-header{padding-top:20px;padding-bottom:20px}.catalog-brand{font-size:20px}.catalog-header nav{gap:12px}.catalog-intro{padding-top:40px}.catalog-product{grid-template-columns:minmax(0,1fr);gap:20px}.catalog-product__details{position:static;padding-top:0}.catalog-product__details h1{font-size:clamp(30px,8vw,42px)}.catalog-gallery__main{aspect-ratio:1/0.88}.catalog-grid{gap:20px}.catalog-buybox{padding:18px}}
+.catalog-site .catalog-home-button{display:inline-block;background:#183b36;color:#fff;padding:14px 22px;font-size:13px}.catalog-site .catalog-home-button:hover{background:#28554a;color:#fff}.catalog-home-link{display:inline-block;border-bottom:1px solid #183b36;padding:14px 0;font-size:13px}
+/* 营销组件：横幅广告 / 图片+文案 / 促销信息条，背景·间距·按钮三档 */
+.catalog-mkt{margin:36px 0;border-radius:10px;overflow:hidden}
+.catalog-mkt.sp-compact{padding:12px 0}
+.catalog-mkt.sp-normal{padding:0}
+.catalog-mkt.sp-loose{padding:20px 0}
+.catalog-mkt.bg-soft{background:#f3f6f2;padding-left:20px;padding-right:20px}
+.catalog-mkt.bg-dark{background:#183b36;color:#fff;padding-left:20px;padding-right:20px}
+.catalog-mkt__media{display:block;width:100%;height:auto;border-radius:10px}
+.catalog-mkt.ratio-wide .catalog-mkt__media{aspect-ratio:16/9;object-fit:cover}
+.catalog-mkt.ratio-square .catalog-mkt__media{aspect-ratio:1/1;object-fit:cover}
+.catalog-mkt__copy{padding:16px 0 0}
+.catalog-mkt__copy h2{margin:0 0 8px;font-size:24px;line-height:1.3}
+.catalog-mkt__copy p{margin:0 0 14px;font-size:14px;line-height:1.7;color:#56645b}
+.catalog-mkt.bg-dark .catalog-mkt__copy p{color:#cfe0d6}
+.catalog-mkt__btn{display:inline-block;font-size:13px;padding:9px 20px;border-radius:999px;text-decoration:none}
+.catalog-mkt__btn.is-solid{background:#183b36;color:#fff}
+.catalog-mkt__btn.is-outline{border:1px solid #183b36;color:#183b36}
+.catalog-mkt.bg-dark .catalog-mkt__btn.is-outline{border-color:#fff;color:#fff}
+.catalog-mkt__btn.is-text{padding:0;border:0;background:none;color:#183b36;text-decoration:underline}
+.catalog-mkt.is-image-text{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}
+.catalog-mkt.is-image-text .catalog-mkt__copy{padding:0}
+.catalog-mkt.is-promo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 20px}
+.catalog-mkt.is-promo-bar strong{font-size:15px}
+.catalog-mkt.is-promo-bar span{font-size:13px;color:#56645b}
+.catalog-mkt.is-promo-bar .catalog-mkt__btn{margin-left:auto}
+@media (max-width:720px){.catalog-mkt.is-image-text{grid-template-columns:1fr;gap:12px}}
+.is-module-focus{outline:2px solid #2f9e5f;outline-offset:6px;border-radius:8px;animation:module-focus 1.8s ease}
+@keyframes module-focus{0%{box-shadow:0 0 0 0 rgba(47,158,95,.35)}70%{box-shadow:0 0 0 12px rgba(47,158,95,0)}100%{box-shadow:0 0 0 0 rgba(47,158,95,0)}}
+.catalog-detail-blocks{margin:48px 0}.catalog-detail-blocks h2{font-size:24px;margin:0 0 16px}.catalog-detail-blocks img{display:block;width:100%;height:auto;margin-bottom:16px}.catalog-detail-blocks p{white-space:pre-wrap;line-height:1.8;font-size:14px;color:#3d4a41}
+.catalog-category-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.catalog-category-nav a{padding:7px 16px;border:1px solid #ced6cc;background:#fff;font-size:13px;color:#183b36}.catalog-category-nav a[aria-current="page"]{background:#183b36;border-color:#183b36;color:#fff}
+
+/* 旗舰整车专属沉浸式高端展厅（与全套 CMS 积木组件深度耦合） */
+.catalog-site.is-immersive-vehicle {
+  background: #090e13;
+  color: #edf2f0;
+}
+.catalog-site.is-immersive-vehicle .catalog-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(11, 17, 23, 0.92);
+  backdrop-filter: blur(16px);
+  color: #fff;
+}
+.catalog-site.is-immersive-vehicle .catalog-header a {
+  color: #e5eee8;
+}
+.catalog-site.is-immersive-vehicle .alsvid-brand-logo {
+  filter: brightness(0) invert(1);
+  opacity: 0.95;
+}
+.catalog-site.is-immersive-vehicle .catalog-cart-count {
+  background: #45bfe8;
+  color: #0b1117;
+  font-weight: 700;
+}
+.catalog-site.is-immersive-vehicle main {
+  max-width: 100%;
+  padding: 0;
+}
+
+/* 沉浸式选配区顶部全宽展厅 */
+.catalog-site.is-immersive-vehicle #overview {
+  width: 100%;
+  margin: 0;
+}
+.catalog-site.is-immersive-vehicle #overview a[class*="cartAddButton"],
+.catalog-site.is-immersive-vehicle #overview button[class*="cartAddButton"] {
+  color: #ffffff;
+}
+.catalog-site.is-immersive-vehicle #overview [class*="interestBikeStage"] {
+  margin: 0 6% 12px;
+}
+
+/* 粘性章节导航条 */
+.catalog-chapter-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: clamp(12px, 2.2vw, 28px);
+  padding: 14px 24px;
+  background: rgba(11, 17, 23, 0.88);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.catalog-chapter-nav a {
+  font-size: 13px;
+  font-weight: 500;
+  color: #8fa2ad;
+  text-decoration: none;
+  padding: 6px 4px;
+  border-bottom: 2px solid transparent;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.catalog-chapter-nav a:hover {
+  color: #45bfe8;
+  border-bottom-color: #45bfe8;
+}
+
+/* 沉浸式整车页面下的 CMS 积木组件统一样式 */
+.catalog-site.is-immersive-vehicle .cms-blocks {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 4% 80px;
+}
+.catalog-site.is-immersive-vehicle .cms-block {
+  padding: 80px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.catalog-site.is-immersive-vehicle .cms-block:last-child {
+  border-bottom: 0;
+}
+.catalog-site.is-immersive-vehicle .cms-block h2 {
+  font-size: clamp(26px, 3.2vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #f3f7f5;
+  margin-bottom: 18px;
+}
+.catalog-site.is-immersive-vehicle .catalog-eyebrow {
+  color: #6da295;
+}
+
+/* 双栏图文组件 (twoColumn) */
+.catalog-site.is-immersive-vehicle .cms-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+}
+.catalog-site.is-immersive-vehicle .cms-two-col.is-left {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+}
+.catalog-site.is-immersive-vehicle .cms-two-col-media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  padding: 36px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 50% 55%, #233440 0%, #101921 68%, #0a1016 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.catalog-site.is-immersive-vehicle .cms-two-col-media img {
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 26px 32px rgba(0, 0, 0, 0.6));
+  transition: transform 0.55s cubic-bezier(0.2, 0.65, 0.3, 1);
+}
+.catalog-site.is-immersive-vehicle .cms-two-col-media:hover img {
+  transform: scale(1.035);
+}
+.catalog-site.is-immersive-vehicle .cms-two-col-copy h2 {
+  font-size: clamp(28px, 3vw, 42px);
+  color: #ffffff;
+  margin-bottom: 20px;
+}
+.catalog-site.is-immersive-vehicle .cms-two-col-copy p {
+  color: #9cb1a9;
+  font-size: 15px;
+  line-height: 1.85;
+  margin: 0 0 16px;
+}
+
+/* 卖点网格组件 (features) */
+.catalog-site.is-immersive-vehicle .cms-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+  margin-top: 28px;
+}
+.catalog-site.is-immersive-vehicle .cms-features article {
+  padding: 28px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+.catalog-site.is-immersive-vehicle .cms-features article:hover {
+  transform: translateY(-3px);
+  border-color: rgba(69, 191, 232, 0.4);
+  background: rgba(255, 255, 255, 0.05);
+}
+.catalog-site.is-immersive-vehicle .cms-features article h3 {
+  font-size: 17px;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0 0 10px;
+}
+.catalog-site.is-immersive-vehicle .cms-features article p {
+  color: #8fa099;
+  font-size: 13.5px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+/* 技术参数组件 (specs) */
+.catalog-site.is-immersive-vehicle .cms-specs {
+  background: transparent;
+}
+.catalog-site.is-immersive-vehicle .cms-specs-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-top: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.02);
+}
+.catalog-site.is-immersive-vehicle .cms-specs-table th,
+.catalog-site.is-immersive-vehicle .cms-specs-table td {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 13.5px;
+  text-align: left;
+}
+.catalog-site.is-immersive-vehicle .cms-specs-table tr:last-child th,
+.catalog-site.is-immersive-vehicle .cms-specs-table tr:last-child td {
+  border-bottom: 0;
+}
+.catalog-site.is-immersive-vehicle .cms-specs-table th {
+  width: 32%;
+  color: #8fa099;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.02);
+}
+.catalog-site.is-immersive-vehicle .cms-specs-table td {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+/* 常见问题组件 (faq) */
+.catalog-site.is-immersive-vehicle .cms-faq {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}
+.catalog-site.is-immersive-vehicle .cms-faq details {
+  padding: 20px 24px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.catalog-site.is-immersive-vehicle .cms-faq details[open] {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(69, 191, 232, 0.35);
+}
+.catalog-site.is-immersive-vehicle .cms-faq summary {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+.catalog-site.is-immersive-vehicle .cms-faq p {
+  color: #9cb1a9;
+  font-size: 13.5px;
+  line-height: 1.75;
+  margin: 14px 0 0;
+}
+
+/* 行动号召 CTA 组件 */
+.catalog-site.is-immersive-vehicle .cms-cta {
+  padding: 72px 32px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 50%, #173238 0%, #0d1a1e 100%);
+  border: 1px solid rgba(69, 191, 232, 0.25);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+.catalog-site.is-immersive-vehicle .cms-cta h2 {
+  font-size: clamp(28px, 3.4vw, 44px);
+  color: #ffffff;
+}
+.catalog-site.is-immersive-vehicle .cms-cta p {
+  color: #a0c2b8;
+  font-size: 15px;
+  max-width: 620px;
+  margin: 12px auto 28px;
+}
+.catalog-site.is-immersive-vehicle .cms-cta .catalog-home-button {
+  display: inline-block;
+  padding: 14px 36px;
+  border-radius: 30px;
+  background: #45bfe8;
+  color: #0b1117;
+  font-weight: 700;
+  font-size: 14px;
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.catalog-site.is-immersive-vehicle .cms-cta .catalog-home-button:hover {
+  background: #62cbf1;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(69, 191, 232, 0.35);
+}
+
+/* 适配配件卡片与车主评价适配 */
+.catalog-site.is-immersive-vehicle .catalog-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+.catalog-site.is-immersive-vehicle .catalog-card:hover {
+  border-color: rgba(69, 191, 232, 0.35);
+}
+.catalog-site.is-immersive-vehicle .catalog-card-image {
+  background: #0f151b;
+}
+.catalog-site.is-immersive-vehicle .catalog-card h3,
+.catalog-site.is-immersive-vehicle .catalog-card h2 {
+  color: #ffffff;
+}
+.catalog-site.is-immersive-vehicle .catalog-card small {
+  color: #45bfe8;
+}
+.catalog-site.is-immersive-vehicle .catalog-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #6f8087;
+}
+
+/* 苹果/大疆级折叠机构激光测距交互 */
+.catalog-interactive-fold {
+  padding: 96px 4%;
+  background: radial-gradient(ellipse at 50% 50%, #15222c 0%, #090e13 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.catalog-interactive-fold__inner {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldStoryLayout"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(32px, 5vw, 80px);
+  align-items: center;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldPreview"] {
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldImageFrame"] {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  aspect-ratio: 1100 / 970;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldPhoto"] {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 6% 10% 10%;
+  object-fit: contain;
+  filter: drop-shadow(0 25px 35px rgba(0, 0, 0, 0.55));
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldDimensionOverlay"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldDimensionLabels"] rect {
+  fill: #12202b;
+  stroke: #45bfe8;
+  stroke-width: 2;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldDimensionLabels"] text {
+  fill: #e8f8fd;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 36px;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldStoryCopy"] {
+  min-width: 0;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldStoryCopy"] h2 {
+  font-size: clamp(30px, 3.2vw, 46px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  color: #ffffff;
+  margin: 12px 0 16px;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldStoryCopy"] p {
+  color: #9cb1a9;
+  font-size: 15px;
+  line-height: 1.85;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldStorySpecs"] {
+  margin-top: 24px;
+  padding: 18px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldStorySpecs"] small {
+  color: #6ea295;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="foldStorySpecs"] strong {
+  display: block;
+  font-size: 38px;
+  font-weight: 700;
+  color: #45bfe8;
+  margin-top: 4px;
+  letter-spacing: -0.03em;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="segmented"] {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  margin-top: 24px;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="segmented"] button {
+  padding: 10px 24px;
+  border-radius: 24px;
+  border: 0;
+  background: transparent;
+  color: #a9bac3;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+.catalog-site.is-immersive-vehicle .catalog-interactive-fold [class*="segmented"] button[aria-pressed=true] {
+  background: #45bfe8;
+  color: #0b1117;
+  box-shadow: 0 4px 14px rgba(69, 191, 232, 0.35);
+}
+
+@media (max-width: 860px) {
+  .catalog-site.is-immersive-vehicle .cms-two-col,
+  .catalog-site.is-immersive-vehicle .cms-two-col.is-left {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .catalog-interactive-fold .foldStoryLayout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .catalog-chapter-nav {
+    display: none;
+  }
+}

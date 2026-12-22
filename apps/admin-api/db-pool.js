@@ -98,8 +98,16 @@ function assertCx23Database(connectionString, expectedUser) {
   const localHost = hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === 'localhost.localdomain'
     || hostname === '0.0.0.0' || hostname === '::1' || hostname === '::'
     || /^127(?:\.\d{1,3}){3}$/.test(hostname) || /^::ffff:127(?:\.\d{1,3}){3}$/.test(hostname);
+  const localTunnel = process.env.ALSVID_CX23_SSH_TUNNEL === '1'
+    && process.env.NODE_ENV === 'development'
+    && process.env.ALSVID_BIND_HOST === '127.0.0.1'
+    && expectedUser === 'alsvid_app'
+    && expectedHost === '127.0.0.1'
+    && expectedName === 'alsvid_prod'
+    && hostname === '127.0.0.1'
+    && url.port === '15432';
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !expectedHost || !expectedName
-    || localHost || hostname !== expectedHost || databaseName !== expectedName || username !== expectedUser
+    || (localHost && !localTunnel) || hostname !== expectedHost || databaseName !== expectedName || username !== expectedUser
     || !url.password || url.search || url.hash) {
     throw new Error(`DATABASE_URL must use the ${expectedUser} role and match the explicitly configured CX23 database target.`);
   }

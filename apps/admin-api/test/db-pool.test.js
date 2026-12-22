@@ -65,3 +65,25 @@ test('CX23 target requires the explicitly configured host, database, and runtime
     }
   }
 });
+
+test('CX23 SSH tunnel is limited to the local development app and runtime role', () => {
+  const keys = ['ALSVID_TEST_MODE', 'ALSVID_DATABASE_TARGET', 'ALSVID_DATABASE_HOST', 'ALSVID_DATABASE_NAME', 'ALSVID_CX23_SSH_TUNNEL', 'ALSVID_BIND_HOST', 'NODE_ENV'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  try {
+    delete process.env.ALSVID_TEST_MODE;
+    Object.assign(process.env, { ALSVID_DATABASE_TARGET: 'cx23', ALSVID_DATABASE_HOST: '127.0.0.1', ALSVID_DATABASE_NAME: 'alsvid_prod', ALSVID_CX23_SSH_TUNNEL: '1', ALSVID_BIND_HOST: '127.0.0.1', NODE_ENV: 'development' });
+    assert.doesNotThrow(() => assertApplicationDatabase('postgresql://alsvid_app:pass@127.0.0.1:15432/alsvid_prod'));
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_app:pass@127.0.0.1:5432/alsvid_prod'));
+    assert.throws(() => assertMigrationDatabase('postgresql://alsvid_owner:pass@127.0.0.1:15432/alsvid_prod'));
+    process.env.NODE_ENV = 'production';
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_app:pass@127.0.0.1:15432/alsvid_prod'));
+    process.env.NODE_ENV = 'development';
+    process.env.ALSVID_BIND_HOST = '0.0.0.0';
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_app:pass@127.0.0.1:15432/alsvid_prod'));
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});

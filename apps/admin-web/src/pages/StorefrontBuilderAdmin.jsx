@@ -146,6 +146,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   const [publishedVersion, setPublishedVersion] = useState(null), [publishedAt, setPublishedAt] = useState('');
   const [syncStatus, setSyncStatus] = useState(null);
   const [registry, setRegistry] = useState([]), [registryState, setRegistryState] = useState('loading');
+  const [selectedHomeModule, setSelectedHomeModule] = useState('H01');
   const [leftTab, setLeftTab] = useState('blocks'), [device, setDevice] = useState('桌面端'), preview = false;
   // 版本管理面板：发布后需要能查看历史、对比与回滚
   const [showVersions, setShowVersions] = useState(false);
@@ -225,7 +226,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
             { id: 'alsvid-button', label: '行动按钮', category: '基础模块', content: '<div style="padding:20px 8%;"><a class="button" href="#">编辑按钮文字与链接 →</a></div>' },
             { id: 'alsvid-spacer', label: '留白间距', category: '基础模块', content: '<div style="height:64px;" data-alsvid-block="spacer"></div>' },
             { id: 'alsvid-footer', label: '页脚信息', category: '页脚模块', content: '<footer class="storefront-footer" data-alsvid-block="footer"><a class="brand" href="/"><img src="/alsvid-logo.png" alt="ALSVID" style="display:block;width:140px;height:30px;object-fit:cover"></a><p>骑行自由，从这里开始。</p><span>帮助中心　配送政策　退货政策　联系我们</span></footer>' },
-          ] },
+          ].map(block => ({ ...block, attributes: { 'data-home-block': block.id } })) },
           layerManager: { appendTo: layersRef.current },
           styleManager: { appendTo: stylesRef.current, sectors: [
             { name: '布局', open: true, buildProps: ['display', 'flex-direction', 'justify-content', 'align-items', 'gap'] },
@@ -276,6 +277,24 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   }, [dirty]);
 
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
+    if (!ready || !blocksRef.current) return;
+    const common = ['alsvid-heading', 'alsvid-button', 'alsvid-spacer'];
+    const moduleBlocks = {
+      H01: ['alsvid-hero', 'alsvid-image'],
+      H02: ['alsvid-product-grid', 'alsvid-image'],
+      H03: ['alsvid-image-text', 'alsvid-image'],
+      H04: ['alsvid-image-text', 'alsvid-image', 'alsvid-service'],
+    };
+    const visible = new Set([...common, ...moduleBlocks[selectedHomeModule]]);
+    blocksRef.current.querySelectorAll('[data-home-block]').forEach(element => {
+      element.hidden = !visible.has(element.dataset.homeBlock);
+    });
+    blocksRef.current.querySelectorAll('.gjs-block-category').forEach(category => {
+      category.hidden = !Array.from(category.querySelectorAll('[data-home-block]')).some(element => !element.hidden);
+    });
+  }, [ready, selectedHomeModule]);
 
   // 画布里的中文文案清单：切语言、切到翻译面板、草稿变更后刷新
   useEffect(() => {
@@ -841,6 +860,27 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
 
   if (user?.role !== 'admin') return null;
 
+  const homeModules = [
+    { id: 'H01', code: 'SY-01', label: '首页首屏', selectors: ['[data-module-id="ALSVID-H01"]', '[data-alsvid-block="hero"]', '#top .hero', '#top'] },
+    { id: 'H02', code: 'SY-02', label: '四款车型', selectors: ['[data-module-id="ALSVID-H02"]', '[data-alsvid-block="product-grid"]', '#platforms'] },
+    { id: 'H03', code: 'SY-03', label: '核心技术', selectors: ['[data-module-id="ALSVID-H03"]', '#tech'] },
+    { id: 'H04', code: 'SY-04', label: '骑行场景与品牌故事', selectors: ['[data-module-id="ALSVID-H04"]', '#about', '[data-alsvid-block="image-text"]'] },
+  ];
+
+  const focusHomeModule = module => {
+    setSelectedHomeModule(module.id);
+    const editor = editorRef.current;
+    if (!editor) return;
+    const component = module.selectors.map(selector => editor.getWrapper().find(selector)[0]).find(Boolean);
+    if (!component) {
+      setNotice('当前草稿未找到「' + module.label + '」，可在中间组件库添加内容。');
+      return;
+    }
+    editor.select(component);
+    component.getEl()?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setNotice('已定位「' + module.label + '」。');
+  };
+
   return <section className="storefront-editor" aria-label="商城网页装修">
     <header className="storefront-editor__header"><div><p className="storefront-editor__eyebrow">ALSVID 商城装修工作台</p><h2 /><p>拖拽模块、编辑文字图片和样式。保存后写入 V2 云端草稿，可回读继续修改。</p></div>
       <div className="storefront-editor__actions">
@@ -889,7 +929,18 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     </div>}
     <div className="storefront-editor__toolbar"><div className="storefront-editor__toolgroup"><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:undo')} disabled={!ready}>撤销</button><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:redo')} disabled={!ready}>重做</button><span className="hint" /></div><div className="storefront-editor__toolgroup storefront-editor__langbar" role="group" aria-label="编辑语言">{[...LAYOUT_LANGS].map(([code, label]) => <button className={'btn' + (lang === code ? ' primary' : '')} type="button" key={code} disabled={!ready} onClick={() => switchLang(code)}>{code === 'zh' ? label + '（编辑）' : label}</button>)}<span className="hint" /></div><div className="storefront-editor__toolgroup">{['桌面端', '平板端', '手机端'].map(name => <button className={'btn' + (device === name ? ' primary' : '')} type="button" key={name} disabled={!ready} onClick={() => { editorRef.current?.setDevice(name); setDevice(name);  }}>{name}</button>)}<button className="btn" type="button" onClick={openPreview} disabled={!ready}>预览页面</button></div></div>
     <div className="storefront-editor__layout">
-      <aside className="storefront-editor__left"><div className="storefront-editor__panelhead"><strong>页面结构</strong><span>拖拽添加</span></div><div className="storefront-editor__tabs"><button className={leftTab === 'blocks' ? 'active' : ''} type="button" onClick={() => setLeftTab('blocks')}>模块库</button><button className={leftTab === 'layers' ? 'active' : ''} type="button" onClick={() => setLeftTab('layers')}>图层</button><button className={leftTab === 'motion' ? 'active' : ''} type="button" onClick={() => setLeftTab('motion')}>交互动效</button><button className={leftTab === 'i18n' ? 'active' : ''} type="button" onClick={() => setLeftTab('i18n')}>翻译</button></div>
+      <nav className="storefront-editor__modules" aria-label="首页模块">
+        <div className="storefront-editor__panelhead"><strong>首页模块</strong></div>
+        {homeModules.map(module => <button
+          type="button"
+          key={module.id}
+          className={'storefront-editor__module' + (selectedHomeModule === module.id ? ' is-active' : '')}
+          aria-pressed={selectedHomeModule === module.id}
+          disabled={!ready || lang !== 'zh'}
+          onClick={() => focusHomeModule(module)}
+        ><span>{module.code}</span><strong>{module.label}</strong></button>)}
+      </nav>
+      <aside className="storefront-editor__left"><div className="storefront-editor__panelhead"><strong>组件与设置</strong><span>拖拽添加</span></div><div className="storefront-editor__tabs"><button className={leftTab === 'blocks' ? 'active' : ''} type="button" onClick={() => setLeftTab('blocks')}>组件库</button><button className={leftTab === 'layers' ? 'active' : ''} type="button" onClick={() => setLeftTab('layers')}>图层</button><button className={leftTab === 'motion' ? 'active' : ''} type="button" onClick={() => setLeftTab('motion')}>交互动效</button><button className={leftTab === 'styles' ? 'active' : ''} type="button" onClick={() => setLeftTab('styles')}>样式</button><button className={leftTab === 'i18n' ? 'active' : ''} type="button" onClick={() => setLeftTab('i18n')}>翻译</button></div>
         {leftTab === 'layers' && <div className="storefront-editor__layertool">
           <button className="btn" type="button" onClick={() => layerAction('rename')}>重命名</button>
           <button className="btn" type="button" onClick={() => layerAction('up')}>上移</button>
@@ -900,6 +951,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
           <span className="hint" />
         </div>}
         <div className="storefront-editor__blocks" ref={blocksRef} style={{ display: leftTab === 'blocks' ? 'block' : 'none' }} /><div className="storefront-editor__layers" ref={layersRef} style={{ display: leftTab === 'layers' ? 'block' : 'none' }} />
+        <div className="storefront-editor__styles" ref={stylesRef} style={{ display: leftTab === 'styles' ? 'block' : 'none' }} />
         {leftTab === 'motion' && <div className="storefront-editor__motions">
           <div className="storefront-editor__motion-summary"><strong>{motionEffects.length} 项已选</strong><button className="storefront-editor__drop" type="button" disabled={!motionEffects.length || !ready || lang !== 'zh' || preview} onClick={clearMotionEffects}>清空</button></div>
           <p className="storefront-editor__motion-hint">勾选后可在中间画布预览。保存为草稿后会保留选择，正式发布后访客才能看到。</p>
@@ -958,7 +1010,6 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       <main className="storefront-editor__canvas-panel"><div className="storefront-editor__caption"><span>{lang === 'zh' ? '页面预览' : (lang === 'en' ? 'English 预览' : 'Deutsch 预览')}</span><span>{lang === 'zh' ? '选中元素后可直接编辑' : '只读预览 · 中文原稿不会被改动'}</span></div><div className="storefront-editor__canvas" data-loading={!ready} aria-busy={!ready} ref={canvasRef} style={{ pointerEvents: ready ? '' : 'none' }} />
         {lang !== 'zh' && <div className="storefront-editor__langframe"><iframe title={lang + ' 语言预览'} srcDoc={langDoc} /></div>}
       </main>
-      <aside className="storefront-editor__right"><div className="storefront-editor__panelhead"><strong>样式设置</strong><span>选中元素后编辑</span></div><div className="storefront-editor__styles" ref={stylesRef} /></aside>
     </div>
     <p className="storefront-editor__footer" role="status">{notice}</p>
     {releaseReview&&<StorefrontLayoutReleaseReview request={releaseReview} onClose={()=>setReleaseReview(null)} onPublished={async data=>{setPublishedVersion(data.publishedVersion);setPublishedAt(data.publishedAt||'');setReleaseReview(null);if(releaseReview.scope!=='all')await refreshLocaleStatus();setNotice(releaseReview.scope==='all'?'发布已完成。'+(data.storefrontRevalidate?.ok?'前台缓存刷新成功。':'前台缓存刷新未确认，请查看发布状态。'):'已发布'+releaseReview.label+'首页（线上 v'+(data.publishedVersion??'—')+'，覆盖率 '+releaseReview.coverage+'%）。'+(releaseReview.autoNote||'')+(data.storefrontRevalidate?.ok?'新站缓存已刷新。':'缓存刷新尚未确认。'))}}/>}

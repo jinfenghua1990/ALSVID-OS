@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="ALSVID landscape background">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2a38"/>
+      <stop offset=".48" stop-color="#667f92"/>
+      <stop offset="1" stop-color="#cbd5d9"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7897ab"/>
+      <stop offset="1" stop-color="#cfdadd"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a565d"/>
+      <stop offset="1" stop-color="#151a1e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1230" cy="190" r="130" fill="#f1d5ae" opacity=".28"/>
+  <path d="M0 390 190 235 345 355 515 180 690 350 865 215 1060 365 1245 205 1415 350 1600 220V900H0Z" fill="#243744" opacity=".9"/>
+  <path d="M0 470 190 350 350 455 520 315 705 470 885 340 1065 475 1245 335 1420 475 1600 360V900H0Z" fill="#4d6572" opacity=".94"/>
+  <path d="M0 520 Q400 475 800 530 T1600 500V900H0Z" fill="url(#water)" opacity=".95"/>
+  <path d="M0 610 Q360 565 710 625 T1600 600V900H0Z" fill="#d9dedf" opacity=".56"/>
+  <path d="M0 700 Q420 625 850 700 T1600 660V900H0Z" fill="url(#road)"/>
+  <path d="M0 785 Q380 690 760 760 T1600 720" fill="none" stroke="#7f898d" stroke-width="5" opacity=".42"/>
+  <path d="M0 845 Q390 750 760 820 T1600 780" fill="none" stroke="#aab1b2" stroke-width="2" opacity=".28"/>
+  <rect width="1600" height="900" fill="#0b1116" opacity=".12"/>
+</svg>

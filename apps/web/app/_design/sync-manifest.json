@@ -1,0 +1,448 @@
+{
+  "source": "https://ardot.tencent.com/file/736467599966143",
+  "reviewed": "2026-10-16",
+  "scope": "UI fixtures only; no backend business writes",
+  "screens": [
+    {
+      "sourceNode": "2:1729",
+      "route": "/admin/product",
+      "title": "产品中心"
+    },
+    {
+      "sourceNode": "2:2121",
+      "route": "/admin/orders",
+      "title": "订单管理"
+    },
+    {
+      "sourceNode": "2:2513",
+      "route": "/admin/production",
+      "title": "生产管理"
+    },
+    {
+      "sourceNode": "2:2905",
+      "route": "/admin/inventory",
+      "title": "库存管理"
+    },
+    {
+      "sourceNode": "2:4360",
+      "route": "/admin/dealers",
+      "title": "经销商中心"
+    },
+    {
+      "sourceNode": "2:4214",
+      "route": "/admin/customers",
+      "title": "客户/车主中心"
+    },
+    {
+      "sourceNode": "2:4068",
+      "route": "/admin/after-sales",
+      "title": "售后中心"
+    },
+    {
+      "sourceNode": "2:3922",
+      "route": "/admin/supply",
+      "title": "供应链中心"
+    },
+    {
+      "sourceNode": "2:3776",
+      "route": "/admin/analytics",
+      "title": "数据总览"
+    },
+    {
+      "sourceNode": "2:3630",
+      "route": "/admin/settings",
+      "title": "角色与权限"
+    },
+    {
+      "sourceNode": "19:484",
+      "route": "/admin/product/new/platform",
+      "title": "新建型号 · 选择产品平台",
+      "sourcePage": "19:2456"
+    },
+    {
+      "sourceNode": "19:583",
+      "route": "/admin/product/new/model",
+      "title": "新建型号 · 创建型号",
+      "sourcePage": "123:1"
+    },
+    {
+      "sourceNode": "19:682",
+      "route": "/admin/product/new/configuration",
+      "title": "新建型号 · 创建配置",
+      "sourcePage": "123:2"
+    },
+    {
+      "sourceNode": "19:781",
+      "route": "/admin/product/new/sku",
+      "title": "新建型号 · 生成 SKU",
+      "sourcePage": "123:3"
+    },
+    {
+      "sourceNode": "19:880",
+      "route": "/admin/product/new/bom",
+      "title": "新建型号 · 绑定 BOM",
+      "sourcePage": "123:4"
+    },
+    {
+      "sourceNode": "19:4313",
+      "route": "/admin/product/trace",
+      "title": "FC1 Pro · 型号追踪详情"
+    },
+    {
+      "sourceNode": "15:118",
+      "route": "/admin/orders/detail",
+      "title": "订单详情"
+    },
+    {
+      "sourceNode": "19:1066",
+      "route": "/admin/orders/new",
+      "title": "选择订单类型"
+    },
+    {
+      "sourceNode": "19:1156",
+      "route": "/admin/production/new/model",
+      "title": "新建生产计划 · 选择型号",
+      "sourcePage": "19:2461"
+    },
+    {
+      "sourceNode": "19:1241",
+      "route": "/admin/production/new/bom",
+      "title": "新建生产计划 · 选择 BOM",
+      "sourcePage": "123:5"
+    },
+    {
+      "sourceNode": "19:1326",
+      "route": "/admin/production/new/schedule",
+      "title": "新建生产计划 · 排产信息",
+      "sourcePage": "123:6"
+    },
+    {
+      "sourceNode": "19:1411",
+      "route": "/admin/production/new/confirm",
+      "title": "新建生产计划 · 确认生成",
+      "sourcePage": "123:7"
+    },
+    {
+      "sourceNode": "19:1592",
+      "route": "/admin/production/new/success",
+      "title": "生产计划已生成",
+      "sourcePage": "123:8"
+    },
+    {
+      "sourceNode": "19:1677",
+      "route": "/admin/production/new/shortage",
+      "title": "物料不足，计划未生成",
+      "sourcePage": "123:9"
+    },
+    {
+      "sourceNode": "19:1762",
+      "route": "/admin/production/new/failure",
+      "title": "生成失败，请重试",
+      "sourcePage": "123:10"
+    },
+    {
+      "sourceNode": "15:478",
+      "route": "/admin/production/vin",
+      "title": "VIN 管理"
+    },
+    {
+      "sourceNode": "15:2250",
+      "route": "/admin/production/vin-detail",
+      "title": "VIN 详情 · ALS00001"
+    },
+    {
+      "sourceNode": "19:4061",
+      "route": "/admin/production/assembly/exception",
+      "title": "装配异常登记"
+    },
+    {
+      "sourceNode": "19:4145",
+      "route": "/admin/production/assembly/recheck",
+      "title": "异常处理与复检"
+    },
+    {
+      "sourceNode": "19:4229",
+      "route": "/admin/production/assembly/passed",
+      "title": "复检通过继续装配"
+    },
+    {
+      "sourceNode": "15:935",
+      "route": "/admin/inventory/detail",
+      "title": "库存详情"
+    },
+    {
+      "sourceNode": "19:2479",
+      "route": "/admin/inventory/transfers/new",
+      "title": "新建调拨申请"
+    },
+    {
+      "sourceNode": "19:2550",
+      "route": "/admin/inventory/transfers/approval",
+      "title": "调拨审批"
+    },
+    {
+      "sourceNode": "19:2621",
+      "route": "/admin/inventory/transfers/outbound",
+      "title": "调拨出库"
+    },
+    {
+      "sourceNode": "19:2692",
+      "route": "/admin/inventory/transfers/tracking",
+      "title": "调拨物流跟踪"
+    },
+    {
+      "sourceNode": "19:2763",
+      "route": "/admin/inventory/transfers/receiving",
+      "title": "调拨收货入库"
+    },
+    {
+      "sourceNode": "19:3231",
+      "route": "/admin/inventory/transfers/returned",
+      "title": "调拨申请已退回"
+    },
+    {
+      "sourceNode": "19:3318",
+      "route": "/admin/inventory/transfers/exception",
+      "title": "登记运输异常"
+    },
+    {
+      "sourceNode": "19:3405",
+      "route": "/admin/inventory/transfers/difference",
+      "title": "登记收货差异"
+    },
+    {
+      "sourceNode": "19:3492",
+      "route": "/admin/inventory/transfers/completed",
+      "title": "调拨入库完成"
+    },
+    {
+      "sourceNode": "19:3689",
+      "route": "/admin/inventory/warnings",
+      "title": "库存预警"
+    },
+    {
+      "sourceNode": "19:3775",
+      "route": "/admin/inventory/dealer-stock",
+      "title": "经销商库存"
+    },
+    {
+      "sourceNode": "15:1361",
+      "route": "/admin/dealers/detail",
+      "title": "经销商详情"
+    },
+    {
+      "sourceNode": "55:629",
+      "route": "/admin/dealers/regions",
+      "title": "渠道与区域授权"
+    },
+    {
+      "sourceNode": "55:720",
+      "route": "/admin/dealers/purchase/request",
+      "title": "B2B采购申请",
+      "sourcePage": "55:719"
+    },
+    {
+      "sourceNode": "55:1313",
+      "route": "/admin/dealers/purchase/approval",
+      "title": "B2B采购审核",
+      "sourcePage": "123:11"
+    },
+    {
+      "sourceNode": "55:810",
+      "route": "/admin/dealers/purchase/fulfillment",
+      "title": "B2B采购审核与履约",
+      "sourcePage": "123:12"
+    },
+    {
+      "sourceNode": "55:900",
+      "route": "/admin/dealers/purchase/received",
+      "title": "B2B收货与入库结果",
+      "sourcePage": "123:13"
+    },
+    {
+      "sourceNode": "15:1787",
+      "route": "/admin/customers/detail",
+      "title": "客户详情"
+    },
+    {
+      "sourceNode": "19:1910",
+      "route": "/admin/customers/binding/search",
+      "title": "车辆资产绑定 · 查询 VIN"
+    },
+    {
+      "sourceNode": "19:2001",
+      "route": "/admin/customers/binding/confirm",
+      "title": "车辆资产绑定 · 确认车辆"
+    },
+    {
+      "sourceNode": "19:2092",
+      "route": "/admin/customers/binding/success",
+      "title": "车辆绑定成功"
+    },
+    {
+      "sourceNode": "19:2183",
+      "route": "/admin/customers/binding/owned",
+      "title": "该车辆已有绑定账户"
+    },
+    {
+      "sourceNode": "19:2274",
+      "route": "/admin/customers/binding/not-found",
+      "title": "未找到匹配车辆"
+    },
+    {
+      "sourceNode": "19:4626",
+      "route": "/admin/customers/enterprise",
+      "title": "企业客户"
+    },
+    {
+      "sourceNode": "19:4717",
+      "route": "/admin/customers/enterprise/detail",
+      "title": "企业客户A · 客户详情"
+    },
+    {
+      "sourceNode": "19:4808",
+      "route": "/admin/after-sales/warranty",
+      "title": "保修管理"
+    },
+    {
+      "sourceNode": "55:1508",
+      "route": "/admin/after-sales/parts/request",
+      "title": "配件申请与库存核验"
+    },
+    {
+      "sourceNode": "55:1595",
+      "route": "/admin/after-sales/parts/shipping",
+      "title": "配件审批与发货"
+    },
+    {
+      "sourceNode": "55:1682",
+      "route": "/admin/after-sales/parts/replacement",
+      "title": "配件更换完成"
+    },
+    {
+      "sourceNode": "55:1769",
+      "route": "/admin/after-sales/parts/shortage",
+      "title": "缺货与采购处理"
+    },
+    {
+      "sourceNode": "55:1857",
+      "route": "/admin/after-sales/network",
+      "title": "服务网络与工单分派"
+    },
+    {
+      "sourceNode": "55:1945",
+      "route": "/admin/customers/history",
+      "title": "购买与服务履历"
+    },
+    {
+      "sourceNode": "15:2762",
+      "route": "/admin/supply/supplier-detail",
+      "title": "供应商详情 · 供应商 A"
+    },
+    {
+      "sourceNode": "19:318",
+      "route": "/admin/supply/parts",
+      "title": "零件供应关系"
+    },
+    {
+      "sourceNode": "35:2",
+      "route": "/admin/supply/purchase/request",
+      "title": "采购申请 · 缺料需求"
+    },
+    {
+      "sourceNode": "35:89",
+      "route": "/admin/supply/purchase/approval",
+      "title": "采购审批与下单确认"
+    },
+    {
+      "sourceNode": "35:176",
+      "route": "/admin/supply/purchase/inspection",
+      "title": "到货与质量检验"
+    },
+    {
+      "sourceNode": "35:263",
+      "route": "/admin/supply/purchase/received",
+      "title": "采购入库完成"
+    },
+    {
+      "sourceNode": "35:350",
+      "route": "/admin/supply/score",
+      "title": "供应商综合评分"
+    },
+    {
+      "sourceNode": "34:95",
+      "route": "/admin/analytics/sales",
+      "title": "销售分析"
+    },
+    {
+      "sourceNode": "34:196",
+      "route": "/admin/analytics/production",
+      "title": "生产分析"
+    },
+    {
+      "sourceNode": "34:296",
+      "route": "/admin/analytics/inventory",
+      "title": "库存分析"
+    },
+    {
+      "sourceNode": "35:580",
+      "route": "/admin/analytics/supply",
+      "title": "供应链分析"
+    },
+    {
+      "sourceNode": "35:680",
+      "route": "/admin/analytics/dealers",
+      "title": "渠道分析"
+    },
+    {
+      "sourceNode": "34:399",
+      "route": "/admin/analytics/service",
+      "title": "售后分析"
+    },
+    {
+      "sourceNode": "34:500",
+      "route": "/admin/analytics/export",
+      "title": "报表导出"
+    },
+    {
+      "sourceNode": "19:172",
+      "route": "/admin/settings/employees",
+      "title": "员工管理"
+    },
+    {
+      "sourceNode": "45:14",
+      "route": "/admin/settings/organization",
+      "title": "组织管理"
+    },
+    {
+      "sourceNode": "45:63",
+      "route": "/admin/settings/roles",
+      "title": "角色与数据权限"
+    },
+    {
+      "sourceNode": "45:112",
+      "route": "/admin/settings/security",
+      "title": "登录安全"
+    },
+    {
+      "sourceNode": "34:864",
+      "route": "/admin/settings/audit",
+      "title": "审计日志"
+    },
+    {
+      "sourceNode": "45:162",
+      "route": "/admin/settings/integrations",
+      "title": "第三方集成"
+    },
+    {
+      "sourceNode": "45:211",
+      "route": "/admin/settings/messages",
+      "title": "消息中心"
+    },
+    {
+      "sourceNode": "55:2",
+      "route": "/admin/settings/api",
+      "title": "API管理"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+import React, { useEffect, useState } from 'react';
+import { api } from '../api.js';
+import ProductionAttachmentsPage from './ProductionAttachmentsPage.jsx';
+import OrderDeliveryRecords from './OrderDeliveryRecords.jsx';
+
+const tabs = ['订单信息', '生产进度', '发货记录', '到货入库', '附件'];
+const today = () => new Date().toISOString().slice(0, 10);
+const initial = { factoryId: '', currency: 'CNY', exchangeRate: '1', orderDate: today(), expectedDeliveryDate: '', note: '', items: [{ sku: '', plannedQuantity: 1, unitPrice: '' }] };
+const amount = value => Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const toForm = order => ({ ...initial, ...order, items: order?.items?.length ? order.items : order?.sku ? [{ sku: order.sku, plannedQuantity: order.plannedQuantity || 1, unitPrice: order.unitPrice ?? order.supplierCost ?? '' }] : initial.items, exchangeRate: order?.exchangeRate ?? (order?.currency === 'CNY' ? 1 : '') });
+
+export default function ProductionOrderWorkspace({ user, order, products, factories, onClose, onSaved }) {
+  const [tab, setTab] = useState('订单信息');
+  const [form, setForm] = useState(toForm(order));
+  const [saved, setSaved] = useState(order || null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const vehicleProducts = products.filter(product => product.kind === 'vehicle' && product.status === '启用');
+  const [progress, setProgress] = useState({ actualQuantity: order?.actualQuantity || 0, note: '' });
+  const current = saved || order;
+  const originalTotal = form.items.reduce((sum, item) => sum + Number(item.plannedQuantity || 0) * Number(item.unitPrice || 0), 0);
+  const rate = form.currency === 'CNY' ? 1 : Number(form.exchangeRate || 0);
+  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(order));
+
+  useEffect(() => () => { if (dirty) window.onbeforeunload = null; }, [dirty]);
+  const save = async event => {
+    event?.preventDefault(); setSaving(true); setError('');
+    try {
+      const result = await api.createProductionOrder({ ...form, items: form.items.map(item => ({ ...item, plannedQuantity: Number(item.plannedQuantity), unitPrice: Number(item.unitPrice) })), exchangeRate: rate, exchangeRateSource: form.currency === 'CNY' ? 'CNY 固定汇率' : '人工填写' });
+      const created = result.after || result;
+      setSaved(created); onSaved(created);
+    } catch (e) { setError(e.message); } finally { setSaving(false); }
+  };
+  const saveProgress = async event => {
+    event.preventDefault(); if (!current) return; setSaving(true); setError('');
+    try { const actualQuantity = Number(progress.actualQuantity); const result = await api.updateProductionProgress(current.id, { actualQuantity, progressPercent: Math.round(actualQuantity * 100 / Number(current.plannedQuantity)), note: progress.note }); setSaved({ ...current, ...result.after }); setProgress(p => ({ ...p, note: '' })); onSaved(result.after); } catch (e) { setError(e.message); } finally { setSaving(false); }
+  };
+  const title = current ? `生产订单 · ${current.orderNo}` : '新建生产订单';
+  const empty = message => <p className="hint">{current ? message : '请先保存订单；本页会保留已输入内容。'}</p>;
+  return <div className="prod">
+    <div className="prod-head"><div><h2>{title}</h2>{current && <p className="hint">{current.status} · 已完成 {current.actualQuantity || 0} / {current.plannedQuantity} 辆</p>}</div><div className="prod-head__actions">{!current && tab === '订单信息' && <button className="btn primary" form="production-order-form" type="submit" disabled={saving}>保存并生成订单号</button>}<button className="btn" type="button" onClick={onClose}>返回列表</button></div></div>
+    <div className="tabs" role="tablist">{tabs.map(name => <button key={name} type="button" className={'tab' + (tab === name ? ' active' : '')} onClick={() => setTab(name)}>{name}</button>)}</div>
+    {error && <p className="error-text">{error}</p>}
+    {tab === '订单信息' && <form id="production-order-form" className="card form-grid" onSubmit={save}>
+      <div className="field"><label>生产订单号</label><input disabled value={current?.orderNo || '保存后自动生成'} /></div>
+      <div className="field"><label>订单日期</label><input type="date" value={form.orderDate} onChange={e => setForm({ ...form, orderDate: e.target.value })} required /></div>
+      <div className="field"><label>合作工厂</label><select value={form.factoryId} onChange={e => setForm({ ...form, factoryId: e.target.value })} required disabled={Boolean(current)}><option value="">选择已启用工厂</option>{factories.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+      <div className="field"><label>预计交付日期</label><input type="date" value={form.expectedDeliveryDate} onChange={e => setForm({ ...form, expectedDeliveryDate: e.target.value })} required disabled={Boolean(current)} /></div>
+      <div className="field"><label>备注</label><input value={form.note} disabled={Boolean(current)} onChange={e => setForm({ ...form, note: e.target.value })} /></div>
+      <section className="order-items" aria-label="车型明细"><div className="order-items__head"><h3>车型明细</h3>{!current && <button className="btn small" type="button" onClick={() => setForm({ ...form, items: [...form.items, { sku: '', plannedQuantity: 1, unitPrice: '' }] })}>＋ 添加车型</button>}</div><div className="table-scroll"><table className="table order-items__table"><thead><tr><th>整车 SKU</th><th>计划数量（辆）</th><th>生产单价</th><th>原币小计</th>{!current && <th>操作</th>}</tr></thead><tbody>{form.items.map((item, index) => <tr key={index}><td><select value={item.sku} onChange={e => setForm({ ...form, items: form.items.map((row, i) => i === index ? { ...row, sku: e.target.value } : row) })} required disabled={Boolean(current)}><option value="">选择整车 SKU</option>{vehicleProducts.flatMap(product => (product.skus || []).map(sku => <option key={sku.sku} value={sku.sku}>{sku.sku} · {product.name}</option>))}</select></td><td><input type="number" min="1" step="1" value={item.plannedQuantity} onChange={e => setForm({ ...form, items: form.items.map((row, i) => i === index ? { ...row, plannedQuantity: e.target.value } : row) })} required disabled={Boolean(current)} /></td><td><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={e => setForm({ ...form, items: form.items.map((row, i) => i === index ? { ...row, unitPrice: e.target.value } : row) })} required disabled={Boolean(current)} /></td><td>{form.currency} {amount(Number(item.plannedQuantity || 0) * Number(item.unitPrice || 0))}</td>{!current && <td><button className="btn small" type="button" disabled={form.items.length === 1} onClick={() => setForm({ ...form, items: form.items.filter((_, i) => i !== index) })}>删除</button></td>}</tr>)}</tbody></table></div></section>
+      <section className="cost-section" aria-label="结算与汇率"><div className="cost-section__head"><h3>结算与汇率</h3></div><div className="cost-section__grid"><div className="field"><label>交易币种</label><select value={form.currency} onChange={e => setForm({ ...form, currency: e.target.value, exchangeRate: e.target.value === 'CNY' ? '1' : '' })} disabled={Boolean(current)}>{['CNY', 'EUR', 'USD'].map(x => <option key={x}>{x}</option>)}</select></div>{form.currency !== 'CNY' && <div className="field"><label>参考汇率（1 {form.currency} = CNY）</label><input type="number" min="0" step="0.000001" value={form.exchangeRate} disabled={Boolean(current)} onChange={e => setForm({ ...form, exchangeRate: e.target.value })} required /><span className="hint">人工填写，保存后固定本次汇率。</span></div>}<div className="field"><label>原币订单总额</label><input disabled value={`${form.currency} ${amount(originalTotal)}`} /></div>{form.currency !== 'CNY' && <div className="field"><label>人民币参考总额</label><input disabled value={`CNY ${amount(originalTotal * rate)}`} /></div>}</div></section>
+    </form>}
+    {tab === '生产进度' && (current ? <form className="card form-grid" onSubmit={saveProgress}><div className="field"><label>工厂确认</label><input disabled value={current.factoryConfirmedAt ? `已确认 · ${String(current.factoryConfirmedAt).slice(0, 10)}` : '待工厂确认'} /></div><div className="field"><label>生产开始</label><input disabled value={current.productionStartedAt ? String(current.productionStartedAt).slice(0, 10) : '尚未登记'} /></div><div className="field"><label>累计完成数量</label><input type="number" min="0" max={current.plannedQuantity} value={progress.actualQuantity} onChange={e => setProgress({ ...progress, actualQuantity: e.target.value })} /></div><div className="field"><label>预计交付日期</label><input disabled value={current.expectedDeliveryDate || '—'} /></div><div className="field"><label>进度说明</label><input value={progress.note} onChange={e => setProgress({ ...progress, note: e.target.value })} /></div><button className="btn primary" disabled={saving}>登记生产进度</button></form> : empty(''))}
+    {tab === '发货记录' && (current ? <OrderDeliveryRecords orderId={current.id} mode="dispatch" /> : empty(''))}
+    {tab === '到货入库' && (current ? <OrderDeliveryRecords orderId={current.id} mode="receipt" /> : empty(''))}
+    {tab === '附件' && (current ? <ProductionAttachmentsPage user={user} active initialOrderId={current.id} /> : empty(''))}
+  </div>;
+}

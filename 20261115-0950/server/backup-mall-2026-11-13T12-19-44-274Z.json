@@ -1,0 +1,1670 @@
+{
+  "catalog_publications": [],
+  "site_pages": [
+    {
+      "id": "01a1b8d9-83af-743f-8069-3261dbec8adc",
+      "slug": "home",
+      "draft": null,
+      "published": null,
+      "revision": 0,
+      "published_revision": null,
+      "updated_by": null,
+      "updated_at": "2026-11-08T01:50:09.645Z",
+      "page_type": "home",
+      "locale": "*",
+      "path": "/",
+      "status": "active",
+      "draft_seo": null,
+      "published_seo": null,
+      "published_version": null,
+      "page_name": "官网首页"
+    }
+  ],
+  "site_page_versions": [],
+  "storefront_layout_drafts": [
+    {
+      "id": "01a1cfdc-e479-7dfc-b6a8-19a708ed767a",
+      "slug": "home",
+      "project": {
+        "pages": [
+          {
+            "id": "hgOqJ0ZNTpyLZkOz",
+            "frames": [
+              {
+                "id": "ABi44uEvbqa6WUNA",
+                "component": {
+                  "head": {
+                    "type": "head"
+                  },
+                  "type": "wrapper",
+                  "docEl": {
+                    "tagName": "html"
+                  },
+                  "stylable": [
+                    "background",
+                    "background-color",
+                    "background-image",
+                    "background-repeat",
+                    "background-attachment",
+                    "background-position",
+                    "background-size"
+                  ],
+                  "components": [
+                    {
+                      "classes": [
+                        "alsvid-storefront"
+                      ],
+                      "tagName": "main",
+                      "components": [
+                        {
+                          "classes": [
+                            "storefront-nav"
+                          ],
+                          "tagName": "header",
+                          "components": [
+                            {
+                              "type": "link",
+                              "classes": [
+                                "brand"
+                              ],
+                              "editable": false,
+                              "attributes": {
+                                "href": "/"
+                              },
+                              "components": [
+                                {
+                                  "type": "image",
+                                  "resizable": {
+                                    "ratioDefault": 1
+                                  },
+                                  "attributes": {
+                                    "id": "iyqo",
+                                    "alt": "ALSVID",
+                                    "src": "/alsvid-logo.png"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "tagName": "nav",
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "整车　车型　配件　品牌故事"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "tagName": "span",
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "购物袋"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "classes": [
+                            "hero"
+                          ],
+                          "tagName": "section",
+                          "attributes": {
+                            "data-alsvid-block": "hero"
+                          },
+                          "components": [
+                            {
+                              "classes": [
+                                "hero-copy"
+                              ],
+                              "components": [
+                                {
+                                  "type": "text",
+                                  "classes": [
+                                    "eyebrow"
+                                  ],
+                                  "tagName": "p",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "ALSVID ELECTRIC MOBILITY"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "h1",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "为每一段旅程"
+                                    },
+                                    {
+                                      "void": true,
+                                      "tagName": "br"
+                                    },
+                                    {
+                                      "type": "textnode",
+                                      "content": "重新定义自由。"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "classes": [
+                                    "hero-subtitle"
+                                  ],
+                                  "tagName": "p",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "轻量设计，城市灵感，开启属于你的骑行方式。"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "link",
+                                  "classes": [
+                                    "button"
+                                  ],
+                                  "attributes": {
+                                    "href": "/catalog/zh"
+                                  },
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "探索整车　→"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "classes": [
+                                "hero-visual"
+                              ],
+                              "components": [
+                                {
+                                  "type": "text",
+                                  "classes": [
+                                    "bike-placeholder"
+                                  ],
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "ALSVID 2026 系列"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "classes": [
+                                    "visual-note"
+                                  ],
+                                  "tagName": "span",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "ELECTRIC MOBILITY"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "classes": [
+                                "hero-index"
+                              ],
+                              "tagName": "span",
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "01 / 04"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "classes": [
+                            "intro"
+                          ],
+                          "tagName": "section",
+                          "components": [
+                            {
+                              "type": "text",
+                              "classes": [
+                                "eyebrow"
+                              ],
+                              "tagName": "p",
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "CHOOSE YOUR RIDE"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "tagName": "h2",
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "找到适合你的骑行方式"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "tagName": "p",
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "从城市通勤到长途穿越，ALSVID 用轻量折叠结构与中置电机，重新定义电助力骑行。"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "classes": [
+                            "model-grid"
+                          ],
+                          "tagName": "section",
+                          "attributes": {
+                            "data-alsvid-block": "product-grid"
+                          },
+                          "components": [
+                            {
+                              "classes": [
+                                "model-card"
+                              ],
+                              "tagName": "article",
+                              "attributes": {
+                                "data-alsvid-product-id": "p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d"
+                              },
+                              "components": [
+                                {
+                                  "type": "link",
+                                  "classes": [
+                                    "text-link"
+                                  ],
+                                  "editable": false,
+                                  "attributes": {
+                                    "href": "/catalog/zh/p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d"
+                                  },
+                                  "components": [
+                                    {
+                                      "type": "text",
+                                      "classes": [
+                                        "product-image"
+                                      ],
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "暂无商品图片"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "classes": [
+                                        "eyebrow"
+                                      ],
+                                      "tagName": "p",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "A1"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "tagName": "h3",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "ALSVID A1 E-Bike折叠电动自行车"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "tagName": "span",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "查看详情 →"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "classes": [
+                                "model-card"
+                              ],
+                              "tagName": "article",
+                              "attributes": {
+                                "data-alsvid-product-id": "01a1cdb7-a32b-7ea7-aa18-fcbd53429c60"
+                              },
+                              "components": [
+                                {
+                                  "type": "link",
+                                  "classes": [
+                                    "text-link"
+                                  ],
+                                  "editable": false,
+                                  "attributes": {
+                                    "href": "/catalog/zh/01a1cdb7-a32b-7ea7-aa18-fcbd53429c60"
+                                  },
+                                  "components": [
+                                    {
+                                      "type": "text",
+                                      "classes": [
+                                        "product-image"
+                                      ],
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "暂无商品图片"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "classes": [
+                                        "eyebrow"
+                                      ],
+                                      "tagName": "p",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "A1"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "tagName": "h3",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "ALSVID A1 Ultra折叠电动自行车"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "tagName": "span",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "查看详情 →"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "classes": [
+                                "model-card"
+                              ],
+                              "tagName": "article",
+                              "attributes": {
+                                "data-alsvid-product-id": "01a1cfb5-89c8-733d-81a5-fb4f1948c84e"
+                              },
+                              "components": [
+                                {
+                                  "type": "link",
+                                  "classes": [
+                                    "text-link"
+                                  ],
+                                  "editable": false,
+                                  "attributes": {
+                                    "href": "/catalog/zh/01a1cfb5-89c8-733d-81a5-fb4f1948c84e"
+                                  },
+                                  "components": [
+                                    {
+                                      "type": "text",
+                                      "classes": [
+                                        "product-image"
+                                      ],
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "暂无商品图片"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "classes": [
+                                        "eyebrow"
+                                      ],
+                                      "tagName": "p",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "L1"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "tagName": "h3",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "ALSVID L1 20寸碳纤维折叠电动自行车轻便携智能锂电助力城市通勤标"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "tagName": "span",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "查看详情 →"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "classes": [
+                                "model-card"
+                              ],
+                              "tagName": "article",
+                              "attributes": {
+                                "data-alsvid-product-id": "01a1cec8-132b-7796-885c-342dfa79d464"
+                              },
+                              "components": [
+                                {
+                                  "type": "link",
+                                  "classes": [
+                                    "text-link"
+                                  ],
+                                  "editable": false,
+                                  "attributes": {
+                                    "href": "/catalog/zh/01a1cec8-132b-7796-885c-342dfa79d464"
+                                  },
+                                  "components": [
+                                    {
+                                      "type": "text",
+                                      "classes": [
+                                        "product-image"
+                                      ],
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "暂无商品图片"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "classes": [
+                                        "eyebrow"
+                                      ],
+                                      "tagName": "p",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "L1"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "tagName": "h3",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "ALSVID L1 PRO 20寸碳纤维折叠电动自行车 中置电机四联杆减震高端助力"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "tagName": "span",
+                                      "components": [
+                                        {
+                                          "type": "textnode",
+                                          "content": "查看详情 →"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "classes": [
+                            "editorial"
+                          ],
+                          "tagName": "section",
+                          "attributes": {
+                            "data-alsvid-block": "image-text"
+                          },
+                          "components": [
+                            {
+                              "components": [
+                                {
+                                  "type": "text",
+                                  "classes": [
+                                    "eyebrow"
+                                  ],
+                                  "tagName": "p",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "MADE FOR YOUR EVERYDAY"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "h2",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "把日常骑行"
+                                    },
+                                    {
+                                      "void": true,
+                                      "tagName": "br"
+                                    },
+                                    {
+                                      "type": "textnode",
+                                      "content": "变成喜欢的生活。"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "p",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "十年折叠车研发经验，欧洲本地仓直发。每一台整车都通过 EN 15194 认证，并在出厂前完成 32 项整备检查。"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "link",
+                                  "classes": [
+                                    "text-link"
+                                  ],
+                                  "attributes": {
+                                    "href": "#"
+                                  },
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "了解 ALSVID　→"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "classes": [
+                                "editorial-image"
+                              ],
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "品牌故事图片区域"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "classes": [
+                            "service-row"
+                          ],
+                          "tagName": "section",
+                          "attributes": {
+                            "data-alsvid-block": "service"
+                          },
+                          "components": [
+                            {
+                              "components": [
+                                {
+                                  "type": "text",
+                                  "tagName": "strong",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "01"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "h3",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "欧洲配送"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "p",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "德国本地仓 2–5 个工作日送达，欧盟范围内统一运费。"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "components": [
+                                {
+                                  "type": "text",
+                                  "tagName": "strong",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "02"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "h3",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "质保支持"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "p",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "整车 2 年、车架 5 年质保，随车附合规文件。"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "components": [
+                                {
+                                  "type": "text",
+                                  "tagName": "strong",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "03"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "h3",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "售后与配件"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "tagName": "p",
+                                  "components": [
+                                    {
+                                      "type": "textnode",
+                                      "content": "原厂配件长期供应，就近服务网点提供维修与保养。"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "classes": [
+                            "storefront-footer"
+                          ],
+                          "tagName": "footer",
+                          "components": [
+                            {
+                              "type": "link",
+                              "classes": [
+                                "brand"
+                              ],
+                              "editable": false,
+                              "attributes": {
+                                "href": "/"
+                              },
+                              "components": [
+                                {
+                                  "type": "image",
+                                  "resizable": {
+                                    "ratioDefault": 1
+                                  },
+                                  "attributes": {
+                                    "id": "itx1yj",
+                                    "alt": "ALSVID",
+                                    "src": "/alsvid-logo.png"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "tagName": "p",
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "骑行自由，从这里开始。"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "tagName": "span",
+                              "components": [
+                                {
+                                  "type": "textnode",
+                                  "content": "帮助中心　配送政策　退货政策　联系我们"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "assets": [],
+        "styles": [
+          {
+            "style": {
+              "width": "140px",
+              "height": "30px",
+              "display": "block",
+              "object-fit": "cover"
+            },
+            "selectors": [
+              "#iyqo"
+            ]
+          },
+          {
+            "style": {
+              "width": "140px",
+              "height": "30px",
+              "display": "block",
+              "object-fit": "cover"
+            },
+            "selectors": [
+              "#itx1yj"
+            ]
+          },
+          {
+            "style": {
+              "box-sizing": "border-box"
+            },
+            "selectors": [],
+            "selectorsAdd": "*"
+          },
+          {
+            "style": {
+              "color": "rgb(24, 32, 29)",
+              "max-width": "1440px",
+              "margin-top": "0px",
+              "font-family": "Arial, \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+              "margin-left": "auto",
+              "margin-right": "auto",
+              "margin-bottom": "0px",
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "rgb(255, 255, 255)",
+              "background-image": "initial",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial"
+            },
+            "selectors": [
+              "alsvid-storefront"
+            ]
+          },
+          {
+            "style": {
+              "color": "inherit",
+              "text-decoration-line": "none",
+              "text-decoration-color": "initial",
+              "text-decoration-style": "initial",
+              "text-decoration-thickness": "initial"
+            },
+            "selectors": [],
+            "selectorsAdd": ".alsvid-storefront a"
+          },
+          {
+            "style": {
+              "height": "76px",
+              "display": "flex",
+              "row-gap": "24px",
+              "column-gap": "24px",
+              "align-items": "center",
+              "padding-top": "0px",
+              "padding-left": "6%",
+              "padding-right": "6%",
+              "padding-bottom": "0px",
+              "justify-content": "space-between",
+              "border-bottom-color": "rgb(231, 234, 231)",
+              "border-bottom-style": "solid",
+              "border-bottom-width": "1px"
+            },
+            "selectors": [
+              "storefront-nav"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(24, 32, 29)",
+              "font-size": "20px",
+              "font-weight": "800",
+              "letter-spacing": "0.28em",
+              "text-decoration-line": "none",
+              "text-decoration-color": "initial",
+              "text-decoration-style": "initial",
+              "text-decoration-thickness": "initial"
+            },
+            "selectors": [
+              "brand"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(73, 82, 77)",
+              "font-size": "13px",
+              "letter-spacing": "0.08em"
+            },
+            "selectors": [],
+            "selectorsAdd": ".storefront-nav nav"
+          },
+          {
+            "style": {
+              "display": "grid",
+              "row-gap": "42px",
+              "position": "relative",
+              "column-gap": "42px",
+              "min-height": "500px",
+              "align-items": "center",
+              "padding-top": "70px",
+              "padding-left": "8%",
+              "padding-right": "8%",
+              "padding-bottom": "70px",
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "initial",
+              "background-image": "linear-gradient(120deg, rgb(241, 243, 238), rgb(223, 231, 223))",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial",
+              "grid-template-columns": "1fr 1fr"
+            },
+            "selectors": [
+              "hero"
+            ]
+          },
+          {
+            "style": {
+              "max-width": "480px"
+            },
+            "selectors": [
+              "hero-copy"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(109, 123, 112)",
+              "font-size": "10px",
+              "margin-top": "0px",
+              "font-weight": "700",
+              "margin-left": "0px",
+              "margin-right": "0px",
+              "margin-bottom": "18px",
+              "letter-spacing": "0.22em"
+            },
+            "selectors": [
+              "eyebrow"
+            ]
+          },
+          {
+            "style": {
+              "font-size": "clamp(30px, 4vw, 54px)",
+              "margin-top": "0px",
+              "line-height": "1.18",
+              "margin-left": "0px",
+              "margin-right": "0px",
+              "margin-bottom": "22px",
+              "letter-spacing": "-0.04em"
+            },
+            "selectors": [],
+            "selectorsAdd": ".hero h1"
+          },
+          {
+            "style": {
+              "color": "rgb(88, 100, 92)",
+              "font-size": "14px",
+              "margin-top": "0px",
+              "line-height": "1.8",
+              "margin-left": "0px",
+              "margin-right": "0px",
+              "margin-bottom": "30px"
+            },
+            "selectors": [
+              "hero-subtitle"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(255, 255, 255)",
+              "display": "inline-block",
+              "font-size": "12px",
+              "padding-top": "13px",
+              "padding-left": "22px",
+              "padding-right": "22px",
+              "letter-spacing": "0.08em",
+              "padding-bottom": "13px",
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "rgb(24, 32, 29)",
+              "background-image": "initial",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "text-decoration-line": "none",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial",
+              "text-decoration-color": "initial",
+              "text-decoration-style": "initial",
+              "border-top-left-radius": "2px",
+              "border-top-right-radius": "2px",
+              "border-bottom-left-radius": "2px",
+              "text-decoration-thickness": "initial",
+              "border-bottom-right-radius": "2px"
+            },
+            "selectors": [
+              "button"
+            ]
+          },
+          {
+            "style": {
+              "display": "flex",
+              "row-gap": "12px",
+              "column-gap": "12px",
+              "min-height": "270px",
+              "align-items": "center",
+              "flex-direction": "column",
+              "justify-content": "center"
+            },
+            "selectors": [
+              "hero-visual"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(101, 113, 104)",
+              "width": "100%",
+              "display": "grid",
+              "font-size": "13px",
+              "min-height": "260px",
+              "text-align": "center",
+              "align-items": "center",
+              "padding-top": "24px",
+              "padding-left": "24px",
+              "justify-items": "center",
+              "padding-right": "24px",
+              "padding-bottom": "24px",
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "rgba(255, 255, 255, 0.48)",
+              "background-image": "initial",
+              "border-top-color": "rgb(154, 167, 155)",
+              "border-top-style": "dashed",
+              "border-top-width": "1px",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "border-left-color": "rgb(154, 167, 155)",
+              "border-left-style": "dashed",
+              "border-left-width": "1px",
+              "border-image-slice": "100%",
+              "border-image-width": "1",
+              "border-right-color": "rgb(154, 167, 155)",
+              "border-right-style": "dashed",
+              "border-right-width": "1px",
+              "border-bottom-color": "rgb(154, 167, 155)",
+              "border-bottom-style": "dashed",
+              "border-bottom-width": "1px",
+              "border-image-outset": "0",
+              "border-image-repeat": "stretch",
+              "border-image-source": "none",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial"
+            },
+            "selectors": [
+              "bike-placeholder"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(117, 128, 120)",
+              "font-size": "10px"
+            },
+            "selectors": [
+              "visual-note"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(104, 117, 107)",
+              "right": "6%",
+              "bottom": "22px",
+              "position": "absolute",
+              "font-size": "10px",
+              "letter-spacing": "0.16em"
+            },
+            "selectors": [
+              "hero-index"
+            ]
+          },
+          {
+            "style": {
+              "text-align": "center",
+              "padding-top": "76px",
+              "padding-left": "8%",
+              "padding-right": "8%",
+              "padding-bottom": "36px"
+            },
+            "selectors": [
+              "intro"
+            ]
+          },
+          {
+            "style": {
+              "font-size": "clamp(26px, 3vw, 38px)",
+              "margin-top": "0px",
+              "line-height": "1.3",
+              "margin-left": "0px",
+              "margin-right": "0px",
+              "margin-bottom": "14px",
+              "letter-spacing": "-0.03em"
+            },
+            "selectors": [],
+            "selectorsAdd": ".intro h2, .editorial h2"
+          },
+          {
+            "style": {
+              "color": "rgb(119, 128, 120)",
+              "font-size": "13px",
+              "max-width": "560px",
+              "margin-top": "0px",
+              "line-height": "1.8",
+              "margin-left": "auto",
+              "margin-right": "auto",
+              "margin-bottom": "0px"
+            },
+            "selectors": [],
+            "selectorsAdd": ".intro > p:last-child"
+          },
+          {
+            "style": {
+              "display": "grid",
+              "row-gap": "18px",
+              "column-gap": "18px",
+              "padding-top": "28px",
+              "padding-left": "6%",
+              "padding-right": "6%",
+              "padding-bottom": "78px",
+              "grid-template-columns": "repeat(3, minmax(0px, 1fr))"
+            },
+            "selectors": [
+              "model-grid"
+            ]
+          },
+          {
+            "style": {
+              "min-width": "0px"
+            },
+            "selectors": [
+              "model-card"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(124, 134, 125)",
+              "height": "220px",
+              "display": "grid",
+              "font-size": "12px",
+              "align-items": "center",
+              "justify-items": "center",
+              "margin-bottom": "22px",
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "rgb(240, 242, 238)",
+              "background-image": "initial",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial"
+            },
+            "selectors": [
+              "product-image"
+            ]
+          },
+          {
+            "style": {
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "rgb(233, 238, 235)",
+              "background-image": "initial",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial"
+            },
+            "selectors": [
+              "product-image-alt"
+            ]
+          },
+          {
+            "style": {
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "rgb(232, 236, 239)",
+              "background-image": "initial",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial"
+            },
+            "selectors": [
+              "product-image-third"
+            ]
+          },
+          {
+            "style": {
+              "margin-bottom": "10px"
+            },
+            "selectors": [],
+            "selectorsAdd": ".model-card .eyebrow"
+          },
+          {
+            "style": {
+              "font-size": "22px",
+              "margin-top": "0px",
+              "margin-left": "0px",
+              "margin-right": "0px",
+              "margin-bottom": "9px"
+            },
+            "selectors": [],
+            "selectorsAdd": ".model-card h3"
+          },
+          {
+            "style": {
+              "color": "rgb(119, 128, 120)",
+              "font-size": "12px"
+            },
+            "selectors": [],
+            "selectorsAdd": ".model-card p:not(.eyebrow)"
+          },
+          {
+            "style": {
+              "color": "rgb(28, 41, 34)",
+              "display": "inline-block",
+              "font-size": "12px",
+              "margin-top": "8px",
+              "padding-bottom": "5px",
+              "border-bottom-color": "rgb(154, 167, 155)",
+              "border-bottom-style": "solid",
+              "border-bottom-width": "1px",
+              "text-decoration-line": "none",
+              "text-decoration-color": "initial",
+              "text-decoration-style": "initial",
+              "text-decoration-thickness": "initial"
+            },
+            "selectors": [
+              "text-link"
+            ]
+          },
+          {
+            "style": {
+              "display": "grid",
+              "row-gap": "56px",
+              "column-gap": "56px",
+              "align-items": "center",
+              "padding-top": "70px",
+              "padding-left": "8%",
+              "padding-right": "8%",
+              "padding-bottom": "70px",
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "rgb(246, 247, 244)",
+              "background-image": "initial",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial",
+              "grid-template-columns": "0.9fr 1.1fr"
+            },
+            "selectors": [
+              "editorial"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(108, 118, 110)",
+              "font-size": "13px",
+              "max-width": "390px",
+              "line-height": "1.9"
+            },
+            "selectors": [],
+            "selectorsAdd": ".editorial > div:first-child > p:not(.eyebrow)"
+          },
+          {
+            "style": {
+              "color": "rgb(111, 124, 112)",
+              "display": "grid",
+              "font-size": "12px",
+              "min-height": "280px",
+              "align-items": "center",
+              "justify-items": "center",
+              "background-clip": "initial",
+              "background-size": "initial",
+              "background-color": "rgb(227, 232, 226)",
+              "background-image": "initial",
+              "border-top-color": "rgb(174, 185, 174)",
+              "border-top-style": "dashed",
+              "border-top-width": "1px",
+              "background-origin": "initial",
+              "background-repeat": "initial",
+              "border-left-color": "rgb(174, 185, 174)",
+              "border-left-style": "dashed",
+              "border-left-width": "1px",
+              "border-image-slice": "100%",
+              "border-image-width": "1",
+              "border-right-color": "rgb(174, 185, 174)",
+              "border-right-style": "dashed",
+              "border-right-width": "1px",
+              "border-bottom-color": "rgb(174, 185, 174)",
+              "border-bottom-style": "dashed",
+              "border-bottom-width": "1px",
+              "border-image-outset": "0",
+              "border-image-repeat": "stretch",
+              "border-image-source": "none",
+              "background-attachment": "initial",
+              "background-position-x": "initial",
+              "background-position-y": "initial"
+            },
+            "selectors": [
+              "editorial-image"
+            ]
+          },
+          {
+            "style": {
+              "display": "grid",
+              "row-gap": "28px",
+              "column-gap": "28px",
+              "padding-top": "62px",
+              "padding-left": "8%",
+              "padding-right": "8%",
+              "padding-bottom": "62px",
+              "border-bottom-color": "rgb(231, 234, 231)",
+              "border-bottom-style": "solid",
+              "border-bottom-width": "1px",
+              "grid-template-columns": "repeat(3, minmax(0px, 1fr))"
+            },
+            "selectors": [
+              "service-row"
+            ]
+          },
+          {
+            "style": {
+              "padding-top": "18px",
+              "border-top-color": "rgb(207, 214, 207)",
+              "border-top-style": "solid",
+              "border-top-width": "1px"
+            },
+            "selectors": [],
+            "selectorsAdd": ".service-row > div"
+          },
+          {
+            "style": {
+              "color": "rgb(130, 144, 132)",
+              "font-size": "10px",
+              "letter-spacing": "0.18em"
+            },
+            "selectors": [],
+            "selectorsAdd": ".service-row strong"
+          },
+          {
+            "style": {
+              "font-size": "17px",
+              "margin-top": "14px",
+              "margin-left": "0px",
+              "margin-right": "0px",
+              "margin-bottom": "8px"
+            },
+            "selectors": [],
+            "selectorsAdd": ".service-row h3"
+          },
+          {
+            "style": {
+              "color": "rgb(120, 129, 121)",
+              "font-size": "12px",
+              "line-height": "1.8"
+            },
+            "selectors": [],
+            "selectorsAdd": ".service-row p"
+          },
+          {
+            "style": {
+              "display": "flex",
+              "row-gap": "20px",
+              "flex-wrap": "wrap",
+              "column-gap": "20px",
+              "align-items": "center",
+              "padding-top": "34px",
+              "padding-left": "6%",
+              "padding-right": "6%",
+              "padding-bottom": "34px",
+              "justify-content": "space-between"
+            },
+            "selectors": [
+              "storefront-footer"
+            ]
+          },
+          {
+            "style": {
+              "color": "rgb(122, 131, 124)",
+              "font-size": "11px"
+            },
+            "selectors": [],
+            "selectorsAdd": ".storefront-footer p, .storefront-footer span"
+          },
+          {
+            "style": {
+              "font-size": "17px"
+            },
+            "selectors": [],
+            "selectorsAdd": ".storefront-footer .brand"
+          },
+          {
+            "style": {
+              "height": "60px",
+              "padding-top": "0px",
+              "padding-left": "5%",
+              "padding-right": "5%",
+              "padding-bottom": "0px"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "storefront-nav"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "display": "none"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [],
+            "atRuleType": "media",
+            "selectorsAdd": ".storefront-nav nav"
+          },
+          {
+            "style": {
+              "row-gap": "24px",
+              "column-gap": "24px",
+              "padding-top": "50px",
+              "padding-left": "7%",
+              "padding-right": "7%",
+              "padding-bottom": "64px",
+              "grid-template-columns": "1fr"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "hero"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "min-height": "190px"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "hero-visual"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "min-height": "180px"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "bike-placeholder"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "padding-top": "20px",
+              "padding-left": "7%",
+              "padding-right": "7%",
+              "padding-bottom": "50px",
+              "grid-template-columns": "1fr"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "model-grid"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "height": "230px"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "product-image"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "row-gap": "24px",
+              "column-gap": "24px",
+              "padding-top": "50px",
+              "padding-left": "7%",
+              "padding-right": "7%",
+              "padding-bottom": "50px",
+              "grid-template-columns": "1fr"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "editorial"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "row-gap": "14px",
+              "column-gap": "14px",
+              "padding-top": "42px",
+              "padding-left": "7%",
+              "padding-right": "7%",
+              "padding-bottom": "42px",
+              "grid-template-columns": "1fr"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "service-row"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "padding-top": "52px",
+              "padding-left": "7%",
+              "padding-right": "7%",
+              "padding-bottom": "26px"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "intro"
+            ],
+            "atRuleType": "media"
+          },
+          {
+            "style": {
+              "align-items": "flex-start",
+              "flex-direction": "column"
+            },
+            "mediaText": "(max-width: 680px)",
+            "selectors": [
+              "storefront-footer"
+            ],
+            "atRuleType": "media"
+          }
+        ],
+        "symbols": [],
+        "dataSources": []
+      },
+      "version": 4,
+      "updated_by": "ops:i18n-verify",
+      "updated_at": "2026-11-12T14:06:21.047Z",
+      "html": "<main class=\"alsvid-storefront\"><header class=\"storefront-nav\"><a href=\"/\" class=\"brand\"><img src=\"/alsvid-logo.png\" alt=\"ALSVID\" id=\"iyqo\"/></a><nav>整车　车型　配件　品牌故事</nav><span>购物袋</span></header><section data-alsvid-block=\"hero\" class=\"hero\"><div class=\"hero-copy\"><p class=\"eyebrow\">ALSVID ELECTRIC MOBILITY</p><h1>为每一段旅程<br/>重新定义自由。</h1><p class=\"hero-subtitle\">轻量设计，城市灵感，开启属于你的骑行方式。</p><a href=\"/catalog/zh\" class=\"button\">探索整车　→</a></div><div class=\"hero-visual\"><div class=\"bike-placeholder\">ALSVID 2026 系列</div><span class=\"visual-note\">ELECTRIC MOBILITY</span></div><span class=\"hero-index\">01 / 04</span></section><section class=\"intro\"><p class=\"eyebrow\">CHOOSE YOUR RIDE</p><h2>找到适合你的骑行方式</h2><p>从城市通勤到长途穿越，ALSVID 用轻量折叠结构与中置电机，重新定义电助力骑行。</p></section><section data-alsvid-block=\"product-grid\" class=\"model-grid\"><article data-alsvid-product-id=\"p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d\" class=\"model-card\"><a href=\"/catalog/zh/p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d\" class=\"text-link\"><div class=\"product-image\">暂无商品图片</div><p class=\"eyebrow\">A1</p><h3>ALSVID A1 E-Bike折叠电动自行车</h3><span>查看详情 →</span></a></article><article data-alsvid-product-id=\"01a1cdb7-a32b-7ea7-aa18-fcbd53429c60\" class=\"model-card\"><a href=\"/catalog/zh/01a1cdb7-a32b-7ea7-aa18-fcbd53429c60\" class=\"text-link\"><div class=\"product-image\">暂无商品图片</div><p class=\"eyebrow\">A1</p><h3>ALSVID A1 Ultra折叠电动自行车</h3><span>查看详情 →</span></a></article><article data-alsvid-product-id=\"01a1cfb5-89c8-733d-81a5-fb4f1948c84e\" class=\"model-card\"><a href=\"/catalog/zh/01a1cfb5-89c8-733d-81a5-fb4f1948c84e\" class=\"text-link\"><div class=\"product-image\">暂无商品图片</div><p class=\"eyebrow\">L1</p><h3>ALSVID L1 20寸碳纤维折叠电动自行车轻便携智能锂电助力城市通勤标</h3><span>查看详情 →</span></a></article><article data-alsvid-product-id=\"01a1cec8-132b-7796-885c-342dfa79d464\" class=\"model-card\"><a href=\"/catalog/zh/01a1cec8-132b-7796-885c-342dfa79d464\" class=\"text-link\"><div class=\"product-image\">暂无商品图片</div><p class=\"eyebrow\">L1</p><h3>ALSVID L1 PRO 20寸碳纤维折叠电动自行车 中置电机四联杆减震高端助力</h3><span>查看详情 →</span></a></article></section><section data-alsvid-block=\"image-text\" class=\"editorial\"><div><p class=\"eyebrow\">MADE FOR YOUR EVERYDAY</p><h2>把日常骑行<br/>变成喜欢的生活。</h2><p>十年折叠车研发经验，欧洲本地仓直发。每一台整车都通过 EN 15194 认证，并在出厂前完成 32 项整备检查。</p><a href=\"#\" class=\"text-link\">了解 ALSVID　→</a></div><div class=\"editorial-image\">品牌故事图片区域</div></section><section data-alsvid-block=\"service\" class=\"service-row\"><div><strong>01</strong><h3>欧洲配送</h3><p>德国本地仓 2–5 个工作日送达，欧盟范围内统一运费。</p></div><div><strong>02</strong><h3>质保支持</h3><p>整车 2 年、车架 5 年质保，随车附合规文件。</p></div><div><strong>03</strong><h3>售后与配件</h3><p>原厂配件长期供应，就近服务网点提供维修与保养。</p></div></section><footer class=\"storefront-footer\"><a href=\"/\" class=\"brand\"><img src=\"/alsvid-logo.png\" alt=\"ALSVID\" id=\"itx1yj\"/></a><p>骑行自由，从这里开始。</p><span>帮助中心　配送政策　退货政策　联系我们</span></footer></main>",
+      "css": "* { box-sizing: border-box; } body {margin: 0;}#iyqo{display:block;width:140px;height:30px;object-fit:cover;}#itx1yj{display:block;width:140px;height:30px;object-fit:cover;}*{box-sizing:border-box;}.alsvid-storefront{font-family:Arial, \"PingFang SC\", \"Microsoft YaHei\", sans-serif;color:rgb(24, 32, 29);background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(255, 255, 255);max-width:1440px;margin-top:0px;margin-right:auto;margin-bottom:0px;margin-left:auto;}.alsvid-storefront a{color:inherit;text-decoration-line:none;text-decoration-thickness:initial;text-decoration-style:initial;text-decoration-color:initial;}.storefront-nav{height:76px;display:flex;align-items:center;justify-content:space-between;padding-top:0px;padding-right:6%;padding-bottom:0px;padding-left:6%;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:rgb(231, 234, 231);row-gap:24px;column-gap:24px;}.brand{font-size:20px;font-weight:800;letter-spacing:0.28em;color:rgb(24, 32, 29);text-decoration-line:none;text-decoration-thickness:initial;text-decoration-style:initial;text-decoration-color:initial;}.storefront-nav nav{font-size:13px;letter-spacing:0.08em;color:rgb(73, 82, 77);}.hero{position:relative;min-height:500px;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding-top:70px;padding-right:8%;padding-bottom:70px;padding-left:8%;row-gap:42px;column-gap:42px;background-image:linear-gradient(120deg, rgb(241, 243, 238), rgb(223, 231, 223));background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:initial;}.hero-copy{max-width:480px;}.eyebrow{font-size:10px;font-weight:700;letter-spacing:0.22em;color:rgb(109, 123, 112);margin-top:0px;margin-right:0px;margin-bottom:18px;margin-left:0px;}.hero h1{font-size:clamp(30px, 4vw, 54px);line-height:1.18;letter-spacing:-0.04em;margin-top:0px;margin-right:0px;margin-bottom:22px;margin-left:0px;}.hero-subtitle{font-size:14px;line-height:1.8;color:rgb(88, 100, 92);margin-top:0px;margin-right:0px;margin-bottom:30px;margin-left:0px;}.button{display:inline-block;padding-top:13px;padding-right:22px;padding-bottom:13px;padding-left:22px;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(24, 32, 29);color:rgb(255, 255, 255);text-decoration-line:none;text-decoration-thickness:initial;text-decoration-style:initial;text-decoration-color:initial;font-size:12px;letter-spacing:0.08em;border-top-left-radius:2px;border-top-right-radius:2px;border-bottom-right-radius:2px;border-bottom-left-radius:2px;}.hero-visual{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:270px;row-gap:12px;column-gap:12px;}.bike-placeholder{width:100%;min-height:260px;display:grid;align-items:center;justify-items:center;border-top-width:1px;border-right-width:1px;border-bottom-width:1px;border-left-width:1px;border-top-style:dashed;border-right-style:dashed;border-bottom-style:dashed;border-left-style:dashed;border-top-color:rgb(154, 167, 155);border-right-color:rgb(154, 167, 155);border-bottom-color:rgb(154, 167, 155);border-left-color:rgb(154, 167, 155);border-image-source:none;border-image-slice:100%;border-image-width:1;border-image-outset:0;border-image-repeat:stretch;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgba(255, 255, 255, 0.48);color:rgb(101, 113, 104);text-align:center;padding-top:24px;padding-right:24px;padding-bottom:24px;padding-left:24px;font-size:13px;}.visual-note{font-size:10px;color:rgb(117, 128, 120);}.hero-index{position:absolute;bottom:22px;right:6%;font-size:10px;letter-spacing:0.16em;color:rgb(104, 117, 107);}.intro{text-align:center;padding-top:76px;padding-right:8%;padding-bottom:36px;padding-left:8%;}.intro h2, .editorial h2{font-size:clamp(26px, 3vw, 38px);line-height:1.3;letter-spacing:-0.03em;margin-top:0px;margin-right:0px;margin-bottom:14px;margin-left:0px;}.intro > p:last-child{font-size:13px;color:rgb(119, 128, 120);line-height:1.8;max-width:560px;margin-top:0px;margin-right:auto;margin-bottom:0px;margin-left:auto;}.model-grid{display:grid;grid-template-columns:repeat(3, minmax(0px, 1fr));row-gap:18px;column-gap:18px;padding-top:28px;padding-right:6%;padding-bottom:78px;padding-left:6%;}.model-card{min-width:0px;}.product-image{height:220px;display:grid;align-items:center;justify-items:center;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(240, 242, 238);color:rgb(124, 134, 125);font-size:12px;margin-bottom:22px;}.model-card .eyebrow{margin-bottom:10px;}.model-card h3{font-size:22px;margin-top:0px;margin-right:0px;margin-bottom:9px;margin-left:0px;}.model-card p:not(.eyebrow){font-size:12px;color:rgb(119, 128, 120);}.text-link{display:inline-block;margin-top:8px;color:rgb(28, 41, 34);font-size:12px;text-decoration-line:none;text-decoration-thickness:initial;text-decoration-style:initial;text-decoration-color:initial;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:rgb(154, 167, 155);padding-bottom:5px;}.editorial{display:grid;grid-template-columns:0.9fr 1.1fr;row-gap:56px;column-gap:56px;align-items:center;padding-top:70px;padding-right:8%;padding-bottom:70px;padding-left:8%;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(246, 247, 244);}.editorial > div:first-child > p:not(.eyebrow){font-size:13px;line-height:1.9;color:rgb(108, 118, 110);max-width:390px;}.editorial-image{min-height:280px;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(227, 232, 226);display:grid;align-items:center;justify-items:center;border-top-width:1px;border-right-width:1px;border-bottom-width:1px;border-left-width:1px;border-top-style:dashed;border-right-style:dashed;border-bottom-style:dashed;border-left-style:dashed;border-top-color:rgb(174, 185, 174);border-right-color:rgb(174, 185, 174);border-bottom-color:rgb(174, 185, 174);border-left-color:rgb(174, 185, 174);border-image-source:none;border-image-slice:100%;border-image-width:1;border-image-outset:0;border-image-repeat:stretch;color:rgb(111, 124, 112);font-size:12px;}.service-row{display:grid;grid-template-columns:repeat(3, minmax(0px, 1fr));row-gap:28px;column-gap:28px;padding-top:62px;padding-right:8%;padding-bottom:62px;padding-left:8%;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:rgb(231, 234, 231);}.service-row > div{border-top-width:1px;border-top-style:solid;border-top-color:rgb(207, 214, 207);padding-top:18px;}.service-row strong{font-size:10px;color:rgb(130, 144, 132);letter-spacing:0.18em;}.service-row h3{font-size:17px;margin-top:14px;margin-right:0px;margin-bottom:8px;margin-left:0px;}.service-row p{font-size:12px;line-height:1.8;color:rgb(120, 129, 121);}.storefront-footer{padding-top:34px;padding-right:6%;padding-bottom:34px;padding-left:6%;display:flex;align-items:center;justify-content:space-between;row-gap:20px;column-gap:20px;flex-wrap:wrap;}.storefront-footer p, .storefront-footer span{font-size:11px;color:rgb(122, 131, 124);}.storefront-footer .brand{font-size:17px;}@media (max-width: 680px){.storefront-nav{height:60px;padding-top:0px;padding-right:5%;padding-bottom:0px;padding-left:5%;}.storefront-nav nav{display:none;}.hero{grid-template-columns:1fr;padding-top:50px;padding-right:7%;padding-bottom:64px;padding-left:7%;row-gap:24px;column-gap:24px;}.hero-visual{min-height:190px;}.bike-placeholder{min-height:180px;}.model-grid{grid-template-columns:1fr;padding-top:20px;padding-right:7%;padding-bottom:50px;padding-left:7%;}.product-image{height:230px;}.editorial{grid-template-columns:1fr;padding-top:50px;padding-right:7%;padding-bottom:50px;padding-left:7%;row-gap:24px;column-gap:24px;}.service-row{grid-template-columns:1fr;padding-top:42px;padding-right:7%;padding-bottom:42px;padding-left:7%;row-gap:14px;column-gap:14px;}.intro{padding-top:52px;padding-right:7%;padding-bottom:26px;padding-left:7%;}.storefront-footer{align-items:flex-start;flex-direction:column;}}",
+      "published": {
+        "css": "* { box-sizing: border-box; } body {margin: 0;}#iyqo{display:block;width:140px;height:30px;object-fit:cover;}#itx1yj{display:block;width:140px;height:30px;object-fit:cover;}*{box-sizing:border-box;}.alsvid-storefront{font-family:Arial, \"PingFang SC\", \"Microsoft YaHei\", sans-serif;color:rgb(24, 32, 29);background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(255, 255, 255);max-width:1440px;margin-top:0px;margin-right:auto;margin-bottom:0px;margin-left:auto;}.alsvid-storefront a{color:inherit;text-decoration-line:none;text-decoration-thickness:initial;text-decoration-style:initial;text-decoration-color:initial;}.storefront-nav{height:76px;display:flex;align-items:center;justify-content:space-between;padding-top:0px;padding-right:6%;padding-bottom:0px;padding-left:6%;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:rgb(231, 234, 231);row-gap:24px;column-gap:24px;}.brand{font-size:20px;font-weight:800;letter-spacing:0.28em;color:rgb(24, 32, 29);text-decoration-line:none;text-decoration-thickness:initial;text-decoration-style:initial;text-decoration-color:initial;}.storefront-nav nav{font-size:13px;letter-spacing:0.08em;color:rgb(73, 82, 77);}.hero{position:relative;min-height:500px;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding-top:70px;padding-right:8%;padding-bottom:70px;padding-left:8%;row-gap:42px;column-gap:42px;background-image:linear-gradient(120deg, rgb(241, 243, 238), rgb(223, 231, 223));background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:initial;}.hero-copy{max-width:480px;}.eyebrow{font-size:10px;font-weight:700;letter-spacing:0.22em;color:rgb(109, 123, 112);margin-top:0px;margin-right:0px;margin-bottom:18px;margin-left:0px;}.hero h1{font-size:clamp(30px, 4vw, 54px);line-height:1.18;letter-spacing:-0.04em;margin-top:0px;margin-right:0px;margin-bottom:22px;margin-left:0px;}.hero-subtitle{font-size:14px;line-height:1.8;color:rgb(88, 100, 92);margin-top:0px;margin-right:0px;margin-bottom:30px;margin-left:0px;}.button{display:inline-block;padding-top:13px;padding-right:22px;padding-bottom:13px;padding-left:22px;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(24, 32, 29);color:rgb(255, 255, 255);text-decoration-line:none;text-decoration-thickness:initial;text-decoration-style:initial;text-decoration-color:initial;font-size:12px;letter-spacing:0.08em;border-top-left-radius:2px;border-top-right-radius:2px;border-bottom-right-radius:2px;border-bottom-left-radius:2px;}.hero-visual{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:270px;row-gap:12px;column-gap:12px;}.bike-placeholder{width:100%;min-height:260px;display:grid;align-items:center;justify-items:center;border-top-width:1px;border-right-width:1px;border-bottom-width:1px;border-left-width:1px;border-top-style:dashed;border-right-style:dashed;border-bottom-style:dashed;border-left-style:dashed;border-top-color:rgb(154, 167, 155);border-right-color:rgb(154, 167, 155);border-bottom-color:rgb(154, 167, 155);border-left-color:rgb(154, 167, 155);border-image-source:none;border-image-slice:100%;border-image-width:1;border-image-outset:0;border-image-repeat:stretch;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgba(255, 255, 255, 0.48);color:rgb(101, 113, 104);text-align:center;padding-top:24px;padding-right:24px;padding-bottom:24px;padding-left:24px;font-size:13px;}.visual-note{font-size:10px;color:rgb(117, 128, 120);}.hero-index{position:absolute;bottom:22px;right:6%;font-size:10px;letter-spacing:0.16em;color:rgb(104, 117, 107);}.intro{text-align:center;padding-top:76px;padding-right:8%;padding-bottom:36px;padding-left:8%;}.intro h2, .editorial h2{font-size:clamp(26px, 3vw, 38px);line-height:1.3;letter-spacing:-0.03em;margin-top:0px;margin-right:0px;margin-bottom:14px;margin-left:0px;}.intro > p:last-child{font-size:13px;color:rgb(119, 128, 120);line-height:1.8;max-width:560px;margin-top:0px;margin-right:auto;margin-bottom:0px;margin-left:auto;}.model-grid{display:grid;grid-template-columns:repeat(3, minmax(0px, 1fr));row-gap:18px;column-gap:18px;padding-top:28px;padding-right:6%;padding-bottom:78px;padding-left:6%;}.model-card{min-width:0px;}.product-image{height:220px;display:grid;align-items:center;justify-items:center;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(240, 242, 238);color:rgb(124, 134, 125);font-size:12px;margin-bottom:22px;}.model-card .eyebrow{margin-bottom:10px;}.model-card h3{font-size:22px;margin-top:0px;margin-right:0px;margin-bottom:9px;margin-left:0px;}.model-card p:not(.eyebrow){font-size:12px;color:rgb(119, 128, 120);}.text-link{display:inline-block;margin-top:8px;color:rgb(28, 41, 34);font-size:12px;text-decoration-line:none;text-decoration-thickness:initial;text-decoration-style:initial;text-decoration-color:initial;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:rgb(154, 167, 155);padding-bottom:5px;}.editorial{display:grid;grid-template-columns:0.9fr 1.1fr;row-gap:56px;column-gap:56px;align-items:center;padding-top:70px;padding-right:8%;padding-bottom:70px;padding-left:8%;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(246, 247, 244);}.editorial > div:first-child > p:not(.eyebrow){font-size:13px;line-height:1.9;color:rgb(108, 118, 110);max-width:390px;}.editorial-image{min-height:280px;background-image:initial;background-position-x:initial;background-position-y:initial;background-size:initial;background-repeat:initial;background-attachment:initial;background-origin:initial;background-clip:initial;background-color:rgb(227, 232, 226);display:grid;align-items:center;justify-items:center;border-top-width:1px;border-right-width:1px;border-bottom-width:1px;border-left-width:1px;border-top-style:dashed;border-right-style:dashed;border-bottom-style:dashed;border-left-style:dashed;border-top-color:rgb(174, 185, 174);border-right-color:rgb(174, 185, 174);border-bottom-color:rgb(174, 185, 174);border-left-color:rgb(174, 185, 174);border-image-source:none;border-image-slice:100%;border-image-width:1;border-image-outset:0;border-image-repeat:stretch;color:rgb(111, 124, 112);font-size:12px;}.service-row{display:grid;grid-template-columns:repeat(3, minmax(0px, 1fr));row-gap:28px;column-gap:28px;padding-top:62px;padding-right:8%;padding-bottom:62px;padding-left:8%;border-bottom-width:1px;border-bottom-style:solid;border-bottom-color:rgb(231, 234, 231);}.service-row > div{border-top-width:1px;border-top-style:solid;border-top-color:rgb(207, 214, 207);padding-top:18px;}.service-row strong{font-size:10px;color:rgb(130, 144, 132);letter-spacing:0.18em;}.service-row h3{font-size:17px;margin-top:14px;margin-right:0px;margin-bottom:8px;margin-left:0px;}.service-row p{font-size:12px;line-height:1.8;color:rgb(120, 129, 121);}.storefront-footer{padding-top:34px;padding-right:6%;padding-bottom:34px;padding-left:6%;display:flex;align-items:center;justify-content:space-between;row-gap:20px;column-gap:20px;flex-wrap:wrap;}.storefront-footer p, .storefront-footer span{font-size:11px;color:rgb(122, 131, 124);}.storefront-footer .brand{font-size:17px;}@media (max-width: 680px){.storefront-nav{height:60px;padding-top:0px;padding-right:5%;padding-bottom:0px;padding-left:5%;}.storefront-nav nav{display:none;}.hero{grid-template-columns:1fr;padding-top:50px;padding-right:7%;padding-bottom:64px;padding-left:7%;row-gap:24px;column-gap:24px;}.hero-visual{min-height:190px;}.bike-placeholder{min-height:180px;}.model-grid{grid-template-columns:1fr;padding-top:20px;padding-right:7%;padding-bottom:50px;padding-left:7%;}.product-image{height:230px;}.editorial{grid-template-columns:1fr;padding-top:50px;padding-right:7%;padding-bottom:50px;padding-left:7%;row-gap:24px;column-gap:24px;}.service-row{grid-template-columns:1fr;padding-top:42px;padding-right:7%;padding-bottom:42px;padding-left:7%;row-gap:14px;column-gap:14px;}.intro{padding-top:52px;padding-right:7%;padding-bottom:26px;padding-left:7%;}.storefront-footer{align-items:flex-start;flex-direction:column;}}",
+        "html": "<main class=\"alsvid-storefront\"><header class=\"storefront-nav\"><a href=\"/\" class=\"brand\"><img src=\"/alsvid-logo.png\" alt=\"ALSVID\" id=\"iyqo\"/></a><nav>整车　车型　配件　品牌故事</nav><span>购物袋</span></header><section data-alsvid-block=\"hero\" class=\"hero\"><div class=\"hero-copy\"><p class=\"eyebrow\">ALSVID ELECTRIC MOBILITY</p><h1>为每一段旅程<br/>重新定义自由。</h1><p class=\"hero-subtitle\">轻量设计，城市灵感，开启属于你的骑行方式。</p><a href=\"/catalog/zh\" class=\"button\">探索整车　→</a></div><div class=\"hero-visual\"><div class=\"bike-placeholder\">ALSVID 2026 系列</div><span class=\"visual-note\">ELECTRIC MOBILITY</span></div><span class=\"hero-index\">01 / 04</span></section><section class=\"intro\"><p class=\"eyebrow\">CHOOSE YOUR RIDE</p><h2>找到适合你的骑行方式</h2><p>从城市通勤到长途穿越，ALSVID 用轻量折叠结构与中置电机，重新定义电助力骑行。</p></section><section data-alsvid-block=\"product-grid\" class=\"model-grid\"><article data-alsvid-product-id=\"p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d\" class=\"model-card\"><a href=\"/catalog/zh/p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d\" class=\"text-link\"><div class=\"product-image\">暂无商品图片</div><p class=\"eyebrow\">A1</p><h3>ALSVID A1 E-Bike折叠电动自行车</h3><span>查看详情 →</span></a></article><article data-alsvid-product-id=\"01a1cdb7-a32b-7ea7-aa18-fcbd53429c60\" class=\"model-card\"><a href=\"/catalog/zh/01a1cdb7-a32b-7ea7-aa18-fcbd53429c60\" class=\"text-link\"><div class=\"product-image\">暂无商品图片</div><p class=\"eyebrow\">A1</p><h3>ALSVID A1 Ultra折叠电动自行车</h3><span>查看详情 →</span></a></article><article data-alsvid-product-id=\"01a1cfb5-89c8-733d-81a5-fb4f1948c84e\" class=\"model-card\"><a href=\"/catalog/zh/01a1cfb5-89c8-733d-81a5-fb4f1948c84e\" class=\"text-link\"><div class=\"product-image\">暂无商品图片</div><p class=\"eyebrow\">L1</p><h3>ALSVID L1 20寸碳纤维折叠电动自行车轻便携智能锂电助力城市通勤标</h3><span>查看详情 →</span></a></article><article data-alsvid-product-id=\"01a1cec8-132b-7796-885c-342dfa79d464\" class=\"model-card\"><a href=\"/catalog/zh/01a1cec8-132b-7796-885c-342dfa79d464\" class=\"text-link\"><div class=\"product-image\">暂无商品图片</div><p class=\"eyebrow\">L1</p><h3>ALSVID L1 PRO 20寸碳纤维折叠电动自行车 中置电机四联杆减震高端助力</h3><span>查看详情 →</span></a></article></section><section data-alsvid-block=\"image-text\" class=\"editorial\"><div><p class=\"eyebrow\">MADE FOR YOUR EVERYDAY</p><h2>把日常骑行<br/>变成喜欢的生活。</h2><p>十年折叠车研发经验，欧洲本地仓直发。每一台整车都通过 EN 15194 认证，并在出厂前完成 32 项整备检查。</p><a href=\"#\" class=\"text-link\">了解 ALSVID　→</a></div><div class=\"editorial-image\">品牌故事图片区域</div></section><section data-alsvid-block=\"service\" class=\"service-row\"><div><strong>01</strong><h3>欧洲配送</h3><p>德国本地仓 2–5 个工作日送达，欧盟范围内统一运费。</p></div><div><strong>02</strong><h3>质保支持</h3><p>整车 2 年、车架 5 年质保，随车附合规文件。</p></div><div><strong>03</strong><h3>售后与配件</h3><p>原厂配件长期供应，就近服务网点提供维修与保养。</p></div></section><footer class=\"storefront-footer\"><a href=\"/\" class=\"brand\"><img src=\"/alsvid-logo.png\" alt=\"ALSVID\" id=\"itx1yj\"/></a><p>骑行自由，从这里开始。</p><span>帮助中心　配送政策　退货政策　联系我们</span></footer></main>",
+        "locales": {},
+        "version": 4
+      },
+      "published_version": 4,
+      "published_by": "ops:i18n-verify",
+      "published_at": "2026-11-12T13:52:03.182Z",
+      "translations": {
+        "de": {
+          "A1": "A1",
+          "L1": "L1",
+          "购物袋": "Warenkorb",
+          "欧洲配送": "Lieferung in Europa",
+          "质保支持": "Garantie-Support",
+          "售后与配件": "Service und Ersatzteile",
+          "把日常骑行": "Mach alltägliches Fahren",
+          "CHOOSE YOUR RIDE": "WÄHLE DEIN RAD",
+          "探索整车 →": "Räder entdecken →",
+          "查看详情 →": "Details ansehen →",
+          "ELECTRIC MOBILITY": "ELECTRIC MOBILITY",
+          "了解 ALSVID →": "Über ALSVID →",
+          "ALSVID 2026 系列": "ALSVID 2026 Serie",
+          "为每一段旅程": "Für jede Reise",
+          "暂无商品图片": "Noch kein Produktbild",
+          "重新定义自由。": "Freiheit neu gedacht.",
+          "MADE FOR YOUR EVERYDAY": "FÜR DEINEN ALLTAG GEMACHT",
+          "ALSVID ELECTRIC MOBILITY": "ALSVID ELECTRIC MOBILITY",
+          "变成喜欢的生活。": "zu einem Leben, das du liebst.",
+          "品牌故事图片区域": "Bildbereich Markengeschichte",
+          "找到适合你的骑行方式": "Finde die Fahrt, die zu dir passt",
+          "整车 车型 配件 品牌故事": "Räder　Modelle　Teile　Geschichte",
+          "骑行自由，从这里开始。": "Freiheit auf zwei Rädern beginnt hier.",
+          "ALSVID A1 Ultra折叠电动自行车": "ALSVID A1 Ultra Faltbares Elektrofahrrad",
+          "ALSVID A1 E-Bike折叠电动自行车": "ALSVID A1 E-Bike Faltbares Elektrofahrrad",
+          "帮助中心 配送政策 退货政策 联系我们": "Hilfe-Center　Versandbedingungen　Rückgabebedingungen　Kontakt",
+          "整车 2 年、车架 5 年质保，随车附合规文件。": "2 Jahre Garantie auf das Rad, 5 Jahre auf den Rahmen; Konformitätsdokumente liegen bei.",
+          "轻量设计，城市灵感，开启属于你的骑行方式。": "Leichtes Design, urbane Inspiration – beginne deine eigene Art zu fahren.",
+          "原厂配件长期供应，就近服务网点提供维修与保养。": "Originalteile langfristig verfügbar; Servicepartner in der Nähe übernehmen Reparatur und Wartung.",
+          "德国本地仓 2–5 个工作日送达，欧盟范围内统一运费。": "Versand aus dem deutschen Lager in 2–5 Werktagen, einheitliche Versandkosten in der gesamten EU.",
+          "ALSVID L1 20寸碳纤维折叠电动自行车轻便携智能锂电助力城市通勤标": "ALSVID L1 20-Zoll-Falt-E-Bike aus Carbon, leicht, tragbar, intelligente Lithium-Unterstützung für den Stadtverkehr",
+          "ALSVID L1 PRO 20寸碳纤维折叠电动自行车 中置电机四联杆减震高端助力": "ALSVID L1 PRO 20-Zoll-Falt-E-Bike aus Carbon, Mittelmotor, Viergelenk-Federung, Premium-Unterstützung",
+          "从城市通勤到长途穿越，ALSVID 用轻量折叠结构与中置电机，重新定义电助力骑行。": "Vom Stadtverkehr bis zur Langstrecke – ALSVID definiert das Fahren mit E-Antrieb durch leichten Faltrahmen und Mittelmotor neu.",
+          "十年折叠车研发经验，欧洲本地仓直发。每一台整车都通过 EN 15194 认证，并在出厂前完成 32 项整备检查。": "Zehn Jahre Entwicklung von Falträdern, Versand direkt aus dem europäischen Lager. Jedes Rad ist nach EN 15194 zertifiziert und durchläuft vor der Auslieferung 32 Kontrollen."
+        },
+        "en": {
+          "A1": "A1",
+          "L1": "L1",
+          "购物袋": "Cart",
+          "欧洲配送": "European delivery",
+          "质保支持": "Warranty support",
+          "售后与配件": "Service and parts",
+          "把日常骑行": "Turn everyday riding",
+          "CHOOSE YOUR RIDE": "CHOOSE YOUR RIDE",
+          "探索整车 →": "Explore bikes →",
+          "查看详情 →": "View details →",
+          "ELECTRIC MOBILITY": "ELECTRIC MOBILITY",
+          "了解 ALSVID →": "About ALSVID →",
+          "ALSVID 2026 系列": "ALSVID 2026 Series",
+          "为每一段旅程": "For every journey",
+          "暂无商品图片": "No product image yet",
+          "重新定义自由。": "Redefine freedom.",
+          "MADE FOR YOUR EVERYDAY": "MADE FOR YOUR EVERYDAY",
+          "ALSVID ELECTRIC MOBILITY": "ALSVID ELECTRIC MOBILITY",
+          "变成喜欢的生活。": "into a life you love.",
+          "品牌故事图片区域": "Brand story image area",
+          "找到适合你的骑行方式": "Find the ride that fits you",
+          "整车 车型 配件 品牌故事": "Bikes　Models　Parts　Story",
+          "骑行自由，从这里开始。": "Freedom to ride starts here.",
+          "ALSVID A1 Ultra折叠电动自行车": "ALSVID A1 Ultra Folding Electric Bicycle",
+          "ALSVID A1 E-Bike折叠电动自行车": "ALSVID A1 E-Bike Folding Electric Bicycle",
+          "帮助中心 配送政策 退货政策 联系我们": "Help Center　Shipping Policy　Return Policy　Contact Us",
+          "整车 2 年、车架 5 年质保，随车附合规文件。": "2-year warranty on the bike, 5 years on the frame; compliance documents included.",
+          "轻量设计，城市灵感，开启属于你的骑行方式。": "Lightweight design, urban inspiration — start your own way to ride.",
+          "原厂配件长期供应，就近服务网点提供维修与保养。": "Original parts available long-term; nearby service points handle repairs and maintenance.",
+          "德国本地仓 2–5 个工作日送达，欧盟范围内统一运费。": "Shipped from our German warehouse in 2–5 working days, flat shipping across the EU.",
+          "ALSVID L1 20寸碳纤维折叠电动自行车轻便携智能锂电助力城市通勤标": "ALSVID L1 20-inch Carbon Fiber Folding E-Bike, Lightweight Portable Smart Lithium-Assisted City Commuter",
+          "ALSVID L1 PRO 20寸碳纤维折叠电动自行车 中置电机四联杆减震高端助力": "ALSVID L1 PRO 20-inch Carbon Fiber Folding E-Bike, Mid-Drive Motor, Four-Link Suspension, Premium Assistance",
+          "从城市通勤到长途穿越，ALSVID 用轻量折叠结构与中置电机，重新定义电助力骑行。": "From city commuting to long-distance touring, ALSVID redefines e-assisted riding with a lightweight folding frame and a mid-drive motor.",
+          "十年折叠车研发经验，欧洲本地仓直发。每一台整车都通过 EN 15194 认证，并在出厂前完成 32 项整备检查。": "Ten years of folding-bike R&D, shipped straight from our European warehouse. Every bike is EN 15194 certified and passes 32 pre-delivery checks."
+        }
+      }
+    }
+  ],
+  "storefront_listings": [],
+  "storefront_offers": []
+}

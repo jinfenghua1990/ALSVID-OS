@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>com.alsvid.test-auto-update</string>
+<key>ProgramArguments</key><array><string>/opt/homebrew/Cellar/node/26.0.0/bin/node</string><string>/Users/gino/Library/Application Support/ALSVID/test-auto-update/updater.mjs</string><string>update</string></array>
+<key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/Cellar/node/26.0.0/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+<key>RunAtLoad</key><true/><key>StartInterval</key><integer>300</integer>
+<key>StandardOutPath</key><string>/Users/gino/Library/Application Support/ALSVID/test-auto-update/update.log</string><key>StandardErrorPath</key><string>/Users/gino/Library/Application Support/ALSVID/test-auto-update/update.log</string>
+</dict></plist>

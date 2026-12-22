@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>ALSVID_ADMIN_PASSWORD_LOGIN_ENABLED</key>
+		<string>true</string>
+		<key>ALSVID_API_BASE_URL</key>
+		<string>https://alsvid-api-q7r2ejjbga-ew.a.run.app/api</string>
+		<key>ALSVID_DEALER_PASSWORD_LOGIN_ENABLED</key>
+		<string>true</string>
+		<key>ALSVID_ENV</key>
+		<string>production</string>
+		<key>ALSVID_RELEASE_SHA</key>
+		<string>3387809ccb6a8741491f96a72032bd7e1f62ded9</string>
+		<key>ALSVID_SUPPLIER_PASSWORD_LOGIN_ENABLED</key>
+		<string>true</string>
+		<key>AUTH_BASE_URL</key>
+		<string>http://localhost:3000</string>
+		<key>NODE_ENV</key>
+		<string>production</string>
+		<key>PATH</key>
+		<string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>Label</key>
+	<string>com.alsvid.local-web</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/homebrew/bin/node</string>
+		<string>/Users/gino/Documents/Codex/2026-10-29/https-github-com-jinfenghua1990-alsvid-pulls-4/outputs/ALSVID-numeric-id-preview/apps/web/node_modules/next/dist/bin/next</string>
+		<string>start</string>
+		<string>-p</string>
+		<string>3000</string>
+		<string>-H</string>
+		<string>0.0.0.0</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/tmp/alsvid-local-web.err.log</string>
+	<key>StandardOutPath</key>
+	<string>/tmp/alsvid-local-web.out.log</string>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>WorkingDirectory</key>
+	<string>/Users/gino/Documents/Codex/2026-10-29/https-github-com-jinfenghua1990-alsvid-pulls-4/outputs/ALSVID-numeric-id-preview/apps/web</string>
+</dict>
+</plist>

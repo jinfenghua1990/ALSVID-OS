@@ -1,0 +1,272 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { api } from '../api.js';
+import ProductionAttachmentsPage from './ProductionAttachmentsPage.jsx';
+import DeliveryPage from './DeliveryPage.jsx';
+import ProductionDeliveryItemsPanel from './ProductionDeliveryItemsPanel.jsx';
+import FactoryHandoverPanel from './FactoryHandoverPanel.jsx';
+
+const tabs = ['订单信息', '工厂交货', '生产进度', '发货记录', '到货入库', '后续流转', '附件'];
+const today = () => new Date().toISOString().slice(0, 10);
+const blankItem = () => ({ sku: '', plannedQuantity: 1, unitPrice: '' });
+const initial = { factoryId: '', currency: 'CNY', exchangeRate: '1', orderDate: today(), expectedDeliveryDate: '', note: '', items: [blankItem()] };
+const amount = value => Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const shortDate = value => {
+  if (!value) return '—';
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return text;
+  // 后端返回 UTC 午夜（如 2026-11-15T00:00:00Z），本地 slice 会减一天；按 UTC 取日期。
+  const y = date.getUTCFullYear(), m = String(date.getUTCMonth() + 1).padStart(2, '0'), d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+const toForm = order => ({
+  ...initial, ...(order || {}),
+  orderDate: shortDate(order?.orderDate || initial.orderDate),
+  expectedDeliveryDate: order?.expectedDeliveryDate ? shortDate(order.expectedDeliveryDate) : '',
+  items: order?.items?.length ? order.items.map(item => ({ ...item })) : order?.sku
+    ? [{ sku: order.sku, plannedQuantity: order.plannedQuantity || 1, unitPrice: order.unitPrice ?? order.supplierCost ?? '' }]
+    : [blankItem()],
+  exchangeRate: order?.exchangeRate ?? (order?.currency === 'CNY' ? 1 : ''),
+});
+
+export default function ProductionOrderWorkspace({ user, order, products, factories, onClose, onSaved, onChanged }) {
+  const [tab, setTab] = useState('订单信息');
+  const [form, setForm] = useState(() => toForm(order));
+  const [saved, setSaved] = useState(order || null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deliveries, setDeliveries] = useState([]);
+  const [progressEvents, setProgressEvents] = useState([]);
+  const [progressQuantity, setProgressQuantity] = useState(() => Number(order?.actualQuantity || 0));
+  const [progressNote, setProgressNote] = useState('');
+  const [progressSaving, setProgressSaving] = useState(false);
+  const [factoryConfirming, setFactoryConfirming] = useState(false);
+  const current = saved || order;
+
+  const vehicleProducts = useMemo(() => products.filter(product => product.kind === 'vehicle' && product.status === '启用'), [products]);
+  const skuOptions = useMemo(() => vehicleProducts.flatMap(product => (product.skus || []).filter(sku => sku.enabled !== false).map(sku => ({
+    value: sku.sku,
+    label: sku.sku,
+    product: product.name,
+    spec: [sku.specs?.motor || sku.spec?.motor, sku.specs?.battery || sku.spec?.battery, sku.specs?.colour || sku.spec?.colour || sku.specs?.color].filter(Boolean).join(' / '),
+  }))), [vehicleProducts]);
+
+  const itemTotal = item => Number(item.plannedQuantity || 0) * Number(item.unitPrice || 0);
+  const originalTotal = form.items.reduce((sum, item) => sum + itemTotal(item), 0);
+  const plannedTotal = form.items.reduce((sum, item) => sum + Number(item.plannedQuantity || 0), 0);
+  const isCny = form.currency === 'CNY';
+  const rate = isCny ? 1 : Number(form.exchangeRate || 0);
+  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(order));
+  const canEdit = user?.role === 'admin' && (!current || Number(current.actualQuantity || 0) === 0 && Number(current.deliveryCount || 0) === 0);
+
+  useEffect(() => { if (dirty) window.onbeforeunload = () => ''; else window.onbeforeunload = null; return () => { window.onbeforeunload = null; }; }, [dirty]);
+  useEffect(() => {
+    if (!current) { setDeliveries([]); setProgressEvents([]); return; }
+    let alive = true;
+    api.productionDeliveries(current.id).then(rows => { if (alive) setDeliveries(rows); }).catch(() => {});
+    api.productionProgressEvents(current.id).then(rows => { if (alive) setProgressEvents(rows); }).catch(() => { if (alive) setProgressEvents([]); });
+    return () => { alive = false; };
+  }, [current?.id]);
+  useEffect(() => { setProgressQuantity(Number(current?.actualQuantity || 0)); }, [current?.id, current?.actualQuantity]);
+
+  const deliveryStats = useMemo(() => {
+    const active = deliveries.filter(row => row.status !== '已取消');
+    return {
+      count: active.length,
+      receiptCount: active.filter(row => Number(row.receivedQuantity || 0) > 0).length,
+      received: active.reduce((sum, row) => sum + Number(row.receivedQuantity || 0), 0),
+      inTransit: active.some(row => row.status === '在途'),
+    };
+  }, [deliveries]);
+  // 状态同时反映生产完成度和实际货物流转。
+  const flowStatus = !current ? '待发运'
+    : current.status === '已取消' ? '已取消'
+    : Number(current.plannedQuantity || 0) > 0
+      && Number(current.actualQuantity || 0) >= Number(current.plannedQuantity || 0)
+      && deliveryStats.received >= Number(current.plannedQuantity || 0) ? '已完成'
+    : deliveryStats.received > 0 ? '部分入库'
+    : deliveryStats.inTransit ? '运输中'
+    : current.status === '生产中' || (Number(current.actualQuantity || 0) > 0 && Number(current.actualQuantity || 0) < Number(current.plannedQuantity || 0)) ? '生产中'
+    : Number(current.actualQuantity || 0) === 0 && current.status === '待工厂确认' ? '待工厂确认'
+    : '待发运';
+
+  const updateItem = (index, patch) => setForm(prev => ({ ...prev, items: prev.items.map((row, i) => i === index ? { ...row, ...patch } : row) }));
+  const addItem = () => setForm(prev => ({ ...prev, items: [...prev.items, blankItem()] }));
+  const removeItem = index => setForm(prev => prev.items.length <= 1 ? prev : ({ ...prev, items: prev.items.filter((_, i) => i !== index) }));
+
+  const save = async event => {
+    event?.preventDefault();
+    if (!canEdit) return;
+    setSaving(true); setError('');
+    try {
+      const payload = {
+        ...form,
+        items: form.items.map(item => ({ sku: item.sku, plannedQuantity: Number(item.plannedQuantity), unitPrice: Number(item.unitPrice) })),
+        exchangeRate: rate,
+        exchangeRateSource: isCny ? 'CNY 固定汇率' : '人工填写',
+      };
+      const result = current ? await api.updateProductionOrder(current.id, payload) : await api.createProductionOrder(payload);
+      const created = result.after || result;
+      setSaved(created); onSaved?.(created);
+    } catch (e) { setError(e.message); } finally { setSaving(false); }
+  };
+
+  const saveProgress = async event => {
+    event.preventDefault();
+    if (!current?.id || progressSaving) return;
+    setProgressSaving(true); setError('');
+    try {
+      const result = await api.updateProductionProgress(current.id, { actualQuantity: Number(progressQuantity), note: progressNote });
+      const after = result.after || result;
+      const next = { ...current, ...after, progressPercent: current.plannedQuantity ? Math.round(Number(after.actualQuantity || 0) * 100 / Number(current.plannedQuantity)) : 0 };
+      setSaved(next); onSaved?.(next); setProgressNote('');
+      setProgressEvents(await api.productionProgressEvents(current.id));
+    } catch (e) { setError(e.message); } finally { setProgressSaving(false); }
+  };
+
+  const confirmFactory = async () => {
+    if (!current?.id || factoryConfirming) return;
+    setFactoryConfirming(true); setError('');
+    try { const after = await api.confirmProductionFactory(current.id); const next = { ...current, ...after }; setSaved(next); onSaved?.(next); }
+    catch (e) { setError(e.message); }
+    finally { setFactoryConfirming(false); }
+  };
+
+  const title = current ? `生产订单 · ${current.orderNo}` : '新建生产订单';
+  const empty = message => <p className="hint">{current ? message : '请先保存订单；本页会保留已输入内容。'}</p>;
+
+  return <div className="pow">
+    {/* 顶部 Header：单号 / 状态 / 操作区 */}
+    <div className="pow-head">
+      <div className="pow-head__main">
+        <div className="pow-head__title">
+          <h2>{title}</h2>
+          <span className={'pow-status' + (flowStatus === '已完成' ? ' is-done' : '')}>{flowStatus}</span>
+        </div>
+      </div>
+      <div className="pow-head__actions">
+        {tab === '订单信息' && canEdit && <button className="btn primary" form="production-order-form" type="submit" disabled={saving}>{saving ? '保存中…' : current ? '保存订单' : '保存并生成订单号'}</button>}
+        <button className="btn" type="button" onClick={onClose}>返回列表</button>
+      </div>
+    </div>
+
+    <div className="tabs pow-tabs" role="tablist" aria-label="生产订单详情">
+      {tabs.map((name, index) => <button key={name} type="button" role="tab" aria-selected={tab === name}
+        className={'tab' + (tab === name ? ' active' : '')} onClick={() => setTab(name)}>
+        {name}{index === 3 && deliveryStats.count > 0 ? ` (${deliveryStats.count})` : ''}{index === 4 && deliveryStats.receiptCount > 0 ? ` (${deliveryStats.receiptCount})` : ''}
+      </button>)}
+    </div>
+    {error && <p className="error-text" role="alert">{error}</p>}
+
+    {tab === '订单信息' && <form id="production-order-form" className="pow-form" onSubmit={save}>
+      <div className="pow-grid">
+        {/* 左侧业务主表单 70% */}
+        <div className="pow-main">
+          <section className="card pow-card">
+            <div className="pow-card__head"><h3>基础信息</h3><span className="pow-card__hint">订单号由系统按日期自动生成</span></div>
+            <div className="pow-fields">
+              <div className="field"><label>生产订单号</label><input readOnly value={current?.orderNo || '保存后自动生成'} /></div>
+              <div className="field"><label>订单日期</label><input type="date" value={form.orderDate} onChange={e => setForm({ ...form, orderDate: e.target.value })} required disabled={!canEdit} /></div>
+              <div className="field"><label>合作工厂</label><select value={form.factoryId} onChange={e => setForm({ ...form, factoryId: e.target.value })} required disabled={!canEdit}><option value="">选择已启用工厂</option>{factories.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></div>
+              <div className="field"><label>预计交付日期</label><input type="date" value={form.expectedDeliveryDate} onChange={e => setForm({ ...form, expectedDeliveryDate: e.target.value })} required disabled={!canEdit} /></div>
+              <div className="field pow-span-2"><label>结算币种</label><select value={form.currency} onChange={e => setForm({ ...form, currency: e.target.value, exchangeRate: e.target.value === 'CNY' ? '1' : '' })} disabled={!canEdit}>{['CNY', 'EUR', 'USD'].map(x => <option key={x}>{x}</option>)}</select></div>
+              <div className="field pow-span-2"><label>备注说明</label><textarea value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} disabled={!canEdit} placeholder="填写交付、包装或运输说明" /></div>
+            </div>
+          </section>
+
+          <section className="card pow-card">
+            <div className="pow-card__head">
+              <h3>车型明细</h3>
+              <div className="pow-card__tools">{canEdit && <button className="btn small" type="button" onClick={addItem}>＋ 添加车型 SKU</button>}</div>
+            </div>
+            <div className="table-scroll">
+              <table className="table pow-items">
+                <thead><tr><th className="pow-col-no">#</th><th>车型 SKU / 产品名称</th><th>配置摘要</th><th className="pow-col-qty">采购数量</th><th className="pow-col-price">采购单价</th><th className="pow-col-total">小计金额</th>{canEdit && <th className="pow-col-act">操作</th>}</tr></thead>
+                <tbody>
+                  {form.items.map((item, index) => {
+                    const option = skuOptions.find(x => x.value === item.sku);
+                    return <tr key={index}>
+                      <td className="pow-col-no">{String(index + 1).padStart(2, '0')}</td>
+                      <td>
+                        {canEdit ? <select value={item.sku} onChange={e => updateItem(index, { sku: e.target.value })} required><option value="">选择整车 SKU</option>{skuOptions.map(x => <option key={x.value} value={x.value}>{x.label} · {x.product}</option>)}</select>
+                          : <><strong className="pow-sku">{item.sku || '—'}</strong><small>{option?.product || item.productName || '—'}</small></>}
+                      </td>
+                      <td className="pow-spec">{option?.spec || '—'}</td>
+                      <td>{canEdit ? <input type="number" min="1" step="1" value={item.plannedQuantity} onChange={e => updateItem(index, { plannedQuantity: e.target.value })} required /> : `${item.plannedQuantity} 辆`}</td>
+                      <td>{canEdit ? <input type="number" min="0" step="0.01" value={item.unitPrice} onChange={e => updateItem(index, { unitPrice: e.target.value })} required /> : `${form.currency} ${amount(item.unitPrice)}`}</td>
+                      <td className="pow-num"><strong>{form.currency} {amount(itemTotal(item))}</strong></td>
+                      {canEdit && <td className="pow-col-act"><button className="btn small" type="button" disabled={form.items.length === 1} onClick={() => removeItem(index)}>移除</button></td>}
+                    </tr>;
+                  })}
+                </tbody>
+                <tfoot><tr>
+                  <td colSpan={3}>合计 {form.items.length} 个车型 SKU</td>
+                  <td className="pow-num">{plannedTotal} 辆</td>
+                  <td />
+                  <td className="pow-num"><strong>{form.currency} {amount(originalTotal)}</strong></td>
+                  {canEdit && <td />}
+                </tr></tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        {/* 右侧结算摘要卡 30% */}
+        <aside className="pow-side">
+          <section className="card pow-card pow-settle">
+            <div className="pow-card__head"><h3>费用与结算</h3></div>
+            <dl className="pow-kv">
+              <div><dt>计划总数</dt><dd>{plannedTotal} 辆</dd></div>
+              <div><dt>原币订单总额</dt><dd className="pow-kv__strong">{form.currency} {amount(originalTotal)}</dd></div>
+              <div><dt>参考汇率</dt><dd>{isCny ? '1.000000' : (rate ? Number(rate).toFixed(6) : '待录入')}{!isCny && <small> · {current?.exchangeRateSource || (canEdit ? '人工填写' : '—')}</small>}</dd></div>
+              <div><dt>{isCny ? '结算币种' : '折合人民币'}</dt><dd className="pow-kv__strong">{isCny ? 'CNY 人民币结算' : `CNY ${amount(originalTotal * rate)}`}</dd></div>
+            </dl>
+            <div className="pow-settle__note">
+              {!isCny && canEdit && <div className="field"><label>参考汇率（1 {form.currency} = CNY）</label><input type="number" min="0" step="0.000001" value={form.exchangeRate} onChange={e => setForm({ ...form, exchangeRate: e.target.value })} required /><span className="hint">保存后本次汇率固定。</span></div>}
+              <p className="hint">人民币金额仅供成本参考，不改变原币结算金额。</p>
+            </div>
+          </section>
+
+          <section className="card pow-card pow-links">
+            <div className="pow-card__head"><h3>业务关联</h3></div>
+            <div className="pow-links__grid">
+              <button type="button" onClick={() => setTab('工厂交货')}><span>工厂交货</span><strong>—</strong></button>
+              <button type="button" onClick={() => setTab('发货记录')}><span>发货单</span><strong>{deliveryStats.count}</strong></button>
+              <button type="button" onClick={() => setTab('到货入库')}><span>已入库批次</span><strong>{deliveryStats.receiptCount}</strong></button>
+              <button type="button" onClick={() => setTab('生产进度')}><span>生产完成</span><strong>{current ? `${current.actualQuantity || 0} / ${current.plannedQuantity || 0}` : '—'}</strong></button>
+              <button type="button" onClick={() => setTab('附件')}><span>附件</span><strong>—</strong></button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      {/* 底部常驻操作栏 */}
+      <div className="pow-foot">
+        <span className="pow-foot__hint" />
+        <div className="pow-foot__actions">
+          <button className="btn" type="button" onClick={onClose}>取消</button>
+        </div>
+      </div>
+    </form>}
+
+    {tab === '工厂交货' && (current ? <FactoryHandoverPanel order={current} user={user} onChanged={onChanged} /> : empty(''))}
+    {tab === '生产进度' && (current ? <form className="card pow-card pow-progress" onSubmit={saveProgress}>
+      <div className="pow-card__head"><h3>生产进度</h3><span className="pow-card__hint">只记录工厂确认与完成数量，不记录工厂内部工序或质检</span></div>
+      <div className="pow-fields">
+        <div className="field"><label>工厂确认</label><div className="pow-inline-control"><input readOnly value={current.factoryConfirmedAt ? shortDate(current.factoryConfirmedAt) : '待工厂确认'} />{user?.role === 'admin' && !current.factoryConfirmedAt && <button className="btn small" type="button" onClick={confirmFactory} disabled={factoryConfirming}>{factoryConfirming ? '确认中…' : '确认工厂'}</button>}</div></div>
+        <div className="field"><label>生产开始</label><input readOnly value={current.productionStartedAt ? shortDate(current.productionStartedAt) : '尚未开始'} /></div>
+        <div className="field"><label>生产完成数量（辆）</label><input type="number" min="0" max={current.plannedQuantity || undefined} step="1" value={progressQuantity} onChange={e => setProgressQuantity(e.target.value)} disabled={user?.role !== 'admin'} /></div>
+        <div className="field"><label>实际完成日期</label><input readOnly value={current.productionCompletedAt ? shortDate(current.productionCompletedAt) : '尚未完成'} /></div>
+        {user?.role === 'admin' && <div className="field pow-span-2"><label>进度说明</label><textarea value={progressNote} onChange={e => setProgressNote(e.target.value)} placeholder="填写本次生产进度更新说明" /></div>}
+      </div>
+      <div className="pow-progress__summary">当前进度：<strong>{current.progressPercent || 0}%</strong> · 已完成 {current.actualQuantity || 0} / {current.plannedQuantity || 0} 辆</div>
+      {user?.role === 'admin' && <div className="pow-foot__actions"><button className="btn primary" type="submit" disabled={progressSaving || !current.factoryConfirmedAt}>{progressSaving ? '保存中…' : '保存生产进度'}</button>{!current.factoryConfirmedAt && <span className="hint">请先确认工厂</span>}</div>}
+      <div className="pow-progress__history"><h4>进度更新记录</h4>{progressEvents.length ? <div className="table-wrap"><table><thead><tr><th>更新时间</th><th>完成数量</th><th>说明</th><th>更新人</th></tr></thead><tbody>{progressEvents.map(event => <tr key={event.id}><td>{event.createdAt ? new Date(event.createdAt).toLocaleString('zh-CN') : '—'}</td><td>{event.actualQuantity ?? '—'}</td><td>{event.note || '—'}</td><td>{event.actor || '—'}</td></tr>)}</tbody></table></div> : <div className="empty">暂无进度更新记录</div>}</div>
+    </form> : empty(''))}
+    {tab === '发货记录' && (current ? <><div className="pow-delivery pow-delivery--dispatch"><DeliveryPage user={user} active initialOrderId={current.id} mode="shipping" onChanged={onChanged} /></div><ProductionDeliveryItemsPanel order={current} products={products} user={user} /></> : empty(''))}
+    {tab === '到货入库' && (current ? <div className="pow-delivery pow-delivery--receipt"><DeliveryPage user={user} active initialOrderId={current.id} mode="receipt" onChanged={onChanged} /></div> : empty(''))}
+    {tab === '后续流转' && (current ? <FactoryHandoverPanel order={current} user={user} mode="flow" /> : empty(''))}
+    {tab === '附件' && (current ? <ProductionAttachmentsPage user={user} active initialOrderId={current.id} /> : empty(''))}
+  </div>;
+}

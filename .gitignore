@@ -43,3 +43,8 @@ gha-creds-*.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local build snapshots and release archives
+dist-before-*/
+.assets-v2-preview/
+_backup-*.tar.gz

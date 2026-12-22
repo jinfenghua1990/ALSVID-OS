@@ -15,3 +15,14 @@
 **/*.log
 server/data
 _backup-*
+
+# Local build snapshots and runtime exports
+**/dist.old*
+**/dist.new
+**/dist-before-*
+**/dist.bak-*
+**/.assets-v2-preview
+**/backup-*.json
+**/*.tsbuildinfo
+**/.DS_Store
+apps/admin-api/data

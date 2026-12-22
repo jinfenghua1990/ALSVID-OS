@@ -1,14 +1,17 @@
-FROM node:22-alpine AS build
+ARG NODE_IMAGE=node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY apps/storefront/package.json apps/storefront/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY apps/storefront/ ./
 ENV NEXT_TELEMETRY_DISABLED=1 ALSVID_API_ORIGIN=http://127.0.0.1:8089 SITE_ORIGINS=http://127.0.0.1:8091 SITE_URL=http://127.0.0.1:8091
 RUN npm run build
-FROM node:22-alpine
+FROM ${NODE_IMAGE}
 WORKDIR /app
-COPY --from=build --chown=node:node /app /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8091 HOSTNAME=0.0.0.0
 USER node
 EXPOSE 8091
-CMD ["node","node_modules/next/dist/bin/next","start","-H","0.0.0.0","-p","8091"]
+CMD ["node","server.js"]

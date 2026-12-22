@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { seoProductIdOf } from '../product-identity.js';
 import SiteShellPanel from './SiteShellPanel.jsx';
 import { CatalogLayoutPanel, StandardDetailPanel, GlobalModulesPanel, useCmsDocument } from './ProductDesignPanels.jsx';
+import ProductTemplateReleaseReview from './ProductTemplateReleaseReview.jsx';
 
 // 店铺装修工作区：页面 TAB + 工具条 + 左侧按版本模块操作 + 右侧全铺开真实预览。
 // 产品拆成 3 个同级页面：全部产品（列表页版式）、商品详情页（图文，按商品）、商品详情页（公共模块，全局）。
@@ -53,8 +54,11 @@ function PageDesignWorkspace({ active = true, user, onSectionChange }) {
   const [products, setProducts] = useState([]);
   const [publishedMap, setPublishedMap] = useState(() => new Map());
   const [designProductId, setDesignProductId] = useState('');
+  const [storefrontOrigin, setStorefrontOrigin] = useState('');
+  const [previewOriginError, setPreviewOriginError] = useState('');
   const [productQuery, setProductQuery] = useState('');
   const [notice, setNotice] = useState('');
+  const [cmsReview, setCmsReview] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [layoutLoaded, setLayoutLoaded] = useState(false);
@@ -79,6 +83,29 @@ function PageDesignWorkspace({ active = true, user, onSectionChange }) {
       if (!alive) return;
       setLayout(draft?.data || null);
       setLayoutLoaded(true);
+    });
+    return () => { alive = false; };
+  }, [active]);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    let alive = true;
+    api.layoutStorefrontRevalidateStatus().then(result => {
+      const raw = result?.data?.storefrontPublicOrigin;
+      let origin = '';
+      try {
+        const url = new URL(raw);
+        if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash) origin = url.origin;
+      } catch (_) {}
+      if (alive) {
+        setStorefrontOrigin(origin);
+        setPreviewOriginError(origin ? '' : '未配置有效的前台预览地址，请检查商城前台连接设置。');
+      }
+    }).catch(error => {
+      if (alive) {
+        setStorefrontOrigin('');
+        setPreviewOriginError(error.message || '无法读取前台预览地址。');
+      }
     });
     return () => { alive = false; };
   }, [active]);
@@ -203,19 +230,19 @@ function PageDesignWorkspace({ active = true, user, onSectionChange }) {
 
   // 预览地址：线上 / 草稿 / 历史版本分别走不同参数
   const previewUrl = useMemo(() => {
-    if (!current) return '';
+    if (!current || !storefrontOrigin) return '';
     const base = current.path === '/' ? `/www/${locale}` : `/www/${locale}${current.path}`;
     const previewParams = selected === 'draft' ? '?draft=1' : selected.startsWith('v:') ? `?version=${selected.slice(2)}` : '';
     // 产品：一级「全部产品」是列表页版式；二级「商品详情页」落到当前选中商品的详情页
     if (current.type === 'product_template') {
-      if (subPage === 'list') return `${base}${previewParams}`;
+      if (subPage === 'list') return new URL(`${base}${previewParams}`, storefrontOrigin).toString();
       const slug = publishedMap.get(String(designProductId));
-      return slug ? `${base}/${encodeURIComponent(slug)}${previewParams}` : `${base}${previewParams}`;
+      return new URL(slug ? `${base}/${encodeURIComponent(slug)}${previewParams}` : `${base}${previewParams}`, storefrontOrigin).toString();
     }
-    if (selected === 'draft') return `${base}?draft=1`;
-    if (selected.startsWith('v:')) return `${base}?version=${selected.slice(2)}`;
-    return base;
-  }, [current, locale, selected, subPage, designProductId, publishedMap]);
+    if (selected === 'draft') return new URL(`${base}?draft=1`, storefrontOrigin).toString();
+    if (selected.startsWith('v:')) return new URL(`${base}?version=${selected.slice(2)}`, storefrontOrigin).toString();
+    return new URL(base, storefrontOrigin).toString();
+  }, [current, locale, selected, subPage, designProductId, publishedMap, storefrontOrigin]);
 
   // 点击模块目录 → 通知预览 iframe 滚动到该模块并高亮。
   // iframe 可能正在加载（换语言/换商品会重载），所以点一下先记成「待定位」，
@@ -297,8 +324,17 @@ function PageDesignWorkspace({ active = true, user, onSectionChange }) {
 
   // 顶部动作条：公共模块的保存 / 发布（状态来自提升到本层的 useCmsDocument）
   const doGlobalSave = async () => { if (await globalCms.save()) setNotice('公共模块草稿已保存'); };
-  const doGlobalPublish = async () => {
-    if (await globalCms.publish()) { setNotice('公共模块已发布，请通过正式前台验收'); await refreshPages(); await refreshVersions(); }
+  const openCatalogReview = page => setCmsReview({ page, previewScope: 'listing', productId: '' });
+  const doGlobalPublish = () => {
+    if (!designProductId) { setError('请先选择一个已发布商品，作为详情页审核样本。'); return; }
+    if (globalCms.page) setCmsReview({ page: globalCms.page, previewScope: 'product', productId: designProductId });
+  };
+  const onCmsReviewed = async updated => {
+    setCmsReview(null);
+    setNotice(updated.storefrontRevalidate?.ok ? `商品模板已发布 v${updated.publishedVersion}，前台缓存刷新成功。` : `商品模板已发布 v${updated.publishedVersion}；前台缓存刷新尚未确认，请独立检查。`);
+    await refreshPages();
+    await refreshVersions();
+    if (globalCms.page?.id === updated.id) await globalCms.reload();
   };
   // 发布记录里的「载入为草稿」：换草稿内容，不动线上，也不覆盖原始快照
   const loadVersionAsDraft = async version => {
@@ -452,7 +488,7 @@ function PageDesignWorkspace({ active = true, user, onSectionChange }) {
             </div>)}
           </div>}
         </div>
-        <button type="button" className="btn small primary" disabled={globalCms.busy || globalCms.dirty || !globalCms.doc} onClick={doGlobalPublish}>{globalCms.busy ? '发布中…' : '发布'}</button>
+        <button type="button" className="btn small primary" disabled={globalCms.busy || globalCms.dirty || !globalCms.doc || !designProductId} onClick={doGlobalPublish}>发布前检查</button>
       </div>
     </div>}
 
@@ -462,7 +498,7 @@ function PageDesignWorkspace({ active = true, user, onSectionChange }) {
       {isProduct ? (subPage === 'list'
         ? <aside className="sdw__panel">
           <div className="sdw__side-head"><h3 className="sdw__side-title">列表页版式</h3></div>
-          {row ? <CatalogLayoutPanel row={row} locale={locale} products={products} publishedMap={publishedMap} onPublished={refreshPages} notify={setNotice}/> : <p className="sdw__tip">该语言（{locale}）还没有产品页模板记录，请先在「页面管理」创建 product_template 页面。</p>}
+          {row ? <CatalogLayoutPanel row={row} locale={locale} products={products} publishedMap={publishedMap} onPublished={refreshPages} notify={setNotice} onReview={openCatalogReview}/> : <p className="sdw__tip">该语言（{locale}）还没有产品页模板记录，请先在「页面管理」创建 product_template 页面。</p>}
         </aside>
         : subPage === 'graphic'
           ? <>
@@ -588,10 +624,11 @@ function PageDesignWorkspace({ active = true, user, onSectionChange }) {
         <div className={'sdw__frame' + (device === 'mobile' ? ' is-mobile' : '')}>
           {canPreview
             ? <iframe ref={frameRef} onLoad={handleFrameLoad} title={`${current?.label || '页面'}预览`} src={previewUrl} />
-            : <div className="sdw__noview">{current?.path === '/' ? '可视化装修草稿需进入编辑器查看' : '该版本暂无可预览内容'}</div>}
+            : <div className="sdw__noview">{previewOriginError || (current?.path === '/' ? '可视化装修草稿需进入编辑器查看' : '该版本暂无可预览内容')}</div>}
           {canPreview && previewFlag && <span className="sdw__flag">{previewFlag}</span>}
         </div>
       </section>
     </div>
+    {cmsReview && <ProductTemplateReleaseReview key={`${cmsReview.page.id}:${cmsReview.page.revision}:${cmsReview.previewScope}:${cmsReview.productId}`} {...cmsReview} storefrontOrigin={storefrontOrigin} onClose={() => setCmsReview(null)} onPublished={onCmsReviewed}/>}
   </div>;
 }

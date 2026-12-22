@@ -1,0 +1,8 @@
+[Unit]
+Description=ALSVID disk capacity check
+
+[Service]
+Type=oneshot
+User=alsvid-monitor
+Environment=ALSVID_DISK_PATH=/
+ExecStart=/opt/alsvid/scripts/cx23/check-disk.sh

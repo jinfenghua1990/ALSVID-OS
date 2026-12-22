@@ -69,11 +69,11 @@ export function useCmsDocument(row, enabled = true) {
   return { page, doc, setDoc, dirty, busy, error, save, publish, reload: load };
 }
 
-function SaveBar({ dirty, busy, error, onSave, onPublish, publishedVersion, hint }) {
+function SaveBar({ dirty, busy, error, onSave, onPublish, publishedVersion, hint, publishLabel = '发布' }) {
   return <div className="sdp__bar">
     <span className="sdp__status">{publishedVersion ? `线上版本 v${publishedVersion}` : '尚未发布'}{dirty ? ' · 有未保存修改' : ''}</span>
     <button type="button" className="btn small" disabled={!dirty || busy} onClick={onSave}>{busy ? '处理中…' : '保存草稿'}</button>
-    <button type="button" className="btn small primary" disabled={busy || dirty} onClick={onPublish}>发布</button>
+    <button type="button" className="btn small primary" disabled={busy || dirty} onClick={onPublish}>{publishLabel}</button>
     {hint && <span className="hint">{hint}</span>}
     {error && <span className="error-text">{error}</span>}
   </div>;
@@ -200,17 +200,17 @@ function CopyEditor({ title, value, onChange, defaultTitle }) {
   </section>;
 }
 
-export function CatalogLayoutPanel({ row, locale, products, publishedMap, onPublished, notify }) {
-  const { doc, setDoc, dirty, busy, error, save, publish } = useCmsDocument(row);
+export function CatalogLayoutPanel({ row, locale, products, publishedMap, onPublished, notify, onReview }) {
+  const { page, doc, setDoc, dirty, busy, error, save } = useCmsDocument(row);
   if (!doc) return <p className="sdw__tip">{error || '正在读取版式配置…'}</p>;
   const enabled = doc.catalogLayout != null;
   const layout = doc.catalogLayout || { sort: 'sales', categories: [] };
   const patch = next => setDoc({ ...doc, catalogLayout: next });
   const publishedVehicles = products.filter(p => p.kind === 'vehicle' && p.status === '启用' && publishedMap.has(p.id));
   const doSave = async () => { if (await save()) notify('列表页版式草稿已保存'); };
-  const doPublish = async () => { if (await publish()) { notify('列表页版式已发布'); onPublished?.(); } };
+  const doPublish = () => { if (page) onReview?.(page); };
   return <div className="sdp">
-    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishedVersion={row.publishedVersion}/>
+    <SaveBar dirty={dirty} busy={busy} error={error} onSave={doSave} onPublish={doPublish} publishedVersion={row.publishedVersion} publishLabel="发布前检查" hint="发布前将核对三种语言和两种设备的真实列表页。"/>
     <section className="sdp__module">
       <header><strong>启用装修版式</strong></header>
       <label className="sdp__check"><input type="checkbox" checked={enabled} onChange={e => patch(e.target.checked ? { sort: 'sales', categories: [] } : null)}/> 分类导航 + 产品自动展示</label>

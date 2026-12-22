@@ -1,6 +1,6 @@
 # 部署配置清单（8089 管理后台 / 8091 独立商城）
 
-目的：**迁移到 Hetzner 只改部署配置与环境变量，不改业务源码。**
+目的：**迁移到 Hetzner 保持业务行为不变，同时配置 CX23 数据库连接保护、部署参数和环境变量。**
 端口、域名、内部地址一律通过环境变量注入；源码里只有 `storefront/src/lib/origins.ts`
 与 `server/index.js` 保留了「本地开发兜底」，生产环境不会静默回退。
 
@@ -25,8 +25,10 @@
 > `ALSVID_STOREFRONT_PUBLIC_ORIGIN` 是对外域名。混用会导致「预览打不开」或「刷新连不上」。
 
 **启动方式**：`npm start` 走 `secret-bootstrap.js`（先取运行时配置再拉起 `index.js`），
-这是唯一正确的生产方式 —— 直接用 `node index.js` 会绕过密钥加载，起不来或跑在缺配置状态。
+这是当前 GCP Secret Manager 部署的生产方式。直接用 `node index.js` 会绕过该部署的密钥加载，起不来或跑在缺配置状态。
 调试时若环境变量已备齐，可用 `npm run start:direct` 跳过 bootstrap，**不要用于部署**。
+
+**CX23 例外**：Hetzner Compose 由 root 保护的 `env_file` 注入运行配置，并在启动前用 `cx23-preflight.js` 校验；API 容器因此直接运行 `node index.js`。必须设置 `ALSVID_DATABASE_TARGET=cx23`、`ALSVID_DATABASE_HOST=postgres`、正确的 `ALSVID_DATABASE_NAME`，并使用 `alsvid_app` 的目标库连接串。CX23 公网服务只能在授权恢复完成并验收目标库后启动；应用启动不会自动初始化或迁移 schema。
 
 ## 二、8091（Next.js 独立商城）
 

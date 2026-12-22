@@ -214,6 +214,26 @@ export async function getCmsProductTemplate(locale: Locale, productId = '') {
   return getJson<{ id: string; name: string; locale: string; isProductSpecific: boolean; seo: { title?: string; description?: string }; productLayout?: { gallery?: 'standard' | 'immersive' | 'mosaic' | 'columns'; specifications?: 'list' | 'table' | 'accordion'; reviews?: 'list' | 'cards' }; modules?: ProductTemplateModules; performance?: PerformanceConfig; performanceSpecs?: PerformanceSpec[]; masterSpecs?: PerformanceSpec[]; packageSpecs?: PerformanceSpec[]; downloads?: ProductDownload[]; catalogLayout?: CatalogLayout; blocks: CmsBlock[] }>(`/api/cms/product-template?locale=${locale}&productId=${encodeURIComponent(productId)}`);
 }
 
+export type ProductTemplateReviewPreview = {
+  template: Awaited<ReturnType<typeof getCmsProductTemplate>>;
+  receipt: string;
+  session: string;
+  locale: Locale;
+  device: 'desktop' | 'mobile';
+  draft: boolean;
+};
+
+export async function getProductTemplateReviewPreview(locale: Locale, productId: string, token: string) {
+  const query = new URLSearchParams({ locale, productId, token });
+  return getJsonLive<ProductTemplateReviewPreview>(`/api/cms/product-template-review-preview?${query.toString()}`);
+}
+
+export type StorefrontLayoutReviewPreview = { html:string; css:string; confirmationToken:string; session:string; locale:Locale; device:'desktop'|'mobile'; draft:boolean; scope:string; revision:number; version:number };
+export async function getStorefrontLayoutReviewPreview(locale:Locale,token:string){
+  const query=new URLSearchParams({locale,token});
+  return getJsonLive<StorefrontLayoutReviewPreview>(`/api/site/layout-draft/release-review-preview?${query.toString()}`);
+}
+
 export interface SharedModuleRef {
   mode: 'follow' | 'pinned' | 'independent';
   moduleId?: string;

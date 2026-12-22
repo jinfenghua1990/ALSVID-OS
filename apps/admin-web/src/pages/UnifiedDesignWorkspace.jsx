@@ -31,6 +31,7 @@ export default function UnifiedDesignWorkspace({active,user,onOpenEditor}){
  const focus=id=>{setFocusResult('');if(preview&&frame.current?.contentWindow)frame.current.contentWindow.postMessage({type:'alsvid:design-focus',id},origin)};
  useEffect(()=>{const handler=event=>{if(event.source!==frame.current?.contentWindow||event.origin!==origin||event.data?.type!=='alsvid:design-focus-result'||event.data.id!==selected)return;setFocusResult(event.data.found?'已定位当前模块':'前台当前未找到该模块（可能隐藏或尚未接入）')};window.addEventListener('message',handler);return()=>window.removeEventListener('message',handler)},[origin,selected]);
  useEffect(()=>{focus(selected)},[selected,preview]);
+ useEffect(()=>{if(!preview)return;const timers=[350,1200,2400].map(ms=>setTimeout(()=>focus(selected),ms));return()=>timers.forEach(clearTimeout)},[selected,preview]);
  const showHistory=async module=>{const row=records[module.path];if(!row)return;const seq=++historyRequest.current;setHistory({name:module.name,loading:true,rows:[]});try{const rows=await api.cmsVersions(row.id);if(seq===historyRequest.current)setHistory({name:module.name,rows})}catch(e){if(seq===historyRequest.current)setHistory({name:module.name,error:e.message,rows:[]})}};
  if(user?.role!=='admin')return <p className="hint">仅管理员可管理装修。</p>;
  return <div className="udw">

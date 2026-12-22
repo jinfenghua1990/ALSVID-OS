@@ -72,13 +72,85 @@ function assertApplicationDatabase(connectionString) {
     }
     return;
   }
+  if (process.env.ALSVID_DATABASE_TARGET === 'cx23') {
+    assertCx23Database(connectionString, 'alsvid_app');
+    return;
+  }
+  if (process.env.ALSVID_DATABASE_TARGET && process.env.ALSVID_DATABASE_TARGET !== 'neon') throw new Error('Unknown ALSVID_DATABASE_TARGET.');
   assertSharedCloudDatabase(connectionString);
 }
 
+function assertCx23Database(connectionString, expectedUser) {
+  let url;
+  try { url = new URL(connectionString); } catch { throw new Error('CX23 DATABASE_URL must be a valid PostgreSQL URL.'); }
+  const expectedHost = String(process.env.ALSVID_DATABASE_HOST || '').trim().toLowerCase();
+  const expectedName = String(process.env.ALSVID_DATABASE_NAME || '').trim();
+  let databaseName;
+  let username;
+  try {
+    databaseName = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+    username = decodeURIComponent(url.username || '');
+  } catch { throw new Error('CX23 database URL is invalid.'); }
+  const host = url.hostname.toLowerCase();
+  const localHost = host === 'localhost' || host.endsWith('.localhost') || host === '0.0.0.0' || host === '[::1]' || host === '[::]' || /^127(?:\.\d{1,3}){3}$/.test(host);
+  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !expectedHost || !expectedName
+    || localHost || host !== expectedHost || databaseName !== expectedName || username !== expectedUser
+    || !url.password || url.search || url.hash) {
+    throw new Error(`DATABASE_URL must use the ${expectedUser} role and match the explicitly configured CX23 database target.`);
+  }
+}
+
+function assertMigrationDatabase(connectionString) {
+  if (process.env.ALSVID_DATABASE_TARGET === 'cx23') {
+    assertCx23Database(connectionString, 'alsvid_owner');
+    return;
+  }
+  assertApplicationDatabase(connectionString);
+}
+
 const SCHEMA = 'alsvid_v2';
+let cx23SharedPool;
+let cx23ConnectionString;
+let cx23PoolUsers = 0;
 
 function createPool(connectionString, options = {}) {
   assertApplicationDatabase(connectionString);
+  // In test mode assertApplicationDatabase above still requires the explicit
+  // isolated Neon target; use the same pool implementation for integration tests.
+  if (process.env.ALSVID_DATABASE_TARGET === 'cx23') {
+    const limit = Number(process.env.ALSVID_DATABASE_POOL_MAX || 15);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error('ALSVID_DATABASE_POOL_MAX must be an integer between 1 and 50.');
+    if (cx23SharedPool && cx23ConnectionString !== connectionString) throw new Error('CX23 pool already belongs to a different database.');
+    if (!cx23SharedPool) {
+      cx23SharedPool = createConfiguredPool(connectionString, { ...options, max: limit, connectionTimeoutMillis: 10000 });
+      cx23ConnectionString = connectionString;
+    }
+    const pool = cx23SharedPool;
+    cx23PoolUsers += 1;
+    let closed = false;
+    const handle = Object.create(pool);
+    for (const method of ['connect', 'query', 'queryMany']) {
+      handle[method] = (...args) => {
+        if (closed) return Promise.reject(new Error('Database pool handle is closed.'));
+        return pool[method](...args);
+      };
+    }
+    handle.end = async () => {
+      if (closed) return;
+      closed = true;
+      cx23PoolUsers -= 1;
+      if (cx23PoolUsers === 0 && cx23SharedPool === pool) {
+        cx23SharedPool = undefined;
+        cx23ConnectionString = undefined;
+        await pool.end();
+      }
+    };
+    return handle;
+  }
+  return createConfiguredPool(connectionString, options);
+}
+
+function createConfiguredPool(connectionString, options) {
   // Neon 事务级 pooler（-pooler 主机）不保证同一物理连接的会话状态：
   // SET search_path 在 A 连接执行，下一条查询可能被路由到 B 连接，
   // 偶发 42P01（app_sessions / production_orders does not exist），前端表现为「服务暂时不可用」。
@@ -186,4 +258,4 @@ function createPool(connectionString, options = {}) {
   return pool;
 }
 
-module.exports = { createPool, SCHEMA, assertSharedCloudDatabase, assertApplicationDatabase };
+module.exports = { createPool, SCHEMA, assertSharedCloudDatabase, assertApplicationDatabase, assertMigrationDatabase };

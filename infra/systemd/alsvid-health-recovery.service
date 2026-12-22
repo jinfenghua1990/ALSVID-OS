@@ -1,0 +1,9 @@
+[Unit]
+Description=Check ALSVID container health and recover stateless services
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/alsvid
+ExecStart=/usr/bin/flock -n /run/lock/alsvid-health-recovery.lock /opt/alsvid/scripts/cx23/restart-unhealthy.sh

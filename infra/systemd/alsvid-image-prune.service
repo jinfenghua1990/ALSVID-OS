@@ -1,0 +1,8 @@
+[Unit]
+Description=Safely prune dangling ALSVID Docker images
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/alsvid/scripts/cx23/prune-images.sh

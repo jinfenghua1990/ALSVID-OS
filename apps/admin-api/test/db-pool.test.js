@@ -3,7 +3,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { assertApplicationDatabase } = require('../db-pool');
+const { assertApplicationDatabase, assertMigrationDatabase } = require('../db-pool');
 
 test('application database accepts only the explicitly configured isolated Neon test URL in test mode', () => {
   const priorMode = process.env.ALSVID_TEST_MODE;
@@ -35,5 +35,33 @@ test('application database accepts only the explicitly configured isolated Neon 
     else process.env.ALSVID_TEST_MODE = priorMode;
     if (priorTestUrl === undefined) delete process.env.TEST_DATABASE_URL;
     else process.env.TEST_DATABASE_URL = priorTestUrl;
+  }
+});
+
+test('CX23 target requires the explicitly configured host, database, and runtime role', () => {
+  const keys = ['ALSVID_TEST_MODE', 'ALSVID_DATABASE_TARGET', 'ALSVID_DATABASE_HOST', 'ALSVID_DATABASE_NAME', 'ALSVID_DATABASE_USER'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  try {
+    delete process.env.ALSVID_TEST_MODE;
+    process.env.ALSVID_DATABASE_TARGET = 'cx23';
+    process.env.ALSVID_DATABASE_HOST = 'postgres';
+    process.env.ALSVID_DATABASE_NAME = 'alsvid';
+    process.env.ALSVID_DATABASE_USER = 'alsvid_app';
+    assert.doesNotThrow(() => assertApplicationDatabase('postgresql://alsvid_app:pass@postgres/alsvid'));
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_owner:pass@postgres/alsvid'));
+    assert.doesNotThrow(() => assertMigrationDatabase('postgresql://alsvid_owner:pass@postgres/alsvid'));
+    assert.throws(() => assertMigrationDatabase('postgresql://alsvid_app:pass@postgres/alsvid'));
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_app:pass@other/alsvid'));
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_app:pass@postgres/other'));
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_app:pass@postgres/alsvid?options=unsafe'));
+    process.env.ALSVID_DATABASE_HOST = 'localhost';
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_app:pass@localhost/alsvid'));
+    delete process.env.ALSVID_DATABASE_HOST;
+    assert.throws(() => assertApplicationDatabase('postgresql://alsvid_app:pass@postgres/alsvid'));
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
   }
 });

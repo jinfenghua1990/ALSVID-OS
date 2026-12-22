@@ -39,6 +39,8 @@ function imageRemotePatterns() {
 const LEGACY_MODEL_TO_CATALOG = ['l1'];
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
+  compress: false,
   images: {
     remotePatterns: imageRemotePatterns(),
   },

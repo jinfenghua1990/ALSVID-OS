@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { getCmsSitemap, getProducts, type Locale, siteUrl } from '@/lib/alsvid-api';
 
+export const dynamic = 'force-dynamic';
+
 const LOCALES: Locale[] = ['de', 'en', 'zh'];
 
 // 三语 sitemap：默认语言德语，x-default 指向德语。

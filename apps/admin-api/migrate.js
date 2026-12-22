@@ -4,12 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { Client } = require('pg');
-const { assertApplicationDatabase } = require('./db-pool');
+const { assertMigrationDatabase } = require('./db-pool');
 
 async function migrate() {
   const connectionString=process.env.DATABASE_URL_UNPOOLED || process.env.DIRECT_DATABASE_URL;
   if (!connectionString) throw new Error('Set DATABASE_URL_UNPOOLED or DIRECT_DATABASE_URL to the direct PostgreSQL connection');
-  assertApplicationDatabase(connectionString);
+  assertMigrationDatabase(connectionString);
   const url=new URL(connectionString);
   if (url.hostname.includes('-pooler')) throw new Error('Migrations require a direct connection, not a pooler URL');
   const directory=path.join(__dirname,'migrations');

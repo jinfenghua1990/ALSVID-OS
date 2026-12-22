@@ -20,6 +20,7 @@ test('normal bootstrap starts without initializing the database', async () => {
     env: {...process.env,PORT:String(port),ALSVID_SECRET_JSON:JSON.stringify(secrets)},
     stdio:'ignore'
   });
+  const exited = new Promise(resolve => child.once('exit', resolve));
   try {
     let response;
     for (let i=0; i<50; i++) {
@@ -30,8 +31,7 @@ test('normal bootstrap starts without initializing the database', async () => {
     assert.equal(response.status,503);
     assert.equal((await pool.query("SELECT to_regnamespace('alsvid_v2') AS name")).rows[0].name, null);
   } finally {
-    const exited = new Promise(resolve => child.once('exit', resolve));
-    child.kill('SIGTERM');
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
     await exited;
     await pool.end();
   }

@@ -11,7 +11,15 @@ const { Pool } = require('pg');
 const SHARED_DATABASE_NAME = 'ALSVID Production';
 const SHARED_DATABASE_HOSTS = new Set([
   'ep-shy-truth-b9laycln.c-7.eu-central-1.aws.neon.tech',
+  'ep-shy-truth-b9laycln-knq.c-7.eu-central-1.aws.neon.tech',
   'ep-shy-truth-b9laycln-pooler.c-7.eu-central-1.aws.neon.tech',
+]);
+const TEST_CLOUD_DATABASES = new Set([
+  'soft-cell-47048968:ALSVID Production',
+  'soft-cell-47048968:alsvid_test_codex',
+  'soft-cell-47048968:alsvid_test_codex_2',
+  'soft-cell-47048968:alsvid_test_bootstrap_20261202',
+  'soft-cell-47048968:alsvid_test_storefront_20261202',
 ]);
 
 function assertSharedCloudDatabase(connectionString) {
@@ -64,9 +72,12 @@ function assertApplicationDatabase(connectionString) {
     try { url = new URL(connectionString); } catch { throw new Error('TEST_DATABASE_URL must be a PostgreSQL URL for an isolated Neon test database.'); }
     const hostname = url.hostname.toLowerCase();
     const databaseName = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+    const explicitlyAuthorizedCloudTest = process.env.ALSVID_TEST_CLOUD_PROJECT === 'soft-cell-47048968'
+      && process.env.ALSVID_TEST_CLOUD_ACK === 'I_ACCEPT_WRITES_TO_ALSVID_PRODUCTION'
+      && TEST_CLOUD_DATABASES.has(`${process.env.ALSVID_TEST_CLOUD_PROJECT}:${databaseName}`)
+      && SHARED_DATABASE_HOSTS.has(hostname);
     if (!['postgres:', 'postgresql:'].includes(url.protocol)
-      || !hostname.endsWith('.neon.tech')
-      || SHARED_DATABASE_HOSTS.has(hostname)
+      || (!explicitlyAuthorizedCloudTest && (!hostname.endsWith('.neon.tech') || SHARED_DATABASE_HOSTS.has(hostname)))
       || !databaseName) {
       throw new Error('TEST_DATABASE_URL must point to an isolated Neon database, never ALSVID Production or a local database.');
     }

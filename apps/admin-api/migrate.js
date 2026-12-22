@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { Client } = require('pg');
 const { assertApplicationDatabase } = require('./db-pool');
+const { createDictionaryStore } = require('./postgres-dictionaries');
 
 async function migrate() {
   const connectionString=process.env.DATABASE_URL_UNPOOLED || process.env.DIRECT_DATABASE_URL;
@@ -16,11 +17,9 @@ async function migrate() {
   const files=fs.readdirSync(directory).filter(name=>/^\d+_[a-z0-9_]+\.sql$/.test(name)).sort();
   const client=new Client({connectionString,connectionTimeoutMillis:180000});
   await client.connect();
-  let inTransaction=false;
   try {
-    await client.query('BEGIN');
-    inTransaction=true;
-    await client.query('SELECT pg_advisory_xact_lock(874366105)');
+    await client.query('SELECT pg_advisory_lock(874366105)');
+    await client.query('SET search_path TO alsvid_v2, public');
     await client.query('SELECT 1 FROM alsvid_v2.products LIMIT 0');
     await client.query('CREATE TABLE IF NOT EXISTS alsvid_v2.schema_migrations (name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())');
     const applied=[];
@@ -33,17 +32,25 @@ async function migrate() {
         continue;
       }
       const body=sql.replace(/^BEGIN;\s*$/m,'').replace(/^COMMIT;\s*$/m,'');
-      await client.query(body);
-      await client.query('INSERT INTO alsvid_v2.schema_migrations(name,sha256) VALUES($1,$2)',[name,sha256]);
+      await client.query('BEGIN');
+      try {
+        await client.query(body);
+        await client.query('INSERT INTO alsvid_v2.schema_migrations(name,sha256) VALUES($1,$2)',[name,sha256]);
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK').catch(()=>{});
+        throw error;
+      }
       applied.push(name);
     }
-    await client.query('COMMIT');
-    inTransaction=false;
+    const dictionaries=createDictionaryStore(connectionString);
+    try { await dictionaries.seedBaseline(); }
+    finally { await dictionaries.close(); }
     for (const name of applied) console.log(`Applied ${name}`);
-  } catch (error) {
-    if (inTransaction) await client.query('ROLLBACK').catch(()=>{});
-    throw error;
-  } finally { await client.end(); }
+  } finally {
+    await client.query('SELECT pg_advisory_unlock(874366105)').catch(()=>{});
+    await client.end();
+  }
 }
 
 if (require.main===module) migrate().catch(error=>{console.error(`Migration failed: ${error.message}`);process.exitCode=1;});

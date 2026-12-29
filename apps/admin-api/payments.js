@@ -198,11 +198,11 @@ async function createIntent(provider, input, user) {
     const amountMinor=paymentAmount(quote.total_minor,paid,input?.amountMinor,input?.currency,order.currency),currency=order.currency;
     const providerRow=(await c.query('SELECT enabled,config FROM payment_providers WHERE provider=$1',[provider])).rows[0];
     if(!providerRow?.enabled)fail(meta.displayName+' 尚未启用',409);
-    const pending=(await c.query("SELECT id,provider,provider_intent_id,amount_minor,currency,status FROM payment_intents WHERE order_id=$1 AND (status IN ('created','pending') OR (status='succeeded' AND NOT EXISTS(SELECT 1 FROM storefront_order_payments p WHERE p.id=payment_intents.id))) ORDER BY created_at DESC LIMIT 1",[orderId])).rows[0];
+    const pending=(await c.query("SELECT id,provider,provider_intent_id,amount_minor,currency,status,metadata FROM payment_intents WHERE order_id=$1 AND (status IN ('created','pending') OR (status='succeeded' AND NOT EXISTS(SELECT 1 FROM storefront_order_payments p WHERE p.id=payment_intents.id))) ORDER BY created_at DESC LIMIT 1",[orderId])).rows[0];
     if(pending){
       if(pending.status==='succeeded'||pending.provider!==provider||Number(pending.amount_minor)!==amountMinor||pending.currency!==currency)fail('该订单已有待处理支付，请勿重复付款',409);
       await c.query('COMMIT');
-      return {intentId:pending.id,providerIntentId:pending.provider_intent_id,status:pending.status,replayed:true};
+      return {intentId:pending.id,providerIntentId:pending.provider_intent_id,status:pending.status,approveUrl:pending.metadata?.approveUrl||null,replayed:true};
     }
     const idempotencyKey=[orderId,quote.id,provider,amountMinor,currency].join(':');
     const existing=(await c.query('SELECT id,status FROM payment_intents WHERE idempotency_key=$1',[idempotencyKey])).rows[0];

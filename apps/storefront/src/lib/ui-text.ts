@@ -17,7 +17,7 @@ export const UI = {
   availableConfigurations: { de: 'Verfügbare Konfigurationen', en: 'Available configurations', zh: '可选配置' } as Text,
   priceOnRequest: { de: 'Preis auf Anfrage', en: 'Price on request', zh: '价格面议' } as Text,
   availabilityUnknown: { de: 'Verfügbarkeit derzeit nicht verfügbar', en: 'Availability currently unavailable', zh: '暂时无法获取库存状态' } as Text,
-  inStockGermany: { de: 'In Deutschland verfügbar', en: 'Available in Germany', zh: '德国地区有货' } as Text,
+  inStockGermany: { de: 'Bestellbar – Versand direkt aus China, Angebot auf Anfrage', en: 'Orderable – ships directly from China, quote on request', zh: '可订购 · 中国直发，申请后确认报价' } as Text,
   outOfStock: { de: 'Derzeit nicht verfügbar', en: 'Currently unavailable', zh: '暂时缺货' } as Text,
   specifications: { de: 'Technische Daten', en: 'Specifications', zh: '技术参数' } as Text,
   showSpecifications: { de: 'Technische Daten anzeigen', en: 'View specifications', zh: '查看技术参数' } as Text,

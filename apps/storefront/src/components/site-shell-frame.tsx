@@ -122,7 +122,7 @@ const FOOTER_COLUMNS: Record<
           { label: 'Meine Fahrzeuge', href: '/de/account/vehicles' },
           { label: 'Garantieservice', href: '/de/services#service-policies' },
           { label: 'Benutzerhandbuch', href: '/de/services#product-support' },
-          { label: 'Servicestellen', href: '/de/dealers#dealer-search' },
+          { label: 'Service & Kontakt', href: '/de/dealers#dealer-search' },
         ],
       },
       {
@@ -315,7 +315,7 @@ export async function SiteShellFrame({
           {/* 底部版权与法定信息 */}
           <div className="site-footer-bottom">
             <div className="site-footer-brand-row">
-              <span>{shell.footer?.brand || '© 2026 ALSVID Electric Mobility GmbH. Alle Rechte vorbehalten.'}</span>
+              <span>{shell.footer?.brand || '© 2026 ALSVID. Alle Rechte vorbehalten.'}</span>
             </div>
 
             <Link href={`/${lang}/search`}>{lang === 'zh' ? '全站搜索' : lang === 'de' ? 'Website durchsuchen' : 'Search the site'}</Link>

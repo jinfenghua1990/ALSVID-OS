@@ -239,7 +239,7 @@ export default function FooterModuleEditor({ locale: initialLocale = 'zh', onClo
               <section className="footer-editor__card">
                 <label className="footer-editor__field">
                   <span>品牌版权说明文字（留空沿用系统默认）</span>
-                  <input maxLength={120} placeholder="© 2026 ALSVID Electric Mobility GmbH. Alle Rechte vorbehalten." value={value.brand || ''} onChange={e => patch({ brand: e.target.value })}/>
+                  <input maxLength={120} placeholder="© 2026 ALSVID. Alle Rechte vorbehalten." value={value.brand || ''} onChange={e => patch({ brand: e.target.value })}/>
                 </label>
               </section>
 

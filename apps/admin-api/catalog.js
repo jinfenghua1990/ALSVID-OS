@@ -947,24 +947,15 @@ function createCatalogStore(connectionString) {
     },
     async offers(slug,lang) {return (await pool.query(`SELECT s.code AS sku,s.spec,s.color_code AS color,lp.currency,lp.unit_price::text AS "unitPrice",lp.reference_price::text AS "referencePrice",lp.promotion_ends_at AS "promotionEndsAt",COALESCE(sku_media.images,'[]'::jsonb) AS images FROM storefront_listings l JOIN products p ON p.entity_uuid=l.product_uuid JOIN storefront_listing_skus ls ON ls.listing_id=l.id JOIN skus s ON s.entity_uuid=ls.sku_uuid JOIN storefront_effective_listing_prices lp ON lp.listing_id=l.id AND lp.sku_uuid=s.entity_uuid LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',ma.id::text,'url','/api/public/sku-media/'||ma.id::text) ORDER BY al.sort_order,ma.id) AS images FROM asset_links al JOIN media_assets ma ON ma.id=al.asset_id WHERE al.target_type='sku' AND al.target_id=s.code AND al.channel IN ('product','storefront') AND al.role IN ('hero','gallery') AND ma.visibility='public' AND ma.status='published' AND ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif')) sku_media ON true WHERE l.channel='website' AND (l.slug=$1 OR p.id=$1 OR BTRIM(LOWER(p.specs->>'_seoProductId'))=$1) AND l.published IS NOT NULL AND p.status='启用' AND l.published->'languages' ? $2 AND lp.published AND NOT s.disabled ORDER BY s.code,lp.currency`,[slug,lang])).rows;},
     async availability(slug,lang) {
+      // 国内直发 + 申请报价口径：有已发布 EUR 价格即可提交订购申请，
+      // 真实库存校验在报价后的分配环节（allocate 支持国内仓），申请阶段不设德国仓门禁。
       const product=(await pool.query(`SELECT p.entity_uuid,l.id AS listing_id FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND (l.slug=$1 OR p.id=$1 OR BTRIM(LOWER(p.specs->>'_seoProductId'))=$1) AND l.published IS NOT NULL
         WHERE p.status='启用' AND l.published->'languages' ? $2`,[slug,lang])).rows[0];
       if(!product)return null;
-      const ready=(await pool.query(`SELECT to_regclass('alsvid_v2.inventory_condition_ledger') IS NOT NULL AS conditions,
-        to_regclass('alsvid_v2.inventory_reservations') IS NOT NULL AS reservations,
-        to_regclass('alsvid_v2.warehouse_locations') IS NOT NULL AS locations`)).rows[0];
-      if(!ready.conditions||!ready.reservations||!ready.locations)return {available:null};
-      const rows=(await pool.query(`SELECT s.code AS sku,EXISTS(
-        SELECT 1 FROM warehouses w
-        LEFT JOIN LATERAL (SELECT COALESCE(sum(cl.quantity_delta),0) AS quantity FROM inventory_condition_ledger cl
-          JOIN warehouse_locations loc ON loc.id=cl.location_uuid WHERE loc.warehouse_uuid=w.entity_uuid AND loc.status='启用' AND cl.sku_uuid=s.entity_uuid AND cl.condition='available') stock ON true
-        LEFT JOIN LATERAL (SELECT COALESCE(sum(r.quantity),0) AS quantity FROM inventory_reservations r
-          WHERE r.warehouse_uuid=w.entity_uuid AND r.sku_uuid=s.entity_uuid AND r.status='reserved') reserved ON true
-        WHERE w.country_code='DE' AND w.status='启用' AND w.warehouse_purpose='B2C 仓'
-          AND stock.quantity-reserved.quantity>0) AS available
+      const rows=(await pool.query(`SELECT s.code AS sku,true AS available
         FROM storefront_listing_skus ls JOIN skus s ON s.entity_uuid=ls.sku_uuid JOIN storefront_listing_prices lp ON lp.listing_id=ls.listing_id AND lp.sku_uuid=s.entity_uuid
-        WHERE ls.listing_id=$1 AND lp.published AND NOT s.disabled AND lp.currency='EUR' GROUP BY s.code,s.entity_uuid ORDER BY s.code`,[product.listing_id])).rows;
-      return {available:rows.some(row=>row.available),items:rows};
+        WHERE ls.listing_id=$1 AND lp.published AND NOT s.disabled AND lp.currency='EUR' GROUP BY s.code ORDER BY s.code`,[product.listing_id])).rows;
+      return {available:rows.length>0,items:rows};
     },
     async sitemapProducts() {return (await pool.query(`SELECT l.slug,array_agg(DISTINCT languages.code ORDER BY languages.code) AS languages FROM products p JOIN storefront_listings l ON l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL CROSS JOIN LATERAL jsonb_object_keys(l.published->'languages') AS languages(code) WHERE p.status='启用' AND languages.code=ANY($1::text[]) AND l.slug<>'' GROUP BY p.id,l.slug ORDER BY p.id`,[LANGUAGES])).rows;},
     async adminOffers() {const rows=(await pool.query('SELECT o.id,p.id AS "productId",p.name AS "productName",p.kind,p.model,p.specs,s.code AS sku,o.currency,o.unit_price::text AS "unitPrice",o.published,o.revision FROM storefront_offers o JOIN skus s ON s.entity_uuid=o.sku_uuid JOIN products p ON p.entity_uuid=s.product_uuid ORDER BY p.name,s.code,o.currency')).rows;return rows.map(({kind,model,specs,...row})=>({...row,productName:productDisplayName({kind,name:row.productName,model,specs})}));},

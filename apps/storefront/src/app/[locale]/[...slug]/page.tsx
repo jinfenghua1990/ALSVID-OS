@@ -10,7 +10,7 @@ type Props = { params: Promise<{ locale: Locale; slug: string[] }>; searchParams
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   const page = await getCmsPage(locale, `/${slug.join('/')}`);
-  if (!page) return { title: 'Page not found', robots: { index: false, follow: false } };
+  if (!page) return { title: locale === 'de' ? 'Seite nicht gefunden' : locale === 'zh' ? '页面不存在' : 'Page not found', robots: { index: false, follow: false } };
   const suffix = `/${slug.map(encodeURIComponent).join('/')}`;
   const path = `/${locale}${suffix}`;
   const title = pageTitle(page.seo.title, page.name);

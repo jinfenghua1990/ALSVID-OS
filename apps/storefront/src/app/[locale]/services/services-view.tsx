@@ -98,7 +98,7 @@ const I18N = {
     c1Desc: 'Kontaktieren Sie den Kundenservice per E-Mail bei Fragen zu Auswahl, Technik oder Bestellung.',
     c1Btn: 'E-Mail schreiben →',
     c1Unavailable: 'Die E-Mail-Adresse des Kundenservice ist derzeit nicht veröffentlicht.',
-    c2Title: 'Service-Partner finden',
+    c2Title: 'Service & Kontakt',
     c2Desc: 'Derzeit sind keine öffentlich abfragbaren Servicestellen verfügbar. Öffentliche Standorte werden hier angezeigt, sobald sie vorliegen.',
     c2Btn: 'Servicestellen-Status →',
     c3Title: 'Reparaturanfrage stellen',

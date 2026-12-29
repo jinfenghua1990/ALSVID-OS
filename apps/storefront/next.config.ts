@@ -113,6 +113,10 @@ const nextConfig: NextConfig = {
       { source: '/service-locations', destination: '/de/dealers', permanent: true },
       { source: '/:locale/service-locations', destination: '/:locale/dealers', permanent: true },
 
+      // ── 旧入口 owner-service/contact 无对应页面 → 服务页 ──
+      { source: '/:locale/owner-service', destination: '/:locale/services', permanent: false },
+      { source: '/:locale/contact', destination: '/:locale/services', permanent: false },
+
       // ── 企业信息 /about 统一对齐到品牌页 /brand ──
       { source: '/about', destination: '/de/brand', permanent: true },
       { source: '/:locale/about', destination: '/:locale/brand', permanent: true },

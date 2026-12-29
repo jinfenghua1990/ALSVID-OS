@@ -19,7 +19,7 @@ function CtaLink({ href, children, locale }: { href: string; children: React.Rea
 export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading = true }: { blocks: CmsBlock[]; locale: Locale; moduleIds?: Record<string, string>; allowPrimaryHeading?: boolean }) {
   const Heading = allowPrimaryHeading ? 'h1' : 'h2';
   return <div className="cms-blocks">{blocks.filter(block => block.visible !== false).map(block => {
-    const { props = {}, data = {} } = block;
+    let { props = {}, data = {} } = block;
     const moduleId=moduleIds[block.id]||moduleIds[block.componentKey]||block.moduleId;
     if (block.componentKey === 'hero') {
       if (block.id === 'b-home-a1-ultra') {
@@ -36,6 +36,8 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
           />
         );
       }
+      const heroDefaults = { de:{eyebrow:'ALSVID Carbon-E-Falträder',title:'Falten. Fahren. Freiheit.',intro:'Leichte Carbon-Klappräder mit Elektroantrieb – Versand direkt aus China, unverbindliche Bestellanfrage mit Angebot.',ctaLabel:'Modelle entdecken',ctaHref:'/e-bikes'}, en:{eyebrow:'ALSVID Carbon Folding E-Bikes',title:'Fold. Ride. Freedom.',intro:'Lightweight carbon folding e-bikes – ships directly from China, non-binding order request with quote.',ctaLabel:'Explore the models',ctaHref:'/e-bikes'}, zh:{eyebrow:'ALSVID 碳纤维折叠电助力车',title:'折叠 · 骑行 · 自由',intro:'轻量碳纤维折叠电助力车，中国直发，非约束性订购申请。',ctaLabel:'查看车型',ctaHref:'/e-bikes'} }[locale];
+      if (!props.title) { props = { ...props, eyebrow: props.eyebrow || heroDefaults.eyebrow, title: heroDefaults.title, intro: props.intro || heroDefaults.intro, ctaLabel: props.ctaLabel || heroDefaults.ctaLabel, ctaHref: props.ctaHref || heroDefaults.ctaHref }; }
       const hasBg = Boolean(props.imageId);
       if (!hasBg) {
         return (

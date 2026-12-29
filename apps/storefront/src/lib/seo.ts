@@ -164,7 +164,6 @@ export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, descr
         '@type': 'Organization',
         '@id': `${siteUrl}/#organization`,
         name: 'ALSVID',
-        legalName: 'ALSVID Electric Mobility GmbH',
         url: siteUrl,
         logo: `${siteUrl}/alsvid-logo.png`,
         description,

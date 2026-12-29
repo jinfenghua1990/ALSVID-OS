@@ -13,7 +13,8 @@ const labels = {
 export function ProductGallery({ images, title, locale, productId, style = 'standard' }: { images: CatalogProduct['images']; title: string; locale: Locale; productId:string; style?: 'standard' | 'immersive' | 'mosaic' | 'columns' }) {
   const [active, setActive] = useState(0);
   const [variantImages,setVariantImages]=useState<CatalogProduct['images']|null>(null);
-  const displayImages=variantImages?.length?variantImages:images;
+  const fallbackByTitle=/a1 ultra/i.test(title)?[{id:'local-a1u',url:'/images/a1-ultra/a1-ultra-studio-kv-4k.jpg'}]:/l1 pro/i.test(title)?[{id:'local-l1p',url:'/products/l1-pro/hero-black.webp'}]:/\bl1\b/i.test(title)?[{id:'local-l1',url:'/products/fc2/side-studio-1536.webp'}]:/\ba1\b/i.test(title)?[{id:'local-a1',url:'/products/fc1/side-transparent.png'}]:[];
+  const displayImages=variantImages?.length?variantImages:(images?.length?images:fallbackByTitle);
   useEffect(()=>{const handler=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.productId!==productId)return;const next=Array.isArray(detail.images)?detail.images.filter((x:any)=>x&&typeof x.url==='string'&&typeof x.id==='string'):[];setVariantImages(next.length?next:null);setActive(0)};window.addEventListener('alsvid:purchase-config',handler);return()=>window.removeEventListener('alsvid:purchase-config',handler)},[productId]);
   const current = displayImages[active] || displayImages[0];
   const dialog=useRef<HTMLDialogElement>(null);

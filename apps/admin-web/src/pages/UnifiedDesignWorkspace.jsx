@@ -126,7 +126,7 @@ export const MODULE_SPECS = {
   "ALSVID-G03-05": {
     code: "G03-05",
     title: "品牌故事与生态背书 KV",
-    role: "欧洲仓储直发 / 2年整车质保 / 品牌骑行故事",
+    role: "中国直发 / 质保以随车质保文件为准 / 品牌骑行故事",
     dimensions: [
       { device: "全景宽幅画卷", size: "1920 × 960 px", ratio: "2:1" },
       { device: "移动端画卷", size: "1080 × 720 px", ratio: "3:2" }

@@ -77,10 +77,10 @@ export default async function AccessoryPage({ params, searchParams }: Props) {
             itemCondition: 'https://schema.org/NewCondition',
             url: canonicalUrl,
             ...(availability?.items?.find(item => item.sku === offer.sku)
-              ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' }
+              ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/PreOrder' : 'https://schema.org/OutOfStock' }
               : availability?.available === null || availability === null
                 ? {}
-                : { availability: availability.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock' }),
+                : { availability: availability.available ? 'https://schema.org/PreOrder' : 'https://schema.org/OutOfStock' }),
           })),
         } : {}),
       },

@@ -28,8 +28,8 @@ export function getA1UltraStaticProduct(locale: Locale): {
     model: 'A1 Ultra',
     title,
     description,
-    delivery: isZh ? '德国本土及欧洲全境包邮，专业防震整车箱发货，预计 4–6 周交付。' : isDe ? 'Kostenloser Versand in Deutschland & EU, stoßfest verpackt, ca. 4–6 Wochen Lieferzeit.' : 'Free shipping within Germany & EU, shockproof boxed, estimated 4–6 weeks delivery.',
-    warranty: isZh ? '碳纤维车架 5 年质保，电池与电机 2 年原厂联保，全德售后网络支持。' : isDe ? '5 Jahre Rahmengarantie, 2 Jahre Garantie auf Motor & Akku, bundesweiter Service.' : '5-year frame warranty, 2-year battery & motor warranty, European service network.',
+    delivery: isZh ? '中国直发，专业防震整车箱发货；运费与预计交付时间以订单确认单为准。' : isDe ? 'Versand direkt aus China, stoßfest verpackt; Versandkosten und voraussichtliche Lieferzeit gemäß Auftragsbestätigung.' : 'Ships directly from China in shockproof packaging; shipping cost and estimated delivery as per order confirmation.',
+    warranty: isZh ? '质保范围与期限以随车质保文件为准。' : isDe ? 'Umfang und Dauer der Garantie gemäß den mitgelieferten Garantieunterlagen.' : 'Warranty scope and duration as per the warranty documents supplied with the bike.',
     languages: ['zh', 'de', 'en'],
     images: [
       { id: 'img-a1u-side-trans', url: '/images/a1-ultra/a1-ultra-side-transparent-4k.png' },
@@ -44,16 +44,16 @@ export function getA1UltraStaticProduct(locale: Locale): {
     specifications: [
       { label: isZh ? '车架材质' : isDe ? 'Rahmenmaterial' : 'Frame Material', value: isZh ? '东丽 T800 高模量碳纤维 一体成型' : isDe ? 'Toray T800 Carbon Monocoque' : 'Toray T800 Monocoque Carbon' },
       { label: isZh ? '折叠尺寸' : isDe ? 'Faltmaß' : 'Folded Dimensions', value: '85 × 69 × 48 cm' },
-      { label: isZh ? '折叠时间' : isDe ? 'Faltzeit' : 'Folding Time', value: '~10 秒' },
-      { label: isZh ? '整车净重' : isDe ? 'Gesamtgewicht' : 'Total Weight', value: '14.5 kg (皮带版) / 15.5 kg (链条版)' },
+      { label: isZh ? '折叠时间' : isDe ? 'Faltzeit' : 'Folding Time', value: isZh ? '约 10 秒' : isDe ? 'ca. 10 Sekunden' : '~10 seconds' },
+      { label: isZh ? '整车净重' : isDe ? 'Gesamtgewicht' : 'Total Weight', value: isZh ? '14.5 kg（皮带版）/ 15.5 kg（链条版）' : isDe ? '14,5 kg (Riemen) / 15,5 kg (Kette)' : '14.5 kg (belt) / 15.5 kg (chain)' },
       { label: isZh ? '动力电机' : isDe ? 'Motor' : 'Electric Motor', value: isZh ? '36V 250W 高扭矩无刷后轮毂电机 (合规 25 km/h)' : isDe ? '36V 250W Bürstenloser Heckmotor (25 km/h)' : '36V 250W Brushless Rear Hub Motor (25 km/h)' },
       { label: isZh ? '动力电池' : isDe ? 'Batterie' : 'Battery', value: isZh ? '36V 10Ah (360Wh) 隐藏式快拆座管电池' : isDe ? '36V 10Ah (360Wh) Integrierter Sattelstützen-Akku' : '36V 10Ah (360Wh) Hidden Seatpost Battery' },
       { label: isZh ? '纯电/助力续航' : isDe ? 'Reichweite' : 'Assisted Range', value: isZh ? '最大助力 80 km (受路况与体重影响)' : isDe ? 'Bis zu 80 km Reichweite' : 'Up to 80 km pedal-assist range' },
       { label: isZh ? '减震系统' : isDe ? 'Federung' : 'Suspension', value: isZh ? '隐藏式前叉内置减震 + DNM 气压中置后避震' : isDe ? 'Interne Carbon-Gabeldämpfung + DNM Luftdämpfer hinten' : 'Integrated Fork Damping + DNM Rear Air Shock' },
       { label: isZh ? '传动系统' : isDe ? 'Antrieb' : 'Drivetrain', value: isZh ? '碳纤维静音皮带 或 Shimano 7速变速系统' : isDe ? 'Carbon-Riemenantrieb oder Shimano 7-Gang' : 'Gates Carbon Belt or Shimano 7-Speed' },
       { label: isZh ? '制动刹车' : isDe ? 'Bremsen' : 'Brakes', value: isZh ? '前后双液压矿物油碟刹 (带断电保护)' : isDe ? 'Hydraulische Scheibenbremsen vorne & hinten' : 'Front & Rear Hydraulic Disc Brakes' },
-      { label: isZh ? '轮圈轮胎' : isDe ? 'Reifen' : 'Tyres', value: '20 × 2.125 城市低滚阻防刺胎' },
-      { label: isZh ? '合规标准' : isDe ? 'Zertifizierung' : 'Compliance', value: '欧盟 EN15194 · 德国 StVZO · CE 认证 · IPX6 防水' },
+      { label: isZh ? '轮圈轮胎' : isDe ? 'Reifen' : 'Tyres', value: isZh ? '20 × 2.125 城市低滚阻防刺胎' : isDe ? '20 × 2,125 City-Reifen, pannengeschützt' : '20 × 2.125 city tyres, puncture-protected' },
+      { label: isZh ? '合规标准' : isDe ? 'Zertifizierung' : 'Compliance', value: isZh ? 'EN 15194 · StVZO · CE · IPX6（以随车文件为准）' : 'EN 15194 · StVZO · CE · IPX6' },
       { label: isZh ? '最大承重' : isDe ? 'Max. Zuladung' : 'Max Payload', value: '120 kg' },
     ],
     specs: {
@@ -149,10 +149,10 @@ export function getA1UltraStaticProduct(locale: Locale): {
   ];
 
   const availability: ProductAvailability = {
-    available: true,
+    available: false,
     items: [
-      { sku: 'ALS-A1U-TITANIUM-BELT', available: true },
-      { sku: 'ALS-A1U-TITANIUM-CHAIN', available: true },
+      { sku: 'ALS-A1U-TITANIUM-BELT', available: false },
+      { sku: 'ALS-A1U-TITANIUM-CHAIN', available: false },
     ],
   };
 

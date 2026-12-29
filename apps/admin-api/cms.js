@@ -448,6 +448,20 @@ function formatSpecValue(val, field, locale) {
       if (matched.label) return matched.label;
     }
   }
+  // 常用枚举值人话映射：字段选项为纯中文字符串时，德/英文页不直接显示中文。
+  if (locale !== 'zh') {
+    const VALUE_LABELS = {
+      '360Wh 电池': ['360-Wh-Akku', '360 Wh battery'], '450Wh 电池': ['450-Wh-Akku', '450 Wh battery'],
+      '500Wh 电池': ['500-Wh-Akku', '500 Wh battery'], '碳纤维': ['Karbon', 'Carbon'],
+      '中置电机': ['Mittelmotor', 'Mid motor'], '后驱': ['Heckmotor', 'Rear hub motor'],
+      '前驱': ['Frontmotor', 'Front hub motor'], '20寸': ['20 Zoll', '20 inch'],
+      '是': ['Ja', 'Yes'], '否': ['Nein', 'No'],
+    };
+    const hit = VALUE_LABELS[strVal];
+    if (hit) return locale === 'de' ? hit[0] : hit[1];
+    // 电池容量类组合值，如「360Wh 电池」带前后缀时做词级替换
+    strVal = strVal.replace(/电池/g, locale === 'de' ? 'Akku' : 'battery').replace(/碳纤维/g, locale === 'de' ? 'Karbon' : 'Carbon').replace(/中置电机/g, locale === 'de' ? 'Mittelmotor' : 'Mid motor').replace(/寸/g, locale === 'de' ? ' Zoll' : ' inch');
+  }
   // 单位防重复：若值末尾已带有 unit，清理多余的单位后缀
   if (field.unit && typeof field.unit === 'string') {
     const u = field.unit.trim();

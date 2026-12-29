@@ -9,6 +9,7 @@ import { buildOrganizationGraph, buildSocialMetadata, homeSearchMetadata, locale
 import {StorefrontLayoutReviewConfirm} from '@/components/storefront-layout-review-confirm';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
 import { HomePage as LegacyHomepageFallback } from '@/website/_components/home/home-page';
+import { ModelShowcase } from '@/components/model-showcase';
 
 // 预览横幅：必须明确告诉运营「你现在看的不是线上内容」，否则极易误判发布结果。
 const PREVIEW_TEXT: Record<Locale, { label: string; hint: string; sourceMismatch: string; exit: string }> = {
@@ -127,6 +128,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   if (cmsHome?.blocks && (cmsReview || cmsHome.blocks.length > 0)) {
     return <main data-alsvid-layout-source="cms-page">
       {!cmsReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }} />}
+      {!cmsReview && <ModelShowcase locale={locale} />}
       <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
@@ -143,6 +145,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
       <span>{previewSourceMismatch ? PREVIEW_TEXT[locale].sourceMismatch : PREVIEW_TEXT[locale].hint}</span>
       <a href={`/api/preview/exit?locale=${locale}`}>{PREVIEW_TEXT[locale].exit}</a>
     </div>}
+    {!preview && !layoutReview && <ModelShowcase locale={locale} />}
     {snapshotHtml ? <><style>{snapshotCss + snapshotAnchorColors(snapshotCss)}</style><div className="home-route-layout" dangerouslySetInnerHTML={{ __html: snapshotHtml }} /></> : <LegacyHomepageFallback locale={locale} myUrl={`/${locale}/account`} dealerUrl={`/${locale}/dealers`} content={legacyHome} />}
     {layoutReview&&<StorefrontLayoutReviewConfirm confirmationToken={layoutReview.confirmationToken} session={layoutReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={layoutReview.draft} parentOrigin={query.parent||''}/>}
     {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}

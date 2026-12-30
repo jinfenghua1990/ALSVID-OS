@@ -259,6 +259,15 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [lineError, setLineError] = useState('');
   const [formError, setFormError] = useState('');
+  // 电话/邮编失焦即时校验：红框 + 字段下三语提示，与提交校验共用同一规则。
+  const [fieldErrors, setFieldErrors] = useState<{ phone?: boolean; postalCode?: boolean }>({});
+  const phoneValid = (value: string) => { const v = value.trim(); return /^\+?[0-9][0-9\s\-()\/]{5,30}$/.test(v) && v.replace(/\D/g, '').length >= 7; };
+  const postalValid = (value: string, country: string) => { const v = value.trim(); return /^(de|deutschland|germany|德国)$/i.test(country.trim()) ? /^\d{5}$/.test(v) : /^[A-Za-z0-9][A-Za-z0-9\s-]{2,11}$/.test(v); };
+  const validateField = (field: 'phone' | 'postalCode', value: string, country = delivery.country) => {
+    const valid = field === 'phone' ? phoneValid(value) : postalValid(value, country);
+    setFieldErrors(current => ({ ...current, [field]: !valid }));
+    return valid;
+  };
   const money=(cents:number,currency:string)=>new Intl.NumberFormat(locale==='de'?'de-DE':locale==='zh'?'zh-CN':'en-IE',{style:'currency',currency}).format(cents/100);
 
   const load = async () => {
@@ -423,9 +432,8 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
     const trimmedEmail=guestEmail.trim();
     const {note:deliveryNote,...requiredDelivery}=trimmedDelivery;
     if(Object.values(requiredDelivery).some(v=>!v)||(status==='guest'&&!trimmedEmail)){setFormError(t.fieldsRequired);return}
-    if(!/^\+?[0-9][0-9\s\-()\/]{5,30}$/.test(trimmedDelivery.phone)||trimmedDelivery.phone.replace(/\D/g,'').length<7){setFormError(t.phoneInvalid);return}
-    const germanCountry=/^(de|deutschland|germany|德国)$/i.test(trimmedDelivery.country);
-    if(germanCountry?!/^\d{5}$/.test(trimmedDelivery.postalCode):!/^[A-Za-z0-9][A-Za-z0-9\s-]{2,11}$/.test(trimmedDelivery.postalCode)){setFormError(t.postalInvalid);return}
+    if(!phoneValid(trimmedDelivery.phone)){setFieldErrors(current=>({...current,phone:true}));setFormError(t.phoneInvalid);return}
+    if(!postalValid(trimmedDelivery.postalCode,trimmedDelivery.country)){setFieldErrors(current=>({...current,postalCode:true}));setFormError(t.postalInvalid);return}
     setDelivery(trimmedDelivery); if(status==='guest')setGuestEmail(trimmedEmail);
     setBusy(true); setError(''); setFormError('');
     try {
@@ -469,6 +477,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
     const address = savedAddresses.find(item => item.id === id && item.addressType !== 'billing');
     if (!address) return;
     setSelectedAddressId(id);
+    setFieldErrors({});
     setDelivery(current => ({ ...current, ...deliveryFromSavedAddress(address) }));
   };
 
@@ -523,7 +532,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       {step===1 && available && currencies.length===1 && <><button className="button" type="button" disabled={busy||Object.keys(quantities).length>0} onClick={()=>navigateStep(2)}>{flow.next}</button>{Object.keys(quantities).length>0 && <p role="status">{t.saveFirst}</p>}</>}
       {step===2 && <button type="button" className="cart-view-link" onClick={()=>navigateStep(1)} disabled={busy}>{flow.back}</button>}
       {step===2 && <p>{flow.shipping}</p>}
-      {step===2 && status !== 'ownerOnly' && available && currencies.length === 1 && !pendingGuestOrder && <form className="cart-checkout" onSubmit={submit}><h2>{t.request}</h2>{status==='owner'&&savedAddresses.some(address=>address.addressType!=='billing')&&<label>{t.savedAddress}<select value={selectedAddressId} onChange={event=>{const id=event.target.value;setSelectedAddressId(id);if(id)applySavedAddress(id)}}><option value="">{t.chooseAddress}</option>{savedAddresses.filter(address=>address.addressType!=='billing').map(address=><option key={address.id} value={address.id}>{address.label||address.recipientName} · {address.city} · {address.countryCode}</option>)}</select></label>}{status==='guest'&&<label>{guestOrderCopy[locale].email}<input type="email" autoComplete="email" required maxLength={254} value={guestEmail} onChange={event=>setGuestEmail(event.target.value)} /></label>}{((Object.keys(delivery) as (keyof typeof delivery)[]).filter(field=>field!=='note')).map(field => <label key={field}>{t[field]}<input required type={field==='phone'?'tel':'text'} inputMode={field==='phone'?'tel':field==='postalCode'?'text':undefined} pattern={field==='phone'?'\\+?[0-9][0-9\\s\\-()\/]{5,30}':undefined} title={field==='phone'?t.phoneInvalid:field==='postalCode'?t.postalInvalid:undefined} autoComplete={{name:'name',phone:'tel',country:'country-name',city:'address-level2',postalCode:'postal-code',address:'street-address'}[field]} maxLength={field === 'address' ? 500 : field === 'phone' ? 80 : field==='postalCode'?40:field==='country'?100:120} value={delivery[field]} onChange={event => { setFormError(''); setDelivery(current => ({ ...current, [field]: event.target.value })); }} /></label>)}<label style={{gridColumn:'1/-1'}}>{t.noteLabel}<textarea name="note" rows={3} maxLength={1000} value={delivery.note} onChange={event=>{setFormError('');setDelivery(current=>({...current,note:event.target.value}))}} /></label>{formError&&<p className="cart-error" role="alert" style={{gridColumn:'1/-1',margin:0}}>{formError}</p>}<button className="button" disabled={busy}>{busy ? '…' : t.request}</button></form>}
+      {step===2 && status !== 'ownerOnly' && available && currencies.length === 1 && !pendingGuestOrder && <form className="cart-checkout" onSubmit={submit}><h2>{t.request}</h2>{status==='owner'&&savedAddresses.some(address=>address.addressType!=='billing')&&<label>{t.savedAddress}<select value={selectedAddressId} onChange={event=>{const id=event.target.value;setSelectedAddressId(id);if(id)applySavedAddress(id)}}><option value="">{t.chooseAddress}</option>{savedAddresses.filter(address=>address.addressType!=='billing').map(address=><option key={address.id} value={address.id}>{address.label||address.recipientName} · {address.city} · {address.countryCode}</option>)}</select></label>}{status==='guest'&&<label>{guestOrderCopy[locale].email}<input type="email" autoComplete="email" required maxLength={254} value={guestEmail} onChange={event=>setGuestEmail(event.target.value)} /></label>}{((Object.keys(delivery) as (keyof typeof delivery)[]).filter(field=>field!=='note')).map(field => <label key={field}>{t[field]}<input required type={field==='phone'?'tel':'text'} inputMode={field==='phone'?'tel':field==='postalCode'?'text':undefined} pattern={field==='phone'?'\\+?[0-9][0-9\\s\\-()\/]{5,30}':undefined} title={field==='phone'?t.phoneInvalid:field==='postalCode'?t.postalInvalid:undefined} autoComplete={{name:'name',phone:'tel',country:'country-name',city:'address-level2',postalCode:'postal-code',address:'street-address'}[field]} maxLength={field === 'address' ? 500 : field === 'phone' ? 80 : field==='postalCode'?40:field==='country'?100:120} value={delivery[field]} aria-invalid={(field==='phone'||field==='postalCode')&&fieldErrors[field]?true:undefined} aria-describedby={(field==='phone'||field==='postalCode')&&fieldErrors[field]?'cart-'+field+'-error':undefined} onBlur={event=>{const value=event.target.value;if(field==='phone'||field==='postalCode'){if(value.trim()||fieldErrors[field])validateField(field,value)}else if(field==='country'&&delivery.postalCode.trim())validateField('postalCode',delivery.postalCode,value)}} onChange={event => { const value=event.target.value; setFormError(''); setDelivery(current => ({ ...current, [field]: value })); if((field==='phone'||field==='postalCode')&&fieldErrors[field])validateField(field,value); if(field==='country'&&fieldErrors.postalCode)validateField('postalCode',delivery.postalCode,value); }} />{(field==='phone'||field==='postalCode')&&fieldErrors[field]&&<small id={'cart-'+field+'-error'} className="cart-field-error" role="alert">{field==='phone'?t.phoneInvalid:t.postalInvalid}</small>}</label>)}<label style={{gridColumn:'1/-1'}}>{t.noteLabel}<textarea name="note" rows={3} maxLength={1000} value={delivery.note} onChange={event=>{setFormError('');setDelivery(current=>({...current,note:event.target.value}))}} /></label>{formError&&<p className="cart-error" role="alert" style={{gridColumn:'1/-1',margin:0}}>{formError}</p>}<button className="button" disabled={busy}>{busy ? '…' : t.request}</button></form>}
     </>}
   </main>;
 }

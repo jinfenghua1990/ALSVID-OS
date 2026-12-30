@@ -1618,3 +1618,5 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
 .catalog-category-nav a{display:inline-flex;align-items:center;min-height:44px}
 .product-section-nav__links a{display:inline-flex;align-items:center;min-height:44px;padding-inline:6px}
 .cart-checkout textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid #cfd6d0;border-radius:12px;font:inherit;box-sizing:border-box}
+.cart-checkout input[aria-invalid="true"]{border-color:#b3261e;box-shadow:0 0 0 1px #b3261e}
+.cart-field-error{color:#b3261e;font-size:13px;line-height:1.4}

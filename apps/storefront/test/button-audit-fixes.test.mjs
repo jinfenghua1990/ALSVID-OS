@@ -103,3 +103,31 @@ test('inquiry form: optional note, phone/postal validation, clean success page',
   const api = fs.readFileSync(path.join(process.cwd(), '../admin-api/storefront-orders.js'), 'utf8');
   assert.ok(api.includes('delivery.note=input.delivery.note.trim()'));
 });
+
+test('retest: drawer quantity update does not stick on the loading state', () => {
+  const drawer = readSrc('components/cart-drawer.tsx');
+  // 最新加载结束无条件清 busy，keepRows 刷新不再被取代的 load() 卡住
+  assert.ok(drawer.includes('finally{if(seq===generation.current)setBusy(false)}'));
+  assert.ok(!drawer.includes('!keepRows)setBusy(false)'));
+  // 本抽屉改量自发通知不触发第二次全量加载（竞态来源），外部变更保留行刷新
+  assert.ok(drawer.includes('selfRefresh.current=true'));
+  assert.ok(drawer.includes('if(selfRefresh.current){selfRefresh.current=false;return}void load(true)'));
+});
+
+test('retest: phone/postal blur validation shows red border and trilingual hint', () => {
+  const cart = readSrc('components/cart-actions.tsx');
+  assert.ok(cart.includes('onBlur={event=>'));
+  assert.ok(cart.includes("validateField(field,value)"));
+  assert.ok(cart.includes('aria-invalid={(field===\'phone\'||field===\'postalCode\')&&fieldErrors[field]?true:undefined}'));
+  assert.ok(cart.includes('className="cart-field-error" role="alert"'));
+  // 失焦与提交共用同一校验规则，德国邮编随国家字段联动复验
+  assert.ok(cart.includes('if(!phoneValid(trimmedDelivery.phone))'));
+  assert.ok(cart.includes('if(!postalValid(trimmedDelivery.postalCode,trimmedDelivery.country))'));
+  assert.ok(cart.includes("validateField('postalCode',delivery.postalCode,value)"));
+  for (const hint of ['mindestens 7 Ziffern', 'at least 7 digits', '至少 7 位数字', 'Deutschland: 5 Ziffern', 'Germany: 5 digits', '德国为 5 位数字']) {
+    assert.ok(cart.includes(hint), hint);
+  }
+  const css = readSrc('app/globals.css');
+  assert.ok(css.includes('.cart-checkout input[aria-invalid="true"]{border-color:#b3261e'));
+  assert.ok(css.includes('.cart-field-error{color:#b3261e'));
+});

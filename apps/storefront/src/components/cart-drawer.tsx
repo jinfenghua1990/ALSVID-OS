@@ -27,7 +27,7 @@ function minor(value:string|undefined) {
 }
 export function CartDrawer({locale}:{locale:Locale}) {
   const t=copy[locale], pathname=usePathname();
-  const dialog=useRef<HTMLDialogElement>(null), generation=useRef(0);
+  const dialog=useRef<HTMLDialogElement>(null), generation=useRef(0), selfRefresh=useRef(false);
   const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[rows,setRows]=useState<Row[]>([]);
   useEffect(()=>{setOpen(false)},[pathname]);
   useEffect(()=>{
@@ -83,13 +83,18 @@ export function CartDrawer({locale}:{locale:Locale}) {
       });
       if(seq===generation.current)setRows(next);
     }catch{if(seq===generation.current)setError(true)}
-    finally{if(seq===generation.current&&!keepRows)setBusy(false)}
+    // 最新一次加载结束必须清 busy：keepRows 的刷新若不清，会被先前被取代的
+    // load() 置上的 busy 卡住，列表停在「加载中」直到关重开。
+    finally{if(seq===generation.current)setBusy(false)}
   };
   useEffect(()=>{
     if(!open)return;
-    const refresh=()=>void load();
+    selfRefresh.current=false;
+    // 外部变更（其它组件/标签页）保留现有行刷新，不闪烁成加载态；
+    // 本抽屉改量自己发的通知由 updateRow 的 load(true) 收尾，跳过避免双加载竞态。
+    const refresh=()=>{if(selfRefresh.current){selfRefresh.current=false;return}void load(true)};
     const storage=(e:StorageEvent)=>{if(e.key===guestCartKey)refresh()};
-    refresh();
+    void load();
     window.addEventListener(cartChangedEvent,refresh);
     window.addEventListener('storage',storage);
     return()=>{generation.current++;window.removeEventListener(cartChangedEvent,refresh);window.removeEventListener('storage',storage)};
@@ -125,6 +130,7 @@ export function CartDrawer({locale}:{locale:Locale}) {
         if(!response.ok)throw new Error('update failed');
       }
       localStorage.setItem(guestCartKey,JSON.stringify(guest));
+      selfRefresh.current=true;
       notifyCartChanged();
       await load(true);
     }catch{setError(true)}

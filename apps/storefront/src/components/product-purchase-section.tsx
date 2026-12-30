@@ -15,7 +15,7 @@ export function ProductPurchaseSection({product,locale,offers,availability,galle
     <p className="eyebrow">ALSVID / {product.model}</p>
     <h1>{product.title}</h1>
     <p className="lede">{product.description}</p>
-    <div id="product-purchase" inert={preview || undefined}><CartActions locale={locale} productId={product.productId} offers={offers} availability={availability}/><FavoriteButton product={product} locale={locale}/></div>
+    <div id="product-purchase" inert={preview || undefined}><CartActions locale={locale} productId={product.productId} productSlug={product.slug} offers={offers} availability={availability}/><FavoriteButton product={product} locale={locale}/></div>
    </section>
   </div>}
   {children}

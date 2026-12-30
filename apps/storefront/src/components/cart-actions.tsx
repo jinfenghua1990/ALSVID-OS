@@ -11,6 +11,7 @@ import { guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { openCartDrawerEvent } from './cart-drawer';
 import { uuidv7 } from '@/lib/uuid';
 import { trackEcomEvent } from '@/lib/ecom-events';
+import { colorSwatch, humanColor, mapOfferColors, presentOffers } from '@/lib/offer-presentation';
 
 const copy = {
   de: { add: 'Zur Anfrage hinzufügen', adding: 'Wird hinzugefügt…', view: 'Anfrage ansehen', error: 'Der Warenkorb konnte nicht aktualisiert werden. Bitte erneut versuchen.', priceUpdated: 'Der Preis wurde aktualisiert. Bitte prüfen Sie den neuen Preis und versuchen Sie es erneut.', unavailable: 'Diese Konfiguration ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.', added: 'Zur Anfrage hinzugefügt', configuration: 'Konfiguration auswählen', quantity: 'Menge', quantityLimit: 'Pro Konfiguration sind höchstens 100 Stück erlaubt.', quantityHint: 'Bitte eine Menge zwischen 1 und 100 eingeben.', limit: 'Der Warenkorb kann höchstens 50 verschiedene Artikel enthalten.' },
@@ -36,12 +37,7 @@ const guestOrderCopy = {
   de: { email: 'E-Mail-Adresse', note: 'Bewahren Sie Anfragenummer und Wiederherstellungscode auf. Sie können beide auf der Warenkorbseite eingeben, um die Anfrage nach dem Verlassen dieses Browsers abzurufen. Alternativ können Sie sich mit derselben verifizierten E-Mail-Adresse anmelden.', recoveryCode: 'Gast-Wiederherstellungscode', recoveryTitle: 'Gastanfrage abrufen', recoveryId: 'Anfragenummer', recoveryToken: 'Gast-Wiederherstellungscode', recoverySubmit: 'Anfrage suchen', recoveryFailed: 'Die Anfrage wurde nicht gefunden. Prüfen Sie Anfragenummer und Wiederherstellungscode.', unknown: 'Der Server hat das Ergebnis noch nicht bestätigt. Prüfen Sie den Status oder senden Sie dieselbe Anfrage sicher erneut.', check: 'Anfragestatus prüfen', retrySame: 'Dieselbe Anfrage erneut senden', storageWarning: 'Ihre Bestellung wurde bestätigt, aber der Browser konnte den Wiederherstellungscode nicht speichern. Kopieren Sie jetzt bitte Bestellnummer und Code von dieser Seite.', claim: 'Anfrage meinem Konto zuordnen', claimed: 'Die Anfrage wurde Ihrem Konto zugeordnet.', claimFailed: 'Die Anfrage konnte nicht zugeordnet werden. Verwenden Sie das verifizierte Konto mit derselben E-Mail-Adresse.' },
 } satisfies Record<Locale, Record<string, string>>;
 
-const COLOR_SWATCHES:Record<string,string>={BLK:'#222725',BLACK:'#222725',GRY:'#929997',GREY:'#929997',GRAY:'#929997',BLU:'#315f8a',BLUE:'#315f8a',SIL:'#c8ccca',SILVER:'#c8ccca',RED:'#a33b35',WHT:'#ffffff',WHITE:'#ffffff',GRN:'#4b7255',GREEN:'#4b7255',PUR:'#7c5cbf',PURPLE:'#7c5cbf',VIOLETT:'#7c5cbf'};
-function colorSwatch(value:string){return COLOR_SWATCHES[value.trim().toUpperCase()]||''}
-// 配置代码不直接暴露给消费者：颜色/配置代码映射为人话，未知代码原样保留（可能是已录入的人话）。
-const COLOR_LABELS:Record<string,Record<Locale,string>>={GRY:{de:'Grau',en:'Grey',zh:'灰色'},GREY:{de:'Grau',en:'Grey',zh:'灰色'},GRAY:{de:'Grau',en:'Grey',zh:'灰色'},PUR:{de:'Violett',en:'Purple',zh:'紫色'},BLK:{de:'Schwarz',en:'Black',zh:'黑色'},BLACK:{de:'Schwarz',en:'Black',zh:'黑色'},WHT:{de:'Weiß',en:'White',zh:'白色'},WHITE:{de:'Weiß',en:'White',zh:'白色'},SIL:{de:'Silber',en:'Silver',zh:'银色'},BLU:{de:'Blau',en:'Blue',zh:'蓝色'},RED:{de:'Rot',en:'Red',zh:'红色'},GRN:{de:'Grün',en:'Green',zh:'绿色'}};
 const SPEC_LABELS:Record<string,string>={ULT:'Ultra',STD:'Standard',PRO:'Pro',MAX:'Max',PLUS:'Plus'};
-function humanColor(value:string,locale:Locale){return COLOR_LABELS[value.trim().toUpperCase()]?.[locale]||value}
 function humanSpec(value:string){return SPEC_LABELS[value.trim().toUpperCase()]||value}
 
 async function data(response: Response) {
@@ -98,7 +94,9 @@ function PurchaseGiftSummary({ locale, preview }: { locale: Locale; preview: Pur
   </section>;
 }
 
-export function CartActions({ locale, productId, offers, availability, giftPreview, compact = false }: { locale: Locale; productId: string; offers: Offer[]; availability?: ProductAvailability | null; giftPreview?: PurchaseGiftPreview | null; compact?: boolean }) {
+export function CartActions({ locale, productId, productSlug, offers: rawOffers, availability, giftPreview, compact = false }: { locale: Locale; productId: string; productSlug?: string; offers: Offer[]; availability?: ProductAvailability | null; giftPreview?: PurchaseGiftPreview | null; compact?: boolean }) {
+  // 呈现层颜色纠正（A1 Ultra 灰紫、隐藏 GRN / L1 Pro 紫）；原 SKU 不变，询价不受影响。
+  const offers = useMemo(() => presentOffers(productSlug, rawOffers), [productSlug, rawOffers]);
   const router = useRouter();
   const t = copy[locale];
   const [selected, setSelected] = useState(() => offers[0] ? `${offers[0].sku}|${offers[0].currency}` : '');
@@ -177,7 +175,7 @@ export function CartActions({ locale, productId, offers, availability, giftPrevi
 
   return <div className={'cart-actions purchase-controls'+(compact?' purchase-controls--compact':'')} id={compact?'purchase-controls-'+productId:'purchase-controls'}>
     <div className="purchase-price" aria-live="polite">{selectedOffer?money(selectedOffer.unitPrice,selectedOffer.currency):UI.priceOnRequest[locale]}{selectedOffer?.referencePrice&&Number(selectedOffer.referencePrice)>Number(selectedOffer.unitPrice)&&<div className="price-reference"><del>{money(selectedOffer.referencePrice,selectedOffer.currency)}</del><small>{locale==='de'?'Niedrigster Preis der 30 Tage vor der Preisermäßigung':locale==='en'?'Lowest price in the 30 days before the reduction':'降价前30天最低售价'}</small></div>}</div>
-    {offers.length>0&&<fieldset className="purchase-variants"><legend>{t.configuration}</legend><div className="variant-options">{offers.map(offer=>{const key=offer.sku+'|'+offer.currency;return <label className={'variant-option'+(selected===key?' selected':'')} key={key}><input type="radio" name={'configuration-'+productId} checked={selected===key} onChange={()=>setSelected(key)}/><span className="variant-option__label"><strong><i className="variant-swatch" aria-hidden="true" style={colorSwatch(offer.color)?{backgroundColor:colorSwatch(offer.color)}:undefined}/>{offer.color?humanColor(offer.color,locale):humanSpec(offer.spec||offer.sku)}</strong><small>{offer.spec?humanSpec(offer.spec):offer.sku}</small></span></label>})}</div><p className="variant-color-note">{locale==='de'?'Farbangabe laut Konfiguration; die Abbildung kann davon abweichen. Die finale Farbe wird im Angebot bestätigt.':locale==='en'?'Colour as per configuration; the image may differ. The final colour is confirmed in the quote.':'颜色以配置标注为准，图片可能与标注不一致；最终颜色以报价确认为准。'}</p></fieldset>}
+    {offers.length>0&&<fieldset className="purchase-variants"><legend>{t.configuration}</legend><div className="variant-options">{offers.map(offer=>{const key=offer.sku+'|'+offer.currency;return <label className={'variant-option'+(selected===key?' selected':'')} key={key}><input type="radio" name={'configuration-'+productId} checked={selected===key} onChange={()=>setSelected(key)}/><span className="variant-option__label"><strong><i className="variant-swatch" aria-hidden="true" style={colorSwatch(offer.color)?{backgroundColor:colorSwatch(offer.color)}:undefined}/>{offer.color?humanColor(offer.color,locale):humanSpec(offer.spec||offer.sku)}</strong><small>{offer.spec?humanSpec(offer.spec):offer.sku}</small></span></label>})}</div><p className="variant-color-note">{locale==='de'?'Die dargestellte Farbe kann je nach Bildschirm leicht abweichen. Die finale Farbe wird im Angebot bestätigt.':locale==='en'?'The colour shown may vary slightly by screen. The final colour is confirmed in the quote.':'屏幕显示的颜色可能略有差异；最终颜色以报价确认为准。'}</p></fieldset>}
     <p className="availability" aria-live="polite">{stock===false?UI.outOfStock[locale]:stock===true?UI.inStockGermany[locale]:UI.availabilityUnknown[locale]}</p>
     {!compact&&<div className="purchase-qty"><span>{t.quantity}</span><div><button type="button" aria-label="−" disabled={quantity<=1} onClick={()=>setQuantity(n=>Math.max(1,n-1))}>−</button><input aria-label={t.quantity} aria-invalid={!Number.isSafeInteger(quantity)||quantity<1||quantity>100} type="number" inputMode="numeric" min="1" max="100" step="1" value={Number.isNaN(quantity)?'':quantity} onChange={e=>setQuantity(e.target.value===''?NaN:Number(e.target.value))}/><button type="button" aria-label="+" disabled={quantity>=100} onClick={()=>setQuantity(n=>Number.isSafeInteger(n)?Math.min(100,n+1):1)}>+</button></div>{(!Number.isSafeInteger(quantity)||quantity<1||quantity>100)&&<small role="alert">{t.quantityHint}</small>}</div>}
     {/* Only display a current, server-provided quote for this exact selection. */}
@@ -201,7 +199,7 @@ const transactionCopy = {
 } as const;
 
 type CartItem = { productId: string; sku: string; currency: string; quantity: number };
-type CartProduct = { title: string; images: { url: string }[] };
+type CartProduct = { title: string; slug?: string; images: { url: string }[] };
 type CartOffer = Offer;
 type SavedAddress = SavedShippingAddress & { label: string };
 type GuestOrderRequest = { id: string; token: string; delivery: Record<string, string>; items: (CartItem & { unitPrice: string })[] };
@@ -343,7 +341,8 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
           fetch(`/api/catalog/products/${encodeURIComponent(productId)}/offers${query}`, { cache: 'no-store', signal: orderRequestSignal() }),
         ]);
         if (!productResponse.ok || !offersResponse.ok) throw new Error('unavailable');
-        return [productId, { product: await productResponse.json(), offers: await offersResponse.json() }] as const;
+        const product = await productResponse.json();
+        return [productId, { product, offers: mapOfferColors(product?.slug, await offersResponse.json() as Offer[]) }] as const;
       }));
       setDetails(Object.fromEntries(rows));
     } catch (cause: any) { setError(cause.message === 'merge_limit' ? t.mergeLimit : t.error); }

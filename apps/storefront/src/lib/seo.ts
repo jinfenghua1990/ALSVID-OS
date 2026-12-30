@@ -37,6 +37,7 @@ const COLOR_NAMES: Record<string, Record<SeoLocale, string>> = {
   GREEN: { de: 'Grün', en: 'Green', zh: '绿色' },
   PUR: { de: 'Violett', en: 'Purple', zh: '紫色' },
   PURPLE: { de: 'Violett', en: 'Purple', zh: '紫色' },
+  GREY_PURPLE: { de: 'Grauviolett', en: 'Grey-purple', zh: '灰紫色' },
 };
 
 export function pageTitle(raw: string | undefined | null, fallback = ''): string {

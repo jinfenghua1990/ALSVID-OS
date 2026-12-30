@@ -17,6 +17,7 @@ import { UI } from '@/lib/ui-text';
 import { cleanProductText, cleanSpecText, specValueHasUnit } from '@/lib/product-text';
 import { buildBreadcrumbNode, buildSocialMetadata, humanizeColorCode, serializeJsonLd, vehicleSearchDescription, vehicleSearchLanguages, vehicleSearchTitle } from '@/lib/seo';
 import { optimizedImageProps } from '@/lib/image-src';
+import { presentOffers } from '@/lib/offer-presentation';
 
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string;componentPreview?:string;style?:string}> };
 
@@ -98,7 +99,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const availability = availabilityResult;
   if (query?.reviewToken && !reviewPreview) return <main role="alert" style={{ padding: 32 }}>审核预览凭证无效或已失效，请回到装修工作台重新开始审核。</main>;
   const template = reviewPreview?.template ?? await getCmsProductTemplate(locale, product.productId);
-  const offers = allOffers.filter(offer => offer.currency === 'EUR');
+  // 呈现层颜色纠正（A1 Ultra 灰紫且隐藏 GRN 绿色 SKU、L1 Pro 紫色），原 SKU 不变。
+  const offers = presentOffers(product.slug, allOffers.filter(offer => offer.currency === 'EUR'));
   const design=product.design;
   const visible=(id:string)=>design?.visibility?.[id]!==false;
   const configure=query?.configure==='1';

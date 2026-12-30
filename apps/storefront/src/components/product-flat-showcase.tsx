@@ -190,6 +190,7 @@ export function ProductFlatShowcase({
               <CartActions
                 locale={locale}
                 productId={product.productId}
+                productSlug={product.slug}
                 offers={offers}
                 availability={availability}
               />

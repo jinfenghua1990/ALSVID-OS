@@ -6,10 +6,11 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Locale, Offer } from '@/lib/alsvid-api';
 import { cartChangedEvent, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
+import { displayColorCode, humanColor } from '@/lib/offer-presentation';
 
 export const openCartDrawerEvent = 'alsvid:open-cart-drawer';
 type Item = { productId:string; sku:string; currency:string; quantity:number };
-type Row = Item & { title:string; image?:string; unitPrice?:string; guestQty:number; serverQty:number };
+type Row = Item & { title:string; colorLabel?:string; image?:string; unitPrice?:string; guestQty:number; serverQty:number };
 const copy = {
   zh:{title:'询价袋',close:'关闭',loading:'正在读取询价袋…',empty:'询价袋是空的',browse:'浏览整车',cart:'编辑询价袋',checkout:'继续订购申请',subtotal:'商品小计',error:'询价袋读取失败，请重试。',unavailable:'商品或价格不可用',note:'非约束性订购申请；运费和税费以确认结果为准，暂不在线收款。',qty:'数量',remove:'移除',decrease:'减少数量',increase:'增加数量'},
   en:{title:'Request bag',close:'Close',loading:'Loading your request bag…',empty:'Your request bag is empty',browse:'Explore E-Bikes',cart:'Edit request bag',checkout:'Continue request',subtotal:'Items subtotal',error:'Could not load your request bag. Try again.',unavailable:'Product or price unavailable',note:'Non-binding order request; shipping and tax are subject to confirmation, no online payment.',qty:'Quantity',remove:'Remove',decrease:'Decrease quantity',increase:'Increase quantity'},
@@ -79,7 +80,8 @@ export function CartDrawer({locale}:{locale:Locale}) {
       const next=[...merged.values()].map(item=>{
         const record=byProduct.get(item.productId);
         const offer=record?.offers.find(x=>x.sku===item.sku&&x.currency===item.currency);
-        return {...item,title:record?.product?.title||item.sku,image:offer?.images?.[0]?.url||record?.product?.images?.[0]?.url,unitPrice:offer?.unitPrice};
+        const displayColor=offer?displayColorCode(record?.product?.slug,offer.color):'';
+        return {...item,title:record?.product?.title||item.sku,colorLabel:displayColor?humanColor(displayColor,locale):undefined,image:offer?.images?.[0]?.url||record?.product?.images?.[0]?.url,unitPrice:offer?.unitPrice};
       });
       if(seq===generation.current)setRows(next);
     }catch{if(seq===generation.current)setError(true)}
@@ -145,7 +147,7 @@ export function CartDrawer({locale}:{locale:Locale}) {
       <header><h2>{t.title}</h2><button type="button" onClick={()=>setOpen(false)} aria-label={t.close} autoFocus>×</button></header>
       <div className="alsvid-cart-drawer-lines" aria-live="polite">
         {busy?<p>{t.loading}</p>:error?<p role="alert">{t.error} <button type="button" onClick={()=>void load()}>{locale==='zh'?'重试':locale==='de'?'Erneut versuchen':'Retry'}</button></p>:!rows.length?<p>{t.empty} <Link href={'/'+locale+'/e-bikes'} onClick={()=>setOpen(false)}>{t.browse} →</Link></p>:rows.map(row=><article key={JSON.stringify([row.productId,row.sku,row.currency])}>
-          {row.image?(row.image.startsWith('/')?<Image src={row.image} alt="" width={176} height={144} sizes="88px" loading="eager" fetchPriority="high"/>:<img src={row.image} alt="" width={88} height={72} loading="eager"/>):<span className="alsvid-cart-drawer-thumb-empty" aria-hidden="true"/>}<div><strong>{row.title}</strong><small>{row.sku}</small><span className="alsvid-cart-drawer-qty"><button type="button" aria-label={t.decrease} disabled={!!updating} onClick={()=>void updateRow(row,row.quantity-1)}>−</button><span aria-label={t.qty}>{row.quantity}</span><button type="button" aria-label={t.increase} disabled={!!updating||row.quantity>=100} onClick={()=>void updateRow(row,row.quantity+1)}>+</button><button type="button" className="alsvid-cart-drawer-remove" disabled={!!updating} onClick={()=>void updateRow(row,0)}>{t.remove}</button></span></div><span>{!(Number(minor(row.unitPrice))>0)?t.unavailable:money(minor(row.unitPrice)!*row.quantity,row.currency)}</span>
+          {row.image?(row.image.startsWith('/')?<Image src={row.image} alt="" width={176} height={144} sizes="88px" loading="eager" fetchPriority="high"/>:<img src={row.image} alt="" width={88} height={72} loading="eager"/>):<span className="alsvid-cart-drawer-thumb-empty" aria-hidden="true"/>}<div><strong>{row.title}</strong><small>{row.colorLabel?row.colorLabel+' · ':''}{row.sku}</small><span className="alsvid-cart-drawer-qty"><button type="button" aria-label={t.decrease} disabled={!!updating} onClick={()=>void updateRow(row,row.quantity-1)}>−</button><span aria-label={t.qty}>{row.quantity}</span><button type="button" aria-label={t.increase} disabled={!!updating||row.quantity>=100} onClick={()=>void updateRow(row,row.quantity+1)}>+</button><button type="button" className="alsvid-cart-drawer-remove" disabled={!!updating} onClick={()=>void updateRow(row,0)}>{t.remove}</button></span></div><span>{!(Number(minor(row.unitPrice))>0)?t.unavailable:money(minor(row.unitPrice)!*row.quantity,row.currency)}</span>
         </article>)}
       </div>
       <div className="alsvid-cart-drawer-bottom">

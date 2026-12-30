@@ -11,7 +11,7 @@ function createObjectStorage(env=process.env) {
   return {
     async check() { await client.send(new HeadBucketCommand({Bucket:bucket})); return true; },
     async put({key,contentType,body}) { validateKey(key); await client.send(new PutObjectCommand({Bucket:bucket,Key:key,ContentType:contentType,Body:body})); },
-    async get(key) { validateKey(key); return client.send(new GetObjectCommand({Bucket:bucket,Key:key})); },
+    async get(key, range) { validateKey(key); return client.send(new GetObjectCommand({Bucket:bucket,Key:key,...(range?{Range:range}:{})})); },
     async remove(key) { validateKey(key); await client.send(new DeleteObjectCommand({Bucket:bucket,Key:key})); },
     async signUpload({key,contentType}) { validateKey(key); if(!/^image\/(jpeg|png|webp|avif|svg\+xml)$/.test(contentType||''))throw new Error('Unsupported image content type'); const command=new PutObjectCommand({Bucket:bucket,Key:key,ContentType:contentType});return{url:await getSignedUrl(client,command,{expiresIn:300}),key,expiresIn:300}; },
     async signRead(key) { validateKey(key); const command=new GetObjectCommand({Bucket:bucket,Key:key});return getSignedUrl(client,command,{expiresIn:300}); },

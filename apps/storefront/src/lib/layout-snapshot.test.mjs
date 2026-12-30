@@ -45,3 +45,14 @@ test('snapshot service-centre claim becomes service & contact pointing at /servi
   assert.ok(replaceSnapshotServiceClaim(zh, 'zh').includes('href="/zh/services"'));
   assert.equal(replaceSnapshotServiceClaim('<p>kein Treffer</p>', 'de'), '<p>kein Treffer</p>');
 });
+
+test('duplicate snapshot model section is stripped only when requested, nested sections balanced', () => {
+  const html = '<section id="platforms" data-home-product-collection="true"><div>02 / Modellübersicht</div><section><p>nested</p></section><p>cards</p></section><section id="tech"><h2>Tech</h2></section>';
+  const live = prepareLayoutSnapshot(html, 'de', { hideDuplicateModelSection: true });
+  assert.ok(!live.includes('Modellübersicht') && !live.includes('nested') && !live.includes('cards'));
+  assert.ok(live.includes('id="tech"'));
+  const preview = prepareLayoutSnapshot(html, 'de');
+  assert.ok(preview.includes('Modellübersicht'));
+  const noDup = prepareLayoutSnapshot('<section id="tech">x</section>', 'de', { hideDuplicateModelSection: true });
+  assert.ok(noDup.includes('id="tech"'));
+});

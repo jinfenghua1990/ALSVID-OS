@@ -207,6 +207,10 @@ async function proxy(request: NextRequest, segments: string[]) {
   if (contentType) headers.set('content-type', contentType);
   const cookie = request.headers.get('cookie');
   if (cookie) headers.set('cookie', cookie);
+  // 公开素材（视频）Range 透传：拖进度只取字节段。带 If-Range 时不透传，
+  // 后端无法校验版本一致性时返回完整内容更安全。
+  const range = request.headers.get('range');
+  if (range && !request.headers.get('if-range')) headers.set('range', range);
   // 来源已校验，这里改写为后端源以通过 8089 公开表单接口的同源校验；
   // 客户端原始 Origin 不向下游透传。
   headers.set('origin', API_ORIGIN);
@@ -227,7 +231,7 @@ async function proxy(request: NextRequest, segments: string[]) {
   }
 
   const responseHeaders = new Headers();
-  for (const key of ['content-type', 'cache-control', 'etag', 'content-length', 'content-disposition']) {
+  for (const key of ['content-type', 'cache-control', 'etag', 'content-length', 'content-disposition', 'content-range', 'accept-ranges']) {
     const value = upstream.headers.get(key);
     if (value) responseHeaders.set(key, value);
   }

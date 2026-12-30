@@ -117,7 +117,9 @@ export default async function Home({ params, searchParams }: { params: Promise<{
 
   // 快照是「整页 HTML」，自带旧站的 header/footer。布局层已经有统一的头部和页脚，
   // 原样注入会出现两条导航、两个页脚，所以注入前先剥掉站点外壳、把线上绝对链接本地化。
-  const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale) : '';
+  // 访客正式版有装修四车型区（ModelShowcase），隐藏快照重复的车型区；
+  // 草稿/审核预览不展示装修区，保留快照原样供运营核对发布内容。
+  const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale, { hideDuplicateModelSection: !preview && !layoutReview }) : '';
 
   const orgJsonLd = buildOrganizationGraph(siteUrl, locale, HOME_DESCRIPTION[locale]);
 

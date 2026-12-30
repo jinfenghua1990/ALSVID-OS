@@ -10,9 +10,10 @@
 //
 // 这张表只在「CMS 还没有这一页」时生效，迁一页就少用一条，迁完可以整张删掉。
 export const EXPLORE_FALLBACK: Record<string, string> = {
-  // 品牌类 → /brand 比 /e-bikes 更贴合原页面主题，脱手时相关性损失更小
-  'about-design': '/brand',
-  'about-engineering': '/brand',
+  // 品牌类 → /brand 比 /e-bikes 更贴合原页面主题，脱手时相关性损失更小；
+  // 设计/工程卡直达品牌页对应锚点（兜底版式有 id，CMS 版无锚点时落品牌页顶部）
+  'about-design': '/brand#design',
+  'about-engineering': '/brand#tech',
   'about-manufacturing': '/brand',
   'about-news': '/brand',
   'about-story': '/brand',
@@ -21,18 +22,18 @@ export const EXPLORE_FALLBACK: Record<string, string> = {
   fc: '/e-bikes',
   ft: '/e-bikes',
   gt: '/e-bikes',
-  // 技术说明
-  'technology-assist': '/e-bikes',
-  'technology-battery': '/e-bikes',
-  'technology-folding': '/e-bikes',
-  'technology-material': '/e-bikes',
-  'technology-safety': '/e-bikes',
-  // 配件说明
-  'accessory-basket': '/e-bikes',
-  'accessory-light': '/e-bikes',
-  'accessory-mudguard': '/e-bikes',
-  'accessory-parts': '/e-bikes',
-  'accessory-rack': '/e-bikes',
+  // 技术说明 → 品牌页技术区；安全与保养 → 服务页产品支持区（手册/保养入口）
+  'technology-assist': '/brand#tech',
+  'technology-battery': '/brand#tech',
+  'technology-folding': '/brand#tech',
+  'technology-material': '/brand#tech',
+  'technology-safety': '/services#product-support',
+  // 配件说明 → 配件列表页（无已发布配件时如实空态，不再落到整车列表）
+  'accessory-basket': '/accessories',
+  'accessory-light': '/accessories',
+  'accessory-mudguard': '/accessories',
+  'accessory-parts': '/accessories',
+  'accessory-rack': '/accessories',
 };
 
 export function exploreFallback(slug: string) {

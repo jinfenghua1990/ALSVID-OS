@@ -1065,24 +1065,24 @@ function createAssetLibraryStore(url, objectStorage) {
       return { asset, body: Buffer.from(await object.Body.transformToByteArray()) };
     },
 
-    async publicHomeFile(id) {
+    async publicHomeFile(id, range) {
       if (!isUuidv7(id)) fail('素材不存在', 404);
       const asset = (await pool.query(`SELECT object_key AS key,content_type AS "contentType" FROM media_assets
         WHERE id=$1 AND category IN ('page','brand') AND folder='首页装修' AND visibility='public' AND status='published'
           AND content_type IN ('image/jpeg','image/png','image/webp','image/avif','image/svg+xml','video/mp4','video/webm')`, [id])).rows[0];
       if (!asset) fail('素材不存在', 404);
       if (!objectStorage) fail('对象存储尚未配置', 503);
-      return { asset, object: await objectStorage.get(asset.key) };
+      return { asset, object: await objectStorage.get(asset.key, range) };
     },
 
-    async publicSkuFile(id) {
+    async publicSkuFile(id, range) {
       if (!isUuidv7(id)) fail('素材不存在',404);
       const asset=(await pool.query("SELECT ma.object_key AS key,ma.content_type AS \"contentType\" FROM media_assets ma WHERE ma.id=$1 AND ma.visibility='public' AND ma.status='published' AND ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif') AND EXISTS (SELECT 1 FROM asset_links al JOIN skus sku ON sku.code=al.target_id JOIN storefront_listing_skus ls ON ls.sku_uuid=sku.entity_uuid JOIN storefront_listings l ON l.id=ls.listing_id AND l.channel='website' AND l.published IS NOT NULL JOIN products p ON p.entity_uuid=l.product_uuid AND p.status='启用' WHERE al.asset_id=ma.id AND al.target_type='sku' AND al.channel IN ('product','storefront') AND al.role IN ('hero','gallery'))",[id])).rows[0];
       if(!asset)fail('素材不存在',404);
       if(!objectStorage)fail('对象存储尚未配置',503);
-      return {asset,object:await objectStorage.get(asset.key)};
+      return {asset,object:await objectStorage.get(asset.key,range)};
     },
-    async publicCmsFile(id) {
+    async publicCmsFile(id, range) {
       if (!isUuidv7(id)) fail('素材不存在', 404);
       const asset = (await pool.query(`SELECT ma.object_key AS key,ma.content_type AS "contentType" FROM media_assets ma
         WHERE ma.id=$1 AND (
@@ -1110,7 +1110,7 @@ function createAssetLibraryStore(url, objectStorage) {
         )`, [id])).rows[0];
       if (!asset) fail('素材不存在', 404);
       if (!objectStorage) fail('对象存储尚未配置', 503);
-      return { asset, object: await objectStorage.get(asset.key) };
+      return { asset, object: await objectStorage.get(asset.key, range) };
     },
 
     close: () => pool.end(),
@@ -1146,26 +1146,57 @@ function createAssetLibraryStore(url, objectStorage) {
   }
 }
 
+// 公开素材 Range 支持：视频拖进度只取需要的字节段，不再整段重下。
+// 只透传语法合法的单段 Range（bytes=start-end / start- / -suffix）；
+// 多段或非法 Range 按 RFC 忽略、返回完整 200。带 If-Range 时不透传
+// （无法校验版本一致性时返回完整内容更安全）。对象存储对越界范围
+// 返回 InvalidRange，映射为 416。
+function publicRangeHeader(req) {
+  if (req.headers['if-range']) return undefined;
+  const value = String(req.headers.range || '').trim();
+  const match = /^bytes=(\d*)-(\d*)$/.exec(value);
+  if (!match || (!match[1] && !match[2])) return undefined;
+  if (match[1] && match[2] && Number(match[2]) < Number(match[1])) return undefined;
+  return value;
+}
+function sendPublicObject(reply, result, csp) {
+  const object = result.object || {};
+  reply.header('X-Content-Type-Options', 'nosniff')
+    .header('Content-Security-Policy', csp)
+    .header('Cache-Control', 'public, max-age=3600')
+    .header('Accept-Ranges', 'bytes');
+  if (object.ContentRange) reply.code(206).header('Content-Range', object.ContentRange);
+  if (Number.isFinite(Number(object.ContentLength))) reply.header('Content-Length', String(object.ContentLength));
+  return reply.type(result.asset.contentType).send(object.Body);
+}
+function publicObjectError(reply, error, logCode) {
+  if (error && (error.name === 'InvalidRange' || error.Code === 'InvalidRange' || error.$metadata?.httpStatusCode === 416)) {
+    return reply.code(416).header('Content-Range', 'bytes */*').send({ error: '请求范围无效' });
+  }
+  if (logCode && !error.statusCode) console.error(JSON.stringify({ code: logCode, name: error.name, errorCode: error.code, httpStatus: error.$metadata?.httpStatusCode }));
+  return reply.code(error.statusCode || 502).send({ error: error.statusCode ? error.message : '素材读取失败' });
+}
+
 function registerAssetLibraryRoutes(app, store) {
   const acquireZip = createZipGate();
   app.get('/api/public/home-media/:id', {config:{publicCatalog:true}}, async (req, reply) => {
     if (!store) return reply.code(503).send({error:'素材库服务暂不可用'});
     try {
-      const result = await store.publicHomeFile(req.params.id);
-      return reply.header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; sandbox").header('Cache-Control','public, max-age=3600').type(result.asset.contentType).send(result.object.Body);
-    } catch (error) { if (!error.statusCode) console.error(JSON.stringify({code:'HOME_MEDIA_READ_FAILED',name:error.name,errorCode:error.code,httpStatus:error.$metadata?.httpStatusCode})); return reply.code(error.statusCode || 502).send({error:error.statusCode ? error.message : '素材读取失败'}); }
+      const result = await store.publicHomeFile(req.params.id, publicRangeHeader(req));
+      return sendPublicObject(reply, result, "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    } catch (error) { return publicObjectError(reply, error, 'HOME_MEDIA_READ_FAILED'); }
   });
   app.get('/api/public/sku-media/:id', {config:{publicCatalog:true}}, async (req,reply)=>{
     if(!store)return reply.code(503).send({error:'素材库服务暂不可用'});
-    try{const result=await store.publicSkuFile(req.params.id);return reply.header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Cache-Control','public, max-age=3600').type(result.asset.contentType).send(result.object.Body)}
-    catch(error){return reply.code(error.statusCode||502).send({error:error.statusCode?error.message:'素材读取失败'})}
+    try{const result=await store.publicSkuFile(req.params.id,publicRangeHeader(req));return sendPublicObject(reply,result,"default-src 'none'; sandbox")}
+    catch(error){return publicObjectError(reply,error)}
   });
   app.get('/api/public/cms-media/:id', {config:{publicCatalog:true}}, async (req, reply) => {
     if (!store) return reply.code(503).send({error:'素材库服务暂不可用'});
     try {
-      const result = await store.publicCmsFile(req.params.id);
-      return reply.header('X-Content-Type-Options','nosniff').header('Content-Security-Policy',"default-src 'none'; sandbox").header('Cache-Control','public, max-age=3600').type(result.asset.contentType).send(result.object.Body);
-    } catch (error) { return reply.code(error.statusCode || 502).send({error:error.statusCode ? error.message : '素材读取失败'}); }
+      const result = await store.publicCmsFile(req.params.id, publicRangeHeader(req));
+      return sendPublicObject(reply, result, "default-src 'none'; sandbox");
+    } catch (error) { return publicObjectError(reply, error); }
   });
   function route(method, url, handler) {
     app.route({
@@ -1255,6 +1286,7 @@ function registerAssetLibraryRoutes(app, store) {
 module.exports = {
   createAssetLibraryStore,
   registerAssetLibraryRoutes,
+  publicRangeHeader,
   deriveVehicleFolderCandidate: deriveVehicleShortName,
   buildVehicleFolderMap,
 };

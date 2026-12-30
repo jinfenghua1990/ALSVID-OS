@@ -148,10 +148,33 @@ export function replaceSnapshotServiceClaim(html: string, locale: Locale): strin
   });
 }
 
+// 快照自带「02 Modellübersicht」四车型区，与代码侧装修四车型区（ModelShowcase
+// H02）重复并存。访客正式版保留装修版、注入前移除快照重复区；草稿/审核预览
+// 不展示装修区，故预览时保留快照原样，避免运营审核时看不到自己发布的内容。
+// 后台快照重新发布时删掉该区后本函数自动失效（匹配不到即不动作）。
+export function stripDuplicateModelSection(html: string): string {
+  const start = /<section\b[^>]*(?:\bdata-home-product-collection(?:\s*=\s*(?:"[^"]*"|'[^']*'))?|\bid\s*=\s*(?:"platforms"|'platforms'))[^>]*>/i.exec(html);
+  if (!start) return html;
+  const tagPattern = /<\/?section\b[^>]*>/gi;
+  tagPattern.lastIndex = start.index;
+  let depth = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(html)) !== null) {
+    if (match[0].startsWith('</')) {
+      depth--;
+      if (depth === 0) return html.slice(0, start.index) + html.slice(match.index + match[0].length);
+    } else if (!match[0].endsWith('/>')) {
+      depth++;
+    }
+  }
+  return html;
+}
+
 // 注入前的唯一入口：剥外壳 + 链接本地化 + 字符图标替换。
-export function prepareLayoutSnapshot(html: string, locale: Locale): string {
+export function prepareLayoutSnapshot(html: string, locale: Locale, options?: { hideDuplicateModelSection?: boolean }): string {
   if (!html) return '';
-  return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(html), locale)), locale)
+  const deduped = options?.hideDuplicateModelSection ? stripDuplicateModelSection(html) : html;
+  return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(deduped), locale)), locale)
     .replace(/<section\b(?=[^>]*\bdata-home-carousel="true")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H01'))
     .replace(/<section\b(?=[^>]*\bid="folding")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-G03-02'))
     .replace(/<section\b(?=[^>]*\bid="platforms")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H02'))

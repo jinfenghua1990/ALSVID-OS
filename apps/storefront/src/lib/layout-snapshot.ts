@@ -95,10 +95,42 @@ export function localizeSnapshotLinks(html: string, locale: Locale): string {
     .replace(/(["'])\/(de|en|zh)\/explore\/accessory-cup-holder(?=[#?"'])/gi, '$1/$2/explore/cup-holder');
 }
 
-// 注入前的唯一入口：剥外壳 + 链接本地化。
+// 旧快照里技术/配件卡片用字符占位图标（▣⌁◇◒ 等），注入前换成内联 SVG 线条图标，
+// 与首页装修的视觉语言一致。▣ 在快照中出现两次：先是电池、后是前车筐，按顺序区分。
+const SNAPSHOT_ICON_PATHS: Record<string, string> = {
+  battery: '<rect x="2" y="8" width="17" height="9" rx="2"/><path d="M22 11v3M6 11v3M10 11v3M14 11v3"/>',
+  basket: '<path d="M4 9h16l-2 10a2 2 0 0 1-2 1.6H8A2 2 0 0 1 6 19L4 9Z"/><path d="M8 9l3-5M16 9l-3-5M8 13v3M12 13v3M16 13v3"/>',
+  folding: '<path d="M4 18L10 6l4 8 6-6"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="8" r="2"/>',
+  material: '<path d="M12 3l7 9-7 9-7-9 7-9Z"/><path d="M5 12h14M12 3l-3 9 3 9 3-9-3-9Z"/>',
+  safety: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z"/><path d="M12 8v6M9 11h6"/>',
+  rack: '<path d="M3 8h18M5 8v4M19 8v4M5 12h14"/><circle cx="7" cy="18" r="2.4"/><circle cx="17" cy="18" r="2.4"/>',
+  mudguard: '<path d="M3 17a9 9 0 0 1 18 0"/><path d="M6 17a6 6 0 0 1 12 0"/><circle cx="12" cy="18" r="1.6"/>',
+  light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
+  parts: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>',
+};
+const SNAPSHOT_CHAR_ICONS: Record<string, string> = {
+  '⌁': 'folding', '◇': 'material', '＋': 'safety', '≋': 'rack',
+  '◒': 'mudguard', '◉': 'light', '▰': 'parts',
+};
+function snapshotIconSvg(name: string): string {
+  return `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block">${SNAPSHOT_ICON_PATHS[name]}</svg>`;
+}
+export function replaceSnapshotCharIcons(html: string): string {
+  let batterySeen = false;
+  return html.replace(/>([▣⌁◇＋≋◒◉▰])</g, (match, char: string) => {
+    if (char === '▣') {
+      const name = batterySeen ? 'basket' : 'battery';
+      batterySeen = true;
+      return `>${snapshotIconSvg(name)}<`;
+    }
+    return `>${snapshotIconSvg(SNAPSHOT_CHAR_ICONS[char])}<`;
+  });
+}
+
+// 注入前的唯一入口：剥外壳 + 链接本地化 + 字符图标替换。
 export function prepareLayoutSnapshot(html: string, locale: Locale): string {
   if (!html) return '';
-  return localizeSnapshotLinks(stripSiteChrome(html), locale)
+  return replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(html), locale))
     .replace(/<section\b(?=[^>]*\bdata-home-carousel="true")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H01'))
     .replace(/<section\b(?=[^>]*\bid="folding")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-G03-02'))
     .replace(/<section\b(?=[^>]*\bid="platforms")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H02'))

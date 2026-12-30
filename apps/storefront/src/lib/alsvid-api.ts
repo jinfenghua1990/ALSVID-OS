@@ -1,4 +1,5 @@
 import { apiUrl as buildApiUrl, isApiConfigurationError, siteUrl as canonicalSiteUrl } from './origins';
+import { cleanProductText, cleanSpecText } from './product-text';
 
 export type Locale = 'de' | 'en' | 'zh';
 
@@ -134,7 +135,7 @@ export async function getProducts(locale: Locale, sort?: 'sales', kind?: 'vehicl
   for (let page = 1; page <= 100; page += 1) {
     const result = await getJson<{ items: CatalogProduct[]; hasMore: boolean }>(`/api/catalog/products?lang=${locale}&page=${page}${sort === 'sales' ? '&sort=sales' : ''}${kind ? `&kind=${kind}` : ''}`);
     if (!result) break;
-    items.push(...result.items);
+    items.push(...result.items.map(item => cleanCatalogProduct(item, locale)));
     if (!result.hasMore) break;
   }
   return items;
@@ -142,12 +143,15 @@ export async function getProducts(locale: Locale, sort?: 'sales', kind?: 'vehicl
 
 // Legacy homepage content is retained as a fallback until its editor is migrated.
 export async function getLegacyHomepage(locale: Locale) {
-  return getJson<{ eyebrow?: string; title?: string; intro?: string; browse?: string; products?: CatalogProduct[] }>(`/api/catalog/homepage?lang=${locale}`);
+  const data = await getJson<{ eyebrow?: string; title?: string; intro?: string; browse?: string; products?: CatalogProduct[] }>(`/api/catalog/homepage?lang=${locale}`);
+  if (data?.products) data.products = data.products.map(item => cleanCatalogProduct(item, locale));
+  return data;
 }
 
 export async function searchProducts(locale: Locale, query: string) {
   const params = new URLSearchParams({ lang: locale, page: '1', q: query.slice(0, 120) });
   const result = await getSearchJson<{ items: CatalogProduct[]; hasMore: boolean }>(`/api/catalog/products?${params.toString()}`);
+  if (result.data?.items) result.data.items = result.data.items.map(item => cleanCatalogProduct(item, locale));
   return result;
 }
 
@@ -173,7 +177,28 @@ async function getSearchJson<T>(path: string, allowNotFound = false): Promise<{ 
 }
 
 export async function getProduct(slug: string, locale: Locale) {
-  return getJson<CatalogProduct>(`/api/catalog/products/${encodeURIComponent(slug)}?lang=${locale}`);
+  const product = await getJson<CatalogProduct>(`/api/catalog/products/${encodeURIComponent(slug)}?lang=${locale}`);
+  return product ? cleanCatalogProduct(product, locale) : product;
+}
+
+// 呈现层文案清理（中文混排/重复词/单位粘连），不改主档数据与数值。
+function cleanCatalogProduct(product: CatalogProduct, locale: Locale): CatalogProduct {
+  return {
+    ...product,
+    title: cleanProductText(product.title || '', locale),
+    description: cleanProductText(product.description || '', locale),
+    specifications: (product.specifications || []).map(row => ({
+      label: cleanProductText(row.label || '', locale),
+      value: cleanSpecText(row.value || '', locale),
+    })),
+    detailBlocks: product.detailBlocks?.map(block => ({
+      ...block,
+      title: block.title ? cleanProductText(block.title, locale) : block.title,
+      subtitle: block.subtitle ? cleanProductText(block.subtitle, locale) : block.subtitle,
+      caption: block.caption ? cleanProductText(block.caption, locale) : block.caption,
+      text: block.text ? cleanProductText(block.text, locale) : block.text,
+    })),
+  };
 }
 
 export async function getOffers(slug: string, locale: Locale) {

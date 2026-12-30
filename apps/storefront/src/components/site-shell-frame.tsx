@@ -76,7 +76,7 @@ const FOOTER_COLUMNS: Record<
           { label: '我的车辆', href: '/zh/account/vehicles' },
           { label: '保修服务', href: '/zh/services#service-policies' },
           { label: '用户手册', href: '/zh/services#product-support' },
-          { label: '服务网点', href: '/zh/dealers#dealer-search' },
+          { label: '服务与支持', href: '/zh/services' },
         ],
       },
       {
@@ -122,7 +122,7 @@ const FOOTER_COLUMNS: Record<
           { label: 'Meine Fahrzeuge', href: '/de/account/vehicles' },
           { label: 'Garantieservice', href: '/de/services#service-policies' },
           { label: 'Benutzerhandbuch', href: '/de/services#product-support' },
-          { label: 'Service & Kontakt', href: '/de/dealers#dealer-search' },
+          { label: 'Service & Kontakt', href: '/de/services' },
         ],
       },
       {
@@ -168,7 +168,7 @@ const FOOTER_COLUMNS: Record<
           { label: 'My Bikes', href: '/en/account/vehicles' },
           { label: 'Warranty & Care', href: '/en/services#service-policies' },
           { label: 'User Manuals', href: '/en/services#product-support' },
-          { label: 'Service Centers', href: '/en/dealers#dealer-search' },
+          { label: 'Service & Contact', href: '/en/services' },
         ],
       },
       {

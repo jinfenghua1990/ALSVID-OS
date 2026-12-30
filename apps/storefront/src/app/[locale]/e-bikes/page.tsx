@@ -88,17 +88,17 @@ export default async function EbikeListing({ params, searchParams }: { params: P
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(catalogJsonLd) }} />
     <p className="eyebrow">ALSVID / E-BIKES</p>
     <h1>{UI.catalogTitle[locale]}</h1>
-    <CatalogCategoryNav locale={locale} categories={categories} activeCategory={active} accessories={true} services={true}/>
+    <CatalogCategoryNav locale={locale} categories={categories} activeCategory={active} accessories={accessories.length>0} services={services.length>0}/>
     <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey!=='faq'&&block.componentKey!=='productGallery')} locale={locale}/>
     <div id="ALSVID-L02" data-module-id="ALSVID-L02"><CollectionCards products={shown} locale={locale} initialSearch={q||''} comparisonConfig={catalogLayout?.comparison}/></div>
-    <section id="ALSVID-L03" className="container" data-module-id="ALSVID-L03">
+    {accessories.length>0&&<section id="ALSVID-L03" className="container" data-module-id="ALSVID-L03">
       <h2>{accessoriesCopy[locale].title}</h2>
-      {accessories.length>0?<CollectionCards products={accessories} locale={locale} allowCompare={false} productType="part"/>:<p className="catalog-category-empty" role="status">{accessoriesCopy[locale].empty} <Link href={`/${locale}/accessories`}>{accessoriesCopy[locale].browse}</Link></p>}
-    </section>
-    <section id="ALSVID-L04" className="container listing-services" data-module-id="ALSVID-L04">
+      <CollectionCards products={accessories} locale={locale} allowCompare={false} productType="part"/>
+    </section>}
+    {services.length>0&&<section id="ALSVID-L04" className="container listing-services" data-module-id="ALSVID-L04">
       <h2>{listingServicesCopy[locale].title}</h2>
-      {services.length>0?<div className="listing-services__grid">{services.map(item=>{const fallback=serviceEntryCopy[locale][item.key];return <article key={item.key}><h3>{item.title||fallback.title}</h3><p>{item.description||fallback.description}</p><Link href={`/${locale}/${item.key==='test-ride'?'test-ride':'account/service'}`}>{item.buttonText||fallback.buttonText} →</Link></article>})}</div>:<p className="catalog-category-empty" role="status">{listingServicesCopy[locale].empty} <Link href={`/${locale}/services`}>{listingServicesCopy[locale].browse}</Link></p>}
-    </section>
+      <div className="listing-services__grid">{services.map(item=>{const fallback=serviceEntryCopy[locale][item.key];return <article key={item.key}><h3>{item.title||fallback.title}</h3><p>{item.description||fallback.description}</p><Link href={`/${locale}/${item.key==='test-ride'?'test-ride':'account/service'}`}>{item.buttonText||fallback.buttonText} →</Link></article>})}</div>
+    </section>}
     <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey==='faq')} locale={locale}/>
     {categories.length > 0 && active >= 0 && !shown.length && <p className="catalog-category-empty">{locale === 'zh' ? '该分类下暂无已发布产品。' : locale==='de'?'Noch keine veröffentlichten Produkte in dieser Kategorie.':'No published products in this category yet.'}</p>}
     {reviewPreview && parent && <ProductTemplateReviewConfirm {...reviewPreview} parentOrigin={parent}/>}

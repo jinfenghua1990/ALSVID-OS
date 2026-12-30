@@ -70,7 +70,7 @@ export function ProductPageNav({ locale, model, hasSpecs, hasVideo, hasDownloads
       <strong className="product-nav-model" title={model}>{model}</strong>
     </div>
     <div className="product-section-nav__links" tabIndex={0}>
-      {links.map(link => link.enabled ? <a key={link.href} href={link.href} aria-current={active===link.href?'location':undefined} onClick={event=>{const el=document.getElementById(link.href.slice(1));if(el){event.preventDefault();el.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});setActive(link.href)}closeMenus()}}>{link.label}</a> : <span key={link.href} aria-disabled="true" title={t.unavailable}>{link.label}</span>)}
+      {links.filter(link => link.enabled).map(link => <a key={link.href} href={link.href} aria-current={active===link.href?'location':undefined} onClick={event=>{const el=document.getElementById(link.href.slice(1));if(el){event.preventDefault();el.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});setActive(link.href)}closeMenus()}}>{link.label}</a>)}
     </div>
     <div className="product-nav-trailing">
       <details className="product-nav-purchase">

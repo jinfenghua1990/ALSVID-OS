@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeSnapshotCss, prepareLayoutSnapshot, snapshotAnchorColors } from './layout-snapshot.ts';
+import { dedupeSnapshotCss, prepareLayoutSnapshot, replaceSnapshotCharIcons, snapshotAnchorColors } from './layout-snapshot.ts';
 
 test('legacy snapshot keeps body, removes old shell and localizes links', () => {
   const html = '<header>old header</header><section data-home-carousel="true"><a href="https://www.alsvidbike.com/en/e-bikes">bikes</a><a href="https://www.alsvidbike.com/de/bikes#accessories">acc</a><a href="/de/service-locations">locs</a><a href="/de/explore/accessory-cup-holder">cup</a></section><footer>old footer</footer>';
@@ -23,4 +23,13 @@ test('dedupeSnapshotCss removes repeated top-level rules while keeping cascade o
   const input = '*{box-sizing:border-box;}.a{color:red;}*{box-sizing:border-box;}.b{color:blue;}.a{color:red;}@media (max-width:768px){.b{color:green;}}@media (max-width:768px){.b{color:green;}}';
   const result = dedupeSnapshotCss(input);
   assert.equal(result, '*{box-sizing:border-box;}.b{color:blue;}.a{color:red;}@media (max-width:768px){.b{color:green;}}');
+});
+
+test('snapshot char placeholder icons become inline SVG, battery before basket', () => {
+  const html = '<div class="tech-icon">▣</div><div class="tech-icon">⌁</div><div class="visual">▣</div><div class="visual">◒</div><p>正文里的▣不替换</p>';
+  const result = replaceSnapshotCharIcons(html);
+  assert.ok(!result.includes('>▣<') && !result.includes('>⌁<') && !result.includes('>◒<'));
+  assert.equal((result.match(/<svg/g) || []).length, 4);
+  assert.ok(result.indexOf('M22 11v3') < result.indexOf('M8 9l3-5'));
+  assert.ok(result.includes('正文里的▣不替换'));
 });

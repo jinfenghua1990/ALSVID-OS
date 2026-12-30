@@ -87,7 +87,7 @@ export default async function EbikeListing({ params, searchParams }: { params: P
   });
   return <main className="container catalog">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(catalogJsonLd) }} />
-    <p className="eyebrow">ALSVID / E-BIKES</p>
+    <p className="eyebrow catalog-eyebrow">ALSVID / E-BIKES</p>
     <h1>{UI.catalogTitle[locale]}</h1>
     <CatalogCategoryNav locale={locale} categories={categories} activeCategory={active} accessories={accessories.length>0} services={services.length>0}/>
     <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey!=='faq'&&block.componentKey!=='productGallery')} locale={locale}/>

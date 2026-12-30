@@ -1890,3 +1890,202 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
 .product-gallery__main>.product-gallery__preload{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}
 .product-gallery__counter--dialog{left:16px;bottom:16px;z-index:2}
 .sticky-purchase-bar__qty{font-size:.72em;font-weight:600;color:#b9beb4;white-space:nowrap}
+
+/* ── Amflow 风格第三块：列表页与对比重构（2026-12-31）────────────────
+   产品瓷砖大图、筛选/排序胶囊、图上对比勾选、底部悬浮对比 dock、
+   对比表视觉统一。只改呈现层：数据/询价/对比上限/模块编号不变。 */
+
+/* 列表页头：宽幅容器、黑胶囊 eyebrow、大标题、对比入口胶囊 */
+.catalog{width:min(1440px,calc(100vw - clamp(32px,8vw,112px)));padding:clamp(36px,5vw,64px) 0 96px}
+.catalog>.container{width:auto}
+.catalog-eyebrow{display:inline-block;padding:7px 14px;border-radius:999px;background:#111;color:#fff;font-size:12px;font-weight:650;letter-spacing:.14em}
+.catalog>h1{font-size:clamp(44px,5.6vw,76px);font-weight:700;line-height:1.02;letter-spacing:-.035em;color:#0d0d0d;margin:18px 0 8px}
+.model-comparison-entry{margin:22px 0 4px}
+.model-comparison-entry a{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:#111;color:#fff;font-size:14px;font-weight:650;text-decoration:none;transition:background .18s ease,color .18s ease}
+.model-comparison-entry a:hover{background:var(--action);color:var(--action-ink)}
+
+/* L01 分类吸顶导航：白玻璃 + 胶囊，选中墨色 */
+.catalog-category-nav{background:rgba(255,255,255,.9);backdrop-filter:saturate(1.4) blur(14px);border-block:1px solid #e8e8e4;padding-block:10px;margin:20px 0 8px}
+.catalog-category-nav a{min-height:44px;padding:0 20px;border-color:#e0e0d8;background:#fff;font-weight:600;transition:border-color .18s ease,transform .18s ease,background .18s ease}
+.catalog-category-nav a:hover{border-color:var(--ink);transform:translateY(-1px)}
+.catalog-category-nav a.is-active{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* 筛选胶囊：搜索/下拉同高胶囊，生效态墨色；已选条件可移除 chip */
+.collection-filters{gap:10px;margin:26px 0 0}
+.collection-filters input[type="search"]{flex:1 1 240px;min-height:52px;padding:0 22px;border:1px solid #e0e0d8;border-radius:999px;background:#fff;font-size:15px;transition:border-color .18s ease,box-shadow .18s ease}
+.collection-filters input[type="search"]:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px rgb(123 198 56/.35)}
+.collection-filters select{min-height:52px;padding:0 42px 0 20px;border:1px solid #e0e0d8;border-radius:999px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 18px center;appearance:none;font-weight:600;cursor:pointer;transition:border-color .18s ease,background-color .18s ease}
+.collection-filters select:hover{border-color:var(--ink)}
+.collection-filters select.is-active{background-color:var(--ink);border-color:var(--ink);color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")}
+.collection-filters>a{display:inline-flex;align-items:center;min-height:52px;padding:0 20px;border:1px solid #e0e0d8;border-radius:999px;background:#fff;font-weight:600;text-decoration:none;transition:border-color .18s ease}
+.collection-filters>a:hover{border-color:var(--ink)}
+.collection-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.collection-chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-size:13px;font-weight:650;cursor:pointer;transition:background .18s ease}
+.collection-chip span{font-size:16px;line-height:1;opacity:.75}
+.collection-chip:hover{background:#2b2b28}
+.collection-chip--reset{background:transparent;color:#555;border:1px dashed #c9c9c0}
+.collection-chip--reset:hover{background:var(--tile);color:var(--ink)}
+
+/* 排序胶囊组 + 计数 */
+.collection-toolbar{margin:18px 0 22px}
+.collection-count{font-size:14px;color:#555}
+.collection-count strong{font-size:20px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.collection-sort{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--tile)}
+.collection-sort button{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:transparent;color:#555;font:inherit;font-size:14px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+.collection-sort button:hover{color:var(--ink)}
+.collection-sort button.is-active{background:var(--ink);color:#fff;box-shadow:0 4px 14px rgb(0 0 0/.18)}
+
+/* 产品瓷砖：大图主导、hover 微放大、选中对比墨色环 */
+.collection-grid{gap:clamp(14px,1.8vw,24px)}
+.collection-card{background:var(--tile);border-radius:24px;padding:clamp(14px,1.6vw,22px);transition:box-shadow .25s ease}
+.collection-card:hover{box-shadow:0 20px 44px rgb(0 0 0/.10)}
+.collection-card.is-compared{box-shadow:inset 0 0 0 2px var(--ink),0 20px 44px rgb(0 0 0/.12)}
+.collection-image{aspect-ratio:4/3;border-radius:18px;background:#e9e9e4}
+.collection-image img{object-fit:cover;transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.collection-card:hover .collection-image img{transform:scale(1.045)}
+.collection-counter{position:absolute;left:14px;bottom:14px;z-index:2;padding:5px 12px;border-radius:999px;background:rgb(17 17 17/.72);color:#fff;font-size:12px;font-weight:650;letter-spacing:.06em;pointer-events:none}
+.collection-next{right:14px;width:44px;height:44px;background:rgba(255,255,255,.94);transition:background .18s ease,color .18s ease}
+.collection-next:hover{background:var(--action);color:var(--action-ink)}
+.collection-copy{padding:20px clamp(6px,1vw,14px) 8px}
+.collection-copy h2{margin:0;font-size:clamp(24px,2.4vw,34px);font-weight:700;line-height:1.12;letter-spacing:-.025em;color:#0d0d0d}
+.collection-copy h2 a{text-decoration:none}
+.collection-copy h2 a:hover{text-decoration:underline;text-decoration-color:var(--action);text-decoration-thickness:3px;text-underline-offset:5px}
+.collection-price{margin:10px 0 0;font-size:19px;font-weight:700;color:#0d0d0d}
+.collection-specs{gap:14px 20px;margin:20px 0}
+.collection-specs>div{background:transparent;border-radius:0;border-top:2px solid #deded4;padding:10px 0 0;transition:border-color .25s ease}
+.collection-card:hover .collection-specs>div{border-top-color:var(--action)}
+.collection-specs strong{font-size:clamp(18px,1.6vw,22px);font-weight:700;letter-spacing:-.02em;color:#0d0d0d;overflow-wrap:anywhere}
+.collection-specs small{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#77776f}
+.collection-buttons .button{background:#111;color:#fff;font-weight:650;min-height:50px;padding-inline:26px;transition:background .18s ease,color .18s ease}
+.collection-buttons .button:hover{background:var(--action);color:var(--action-ink)}
+.collection-buttons>button{border:1px solid #c9c9c0;background:transparent;font-weight:650;transition:border-color .18s ease,background .18s ease}
+.collection-buttons>button:hover{border-color:var(--ink);background:#fff}
+.collection-card .quick-purchase>p{color:#555;line-height:1.6}
+.collection-card .purchase-controls--compact .purchase-price{font-size:22px}
+.purchase-controls--compact .variant-option__label{min-width:84px;padding:10px 14px;border:1px solid #e0e0d8;border-radius:14px;background:#fff;transition:border-color .18s ease,box-shadow .18s ease}
+.purchase-controls--compact .variant-option:hover .variant-option__label{border-color:#b9b9ae}
+.purchase-controls--compact .variant-option.selected .variant-option__label{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.purchase-controls--compact .variant-swatch{width:18px;height:18px}
+.collection-card .cart-actions .button{width:100%;justify-content:center;min-height:52px}
+.collection-grid--parts .collection-card{border-radius:20px;padding:12px}
+.collection-grid--parts .collection-image{aspect-ratio:1/1;border-radius:14px}
+.collection-grid--parts .collection-copy{padding:16px 6px 6px}
+.collection-grid--parts .collection-copy h2{font-size:18px}
+.collection-grid--parts .collection-price{font-size:16px}
+.collection-grid--parts .collection-specs strong{font-size:16px}
+
+/* 对比勾选：图上玻璃胶囊，勾中墨底 + 行动绿勾 */
+.compare-select{position:absolute;left:14px;top:14px;z-index:2;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:6px 16px 6px 8px;border-radius:999px;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);color:var(--ink);font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgb(0 0 0/.14);transition:background .18s ease,color .18s ease,transform .18s ease}
+.compare-select:hover{transform:translateY(-1px)}
+.compare-select input{position:absolute;width:1px;height:1px;opacity:0}
+.compare-select__box{display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;font-size:15px;font-weight:800;line-height:1;transition:background .18s ease,border-color .18s ease}
+.compare-select.is-checked{background:var(--ink);color:#fff}
+.compare-select.is-checked .compare-select__box{background:var(--action);border-color:var(--action);color:var(--action-ink)}
+.compare-select:has(input:focus-visible){outline:2px solid #4c7a1e;outline-offset:2px}
+
+/* 对比 dock：底部悬浮深色玻璃，车型 chip 可移除，行动绿 CTA */
+.compare-dock{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:min(calc(100vw - 24px),980px);margin:0;padding:10px 10px 10px 16px;border-radius:999px;background:rgb(13 15 12/.93);backdrop-filter:blur(14px);color:#fff;box-shadow:0 20px 52px rgb(0 0 0/.34);transform:translateX(-50%);animation:compare-dock-in .38s cubic-bezier(.22,1,.36,1)}
+@keyframes compare-dock-in{from{transform:translate(-50%,calc(100% + 32px));opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.compare-dock__items{display:flex;gap:8px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.compare-dock__items::-webkit-scrollbar{display:none}
+.compare-dock__chip{display:inline-flex;align-items:center;gap:8px;flex:none;padding:4px 6px 4px 4px;border-radius:999px;background:rgb(255 255 255/.12);font-size:13px;font-weight:650}
+.compare-dock__chip img{width:46px;height:34px;border-radius:999px;object-fit:cover;background:#2a2d28}
+.compare-dock__chip>span{max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compare-dock__chip button{display:grid;place-items:center;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.14);color:#fff;font-size:16px;cursor:pointer;transition:background .18s ease,color .18s ease}
+.compare-dock__chip button:hover{background:var(--action);color:var(--action-ink)}
+.compare-dock__meta{color:#b9beb4;font-size:13px}
+.compare-dock__meta small{font-size:13px}
+.compare-dock__error{color:#ffb4a2;font-weight:650}
+.compare-dock__clear{min-height:46px;margin-left:auto;padding:0 18px;border:1px solid rgb(255 255 255/.35);border-radius:999px;background:transparent;color:#fff;font:inherit;font-size:14px;font-weight:650;cursor:pointer;transition:border-color .18s ease}
+.compare-dock__clear:hover{border-color:#fff}
+.compare-dock__cta{min-height:50px;padding:0 30px;border:0;border-radius:999px;background:var(--action);color:var(--action-ink);font:inherit;font-size:15px;font-weight:750;cursor:pointer;transition:background .18s ease}
+.compare-dock__cta:hover:not(:disabled){background:#8fd44d}
+.compare-dock__cta:disabled{opacity:.45;cursor:not-allowed}
+
+/* 对比表视觉：弹窗与全量表同一语言 */
+.compare-dialog{width:min(980px,calc(100vw - 24px));max-height:calc(100dvh - 40px);padding:clamp(20px,3vw,32px);border:0;border-radius:28px;box-shadow:0 32px 80px rgb(0 0 0/.32)}
+.compare-dialog::backdrop{background:rgb(10 14 10/.55);backdrop-filter:blur(6px)}
+.compare-dialog header h2{font-size:clamp(24px,3vw,34px);font-weight:700;letter-spacing:-.025em}
+.compare-dialog__tools{display:flex;align-items:center;gap:10px}
+.compare-diff-toggle{min-height:44px;padding:0 18px;border:1px solid #d8d8d0;border-radius:999px;background:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
+.compare-diff-toggle:hover{border-color:var(--ink)}
+.compare-diff-toggle.is-active{background:var(--ink);border-color:var(--ink);color:#fff}
+.compare-dialog header .compare-dialog__close{width:44px;height:44px;border:1px solid #d8d8d0;border-radius:50%;background:#fff;font-size:20px;cursor:pointer;transition:background .18s ease}
+.compare-dialog header .compare-dialog__close:hover{background:var(--action)}
+.compare-table-wrap{overflow:auto;max-height:calc(100dvh - 190px);border:1px solid #e7e7e1;border-radius:18px}
+.compare-table-wrap table{min-width:620px}
+.compare-table-wrap th,.compare-table-wrap td{padding:14px 18px;border:0;border-bottom:1px solid #ecece5;line-height:1.5}
+.compare-table-wrap tbody tr:last-child th,.compare-table-wrap tbody tr:last-child td{border-bottom:0}
+.compare-table-wrap thead th{position:sticky;top:0;z-index:2;background:var(--tile)}
+.compare-table-wrap tbody th{position:sticky;left:0;z-index:1;min-width:140px;background:#f7f7f3;font-weight:650}
+.compare-table-wrap tbody tr:hover td{background:#fafaf6}
+.compare-head-card{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.compare-head-card img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;background:#e9e9e4}
+.compare-head-card strong{font-size:17px;letter-spacing:-.015em}
+.compare-price-row td{font-size:20px;font-weight:750;letter-spacing:-.02em}
+.compare-detail-link{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;background:#111;color:#fff;font-size:14px;font-weight:650;text-decoration:none;white-space:nowrap;transition:background .18s ease,color .18s ease}
+.compare-detail-link:hover{background:var(--action);color:var(--action-ink)}
+
+.model-comparison{margin:clamp(56px,7vw,88px) 0}
+.model-comparison h2{font-size:clamp(30px,4vw,52px);font-weight:700;letter-spacing:-.03em;color:#0d0d0d}
+.model-comparison__intro{max-width:44em;font-size:15px}
+.model-comparison__wrap{border:1px solid #e7e7e1;border-radius:24px;background:#fff;box-shadow:0 16px 40px rgb(0 0 0/.06)}
+.model-comparison__table{min-width:840px}
+.model-comparison__table th,.model-comparison__table td{padding:15px 18px;border:0;border-bottom:1px solid #ecece5}
+.model-comparison__table tbody tr:last-child th,.model-comparison__table tbody tr:last-child td{border-bottom:0}
+.model-comparison__table thead th{background:var(--tile)}
+.model-comparison__table tbody th{position:sticky;left:0;z-index:1;background:#f7f7f3;font-weight:650}
+.model-comparison__table tbody tr:hover td{background:#fafaf6}
+.model-comparison__table .is-current{background:#f0f7e4}
+.model-comparison__table tbody tr:hover td.is-current{background:#e9f3d8}
+.model-comparison__card{gap:10px}
+.model-comparison__card img{width:100%;max-height:none;aspect-ratio:16/10;object-fit:cover;border-radius:16px;background:#e9e9e4}
+.model-comparison__card strong{font-size:19px;letter-spacing:-.02em}
+.model-comparison__current{padding:4px 12px;border-radius:999px;background:var(--action);color:var(--action-ink);font-size:12px;font-weight:750}
+.model-comparison__price{font-size:20px;font-weight:750;letter-spacing:-.02em}
+.model-comparison__swipe-hint{width:fit-content;margin-inline:auto;padding:6px 16px;border-radius:999px;background:var(--tile);font-weight:600}
+
+/* L03/L04：大标题 + 瓷砖服务卡 */
+.catalog [data-module-id="ALSVID-L03"],.catalog [data-module-id="ALSVID-L04"]{margin-top:clamp(56px,7vw,88px)}
+.catalog [data-module-id="ALSVID-L03"]>h2,.catalog [data-module-id="ALSVID-L04"]>h2{font-size:clamp(28px,3.6vw,46px);font-weight:700;letter-spacing:-.03em;color:#0d0d0d;margin:0 0 26px}
+.listing-services__grid{gap:clamp(14px,1.8vw,24px)}
+.listing-services__grid article{background:var(--tile);border:0;border-radius:20px;padding:26px;transition:box-shadow .25s ease}
+.listing-services__grid article:hover{box-shadow:0 16px 36px rgb(0 0 0/.09)}
+.listing-services__grid h3{font-size:20px;letter-spacing:-.015em}
+.listing-services__grid a{display:inline-flex;align-items:center;min-height:46px;margin-top:16px;padding:0 22px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:650;text-decoration:none;transition:background .18s ease,color .18s ease}
+.listing-services__grid a:hover{background:var(--action);color:var(--action-ink)}
+.catalog-category-empty{border-radius:24px}
+
+.collection-sort button:focus-visible,.collection-chip:focus-visible,.collection-filters select:focus-visible,.compare-dock button:focus-visible,.compare-diff-toggle:focus-visible,.compare-detail-link:focus-visible,.catalog-category-nav a:focus-visible{outline:2px solid #4c7a1e;outline-offset:2px}
+
+@media(max-width:900px){
+  .collection-sort{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .collection-sort::-webkit-scrollbar{display:none}
+}
+@media(max-width:720px){
+  .catalog{width:calc(100vw - 28px);padding-top:28px}
+  .catalog>h1{font-size:40px}
+  .collection-grid:not(.collection-grid--parts){grid-template-columns:1fr}
+  .collection-card{border-radius:20px;padding:12px}
+  .collection-image{aspect-ratio:4/3;border-radius:14px}
+  .collection-copy{padding:16px 8px 6px}
+  .collection-copy h2{font-size:26px}
+  .collection-filters input[type="search"]{flex:1 1 100%}
+  .collection-filters select{flex:1 1 calc(50% - 5px);min-width:0}
+  .collection-toolbar{align-items:flex-start;flex-direction:column;gap:12px}
+  .collection-sort{width:100%}
+  .collection-sort button{flex:1;padding-inline:12px}
+  .compare-dock{border-radius:26px;padding:12px}
+  .compare-dock__items{flex:1 1 100%}
+  .compare-dock__meta{display:none}
+  .compare-dock__meta:has(.compare-dock__error){display:block;flex:1 1 100%}
+  .compare-dock__clear{margin-left:0}
+  .compare-dock__cta{flex:1}
+  .model-comparison__table{min-width:700px}
+  .compare-table-wrap table{min-width:560px}
+}
+@media (prefers-reduced-motion:reduce){
+  .collection-card,.collection-image img,.compare-select,.catalog-category-nav a,.model-comparison-entry a,.compare-detail-link{transition:none}
+  .collection-card:hover .collection-image img,.compare-select:hover,.catalog-category-nav a:hover{transform:none}
+  .compare-dock{animation:none}
+}

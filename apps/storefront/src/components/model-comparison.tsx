@@ -41,11 +41,11 @@ export function ModelComparison({ products, locale, currentSlug }: { products: C
               </tr>
             </thead>
             <tbody>
-              <tr>
+              <tr className="model-comparison__price-row">
                 <th scope="row">{t.price}</th>
                 {products.map(product => {
                   const eur = product.prices.find(price => price.currency === 'EUR');
-                  return <td key={product.productId} className={product.slug === currentSlug ? 'is-current' : undefined}>{eur ? `${t.from} ${catalogPrice(eur.unitPrice, eur.currency, locale)}` : t.priceOnRequest}</td>;
+                  return <td key={product.productId} className={'model-comparison__price' + (product.slug === currentSlug ? ' is-current' : '')}>{eur ? `${t.from} ${catalogPrice(eur.unitPrice, eur.currency, locale)}` : t.priceOnRequest}</td>;
                 })}
               </tr>
               {rows.map(row => (
@@ -60,7 +60,7 @@ export function ModelComparison({ products, locale, currentSlug }: { products: C
                 <th scope="row"><span className="sr-only">{t.detail}</span></th>
                 {products.map(product => (
                   <td key={product.productId} className={product.slug === currentSlug ? 'is-current' : undefined}>
-                    <Link href={`/${locale}/e-bikes/${encodeURIComponent(product.slug)}`}>{t.detail} →</Link>
+                    <Link className="compare-detail-link" href={`/${locale}/e-bikes/${encodeURIComponent(product.slug)}`}>{t.detail} →</Link>
                   </td>
                 ))}
               </tr>

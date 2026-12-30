@@ -100,6 +100,7 @@ export function buildSocialMetadata({
   title,
   description,
   imageUrl,
+  imageAlt,
 }: {
   siteUrl: string;
   locale: SeoLocale;
@@ -107,9 +108,11 @@ export function buildSocialMetadata({
   title: string;
   description?: string;
   imageUrl?: string;
+  imageAlt?: string;
 }) {
   const normalizedTitle = title.includes('ALSVID') ? title : `${pageTitle(title)} · ALSVID`;
   const url = `${siteUrl}/${locale}${normalizePathSuffix(path)}`;
+  const usingDefaultImage = !imageUrl?.trim();
   const rawImage = imageUrl?.trim() || `${siteUrl}${DEFAULT_SHARE_IMAGE_PATH}`;
   const resolvedImage = /^https?:\/\//i.test(rawImage)
     ? rawImage
@@ -123,7 +126,12 @@ export function buildSocialMetadata({
       siteName: 'ALSVID',
       locale: OG_LOCALE_MAP[locale],
       type: 'website' as const,
-      images: [resolvedImage],
+      images: [{
+        url: resolvedImage,
+        // 默认 KV 图尺寸固定（3840×2160）；商品图尺寸随素材而变，不写死以免与实际不符。
+        ...(usingDefaultImage ? { width: 3840, height: 2160 } : {}),
+        alt: imageAlt?.trim() || normalizedTitle,
+      }],
     },
     twitter: {
       card: 'summary_large_image' as const,
@@ -298,4 +306,14 @@ export function analyticsConfigFromEnv(env: Record<string, string | undefined>) 
     plausibleScriptUrl,
     googleVerification,
   };
+}
+
+// 四款详情的后台描述是同一句模板（仅电机类型不同），搜索/分享卡片里分不清
+// 车型。呈现层在描述未包含车型名时把标题前缀拼上，不改后台数据、不编造参数；
+// 描述已含标题或为空时原样返回。
+export function vehicleSearchDescription(title: string, description: string | undefined | null): string {
+  const text = String(description || '').trim();
+  const name = pageTitle(title);
+  if (!text || !name || text.toLowerCase().includes(name.toLowerCase())) return text;
+  return `${name} – ${text}`;
 }

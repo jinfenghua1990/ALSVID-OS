@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CatalogProduct, FlatShowcaseLayout, Locale, Offer, ProductAvailability } from '@/lib/alsvid-api';
 import { CartActions } from './cart-actions';
 import { FavoriteButton } from './favorite-button';
+import { optimizedImageProps } from '@/lib/image-src';
 
 const copy = {
   zh: {
@@ -134,9 +135,10 @@ export function ProductFlatShowcase({
               <div className="product-flat-showcase__main">
                 {activeImage ? (
                   <img
-                    src={mediaSrc(activeImage.url)}
+                    {...optimizedImageProps(mediaSrc(activeImage.url), [828, 1200, 1920], '(max-width:720px) 92vw, 55vw')}
                     alt={`${product.title} ${activeIndex + 1}`}
                     loading="eager"
+                    decoding="async"
                   />
                 ) : (
                   <div className="product-flat-showcase__empty">{t.noImage}</div>
@@ -155,7 +157,7 @@ export function ProductFlatShowcase({
                     aria-pressed={index === activeIndex}
                     onClick={() => setActiveIndex(index)}
                   >
-                    <img src={mediaSrc(img.url)} alt="" loading="lazy" />
+                    <img {...optimizedImageProps(mediaSrc(img.url), [640], '160px')} alt="" loading="lazy" decoding="async" />
                     <span>{String(index + 1).padStart(2, '0')}</span>
                   </button>
                 ))}
@@ -209,7 +211,7 @@ export function ProductFlatShowcase({
               {flatCards.map((card) => (
                 <article key={card.id} className="product-flat-showcase__card">
                   <div className="product-flat-showcase__card-media">
-                    <img src={mediaSrc(card.url)} alt={card.title} loading="lazy" />
+                    <img {...optimizedImageProps(mediaSrc(card.url), [640, 828, 1200], '(max-width:720px) 92vw, 33vw')} alt={card.title} loading="lazy" decoding="async" />
                     <span className="product-flat-showcase__card-tag">{card.tag}</span>
                   </div>
                   <div className="product-flat-showcase__card-body">

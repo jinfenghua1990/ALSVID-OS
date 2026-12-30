@@ -372,10 +372,13 @@ function createAssetLibraryStore(url, objectStorage) {
   }
 
   async function isDesignFrozen(client, id, objectKey) {
+    // site_page_versions.deleted_at 不在任何迁移里（101 建表无此列），引用它会让
+    // 素材详情对所有素材 500（42703）。这里不按 deleted_at 过滤：软删的历史版本
+    // 仍算锁定，只会更保守，不会放行覆盖正式页面引用的图。补列见迁移 203。
     return Boolean( (await client.query(`SELECT 1 FROM (
       SELECT document::text AS reference FROM storefront_listing_versions
       UNION ALL SELECT published::text FROM storefront_listings WHERE published IS NOT NULL
-      UNION ALL SELECT snapshot::text FROM site_page_versions WHERE deleted_at IS NULL
+      UNION ALL SELECT snapshot::text FROM site_page_versions
       UNION ALL SELECT published::text FROM site_pages WHERE published IS NOT NULL
     ) saved WHERE position($1 in saved.reference)>0 OR position($2 in saved.reference)>0 LIMIT 1`,[id,objectKey])).rowCount);
   }

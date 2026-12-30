@@ -79,7 +79,7 @@ test('social metadata, color humanization, JSON-LD builders and analytics env va
   });
   assert.equal(social.openGraph.siteName, 'ALSVID');
   assert.equal(social.openGraph.url, `${origin}/de/e-bikes`);
-  assert.deepEqual(social.openGraph.images, [`${origin}/api/public/cms-media/123`]);
+  assert.deepEqual(social.openGraph.images, [{ url: `${origin}/api/public/cms-media/123`, alt: 'Carbon E-Bike Falträder · ALSVID' }]);
   assert.equal(social.twitter.card, 'summary_large_image');
 
   assert.equal(humanizeColorCode('GRY', 'de'), 'Grau');

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import type { Locale } from '@/lib/alsvid-api';
+import { ShowcaseVideo } from '@/components/showcase-video';
 
 // 首页装修区块（H01 首屏 + H02 四款车型）：代码侧固定版式，
 // 不依赖 CMS 快照内容，保证首屏永远有标题、卖点、CTA 与四款车型入口。
@@ -115,15 +116,10 @@ export function ModelShowcase({ locale }: { locale: Locale }) {
           <h2>{t.videoTitle}</h2>
           <p>{t.videoIntro}</p>
         </header>
-        <video
-          className="showcase-video__player"
+        <ShowcaseVideo
           src="/api/public/home-media/01a2c285-f61d-7ac0-9485-6f87cfade89e"
           poster="/api/public/home-media/01a2c285-f94b-77b4-a7f3-94fb3a2fadd2"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
+          label={t.videoTitle}
         />
       </section>
     </>

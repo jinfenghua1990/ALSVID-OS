@@ -13,7 +13,8 @@ import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
 import { cleanProductText, cleanSpecText, specValueHasUnit } from '@/lib/product-text';
-import { buildBreadcrumbNode, buildSocialMetadata, humanizeColorCode, serializeJsonLd, vehicleSearchLanguages, vehicleSearchTitle } from '@/lib/seo';
+import { buildBreadcrumbNode, buildSocialMetadata, humanizeColorCode, serializeJsonLd, vehicleSearchDescription, vehicleSearchLanguages, vehicleSearchTitle } from '@/lib/seo';
+import { optimizedImageProps } from '@/lib/image-src';
 
 type Props = { params: Promise<{ locale: Locale; slug: string }>; searchParams?: Promise<{configure?:string;reviewToken?:string;listingReviewToken?:string;parent?:string;componentPreview?:string;style?:string}> };
 
@@ -31,17 +32,20 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   if (!product || product.kind !== 'vehicle') return { title: 'Product unavailable', robots: { index: false, follow: false } };
   const slugPath = `/e-bikes/${encodeURIComponent(product.slug)}`;
+  const description = vehicleSearchDescription(product.title, product.description);
   const social = buildSocialMetadata({
     siteUrl,
     locale,
     path: slugPath,
     title: product.title,
-    description: product.description,
-    imageUrl: product.images[0]?.url ? absoluteApiUrl(product.images[0].url) : undefined,
+    description,
+    // OG 图走优化器 1200 宽：原图 PNG 350KB+，分享爬虫抓取慢且易超时。
+    imageUrl: product.images[0]?.url ? absoluteApiUrl(optimizedImageProps(product.images[0].url, [1200]).src) : undefined,
+    imageAlt: product.title,
   });
   return {
     title: vehicleSearchTitle(product.title),
-    description: product.description,
+    description,
     alternates: {
       canonical: `${siteUrl}/${locale}${slugPath}`,
       languages: vehicleSearchLanguages(siteUrl, product.slug, product.languages),
@@ -218,7 +222,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         const anchor=firstVideo?'product-video':null;
         return anchor ? <div id={anchor} key={block.id}><CmsBlocks blocks={[block]} locale={locale} allowPrimaryHeading={false}/></div> : <CmsBlocks key={block.id} blocks={[block]} locale={locale} allowPrimaryHeading={false}/>;
       })}
-      {!!product.relatedAccessories?.length && <section className="product-related"><p className="eyebrow">{UI.relatedAccessories[locale]}</p><h2>{UI.fitsThisModel[locale]}</h2><div className="product-related__grid">{product.relatedAccessories.map(item => <a key={item.productId} href={`/${locale}/products/${encodeURIComponent(item.slug)}`}><div>{item.images[0] ? <img src={publicApiUrl(item.images[0].url)} alt={item.title} loading="lazy"/> : item.title}</div><strong>{item.title}</strong>{item.prices.length>0&&<small>{item.prices.map(price=>`${price.currency} ${price.unitPrice}`).join(' · ')}</small>}</a>)}</div></section>}
+      {!!product.relatedAccessories?.length && <section className="product-related"><p className="eyebrow">{UI.relatedAccessories[locale]}</p><h2>{UI.fitsThisModel[locale]}</h2><div className="product-related__grid">{product.relatedAccessories.map(item => <a key={item.productId} href={`/${locale}/products/${encodeURIComponent(item.slug)}`}><div>{item.images[0] ? <img {...optimizedImageProps(publicApiUrl(item.images[0].url),[640,828],'(max-width:720px) 90vw, 33vw')} alt={item.title} loading="lazy" decoding="async"/> : item.title}</div><strong>{item.title}</strong>{item.prices.length>0&&<small>{item.prices.map(price=>`${price.currency} ${price.unitPrice}`).join(' · ')}</small>}</a>)}</div></section>}
       {reviewsConfig.enabled && <section className={`reviews reviews--${productLayout.reviews}`} id="product-reviews" data-module-id="ALSVID-P11" data-module="reviews">
         <p className="eyebrow">{UI.reviews[locale]}</p>
         <h2>{reviews?.counts.total ? `${reviews.counts.average} / 5 · ${reviews.counts.total}` : UI.noReviews[locale]}</h2>
@@ -237,7 +241,7 @@ function MarketingBlock({ name, banner, alt, href, nested=false }: { name: strin
   const cls = `product-mkt is-${banner.style} bg-${theme.background} sp-${theme.spacing} ratio-${theme.imageRatio}`;
   const title = banner.title || banner.text;
   const button = banner.buttonText && href ? <a className={`product-mkt__btn is-${theme.buttonStyle}`} href={href}>{banner.buttonText}</a> : null;
-  const media = banner.imageId ? <img className="product-mkt__media" src={publicAssetUrl(banner.imageId)} alt={title || alt} loading="lazy" /> : null;
+  const media = banner.imageId ? <img className="product-mkt__media" {...optimizedImageProps(publicAssetUrl(banner.imageId))} alt={title || alt} loading="lazy" decoding="async" /> : null;
   if (banner.style === 'promoBar') return <section className={cls} data-module={nested?undefined:name} data-module-id={nested?undefined:name==='marketing'?'ALSVID-P02':name==='reserved3'?'ALSVID-P03':'ALSVID-P04'}>{title && <strong>{title}</strong>}{banner.description && <span>{banner.description}</span>}{button}</section>;
   return <section className={cls} data-module={nested?undefined:name} data-module-id={nested?undefined:name==='marketing'?'ALSVID-P02':name==='reserved3'?'ALSVID-P03':'ALSVID-P04'}>{media}{(title || banner.description || button) && <div className="product-mkt__copy">{title && <h2>{title}</h2>}{banner.description && <p>{banner.description}</p>}{button}</div>}</section>;
 }
@@ -249,7 +253,7 @@ function PerformanceBlock({config,specs,layout,legacy,alt,legacyHref,locale}:{co
   if (!old && !rows.length && !media && !config?.headline) return null;
   return <section id="product-core-specs" data-module="reserved3" data-module-id="ALSVID-P01-02" data-component-style={layout === 'cards' ? 'cards' : 'standard'} style={{width:'100%',background:'transparent',color:'#171717',overflow:'hidden'}}>
     {old && legacy && <MarketingBlock name="reserved3" banner={legacy} alt={alt} href={legacyHref} nested/>}
-    {media && (config?.mediaType==='video'?<video src={publicAssetUrl(media)} controls playsInline preload="metadata" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>:<img src={publicAssetUrl(media)} alt={alt} loading="lazy" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>)}
+    {media && (config?.mediaType==='video'?<video src={publicAssetUrl(media)} controls playsInline preload="none" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>:<img {...optimizedImageProps(publicAssetUrl(media))} alt={alt} loading="lazy" decoding="async" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>)}
     {config?.headline&&<h2 style={{textAlign:config.alignment,padding:'clamp(20px,4vw,48px)',margin:0,color:'inherit'}}>{config.headline}</h2>}
     {!!rows.length&&<dl className="product-core-specs">
       {rows.map(row=>{const value=cleanSpecText(String(row.value),locale);return <div key={row.code}><dt style={{color:'inherit',fontSize:'0.9rem',marginBottom:8}}>{cleanProductText(row.label,locale)}</dt><dd style={{fontSize:'clamp(1.2rem,3vw,2.5rem)',fontWeight:600,margin:0,overflowWrap:'anywhere'}}>{value}{row.unit&&!specValueHasUnit(value,row.unit)?' '+row.unit:''}</dd></div>})}

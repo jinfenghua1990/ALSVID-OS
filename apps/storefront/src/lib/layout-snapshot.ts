@@ -170,11 +170,34 @@ export function stripDuplicateModelSection(html: string): string {
   return html;
 }
 
+// 访客正式版首页：装修首屏（H01）在快照上方，快照图片都在首屏之下。
+// 快照自带 fetchpriority="high" 的整幅 KV 图会与首屏图抢带宽且重复下载
+// （同一文件、不同 URL），注入前统一降为 lazy 并去掉高优先级；
+// 草稿/审核预览不展示装修区，快照即整页，故不降级。
+export function demoteSnapshotMedia(html: string): string {
+  return html
+    .replace(/<img\b[^>]*>/gi, (tag) => {
+      let next = tag.replace(/\s+fetchpriority\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+      next = /\bloading\s*=/.test(next)
+        ? next.replace(/\bloading\s*=\s*(?:"[^"]*"|'[^']*')/i, 'loading="lazy"')
+        : next.replace(/<img\b/i, '<img loading="lazy"');
+      if (!/\bdecoding\s*=/.test(next)) next = next.replace(/<img\b/i, '<img decoding="async"');
+      return next;
+    })
+    .replace(/<video\b[^>]*>/gi, (tag) => {
+      if (/\bautoplay\b/i.test(tag)) return tag;
+      return /\bpreload\s*=/.test(tag)
+        ? tag.replace(/\bpreload\s*=\s*(?:"[^"]*"|'[^']*')/i, 'preload="none"')
+        : tag.replace(/<video\b/i, '<video preload="none"');
+    });
+}
+
 // 注入前的唯一入口：剥外壳 + 链接本地化 + 字符图标替换。
 export function prepareLayoutSnapshot(html: string, locale: Locale, options?: { hideDuplicateModelSection?: boolean }): string {
   if (!html) return '';
   const deduped = options?.hideDuplicateModelSection ? stripDuplicateModelSection(html) : html;
-  return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(deduped), locale)), locale)
+  const prepared = options?.hideDuplicateModelSection ? demoteSnapshotMedia(deduped) : deduped;
+  return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(prepared), locale)), locale)
     .replace(/<section\b(?=[^>]*\bdata-home-carousel="true")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H01'))
     .replace(/<section\b(?=[^>]*\bid="folding")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-G03-02'))
     .replace(/<section\b(?=[^>]*\bid="platforms")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H02'))

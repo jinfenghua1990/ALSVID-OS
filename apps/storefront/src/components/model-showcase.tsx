@@ -117,8 +117,8 @@ export function ModelShowcase({ locale }: { locale: Locale }) {
         </header>
         <video
           className="showcase-video__player"
-          src="https://admin.alsvidbike.com/api/assets/01a2c285-f61d-7ac0-9485-6f87cfade89e/file"
-          poster="https://admin.alsvidbike.com/api/assets/01a2c285-f94b-77b4-a7f3-94fb3a2fadd2/file"
+          src="/api/public/home-media/01a2c285-f61d-7ac0-9485-6f87cfade89e"
+          poster="/api/public/home-media/01a2c285-f94b-77b4-a7f3-94fb3a2fadd2"
           autoPlay
           muted
           loop

@@ -1068,8 +1068,8 @@ function createAssetLibraryStore(url, objectStorage) {
     async publicHomeFile(id) {
       if (!isUuidv7(id)) fail('素材不存在', 404);
       const asset = (await pool.query(`SELECT object_key AS key,content_type AS "contentType" FROM media_assets
-        WHERE id=$1 AND category='page' AND folder='首页装修' AND visibility='public' AND status='published'
-          AND content_type IN ('image/jpeg','image/png','image/webp','image/avif','image/svg+xml')`, [id])).rows[0];
+        WHERE id=$1 AND category IN ('page','brand') AND folder='首页装修' AND visibility='public' AND status='published'
+          AND content_type IN ('image/jpeg','image/png','image/webp','image/avif','image/svg+xml','video/mp4','video/webm')`, [id])).rows[0];
       if (!asset) fail('素材不存在', 404);
       if (!objectStorage) fail('对象存储尚未配置', 503);
       return { asset, object: await objectStorage.get(asset.key) };

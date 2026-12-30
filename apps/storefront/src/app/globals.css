@@ -1864,3 +1864,29 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
   .sticky-purchase-bar,.purchase-controls .variant-option__label,.product-related__grid a,.showcase-video__toggle{transition:none}
   .purchase-controls .variant-option:hover .variant-option__label,.product-related__grid a:hover{transform:none}
 }
+
+/* 详情页复测修复（第二块后）：颜色卡/参数带/溢出/画廊 */
+/* 横向溢出：100vw 全幅区含滚动条宽度，详情页裁掉横向溢出（clip 不建滚动容器，粘性画廊不受影响） */
+.product-page{overflow-x:clip}
+.product-core-band{width:auto;max-width:none;margin-inline:calc(-1 * clamp(16px,4vw,56px))}
+@media(max-width:720px){.product-core-band{margin-inline:-14px}}
+/* 颜色卡：加宽、右侧预留选中勾位、长色名换行不截断不被勾遮挡 */
+.purchase-controls:not(.purchase-controls--compact) .variant-option{flex:1 1 168px;max-width:280px}
+.purchase-controls:not(.purchase-controls--compact) .variant-option__label{width:100%;min-width:0;box-sizing:border-box;padding:14px 46px 14px 18px}
+.purchase-controls:not(.purchase-controls--compact) .variant-option__label strong{min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.purchase-controls:not(.purchase-controls--compact) .variant-option__label small{overflow-wrap:anywhere;line-height:1.35}
+@media(max-width:720px){
+  .purchase-controls:not(.purchase-controls--compact) .variant-option{flex:1 1 calc(50% - 6px);max-width:none}
+  .purchase-controls:not(.purchase-controls--compact) .variant-option__label{padding:12px 40px 12px 14px}
+  .purchase-controls:not(.purchase-controls--compact) .variant-option__label strong{font-size:14px}
+  .purchase-controls:not(.purchase-controls--compact) .variant-option.selected .variant-option__label::after{top:8px;right:8px}
+}
+/* 参数带基线对齐：标签占满两行高、数值底对齐，长短标签下大数字同一基线 */
+.product-core-specs>div{display:flex;flex-direction:column}
+.product-core-specs dt{line-height:1.4;min-height:2.8em;overflow-wrap:anywhere}
+.product-core-specs dd{margin-top:auto}
+@media(max-width:720px){.product-core-specs dt{min-height:2.8em}}
+/* 画廊：下一张预加载图不可见不占位；放大层计数 */
+.product-gallery__main>.product-gallery__preload{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}
+.product-gallery__counter--dialog{left:16px;bottom:16px;z-index:2}
+.sticky-purchase-bar__qty{font-size:.72em;font-weight:600;color:#b9beb4;white-space:nowrap}

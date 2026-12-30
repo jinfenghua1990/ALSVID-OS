@@ -9,6 +9,7 @@ const sticky = read('src/components/sticky-purchase-bar.tsx');
 const gallery = read('src/components/product-gallery.tsx');
 const video = read('src/components/showcase-video.tsx');
 const showcase = read('src/components/model-showcase.tsx');
+const cartActions = read('src/components/cart-actions.tsx');
 
 test('detail: gallery-dominant layout, sticky gallery, counter', () => {
   assert.match(globals, /\.product-p01 \.product-layout\{[^}]*grid-template-columns:minmax\(0,1\.6fr\)/);
@@ -46,4 +47,39 @@ test('block 1 fixes: L1 Pro dark tile, hero placeholder, video pause toggle', ()
   assert.match(video, /showcase-video__toggle/);
   assert.match(video, /manualPause/);
   assert.match(showcase, /pauseLabel=\{t\.videoPause\}/);
+});
+
+test('retest fixes: sticky truly adds to request, quantity synced', () => {
+  // 粘性栏「加入询价」走 mode add 开抽屉，不直达 checkout
+  assert.match(sticky, /mode:'add'/);
+  assert.match(cartActions, /add\(detail\.mode!=='add'\)/);
+  // 数量与主区一致：总价 + 数量同步到粘性栏
+  assert.match(cartActions, /quantity:validQuantity\?quantity:1/);
+  assert.match(sticky, /sticky-purchase-bar__qty/);
+});
+
+test('retest fixes: color card width, check clearance, wrapping', () => {
+  assert.match(globals, /\.purchase-controls:not\(\.purchase-controls--compact\) \.variant-option\{flex:1 1 168px/);
+  assert.match(globals, /\.purchase-controls:not\(\.purchase-controls--compact\) \.variant-option__label\{width:100%;min-width:0;box-sizing:border-box;padding:14px 46px 14px 18px\}/);
+  assert.match(globals, /\.variant-option__label strong\{min-width:0;overflow-wrap:anywhere/);
+});
+
+test('retest fixes: gallery preloads next, zoom counter', () => {
+  assert.match(gallery, /product-gallery__preload/);
+  assert.match(gallery, /nextImage/);
+  assert.match(gallery, /product-gallery__counter--dialog/);
+  assert.match(globals, /\.product-gallery__counter--dialog\{/);
+});
+
+test('retest fixes: no horizontal overflow on detail page', () => {
+  assert.match(globals, /\.product-page\{overflow-x:clip\}/);
+  assert.match(globals, /\.product-core-band\{width:auto;max-width:none;margin-inline:calc\(-1 \* clamp\(16px,4vw,56px\)\)\}/);
+});
+
+test('retest fixes: core band battery dedupe, baseline, zero package weight hidden', () => {
+  assert.match(detail, /dedupeCoreSpecs/);
+  assert.match(detail, /coreSpecFamily/);
+  assert.match(detail, /isZeroPackageWeight/);
+  assert.match(globals, /\.product-core-specs dt\{line-height:1\.4;min-height:2\.8em/);
+  assert.match(globals, /\.product-core-specs dd\{margin-top:auto\}/);
 });

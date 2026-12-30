@@ -1,3 +1,11 @@
+// 查询参数清理：?q=a&q=b 时 Next 给出数组（旧实现 q.trim() 直接 500，线上已实测），
+// 控制字符与多余空白一并去掉，长度上限与搜索框 maxLength 一致。
+export function normalizeSiteSearchQuery(value) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
 export function siteSearchTextValues(value) {
   if (typeof value === 'string') return [value];
   if (Array.isArray(value)) return value.flatMap(siteSearchTextValues);
@@ -19,5 +27,9 @@ export function siteSearchBatches(rows, size = 5) {
 export function siteSearchExcerpt(values, query) {
   const needle = query.toLocaleLowerCase();
   const match = values.find(value => value.toLocaleLowerCase().includes(needle)) || '';
-  return match.slice(0, 180);
+  if (match.length <= 180) return match;
+  // 摘录以命中处为中心，否则长文命中在后段时摘录里根本看不到关键词。
+  const at = match.toLocaleLowerCase().indexOf(needle);
+  const start = Math.max(0, Math.min(at - 60, match.length - 180));
+  return (start > 0 ? '…' : '') + match.slice(start, start + 180) + (start + 180 < match.length ? '…' : '');
 }

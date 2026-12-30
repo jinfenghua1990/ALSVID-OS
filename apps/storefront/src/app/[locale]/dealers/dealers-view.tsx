@@ -182,7 +182,6 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
     contactName: '',
     contactPhone: '',
     contactEmail: '',
-    city: '',
     note: '',
   });
 
@@ -205,7 +204,8 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
     setApplyBusy(true);
     setApplyError('');
     try {
-      const payload = JSON.stringify(applyForm);
+      const trimmed = Object.fromEntries(Object.entries(applyForm).map(([k, v]) => [k, v.trim()])) as typeof applyForm;
+      const payload = JSON.stringify(trimmed);
       if (!applyRequest.current || applyRequest.current.payload !== payload) {
         applyRequest.current = { id: uuidv7(), payload };
       }
@@ -213,17 +213,16 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...applyForm,
+          ...trimmed,
           id: applyRequest.current.id,
         }),
+        signal: AbortSignal.timeout(15_000),
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Submission failed');
-      }
+      if (!res.ok) throw new Error('submission failed');
       setApplySuccess(true);
-    } catch (err: any) {
-      setApplyError(err.message || 'Error occurred');
+    } catch {
+      // 服务端错误是中文内部文案，不直接展示给德/英访客。
+      setApplyError(locale === 'zh' ? '提交失败，请核对填写内容后重试。' : locale === 'de' ? 'Die Bewerbung konnte nicht gesendet werden. Bitte prüfen Sie Ihre Angaben und versuchen Sie es erneut.' : 'Your application could not be sent. Please check your details and try again.');
     } finally {
       setApplyBusy(false);
     }
@@ -487,7 +486,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                     color: '#34d399',
                   }}
                 >
-                  <p style={{ fontSize: 18, fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}><LineIcon name="check" size={22} />{t.applySuccess}</p>
+                  <p role="status" style={{ fontSize: 18, fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}><LineIcon name="check" size={22} />{t.applySuccess}</p>
                 </div>
               ) : (
                 <form onSubmit={handleApplySubmit} style={{ display: 'grid', gap: 18 }}>
@@ -499,13 +498,13 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                     }}
                   >
                     <div>
-                      <label style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
+                      <label htmlFor="dealer-apply-companyName" style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
                         {locale === 'zh' ? '企业名称 *' : locale === 'de' ? 'Unternehmen *' : 'Company Name *'}
                       </label>
                       <input
                         required
                         type="text"
-                        value={applyForm.companyName}
+                        id="dealer-apply-companyName" autoComplete="organization" maxLength={160} value={applyForm.companyName}
                         onChange={(e) => setApplyForm({ ...applyForm, companyName: e.target.value })}
                         style={{
                           width: '100%',
@@ -519,13 +518,13 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                       />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
+                      <label htmlFor="dealer-apply-country" style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
                         {locale === 'zh' ? '所在国家 / 地区 *' : locale === 'de' ? 'Land / Region *' : 'Country / Region *'}
                       </label>
                       <input
                         required
                         type="text"
-                        value={applyForm.country}
+                        id="dealer-apply-country" autoComplete="country-name" maxLength={100} value={applyForm.country}
                         onChange={(e) => setApplyForm({ ...applyForm, country: e.target.value })}
                         style={{
                           width: '100%',
@@ -548,13 +547,13 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                     }}
                   >
                     <div>
-                      <label style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
+                      <label htmlFor="dealer-apply-contactName" style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
                         {locale === 'zh' ? '联系人姓名 *' : locale === 'de' ? 'Ansprechpartner *' : 'Contact Person *'}
                       </label>
                       <input
                         required
                         type="text"
-                        value={applyForm.contactName}
+                        id="dealer-apply-contactName" autoComplete="name" maxLength={120} value={applyForm.contactName}
                         onChange={(e) => setApplyForm({ ...applyForm, contactName: e.target.value })}
                         style={{
                           width: '100%',
@@ -568,13 +567,13 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                       />
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
+                      <label htmlFor="dealer-apply-contactEmail" style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
                         {locale === 'zh' ? '商务邮箱 *' : locale === 'de' ? 'Geschäftliche E-Mail *' : 'Business Email *'}
                       </label>
                       <input
                         required
                         type="email"
-                        value={applyForm.contactEmail}
+                        id="dealer-apply-contactEmail" autoComplete="email" maxLength={254} value={applyForm.contactEmail}
                         onChange={(e) => setApplyForm({ ...applyForm, contactEmail: e.target.value })}
                         style={{
                           width: '100%',
@@ -592,17 +591,19 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                   <div>
                     <label style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
                       {locale === 'zh' ? '联系电话 *' : locale === 'de' ? 'Telefonnummer *' : 'Contact phone *'}
-                      <input required type="tel" minLength={3} maxLength={80} value={applyForm.contactPhone}
+                      <input required type="tel" inputMode="tel" autoComplete="tel" minLength={3} maxLength={80} value={applyForm.contactPhone}
                         onChange={(e) => setApplyForm({ ...applyForm, contactPhone: e.target.value })}
                         style={{ display: 'block', width: '100%', marginTop: 6, padding: '12px 14px', borderRadius: 12, background: 'rgba(0, 0, 0, 0.4)', border: '1px solid rgba(255, 255, 255, 0.25)', color: '#fff', boxSizing: 'border-box' }} />
                     </label>
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
+                    <label htmlFor="dealer-apply-note" style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
                       {locale === 'zh' ? '合作诉求与门店现状（可选）' : locale === 'de' ? 'Nachricht / Portfolio (optional)' : 'Message / Current Business (optional)'}
                     </label>
                     <textarea
+                      id="dealer-apply-note"
+                      maxLength={2000}
                       rows={3}
                       value={applyForm.note}
                       onChange={(e) => setApplyForm({ ...applyForm, note: e.target.value })}
@@ -619,7 +620,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                   </div>
 
                   {applyError && (
-                    <p style={{ color: '#fca5a5', fontSize: 14, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}><LineIcon name="warning" size={18} />{applyError}</p>
+                    <p role="alert" style={{ color: '#fca5a5', fontSize: 14, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}><LineIcon name="warning" size={18} />{applyError}</p>
                   )}
 
                   <button
@@ -637,7 +638,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                       marginTop: 8,
                     }}
                   >
-                    {applyBusy ? '...' : (locale === 'zh' ? '立即提交申请' : locale === 'de' ? 'Bewerbung absenden' : 'Submit Application')}
+                    {applyBusy ? (locale === 'zh' ? '正在提交…' : locale === 'de' ? 'Wird gesendet…' : 'Sending…') : (locale === 'zh' ? '立即提交申请' : locale === 'de' ? 'Bewerbung absenden' : 'Submit Application')}
                   </button>
                 </form>
               )}

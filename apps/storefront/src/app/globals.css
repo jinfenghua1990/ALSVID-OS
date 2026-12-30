@@ -113,7 +113,7 @@ h1 { max-width:900px; margin:14px 0 20px; font-size:clamp(42px,7vw,92px); font-w
 .availability { display:inline-flex; margin:12px 0; padding:8px 12px; border:1px solid #dce1dc; border-radius:999px; color:#39483f; font-size:13px; }
 .cart-actions { display:grid; justify-items:start; gap:10px; margin:20px 0; }
 .cart-configuration { display:grid; gap:8px; width:min(100%,420px); color:#59655e; font-size:13px; }
-.cart-configuration select,.cart-configuration input,.cart-line input,.cart-checkout input { width:100%; min-height:46px; padding:10px 12px; border:1px solid #cfd6d0; border-radius:4px; background:#fff; color:#202725; font:inherit; }
+.cart-configuration select,.cart-configuration input,.cart-line input,.cart-checkout input,.cart-checkout select { width:100%; min-height:46px; padding:10px 12px; border:1px solid #cfd6d0; border-radius:4px; background:#fff; color:#202725; font:inherit; }
 .cart-actions .button,.cart-checkout .button,.cart-notice .button { min-height:48px; padding:15px 24px; border:0; cursor:pointer; }
 .cart-actions .button:disabled,.cart-checkout .button:disabled { opacity:.55; cursor:not-allowed; }
 .cart-actions p { margin:0; color:#43634e; font-size:14px; }
@@ -137,13 +137,14 @@ h1 { max-width:900px; margin:14px 0 20px; font-size:clamp(42px,7vw,92px); font-w
 .cart-notice,.cart-success,.cart-error { margin:28px 0; padding:22px; border:1px solid #dce1dc; background:#fff; }
 .cart-notice p { margin:0 0 8px; line-height:1.6; }
 .cart-success { border-color:#9bbda1; color:#31573a; }
+.cart-success strong,.cart-notice strong { overflow-wrap:anywhere; }
 .cart-error { border-color:#d7a4a0; color:#8b3832; }
 /* 窄屏导航：德语标签（Kundenbereich / Probefahrt）比中文长得多，一行放不下。
    原来的 justify-content:space-between 会把各项压到缩不下为止，结果是
    "E-Bikes" 被拆成 "E-" / "Bikes"，"Kundenbereich" 直接溢出视口被裁掉。
    改为允许换行 + 禁止词内断行，任何语言都不会被裁切。 */
 @media (max-width:720px) { .site-header { flex-wrap:wrap; } .site-nav { order:3; width:100%; justify-content:flex-start; flex-wrap:wrap; gap:10px 16px; font-size:13px; } .site-nav a { white-space:nowrap; } .product-layout { grid-template-columns:1fr; gap:24px; } .site-footer { align-items:flex-start; flex-direction:column; } }
-@media (max-width:720px) { .cart-line { grid-template-columns:76px minmax(0,1fr); gap:12px; } .cart-line img { width:76px; height:76px; } .cart-line label { grid-column:1/2; } .cart-line-actions { grid-column:2/3; } .cart-checkout { grid-template-columns:1fr; padding:18px; } .cart-checkout h2,.cart-checkout .button { grid-column:1; } .product-purchase { padding:18px; } }
+@media (max-width:720px) { .cart-line { grid-template-columns:76px minmax(0,1fr); gap:12px; } .cart-line img { width:76px; height:76px; } .cart-line label { grid-column:1/-1; grid-template-columns:auto minmax(0,120px); align-items:center; } .cart-line-actions { grid-column:1/-1; } .cart-line-actions button { flex:1; min-height:44px; } .cart-checkout { grid-template-columns:1fr; padding:18px; } .cart-checkout h2,.cart-checkout .button { grid-column:1; } .product-purchase { padding:18px; } }
 .product-business-module { margin-top: 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--line, #d7dee7); border-radius: .75rem; }
 .product-business-module h2 { margin: 0 0 .65rem; font-size: 1rem; }
 .product-business-module p { margin: 0; white-space: pre-wrap; line-height: 1.7; color: var(--muted, #5f6b7a); }
@@ -192,6 +193,11 @@ h1 { max-width:900px; margin:14px 0 20px; font-size:clamp(42px,7vw,92px); font-w
 .catalog [id^="ALSVID-L0"] { scroll-margin-top: calc(var(--catalog-announcement-height, 0px) + var(--catalog-header-height, 0px) + var(--catalog-category-nav-height, 58px) + 12px); }
 .collection-filters,.collection-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:20px 0; }
 .collection-filters input,.collection-filters select,.collection-toolbar select { min-height:42px; padding:8px 12px; border:1px solid var(--color-border); border-radius:4px; background:transparent; color:inherit; font:inherit; }
+.collection-filters button { min-height:42px; padding:8px 18px; border:1px solid #1f2b27; border-radius:4px; background:#1f2b27; color:#fff; font:inherit; cursor:pointer; }
+.site-search-pages { display:grid; gap:18px; margin:0; padding:0; list-style:none; }
+.site-search-pages h3 { margin:0 0 6px; font-size:17px; font-weight:550; }
+.site-search-pages p { margin:0; color:#66716b; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
+@media (max-width:720px){ .cart-line input,.cart-checkout input,.cart-checkout select,.account-form input,.account-form select,.account-form textarea,.collection-filters input { font-size:16px; } }
 .collection-toolbar { justify-content:space-between; color:var(--color-text-sub); font-size:13px; }
 .collection-toolbar label { display:flex; align-items:center; gap:8px; }
 .collection-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px 20px; }
@@ -237,7 +243,7 @@ h1 { max-width:900px; margin:14px 0 20px; font-size:clamp(42px,7vw,92px); font-w
    所有颜色取自既有站点色板，不引入新色相。 */
 .account-page { min-height:65vh; padding:44px 0 88px; }
 .account-head { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; padding-bottom:22px; border-bottom:1px solid #dce1dc; }
-.account-title { margin:8px 0 6px; font-size:clamp(28px,4vw,44px); font-weight:500; letter-spacing:-.03em; line-height:1.05; }
+.account-title { overflow-wrap:anywhere; margin:8px 0 6px; font-size:clamp(28px,4vw,44px); font-weight:500; letter-spacing:-.03em; line-height:1.05; }
 .account-muted { color:#66716b; font-size:13px; line-height:1.6; margin:0; }
 .account-note { max-width:640px; margin:24px 0 0; color:#66716b; font-size:13px; line-height:1.7; }
 .account-ghost { display:inline-flex; align-items:center; min-height:40px; padding:8px 14px; border:1px solid #cfd6d0; border-radius:4px; background:#fff; color:#202725; font:inherit; font-size:13px; cursor:pointer; }

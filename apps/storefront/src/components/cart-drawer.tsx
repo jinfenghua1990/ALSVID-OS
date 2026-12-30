@@ -10,9 +10,9 @@ export const openCartDrawerEvent = 'alsvid:open-cart-drawer';
 type Item = { productId:string; sku:string; currency:string; quantity:number };
 type Row = Item & { title:string; image?:string; unitPrice?:string };
 const copy = {
-  zh:{title:'购物袋',close:'关闭',loading:'正在读取购物袋…',empty:'购物袋是空的',cart:'查看购物车',checkout:'前往结算',subtotal:'商品小计',error:'购物袋读取失败，请重试。',unavailable:'商品或价格不可用',note:'运费和税费以实际确认结果为准。',qty:'数量'},
-  en:{title:'Shopping bag',close:'Close',loading:'Loading your bag…',empty:'Your bag is empty',cart:'View cart',checkout:'Continue to checkout',subtotal:'Items subtotal',error:'Could not load your bag. Try again.',unavailable:'Product or price unavailable',note:'Shipping and tax are subject to confirmation.',qty:'Quantity'},
-  de:{title:'Warenkorb',close:'Schließen',loading:'Warenkorb wird geladen…',empty:'Ihr Warenkorb ist leer',cart:'Warenkorb ansehen',checkout:'Zur Kasse',subtotal:'Zwischensumme',error:'Der Warenkorb konnte nicht geladen werden. Bitte erneut versuchen.',unavailable:'Artikel oder Preis nicht verfügbar',note:'Versand und Steuern werden noch bestätigt.',qty:'Menge'},
+  zh:{title:'购物袋',close:'关闭',loading:'正在读取购物袋…',empty:'购物袋是空的',browse:'浏览整车',cart:'查看购物车',checkout:'前往结算',subtotal:'商品小计',error:'购物袋读取失败，请重试。',unavailable:'商品或价格不可用',note:'运费和税费以实际确认结果为准。',qty:'数量'},
+  en:{title:'Shopping bag',close:'Close',loading:'Loading your bag…',empty:'Your bag is empty',browse:'Explore E-Bikes',cart:'View cart',checkout:'Continue to checkout',subtotal:'Items subtotal',error:'Could not load your bag. Try again.',unavailable:'Product or price unavailable',note:'Shipping and tax are subject to confirmation.',qty:'Quantity'},
+  de:{title:'Warenkorb',close:'Schließen',loading:'Warenkorb wird geladen…',empty:'Ihr Warenkorb ist leer',browse:'E-Bikes ansehen',cart:'Warenkorb ansehen',checkout:'Zur Kasse',subtotal:'Zwischensumme',error:'Der Warenkorb konnte nicht geladen werden. Bitte erneut versuchen.',unavailable:'Artikel oder Preis nicht verfügbar',note:'Versand und Steuern werden noch bestätigt.',qty:'Menge'},
 } as const;
 async function json(url:string) {
   const response=await fetch(url,{cache:'no-store'});
@@ -96,7 +96,7 @@ export function CartDrawer({locale}:{locale:Locale}) {
     <div className="alsvid-cart-drawer-inner">
       <header><h2>{t.title}</h2><button type="button" onClick={()=>setOpen(false)} aria-label={t.close} autoFocus>×</button></header>
       <div className="alsvid-cart-drawer-lines" aria-live="polite">
-        {busy?<p>{t.loading}</p>:error?<p role="alert">{t.error} <button type="button" onClick={()=>void load()}>{locale==='zh'?'重试':locale==='de'?'Erneut versuchen':'Retry'}</button></p>:!rows.length?<p>{t.empty}</p>:rows.map(row=><article key={JSON.stringify([row.productId,row.sku,row.currency])}>
+        {busy?<p>{t.loading}</p>:error?<p role="alert">{t.error} <button type="button" onClick={()=>void load()}>{locale==='zh'?'重试':locale==='de'?'Erneut versuchen':'Retry'}</button></p>:!rows.length?<p>{t.empty} <Link href={'/'+locale+'/e-bikes'} onClick={()=>setOpen(false)}>{t.browse} →</Link></p>:rows.map(row=><article key={JSON.stringify([row.productId,row.sku,row.currency])}>
           {row.image?<img src={row.image} alt=""/>:<span aria-hidden="true"/>}<div><strong>{row.title}</strong><small>{row.sku}</small><small>{t.qty}: {row.quantity}</small></div><span>{!(Number(minor(row.unitPrice))>0)?t.unavailable:money(minor(row.unitPrice)!*row.quantity,row.currency)}</span>
         </article>)}
       </div>

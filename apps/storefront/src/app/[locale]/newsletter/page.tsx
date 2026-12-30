@@ -49,8 +49,9 @@ export default async function NewsletterPage({ params }: Props) {
   const t = I18N[locale] || I18N.de;
 
   return (
-    <main className="container" style={{ minHeight: '65vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '64px 20px' }}>
-      <div style={{ maxWidth: 640, width: '100%', textAlign: 'center', background: 'var(--color-surface, #ffffff)', padding: '48px 32px', borderRadius: 24, border: '1px solid #e2e2da', boxShadow: '0 4px 24px rgba(0,0,0,0.04)' }}>
+    <main className="container" style={{ minHeight: '65vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'clamp(32px,8vw,64px) 20px' }}>
+      <div style={{ maxWidth: 640, width: '100%', textAlign: 'center', background: 'var(--color-surface, #ffffff)', padding: 'clamp(28px,6vw,48px) clamp(20px,5vw,32px)', boxSizing: 'border-box', borderRadius: 24, border: '1px solid #e2e2da', boxShadow: '0 4px 24px rgba(0,0,0,0.04)' }}>
+        <p className="eyebrow" style={{ margin: '0 0 10px' }}>ALSVID / NEWSLETTER</p>
         <h1 style={{ fontSize: 26, fontWeight: 700, margin: '0 0 12px', color: 'var(--color-text, #111827)' }}>{t.headline}</h1>
         <p style={{ fontSize: 15, color: 'var(--color-text-muted, #4b5563)', lineHeight: 1.6, margin: '0 0 28px' }}>{t.subline}</p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 24 }}>

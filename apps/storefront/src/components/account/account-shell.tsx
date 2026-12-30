@@ -9,7 +9,7 @@ import { COMMON, LOGIN, NAV, ROLE, SECURITY } from '@/lib/account-text';
 import { RegistrationForm } from './registration-form';
 
 type AccountUser = { id: string; username: string; role: string };
-type Status = 'loading' | 'guest' | 'forbidden' | 'owner';
+type Status = 'loading' | 'guest' | 'forbidden' | 'owner' | 'error';
 
 const NAV_ORDER = ['overview', 'orders', 'vehicles', 'favorites', 'notifications', 'testRides', 'service', 'repairs', 'addresses', 'security'] as const;
 const NAV_PATH: Record<(typeof NAV_ORDER)[number], string> = {
@@ -49,9 +49,11 @@ export function AccountShell({ locale, children }: { locale: Locale; children: R
       setUser(body.user);
       // 车主中心只服务 owner；dealer / supplier / admin 走各自后台，不在此处暴露入口。
       setStatus(body.user.role === 'owner' ? 'owner' : 'forbidden');
-    } catch {
+    } catch (cause) {
+      // 401/403 才是未登录；网络/服务错误不能装成未登录，否则用户会反复输密码。
+      const status = cause instanceof ApiError ? cause.status : 0;
       setUser(null);
-      setStatus('guest');
+      setStatus(status === 401 || status === 403 ? 'guest' : 'error');
     }
   }, []);
 
@@ -65,6 +67,17 @@ export function AccountShell({ locale, children }: { locale: Locale; children: R
 
   if (status === 'loading') {
     return <main className="container account-page"><p className="account-muted" role="status">{COMMON.loading[locale]}</p></main>;
+  }
+
+  if (status === 'error') {
+    return <main className="container account-page">
+      <p className="eyebrow">{LOGIN.eyebrow[locale]}</p>
+      <h1 className="account-title">{LOGIN.title[locale]}</h1>
+      <section className="account-panel">
+        <p className="account-error" role="alert">{COMMON.requestFailed[locale]}</p>
+        <button className="account-ghost" type="button" onClick={() => { setStatus('loading'); void load(); }}>{COMMON.retry[locale]}</button>
+      </section>
+    </main>;
   }
 
   if (status !== 'owner') {
@@ -179,7 +192,7 @@ function LoginGate({ locale, forbidden, username, onSignedIn, onLogout }: {
     </div>}
     <form className="account-form" onSubmit={submit}>
       <label>{mode === 'email' ? LOGIN.email[locale] : LOGIN.username[locale]}
-        <input required type={mode==='email'?'email':'text'} autoComplete="username" maxLength={254} disabled={busy || (mode==='email' && !!challenge)} value={form.username} onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))} />
+        <input required type={mode==='email'?'email':'text'} autoComplete={mode==='email'?'email':'username'} maxLength={254} disabled={busy || (mode==='email' && !!challenge)} value={form.username} onChange={(event) => setForm((current) => ({ ...current, username: event.target.value }))} />
       </label>
       {mode==='password' ? <label>{LOGIN.password[locale]}
         <input required type="password" autoComplete="current-password" maxLength={200} value={form.password} onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))} />

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { CmsBlock, Locale } from '@/lib/alsvid-api';
 import { publicApiUrl, publicAssetUrl } from '@/lib/alsvid-api';
+import { catalogPrice } from '@/lib/format';
 import { A1UltraShowcase } from './a1-ultra-showcase';
 import { StarRating } from './line-icon';
 
@@ -164,7 +165,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
     if (block.componentKey === 'productGallery') return <section className="container catalog" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><div className="product-grid">{(data.products || []).map((product: any) => <Link className="product-card" key={product.id} href={`/${locale}/${product.kind === 'part' ? 'products' : 'e-bikes'}/${encodeURIComponent(product.slug || product.id)}`}>{product.image?.url && <Image src={publicApiUrl(product.image.url)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 30vw"/>}<div className="product-copy"><h3>{product.title}</h3></div></Link>)}</div></section>;
     if (block.componentKey === 'specs') return <section className="container cms-specs" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><ul className="spec-list">{(data.specifications || []).map((item: any, i: number) => <li key={i}><span>{item.label}</span><strong>{item.value}{item.unit ? ` ${item.unit}` : ''}</strong></li>)}</ul></section>;
     if (block.componentKey === 'features') return <section className="container cms-features" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2><div className="product-grid">{(props.items || []).map((item: any, i: number) => <article className="product-copy" key={i}><h3>{item.title}</h3><p>{item.text}</p></article>)}</div></section>;
-    if (block.componentKey === 'faq') return <section className="container cms-faq" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2>{(props.items || []).map((item: any, i: number) => <details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
+    if (block.componentKey === 'faq') { const items=(props.items || []).filter((item: any) => String(item?.question || '').trim() && String(item?.answer || '').trim()); if (!items.length) return null; return <section className="container cms-faq" key={block.id} data-module-id={moduleId}><h2>{props.heading}</h2>{items.map((item: any, i: number) => <details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>; }
     if (block.componentKey === 'cta') return <section className="container cms-cta" key={block.id} data-module-id={moduleId}><h2>{props.title}</h2><p>{props.text}</p>{props.buttonLabel && <CtaLink locale={locale} href={props.buttonHref}>{props.buttonLabel} →</CtaLink>}</section>;
     if (block.componentKey === 'article') return <article className="container cms-article" key={block.id} data-module-id={moduleId}>
       {props.heading && <Heading>{props.heading}</Heading>}
@@ -190,7 +191,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
                   <div className="cms-comparison__card">
                     {p.image?.url && <Image src={publicApiUrl(p.image.url)} alt={p.title} width={300} height={200} sizes="(max-width:720px) 40vw, 220px"/>}
                     <strong>{p.title}</strong>
-                    {p.prices?.[0] && <small className="price">{p.prices[0].currency} {p.prices[0].unitPrice}</small>}
+                    {p.prices?.[0] && <small className="price">{catalogPrice(p.prices[0].unitPrice,p.prices[0].currency,locale)}</small>}
                     <Link href={`/${locale}/e-bikes/${encodeURIComponent(p.slug || p.id)}`} className="button small" style={{ marginTop: 6 }}>
                       {locale === 'de' ? 'Details ansehen' : locale === 'zh' ? '查看详情' : 'View details'} →
                     </Link>
@@ -240,7 +241,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
           {accs.map((item: any) => <Link key={item.id} href={`/${locale}/products/${encodeURIComponent(item.slug || item.id)}`}>
             <div>{item.image?.url ? <Image src={publicApiUrl(item.image.url)} alt={item.title} width={360} height={260} sizes="(max-width:720px) 45vw, 240px"/> : <span>{item.title}</span>}</div>
             <strong>{item.title}</strong>
-            {item.prices?.length > 0 && <small>{item.prices.map((p: any) => `${p.currency} ${p.unitPrice}`).join(' · ')}</small>}
+            {item.prices?.length > 0 && <small>{item.prices.map((p: any) => catalogPrice(p.unitPrice,p.currency,locale)).join(' · ')}</small>}
           </Link>)}
         </div> : <p className="empty-state">{locale === 'de' ? 'Derzeit kein passendes Zubehör für dieses Modell verknüpft.' : locale === 'zh' ? '当前车型暂无适配正品配件（严格按适配关系表展示，不伪造）。' : 'No compatible accessories linked for this model.'}</p>}
       </section>;
@@ -271,7 +272,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
             <div className="product-copy">
               {product.productType && <p className="eyebrow">{product.productType}</p>}
               <h3>{product.title}</h3>
-              {product.prices?.[0] && <small>{product.prices[0].currency} {product.prices[0].unitPrice}</small>}
+              {product.prices?.[0] && <small>{catalogPrice(product.prices[0].unitPrice,product.prices[0].currency,locale)}</small>}
             </div>
           </Link>)}
         </div> : <p className="empty-state">{props.emptyNotice || (locale === 'de' ? 'Derzeit sind keine Produkte verfügbar.' : locale === 'zh' ? '当前暂无已上架商品。' : 'No published products currently available.')}</p>}

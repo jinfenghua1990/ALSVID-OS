@@ -5,9 +5,9 @@ import { absoluteApiUrl, getProducts, localeLabels, siteUrl, type Locale } from 
 import { buildCollectionPageGraph, buildSocialMetadata, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 
 const copy = {
-  zh: { title: 'ALSVID 原厂配件与折叠车装备', description: '查看当前已发布的 ALSVID 碳纤维折叠电动自行车原厂配件与实用骑行装备。', empty: '目前没有已发布的配件商品。请稍后再来查看。', bikes: '浏览整车' },
-  en: { title: 'ALSVID Accessories & Folding E-Bike Gear', description: 'Browse currently published original ALSVID accessories and equipment for folding carbon e-bikes.', empty: 'There are no published accessories at the moment. Please check again later.', bikes: 'Browse bikes' },
-  de: { title: 'ALSVID Zubehör für Carbon-E-Falträder', description: 'Entdecken Sie aktuell veröffentlichtes Original-Zubehör für ALSVID Carbon-E-Falträder.', empty: 'Derzeit sind keine Zubehörprodukte veröffentlicht. Bitte schauen Sie später wieder vorbei.', bikes: 'E-Bikes ansehen' },
+  zh: { title: 'ALSVID 原厂配件与折叠车装备', description: '查看当前已发布的 ALSVID 碳纤维折叠电动自行车原厂配件与实用骑行装备。', empty: '目前没有已发布的配件商品。请稍后再来查看。', bikes: '浏览整车', contact: '联系与支持' },
+  en: { title: 'ALSVID Accessories & Folding E-Bike Gear', description: 'Browse currently published original ALSVID accessories and equipment for folding carbon e-bikes.', empty: 'There are no published accessories at the moment. Please check again later.', bikes: 'Browse bikes', contact: 'Contact & support' },
+  de: { title: 'ALSVID Zubehör für Carbon-E-Falträder', description: 'Entdecken Sie aktuell veröffentlichtes Original-Zubehör für ALSVID Carbon-E-Falträder.', empty: 'Derzeit sind keine Zubehörprodukte veröffentlicht. Bitte schauen Sie später wieder vorbei.', bikes: 'E-Bikes ansehen', contact: 'Kontakt & Support' },
 } as const;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
@@ -48,6 +48,7 @@ export default async function AccessoriesPage({ params }: { params: Promise<{ lo
       : <section className="catalog-category-empty" aria-live="polite">
           <p>{text.empty}</p>
           <Link href={`/${locale}/e-bikes`}>{text.bikes} →</Link>
+          <Link href={`/${locale}/services#contact`}>{text.contact} →</Link>
         </section>}
   </main>;
 }

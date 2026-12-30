@@ -1419,3 +1419,34 @@ h1 { max-width:900px; margin:14px 0 20px; font-size:clamp(42px,7vw,92px); font-w
   .content-page{padding-top:36px}
   .content-page h1{font-size:34px}
 }
+
+/* 第七块：四款车型对比表 / 对比弹窗 / 图片占位 */
+.model-comparison{margin:56px 0;scroll-margin-top:96px}
+.model-comparison h2{margin:0 0 8px}
+.model-comparison__intro{margin:0 0 20px;color:var(--color-text-sub);line-height:1.6}
+.model-comparison-entry{margin:0 0 8px}
+.model-comparison-entry a{font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.model-comparison__wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.model-comparison__wrap:focus-visible{outline:2px solid #438b7c;outline-offset:2px}
+.model-comparison__table{width:100%;min-width:760px;border-collapse:collapse}
+.model-comparison__table th,.model-comparison__table td{padding:12px 16px;border:1px solid #dfe5df;text-align:left;vertical-align:top;line-height:1.5}
+.model-comparison__table thead th{background:#f7f9f7}
+.model-comparison__table tbody th{background:#f7f9f7;font-weight:600;position:sticky;left:0;min-width:140px}
+.model-comparison__table .is-current{background:#eef5f0}
+.model-comparison__card{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.model-comparison__card img{width:100%;max-height:160px;object-fit:contain}
+.model-comparison__current{font-size:12px;font-weight:700;color:#163826}
+.collection-image__placeholder{display:grid;place-items:center;width:100%;min-height:120px;padding:16px;box-sizing:border-box;background:#f4f5f3;color:#627269;text-align:center;overflow-wrap:anywhere}
+.compare-dock{position:sticky;bottom:16px;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:20px;padding:12px 16px;background:#1f2b27;color:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.compare-dock button{min-height:40px;padding:8px 16px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.compare-dock button:disabled{opacity:.5;cursor:not-allowed}
+.compare-dialog{width:min(920px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:20px;border:1px solid #dfe5df;border-radius:16px}
+.compare-dialog::backdrop{background:rgba(10,18,14,.55)}
+.compare-dialog header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+.compare-dialog header h2{margin:0}
+.compare-dialog header button{width:40px;height:40px;border:1px solid #dfe5df;border-radius:50%;background:transparent;font-size:20px;cursor:pointer}
+.compare-table-wrap{overflow:auto}
+.compare-table-wrap table{width:100%;min-width:560px;border-collapse:collapse}
+.compare-table-wrap th,.compare-table-wrap td{padding:10px 14px;border:1px solid #dfe5df;text-align:left;vertical-align:top}
+.compare-table-wrap thead th,.compare-table-wrap tbody th{background:#f7f9f7}
+@media(max-width:720px){.model-comparison__table{min-width:680px}.model-comparison__table th,.model-comparison__table td{padding:10px 12px}}

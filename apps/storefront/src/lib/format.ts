@@ -20,6 +20,22 @@ export function money(minor: string | number | null | undefined, currency: strin
   }
 }
 
+// 目录/配件价格是「主货币单位」字符串（如 "1999.00" 表示 1.999,00 €），
+// 与订单的最小单位金额不同。统一走本地化货币格式，非法值标「—」不直出原始串。
+export function catalogPrice(value: string | number | null | undefined, currency: string, locale: Locale): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return '—';
+  try {
+    return new Intl.NumberFormat(INTL_LOCALE[locale], {
+      style: 'currency',
+      currency: currency || 'EUR',
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency || 'EUR'}`;
+  }
+}
+
 export function formatDate(value: string | null | undefined, locale: Locale): string {
   if (!value) return '—';
   const date = new Date(value);

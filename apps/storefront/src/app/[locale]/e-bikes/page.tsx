@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CollectionCards } from '@/components/collection-cards';
+import { ModelComparison } from '@/components/model-comparison';
 import { CatalogCategoryNav } from '@/components/catalog-category-nav';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { absoluteApiUrl, getCmsPage, getCmsProductTemplate, getProductTemplateReviewPreview, getProducts, localeLabels, siteUrl, type Locale } from '@/lib/alsvid-api';
@@ -90,7 +91,9 @@ export default async function EbikeListing({ params, searchParams }: { params: P
     <h1>{UI.catalogTitle[locale]}</h1>
     <CatalogCategoryNav locale={locale} categories={categories} activeCategory={active} accessories={accessories.length>0} services={services.length>0}/>
     <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey!=='faq'&&block.componentKey!=='productGallery')} locale={locale}/>
+    {products.length>=2&&<p className="model-comparison-entry"><a href="#model-comparison">{locale==='de'?'Alle Modelle im Vergleich ansehen':locale==='en'?'Compare all models':'查看四款车型参数对比'} ↓</a></p>}
     <div id="ALSVID-L02" data-module-id="ALSVID-L02"><CollectionCards products={shown} locale={locale} initialSearch={q||''} comparisonConfig={catalogLayout?.comparison}/></div>
+    <ModelComparison products={products} locale={locale}/>
     {accessories.length>0&&<section id="ALSVID-L03" className="container" data-module-id="ALSVID-L03">
       <h2>{accessoriesCopy[locale].title}</h2>
       <CollectionCards products={accessories} locale={locale} allowCompare={false} productType="part"/>

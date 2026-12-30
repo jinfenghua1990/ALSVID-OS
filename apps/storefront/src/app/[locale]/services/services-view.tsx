@@ -40,7 +40,7 @@ const I18N = {
     s03Sub: '请查看可核验的公开资料；具体服务条件以正式文件和订单为准',
     p1Title: '官方质保政策',
     p1Desc: '当前没有可核验的公开保修条款。请以随车文件、订单及 ALSVID 正式公布的保修文件为准。',
-    p2Title: '欧洲本地配送政策',
+    p2Title: '配送与交付',
     p2Desc: '配送范围、费用和预计时效以结账页面及订单确认为准；提交订购申请不代表配送或库存已确认。',
     p3Title: '退换货与零配件保障',
     p3Desc: '退货和撤销权条件请查看适用的销售条款及订单文件。配件供应情况需按具体商品确认。',
@@ -108,7 +108,7 @@ const I18N = {
     c1Desc: 'Kontaktieren Sie den Kundenservice per E-Mail bei Fragen zu Auswahl, Technik oder Bestellung.',
     c1Btn: 'E-Mail schreiben →',
     c1Unavailable: 'Die E-Mail-Adresse des Kundenservice ist derzeit nicht veröffentlicht.',
-    c2Title: 'Service & Kontakt',
+    c2Title: 'Servicestellen finden',
     c2Desc: 'Derzeit sind keine öffentlich abfragbaren Servicestellen verfügbar. Öffentliche Standorte werden hier angezeigt, sobald sie vorliegen.',
     c2Btn: 'Servicestellen-Status →',
     c3Title: 'Reparaturanfrage stellen',
@@ -157,7 +157,7 @@ const I18N = {
     c2Title: 'Find Service Locations',
     c2Desc: 'There are currently no publicly searchable service locations. Published locations will appear here when available.',
     c2Btn: 'Check location status →',
-    c3Title: 'Submit Warranty Request',
+    c3Title: 'Request after-sales service',
     c3Desc: 'Sign in to the owner centre to see which after-sales functions are currently available to your account.',
     c3Btn: 'Open owner centre →'
   }
@@ -213,6 +213,7 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
             <button
               key={m.key}
               type="button"
+              aria-pressed={selectedModel === m.key}
               onClick={() => setSelectedModel(m.key)}
               style={{
                 padding: '12px 28px',
@@ -283,7 +284,7 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
       </section>
 
       {/* ─── S04 · 常见问题 FAQ（分类 Tabs 与手风琴） ─── */}
-      <section data-module-id="ALSVID-S04" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', maxWidth: 840, margin: '0 auto' }}>
+      <section id="faq" data-module-id="ALSVID-S04" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', maxWidth: 840, margin: '0 auto', scrollMarginTop: 80 }}>
         <div style={{ textAlign: 'center', marginBottom: 36 }}>
           <h2 style={{ fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 700, margin: '0 0 10px' }}>{t.s04Heading}</h2>
         </div>
@@ -292,7 +293,8 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
             <button
               key={idx}
               type="button"
-              onClick={() => setActiveTab(idx)}
+              aria-pressed={activeTab === idx}
+              onClick={() => { setActiveTab(idx); setOpenFaq(null); }}
               style={{
                 padding: '8px 20px',
                 borderRadius: 20,
@@ -315,6 +317,9 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
               <div key={idx} style={{ border: '1px solid #e2e8e4', borderRadius: 16, overflow: 'hidden' }}>
                 <button
                   type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`services-faq-panel-${idx}`}
+                  id={`services-faq-button-${idx}`}
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
                   style={{
                     width: '100%',
@@ -329,10 +334,10 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
                   }}
                 >
                   <strong style={{ fontSize: 15, color: '#16281e' }}>{faq.q}</strong>
-                  <span style={{ fontSize: 18, color: '#7a8c82', marginLeft: 16 }}>{isOpen ? '−' : '+'}</span>
+                  <span aria-hidden="true" style={{ fontSize: 18, color: '#7a8c82', marginLeft: 16 }}>{isOpen ? '−' : '+'}</span>
                 </button>
                 {isOpen && (
-                  <div style={{ padding: '16px 20px 20px', background: '#ffffff', fontSize: 14, lineHeight: 1.7, color: '#56665c', borderTop: '1px solid #f0f4f1' }}>
+                  <div id={`services-faq-panel-${idx}`} role="region" aria-labelledby={`services-faq-button-${idx}`} style={{ padding: '16px 20px 20px', background: '#ffffff', fontSize: 14, lineHeight: 1.7, color: '#56665c', borderTop: '1px solid #f0f4f1' }}>
                     {faq.a}
                   </div>
                 )}
@@ -343,7 +348,7 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
       </section>
 
       {/* ─── S05 · 联系与服务通道 ─── */}
-      <section data-module-id="ALSVID-S05" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: '#0e1812', color: '#ffffff' }}>
+      <section id="contact" data-module-id="ALSVID-S05" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: '#0e1812', color: '#ffffff', scrollMarginTop: 80 }}>
         <div style={{ maxWidth: 1120, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 48 }}>
             <h2 style={{ fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 700, margin: '0 0 10px' }}>{t.s05Heading}</h2>

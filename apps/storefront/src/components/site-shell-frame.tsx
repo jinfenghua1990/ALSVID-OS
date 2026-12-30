@@ -57,6 +57,8 @@ const FOOTER_COLUMNS: Record<
       {
         title: '自行车',
         links: [
+          { label: '车型总览', href: '/zh/e-bikes' },
+          { label: '车型对比', href: '/zh/e-bikes#model-comparison' },
           { label: 'A1', href: '/zh/e-bikes/carbon-e-bike-klapprad-a1' },
           { label: 'L1', href: '/zh/e-bikes/carbon-e-bike-klapprad-l1' },
           { label: 'L1 Pro', href: '/zh/e-bikes/carbon-e-bike-klapprad-mittelmotor-l1-pro' },
@@ -72,6 +74,8 @@ const FOOTER_COLUMNS: Record<
       {
         title: '服务',
         links: [
+          { label: '预约试骑', href: '/zh/test-ride' },
+          { label: '常见问题', href: '/zh/services#faq' },
           { label: 'My ALSVID', href: '/zh/account' },
           { label: '我的车辆', href: '/zh/account/vehicles' },
           { label: '保修服务', href: '/zh/services#service-policies' },
@@ -92,7 +96,8 @@ const FOOTER_COLUMNS: Record<
         links: [
           { label: '经销商合作', href: '/zh/dealers' },
           { label: '合作申请', href: '/zh/dealers#dealer-partner' },
-          { label: '联系与支持', href: '/zh/services' },
+          { label: '联系与支持', href: '/zh/services#contact' },
+          { label: '邮件订阅', href: '/zh/newsletter' },
         ],
       },
     ],
@@ -103,6 +108,8 @@ const FOOTER_COLUMNS: Record<
       {
         title: 'Fahrräder',
         links: [
+          { label: 'Alle Modelle', href: '/de/e-bikes' },
+          { label: 'Modellvergleich', href: '/de/e-bikes#model-comparison' },
           { label: 'A1', href: '/de/e-bikes/carbon-e-bike-klapprad-a1' },
           { label: 'L1', href: '/de/e-bikes/carbon-e-bike-klapprad-l1' },
           { label: 'L1 Pro', href: '/de/e-bikes/carbon-e-bike-klapprad-mittelmotor-l1-pro' },
@@ -118,6 +125,8 @@ const FOOTER_COLUMNS: Record<
       {
         title: 'Service',
         links: [
+          { label: 'Probefahrt', href: '/de/test-ride' },
+          { label: 'Häufige Fragen', href: '/de/services#faq' },
           { label: 'My ALSVID', href: '/de/account' },
           { label: 'Meine Fahrzeuge', href: '/de/account/vehicles' },
           { label: 'Garantieservice', href: '/de/services#service-policies' },
@@ -138,7 +147,8 @@ const FOOTER_COLUMNS: Record<
         links: [
           { label: 'Händlerkooperation', href: '/de/dealers' },
           { label: 'Kooperationsanfrage', href: '/de/dealers#dealer-partner' },
-          { label: 'Kontakt & Support', href: '/de/services' },
+          { label: 'Kontakt & Support', href: '/de/services#contact' },
+          { label: 'Newsletter', href: '/de/newsletter' },
         ],
       },
     ],
@@ -149,6 +159,8 @@ const FOOTER_COLUMNS: Record<
       {
         title: 'Bikes',
         links: [
+          { label: 'All models', href: '/en/e-bikes' },
+          { label: 'Compare models', href: '/en/e-bikes#model-comparison' },
           { label: 'A1', href: '/en/e-bikes/carbon-e-bike-klapprad-a1' },
           { label: 'L1', href: '/en/e-bikes/carbon-e-bike-klapprad-l1' },
           { label: 'L1 Pro', href: '/en/e-bikes/carbon-e-bike-klapprad-mittelmotor-l1-pro' },
@@ -164,6 +176,8 @@ const FOOTER_COLUMNS: Record<
       {
         title: 'Service',
         links: [
+          { label: 'Book a test ride', href: '/en/test-ride' },
+          { label: 'FAQ', href: '/en/services#faq' },
           { label: 'My ALSVID', href: '/en/account' },
           { label: 'My Bikes', href: '/en/account/vehicles' },
           { label: 'Warranty & Care', href: '/en/services#service-policies' },
@@ -184,7 +198,8 @@ const FOOTER_COLUMNS: Record<
         links: [
           { label: 'Dealer Partnership', href: '/en/dealers' },
           { label: 'Partnership Application', href: '/en/dealers#dealer-partner' },
-          { label: 'Contact Support', href: '/en/services' },
+          { label: 'Contact Support', href: '/en/services#contact' },
+          { label: 'Newsletter', href: '/en/newsletter' },
         ],
       },
     ],
@@ -258,6 +273,24 @@ export async function SiteShellFrame({
       return true;
     }),
   })).filter(group => group.links.length > 0);
+  // 主要页入口保底：CMS 页脚分组若漏配，底部补齐缺失项（与分组去重）；
+  // 法定页不在此列，仍只在已发布时由下方 legal nav 显示，不编造链接。
+  const essentialLinks: { label: string; href: string }[] = [
+    { label: { de: 'Startseite', en: 'Home', zh: '首页' }[lang], href: `/${lang}` },
+    { label: { de: 'Alle Modelle', en: 'All models', zh: '车型总览' }[lang], href: `/${lang}/e-bikes` },
+    { label: { de: 'Modellvergleich', en: 'Compare models', zh: '车型对比' }[lang], href: `/${lang}/e-bikes#model-comparison` },
+    { label: { de: 'Zubehör', en: 'Accessories', zh: '配件' }[lang], href: `/${lang}/accessories` },
+    { label: { de: 'Probefahrt', en: 'Test ride', zh: '预约试骑' }[lang], href: `/${lang}/test-ride` },
+    { label: { de: 'Service & Support', en: 'Service & support', zh: '服务与支持' }[lang], href: `/${lang}/services` },
+    { label: { de: 'Häufige Fragen', en: 'FAQ', zh: '常见问题' }[lang], href: `/${lang}/services#faq` },
+    { label: { de: 'Markengeschichte', en: 'Brand story', zh: '品牌故事' }[lang], href: `/${lang}/brand` },
+    { label: { de: 'Händler', en: 'Dealers', zh: '经销商合作' }[lang], href: `/${lang}/dealers` },
+    { label: { de: 'Newsletter', en: 'Newsletter', zh: '邮件订阅' }[lang], href: `/${lang}/newsletter` },
+    { label: 'My ALSVID', href: `/${lang}/account` },
+    { label: { de: 'Warenkorb', en: 'Cart', zh: '购物车' }[lang], href: `/${lang}/cart` },
+  ];
+  const footerHrefs = new Set(availableFooterGroups.flatMap(group => group.links.map(link => link.href)));
+  const missingEssentialLinks = essentialLinks.filter(link => !footerHrefs.has(link.href));
 
   return (
     <div lang={lang} className="site-shell-wrapper">
@@ -318,6 +351,13 @@ export async function SiteShellFrame({
               <span>{(() => { const brand = shell.footer?.brand?.trim(); const fallback = { de: '© 2026 ALSVID. Alle Rechte vorbehalten.', en: '© 2026 ALSVID. All rights reserved.', zh: '© 2026 ALSVID. 版权所有。' }[lang]; return !brand || brand === '© 2026 ALSVID. Alle Rechte vorbehalten.' ? fallback : brand; })()}</span>
             </div>
 
+            {missingEssentialLinks.length > 0 && (
+              <nav className="site-footer-legal" aria-label={lang === 'zh' ? '主要页面' : lang === 'de' ? 'Hauptseiten' : 'Main pages'}>
+                {missingEssentialLinks.map(link => (
+                  <Link key={link.href} href={link.href}>{link.label}</Link>
+                ))}
+              </nav>
+            )}
             <Link href={`/${lang}/search`}>{lang === 'zh' ? '全站搜索' : lang === 'de' ? 'Website durchsuchen' : 'Search the site'}</Link>
 
             {/* 法律条款链接 */}

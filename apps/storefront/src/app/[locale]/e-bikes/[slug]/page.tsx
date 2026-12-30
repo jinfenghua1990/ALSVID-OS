@@ -3,12 +3,14 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { ProductPurchaseSection } from '@/components/product-purchase-section';
+import { ModelComparison } from '@/components/model-comparison';
+import { catalogPrice } from '@/lib/format';
 import { ProductFlatShowcase } from '@/components/product-flat-showcase';
 import { ProductPageNav } from '@/components/product-page-nav';
 import { HeroVisualImage, ImmersiveScene } from '@/components/immersive-scene';
 import { StarRating } from '@/components/line-icon';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
-import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProducts, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
@@ -85,11 +87,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
     product = staticData.product;
   }
   if (!product || product.kind !== 'vehicle') notFound();
-  const [allOffers, availabilityResult, reviews, reviewPreview] = await Promise.all([
+  const [allOffers, availabilityResult, reviews, reviewPreview, comparisonVehicles] = await Promise.all([
     coreTrial ? Promise.resolve([]) : staticData ? Promise.resolve(staticData.offers) : getOffers(product.slug, locale),
     coreTrial ? Promise.resolve(null) : staticData ? Promise.resolve(staticData.availability) : getAvailability(product.slug, locale),
     previewField ? Promise.resolve(null) : getReviews(product.productId),
     query?.reviewToken && query.parent ? getProductTemplateReviewPreview(locale, product.productId, query.reviewToken) : Promise.resolve(null),
+    // 对比表只在正式详情页读已发布整车；预览/审核态不混入线上数据。
+    previewField || query?.reviewToken || listingReview ? Promise.resolve([]) : getProducts(locale, undefined, 'vehicle'),
   ]);
   const availability = availabilityResult;
   if (query?.reviewToken && !reviewPreview) return <main role="alert" style={{ padding: 32 }}>审核预览凭证无效或已失效，请回到装修工作台重新开始审核。</main>;
@@ -211,6 +215,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
             <h2>{UI.specifications[locale]}</h2>
             {specGroups.map(group=><section key={group.title} className="product-spec-group"><h3>{group.title}</h3>{productLayout.specifications==='table'?<table className="product-spec-table"><tbody>{group.rows.map((row,i)=><tr key={row.code||i}><th>{row.label}</th><td>{row.value}</td></tr>)}</tbody></table>:productLayout.specifications==='accordion'?<details className="product-spec-accordion"><summary>{UI.showSpecifications[locale]}</summary><ul className="spec-list">{group.rows.map((row,i)=><li key={row.code||i}><span>{row.label}</span><strong>{row.value}</strong></li>)}</ul></details>:<ul className="spec-list">{group.rows.map((row,i)=><li key={row.code||i}><span>{row.label}</span><strong>{row.value}</strong></li>)}</ul>}</section>)} 
           </section>}
+      {comparisonVehicles.length>=2&&<ModelComparison products={comparisonVehicles} locale={locale} currentSlug={product.slug}/>}
       {visible('P06')&&!!template?.packageSpecs?.length&&<section className="product-support-section" data-module-id="ALSVID-P06" data-module="packaging"><h2>{{zh:'包装清单',de:'Lieferumfang',en:'In the box'}[locale]}</h2><ul className="spec-list">{template.packageSpecs.map(row=>{const value=cleanSpecText(String(row.value),locale);return <li key={row.code}><span>{cleanProductText(row.label,locale)}</span><strong>{value}{row.unit&&!specValueHasUnit(value,row.unit)?' '+row.unit:''}</strong></li>})}</ul></section>}
       {visible('P07')&&!!template?.downloads?.length&&<section className="product-support-section" id="product-downloads" data-module-id="ALSVID-P07" data-module="downloads"><h2>{{zh:'产品下载',de:'Downloads',en:'Downloads'}[locale]}</h2><ul>{template.downloads.map(item=><li key={item.id}><a href={item.downloadUrl} target="_blank" rel="noopener noreferrer">{item.title} · PDF ↗</a></li>)}</ul></section>}
       {visible('P08')&&!!design?.faq?.length&&<section className="product-support-section" data-module-id="ALSVID-P08" data-module="faq"><h2>{faqTitle}</h2>{design.faq.map((item,i)=><details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>}
@@ -222,7 +227,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         const anchor=firstVideo?'product-video':null;
         return anchor ? <div id={anchor} key={block.id}><CmsBlocks blocks={[block]} locale={locale} allowPrimaryHeading={false}/></div> : <CmsBlocks key={block.id} blocks={[block]} locale={locale} allowPrimaryHeading={false}/>;
       })}
-      {!!product.relatedAccessories?.length && <section className="product-related"><p className="eyebrow">{UI.relatedAccessories[locale]}</p><h2>{UI.fitsThisModel[locale]}</h2><div className="product-related__grid">{product.relatedAccessories.map(item => <a key={item.productId} href={`/${locale}/products/${encodeURIComponent(item.slug)}`}><div>{item.images[0] ? <img {...optimizedImageProps(publicApiUrl(item.images[0].url),[640,828],'(max-width:720px) 90vw, 33vw')} alt={item.title} loading="lazy" decoding="async"/> : item.title}</div><strong>{item.title}</strong>{item.prices.length>0&&<small>{item.prices.map(price=>`${price.currency} ${price.unitPrice}`).join(' · ')}</small>}</a>)}</div></section>}
+      {!!product.relatedAccessories?.length && <section className="product-related"><p className="eyebrow">{UI.relatedAccessories[locale]}</p><h2>{UI.fitsThisModel[locale]}</h2><div className="product-related__grid">{product.relatedAccessories.map(item => <a key={item.productId} href={`/${locale}/products/${encodeURIComponent(item.slug)}`}><div>{item.images[0] ? <img {...optimizedImageProps(publicApiUrl(item.images[0].url),[640,828],'(max-width:720px) 90vw, 33vw')} alt={item.title} loading="lazy" decoding="async"/> : <span className="collection-image__placeholder" aria-hidden="true">{item.title}</span>}</div><strong>{item.title}</strong>{item.prices.length>0&&<small>{item.prices.map(price=>catalogPrice(price.unitPrice,price.currency,locale)).join(' · ')}</small>}</a>)}</div></section>}
       {reviewsConfig.enabled && <section className={`reviews reviews--${productLayout.reviews}`} id="product-reviews" data-module-id="ALSVID-P11" data-module="reviews">
         <p className="eyebrow">{UI.reviews[locale]}</p>
         <h2>{reviews?.counts.total ? `${reviews.counts.average} / 5 · ${reviews.counts.total}` : UI.noReviews[locale]}</h2>

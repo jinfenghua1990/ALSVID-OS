@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { ProductScene } from '@/lib/alsvid-api';
 export function ImmersiveScene({scene,index,alt,anchor}:{scene:ProductScene;index:number;alt:string;anchor?:string}) {
   const root=useRef<HTMLElement>(null);
+  const [mediaFailed,setMediaFailed]=useState(false);
   const layered=scene.presentation==='layered'&&scene.type==='image'&&!!scene.url;
   const motion=layered?'none':scene.animation||'fade';
   useEffect(()=>{
@@ -23,8 +24,10 @@ export function ImmersiveScene({scene,index,alt,anchor}:{scene:ProductScene;inde
   },[motion,scene.trigger,scene.scrollLinked]);
   const bg=scene.background==='solid'?scene.backgroundColor:scene.background==='gradient'?`linear-gradient(145deg,${scene.backgroundColor},${scene.backgroundEnd})`:scene.background==='image'&&scene.backgroundUrl?`url("${scene.backgroundUrl}") center/cover no-repeat`:undefined;
   const copy=scene.title||scene.subtitle||scene.caption||scene.text;
+  // 素材未公开/已删除时公开路由 404：整区隐藏，不留破图或空块（数据问题在后台修）。
+  if(mediaFailed&&(scene.type==='image'||scene.type==='video'))return null;
   if (layered) return <figure className="product-detail-layer" data-module-id={'ALSVID-P04-'+String(index).padStart(2,'0')} style={{background:bg}}>
-    <img className="product-detail-layer__image" src={scene.url} loading="lazy" decoding="async" alt={scene.alt||alt}/>
+    <img className="product-detail-layer__image" src={scene.url} loading="lazy" decoding="async" alt={scene.alt||alt} onError={()=>setMediaFailed(true)}/>
     {copy&&<figcaption className="product-detail-layer__copy" style={{color:scene.textColor||'#171717'}}>
       {scene.title&&<h2 style={{fontSize:`clamp(24px,4vw,${scene.fontSize??48}px)`}}>{scene.title}</h2>}
       {scene.subtitle&&<p className="product-detail-layer__subtitle">{scene.subtitle}</p>}
@@ -33,8 +36,15 @@ export function ImmersiveScene({scene,index,alt,anchor}:{scene:ProductScene;inde
   </figure>;
   return <section ref={root} id={anchor} data-module-id={index>0?'ALSVID-P04-'+String(index).padStart(2,'0'):undefined} className={`immersive-scene motion-${motion} text-${scene.textPosition||'bottom-center'}`} style={{background:bg,color:scene.textColor||'#fff',minHeight:scene.hold?`${100+scene.hold}svh`:undefined,'--scene-duration':`${scene.duration??600}ms`} as CSSProperties}>
     <div className={'immersive-scene__stage'+(motion==='sticky'?' is-sticky':'')}>
-      {scene.type==='video'&&scene.url?<video className="immersive-scene__media" src={scene.url} controls playsInline preload="metadata" style={{objectFit:scene.fit||'cover',objectPosition:scene.mediaPosition||'center',scale:(scene.scale??100)/100}}/>:scene.type==='image'&&scene.url?<img className="immersive-scene__media" src={scene.url} loading="lazy" alt={scene.alt||alt} style={{objectFit:scene.fit||'cover',objectPosition:scene.mediaPosition||'center',scale:(scene.scale??100)/100}}/>:null}
+      {scene.type==='video'&&scene.url?<video className="immersive-scene__media" src={scene.url} controls playsInline preload="metadata" onError={()=>setMediaFailed(true)} style={{objectFit:scene.fit||'cover',objectPosition:scene.mediaPosition||'center',scale:(scene.scale??100)/100}}/>:scene.type==='image'&&scene.url?<img className="immersive-scene__media" src={scene.url} loading="lazy" alt={scene.alt||alt} onError={()=>setMediaFailed(true)} style={{objectFit:scene.fit||'cover',objectPosition:scene.mediaPosition||'center',scale:(scene.scale??100)/100}}/>:null}
       {copy&&<div className="immersive-scene__copy">{scene.title&&<h2 style={{fontSize:`clamp(24px,5vw,${scene.fontSize??48}px)`}}>{scene.title}</h2>}{scene.subtitle&&<h3>{scene.subtitle}</h3>}{(scene.caption||scene.text)&&<p>{scene.caption||scene.text}</p>}</div>}
     </div>
   </section>
+}
+
+// P02 hero-first 主视觉：素材 404 时隐藏整区，避免破图占位。
+export function HeroVisualImage({src,alt}:{src:string;alt:string}) {
+  const [failed,setFailed]=useState(false);
+  if(failed)return null;
+  return <img src={src} alt={alt} fetchPriority="high" decoding="async" onError={()=>setFailed(true)}/>;
 }

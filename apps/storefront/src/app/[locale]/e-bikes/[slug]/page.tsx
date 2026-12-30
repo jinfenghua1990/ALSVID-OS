@@ -5,7 +5,7 @@ import { CmsBlocks } from '@/components/cms-blocks';
 import { ProductPurchaseSection } from '@/components/product-purchase-section';
 import { ProductFlatShowcase } from '@/components/product-flat-showcase';
 import { ProductPageNav } from '@/components/product-page-nav';
-import { ImmersiveScene } from '@/components/immersive-scene';
+import { HeroVisualImage, ImmersiveScene } from '@/components/immersive-scene';
 import { StarRating } from '@/components/line-icon';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
 import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
@@ -188,7 +188,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       <ProductPageNav locale={locale} model={product.model||product.title} hasSpecs={visible('P05')&&specifications.length>0} hasVideo={(visible('P04')&&detailBlocks.some(b=>b.type==='video'))||templateBlocks.some(block=>block.componentKey==='video' && !!block.data?.videoUrl)} purchaseHref={purchaseHref} overviewHref={visible('P02')?'#product-overview':showPurchase||coreContent?'#product-configurator':'#product-details'} hasDownloads={visible('P07')&&!!template?.downloads?.length} />
       {heroFirst && <section id="product-overview" className="product-kv-first" data-module-id="ALSVID-P02" data-module="marketing" aria-label={product.title} style={{backgroundColor:visual?.backgroundColor}}>
         {/* Native source preserves the selected PNG and never crops the full bike. */}
-        <img src={visual!.url} alt={product.title} fetchPriority="high" decoding="async"/>
+        <HeroVisualImage src={visual!.url!} alt={product.title}/>
       </section>}
       {!showPurchase&&!showFlatShowcase&&<h1 className="sr-only">{product.title}</h1>}
       {(showPurchase||coreContent||showFlatShowcase)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} preview={shellVisualOnly} showPurchase={showPurchase} backgroundOverride={showFlatShowcase&&!showPurchase?'#ffffff':undefined}>

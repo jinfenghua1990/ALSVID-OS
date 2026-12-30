@@ -47,10 +47,19 @@ export function CartDrawer({locale}:{locale:Locale}) {
   },[open]);
   const load=async(keepRows=false)=>{
     const seq=++generation.current;
-    if(!keepRows){setBusy(true);setRows([])}setError(false);
+    if(!keepRows)setBusy(true);setError(false);
     try{
       const guestItems:Item[]=readGuestCart();
       let serverItems:Item[]=[];
+      const fetchProduct=async(id:string)=>{
+        try{
+          const url='/api/catalog/products/'+encodeURIComponent(id), query='?lang='+locale;
+          const [product,offers]=await Promise.all([json(url+query),json(url+'/offers'+query)]);
+          return [id,{product,offers:Array.isArray(offers)?offers as Offer[]:[]}] as const;
+        }catch{return [id,null] as const}
+      };
+      // 访客商品不等 auth 返回，与登录态检查并行，抽屉少等一轮往返
+      const guestProducts=Promise.all([...new Set(guestItems.map(item=>item.productId))].map(fetchProduct));
       const auth=await fetch('/api/auth/status',{cache:'no-store'});
       if(auth.ok){
         const user=(await auth.json())?.user;
@@ -69,13 +78,9 @@ export function CartDrawer({locale}:{locale:Locale}) {
           current.quantity+=item.quantity;current[field]+=item.quantity;merged.set(key,current);
         }
       }
-      const products=await Promise.all([...new Set(items.map(item=>item.productId))].map(async id=>{
-        try{
-          const url='/api/catalog/products/'+encodeURIComponent(id), query='?lang='+locale;
-          const [product,offers]=await Promise.all([json(url+query),json(url+'/offers'+query)]);
-          return [id,{product,offers:Array.isArray(offers)?offers as Offer[]:[]}] as const;
-        }catch{return [id,null] as const}
-      }));
+      const guestIds=new Set(guestItems.map(item=>item.productId));
+      const extraIds=[...new Set(items.map(item=>item.productId))].filter(id=>!guestIds.has(id));
+      const products=[...await guestProducts,...await Promise.all(extraIds.map(fetchProduct))];
       const byProduct=new Map(products);
       const next=[...merged.values()].map(item=>{
         const record=byProduct.get(item.productId);
@@ -104,7 +109,7 @@ export function CartDrawer({locale}:{locale:Locale}) {
   const [updating,setUpdating]=useState('');
   const updateRow=async(row:Row,target:number)=>{
     const key=JSON.stringify([row.productId,row.sku,row.currency]);
-    if(updating||target<0||target>100)return;
+    if(busy||updating||target<0||target>100)return;
     setUpdating(key);
     try{
       let delta=target-row.quantity;
@@ -145,9 +150,9 @@ export function CartDrawer({locale}:{locale:Locale}) {
   return <dialog ref={dialog} className="alsvid-cart-drawer" aria-label={t.title} onClose={()=>setOpen(false)} onClick={event=>{if(event.target===event.currentTarget){const box=event.currentTarget.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)setOpen(false)}}}>
     <div className="alsvid-cart-drawer-inner">
       <header><h2>{t.title}</h2><button type="button" onClick={()=>setOpen(false)} aria-label={t.close} autoFocus>×</button></header>
-      <div className="alsvid-cart-drawer-lines" aria-live="polite">
-        {busy?<p>{t.loading}</p>:error?<p role="alert">{t.error} <button type="button" onClick={()=>void load()}>{locale==='zh'?'重试':locale==='de'?'Erneut versuchen':'Retry'}</button></p>:!rows.length?<p>{t.empty} <Link href={'/'+locale+'/e-bikes'} onClick={()=>setOpen(false)}>{t.browse} →</Link></p>:rows.map(row=><article key={JSON.stringify([row.productId,row.sku,row.currency])}>
-          {row.image?(row.image.startsWith('/')?<Image src={row.image} alt="" width={176} height={144} sizes="88px" loading="eager" fetchPriority="high"/>:<img src={row.image} alt="" width={88} height={72} loading="eager"/>):<span className="alsvid-cart-drawer-thumb-empty" aria-hidden="true"/>}<div><strong>{row.title}</strong><small>{row.colorLabel?row.colorLabel+' · ':''}{row.sku}</small><span className="alsvid-cart-drawer-qty"><button type="button" aria-label={t.decrease} disabled={!!updating} onClick={()=>void updateRow(row,row.quantity-1)}>−</button><span aria-label={t.qty}>{row.quantity}</span><button type="button" aria-label={t.increase} disabled={!!updating||row.quantity>=100} onClick={()=>void updateRow(row,row.quantity+1)}>+</button><button type="button" className="alsvid-cart-drawer-remove" disabled={!!updating} onClick={()=>void updateRow(row,0)}>{t.remove}</button></span></div><span>{!(Number(minor(row.unitPrice))>0)?t.unavailable:money(minor(row.unitPrice)!*row.quantity,row.currency)}</span>
+      <div className="alsvid-cart-drawer-lines" aria-live="polite" aria-busy={busy}>
+        {busy&&!rows.length?<div className="alsvid-cart-drawer-skeleton" role="status"><p>{t.loading}</p><span aria-hidden="true"/><span aria-hidden="true"/></div>:error?<p role="alert">{t.error} <button type="button" onClick={()=>void load()}>{locale==='zh'?'重试':locale==='de'?'Erneut versuchen':'Retry'}</button></p>:!rows.length?<p>{t.empty} <Link href={'/'+locale+'/e-bikes'} onClick={()=>setOpen(false)}>{t.browse} →</Link></p>:rows.map(row=><article key={JSON.stringify([row.productId,row.sku,row.currency])}>
+          {row.image?(row.image.startsWith('/')?<Image src={row.image} alt="" width={176} height={144} sizes="88px" loading="eager" fetchPriority="high"/>:<img src={row.image} alt="" width={88} height={72} loading="eager"/>):<span className="alsvid-cart-drawer-thumb-empty" aria-hidden="true"/>}<div><strong>{row.title}</strong><small>{row.colorLabel?row.colorLabel+' · ':''}{row.sku}</small><span className="alsvid-cart-drawer-qty"><button type="button" aria-label={t.decrease} disabled={busy||!!updating} onClick={()=>void updateRow(row,row.quantity-1)}>−</button><span aria-label={t.qty}>{row.quantity}</span><button type="button" aria-label={t.increase} disabled={busy||!!updating||row.quantity>=100} onClick={()=>void updateRow(row,row.quantity+1)}>+</button><button type="button" className="alsvid-cart-drawer-remove" disabled={busy||!!updating} onClick={()=>void updateRow(row,0)}>{t.remove}</button></span></div><span>{!(Number(minor(row.unitPrice))>0)?t.unavailable:money(minor(row.unitPrice)!*row.quantity,row.currency)}</span>
         </article>)}
       </div>
       <div className="alsvid-cart-drawer-bottom">

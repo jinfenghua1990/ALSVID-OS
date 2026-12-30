@@ -7,6 +7,8 @@ const globals = read('src/app/globals.css');
 const cards = read('src/components/collection-cards.tsx');
 const comparison = read('src/components/model-comparison.tsx');
 const listing = read('src/app/[locale]/e-bikes/page.tsx');
+const drawer = read('src/components/cart-drawer.tsx');
+const cms = read('src/components/cms-blocks.tsx');
 
 test('list: big product tiles, hover zoom, compared ring, image counter', () => {
   assert.match(globals, /\.collection-card\{background:var\(--tile\);border-radius:24px/);
@@ -56,4 +58,50 @@ test('compare tables: unified visual, dialog differences-only, missing stays —
   // 模块编号保留
   assert.match(listing, /data-module-id="ALSVID-L02"/);
   assert.match(listing, /catalog-eyebrow/);
+});
+
+test('list retest fixes: compare dialog toggle not crushed, no table h-scroll', () => {
+  // 旧 header button 40px 圆规则不得再压住胶囊开关
+  assert.match(globals, /\.compare-dialog header \.compare-diff-toggle\{width:auto;height:auto;flex:none;white-space:nowrap/);
+  assert.match(globals, /\.compare-dialog header\{flex-wrap:wrap\}/);
+  assert.match(globals, /\.compare-dialog__tools\{flex:none;margin-left:auto\}/);
+  // 窄屏表格定宽布局，不再 min-width 逼横向滚动
+  assert.match(globals, /@media\(max-width:900px\)\{[^}]*\.compare-table-wrap\{overflow-x:hidden\}/);
+  assert.match(globals, /\.compare-table-wrap table\{min-width:0;width:100%;table-layout:fixed\}/);
+});
+
+test('list retest fixes: drawer fits viewport, parallel load, skeleton', () => {
+  assert.match(globals, /\.alsvid-cart-drawer\{width:min\(100%,max\(420px,33\.333vw\)\);max-width:100%\}/);
+  assert.match(globals, /\.alsvid-cart-drawer-qty\{flex-wrap:wrap\}/);
+  assert.match(globals, /\.alsvid-cart-drawer-lines\{overflow-x:hidden\}/);
+  // 访客商品与 auth 并行；刷新保留旧行；首次加载骨架
+  assert.match(drawer, /const guestProducts=Promise\.all/);
+  assert.match(drawer, /if\(!keepRows\)setBusy\(true\);setError\(false\);/);
+  assert.doesNotMatch(drawer, /setRows\(\[\]\)/);
+  assert.match(drawer, /alsvid-cart-drawer-skeleton/);
+  assert.match(globals, /\.alsvid-cart-drawer-skeleton span\{/);
+});
+
+test('list retest fixes: compact config chips reserve check space', () => {
+  assert.match(globals, /\.purchase-controls--compact \.variant-option\{flex:1 1 132px;max-width:calc\(50% - 4px\)\}/);
+  assert.match(globals, /\.purchase-controls--compact \.variant-option__label\{[^}]*padding:10px 36px 10px 12px\}/);
+  assert.match(globals, /\.purchase-controls--compact \.variant-option__label strong\{[^}]*overflow-wrap:anywhere/);
+  assert.match(globals, /\.purchase-controls--compact \.variant-option\.selected \.variant-option__label::after\{top:8px;right:8px/);
+});
+
+test('list retest fixes: category bar one row, dock bottom space', () => {
+  assert.match(globals, /\.catalog-category-nav\{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-block:8px\}/);
+  assert.match(globals, /\.catalog-category-nav a\{flex:none;min-height:40px/);
+  assert.match(globals, /body:has\(\.compare-dock\)\{padding-bottom:132px\}/);
+  assert.match(globals, /@media\(max-width:720px\)\{body:has\(\.compare-dock\)\{padding-bottom:200px\}\}/);
+});
+
+test('list retest fixes: singular grammar and carousel previous', () => {
+  assert.match(cards, /shown\.length===1\?'Produkt':'Produkte'/);
+  assert.match(cards, /shown\.length===1\?'product':'products'/);
+  assert.match(cms, /cat\.count===1\?'Produkt':'Produkte'/);
+  assert.match(cards, /className="collection-prev" aria-label=\{t\.prev\}/);
+  assert.match(cards, /prev:'Vorheriges Bild'/);
+  assert.match(cards, /\(i-1\+product\.images\.length\)%product\.images\.length/);
+  assert.match(globals, /\.collection-prev\{position:absolute;left:14px/);
 });

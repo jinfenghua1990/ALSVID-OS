@@ -289,7 +289,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
             {cat.image?.url && <Image src={publicApiUrl(cat.image.url)} alt={cat.name} width={900} height={600} sizes="(max-width:720px) 90vw, 30vw"/>}
             <div className="product-copy">
               <h3>{cat.name}</h3>
-              <p>{locale === 'de' ? `${cat.count} Produkte` : locale === 'zh' ? `${cat.count} 款商品` : `${cat.count} products`}</p>
+              <p>{locale === 'de' ? `${cat.count} ${cat.count===1?'Produkt':'Produkte'}` : locale === 'zh' ? `${cat.count} 款商品` : `${cat.count} ${cat.count===1?'product':'products'}`}</p>
             </div>
           </Link>)}
         </div> : <p className="empty-state">{props.emptyNotice || (locale === 'de' ? 'Derzeit keine Kategorien verfügbar.' : locale === 'zh' ? '暂无已上架商品分类。' : 'No categories currently available.')}</p>}

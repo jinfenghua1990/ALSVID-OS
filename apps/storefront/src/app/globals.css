@@ -2089,3 +2089,83 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
   .collection-card:hover .collection-image img,.compare-select:hover,.catalog-category-nav a:hover{transform:none}
   .compare-dock{animation:none}
 }
+
+/* ── 列表页复测修复（第三块后）────────────────────────────────────
+   1 对比弹窗：旧 .compare-dialog header button{width:40px;height:40px;
+     border-radius:50%} 把「Nur Unterschiede」胶囊压成圆、文字溢出被关闭×遮挡；
+     表格 min-width 在窄屏逼出横向滚动。
+   2 询价抽屉：100vw 含滚动条宽度致右侧裁切，数量行 nowrap 顶出价格列。
+   3 列表紧凑配置芯片：详情页的选中勾 ::after 也作用于紧凑版，但没预留勾位。
+   4 类目粘性栏多行换行过高遮挡内容；对比 dock 遮挡页底按钮。
+   5 轮播补上一张按钮（与下一张同规格）。只改呈现，不改数据/询价逻辑。 */
+
+/* 1 对比弹窗 */
+.compare-dialog{max-width:calc(100% - 24px);overflow-x:clip}
+.compare-dialog header{flex-wrap:wrap}
+.compare-dialog header h2{min-width:0}
+.compare-dialog__tools{flex:none;margin-left:auto}
+.compare-dialog header .compare-diff-toggle{width:auto;height:auto;flex:none;white-space:nowrap;font-size:13px}
+.compare-dialog header .compare-dialog__close{flex:none}
+@media(max-width:900px){
+  .compare-table-wrap{overflow-x:hidden}
+  .compare-table-wrap table{min-width:0;width:100%;table-layout:fixed}
+  .compare-table-wrap th,.compare-table-wrap td{padding:12px 10px;overflow-wrap:anywhere}
+  .compare-table-wrap tbody th{min-width:0;width:24%}
+  .compare-head-card strong{font-size:14px}
+  .compare-detail-link{white-space:normal;padding:0 12px;text-align:center}
+}
+@media(max-width:720px){
+  .compare-dialog{padding:18px}
+  .compare-dialog header{gap:10px}
+  .compare-dialog header h2{font-size:22px}
+  .compare-dialog header .compare-diff-toggle{padding:0 14px}
+  .compare-table-wrap th,.compare-table-wrap td{padding:10px 7px;font-size:13px}
+  .compare-table-wrap tbody th{width:22%;font-size:12px}
+  .compare-head-card strong{font-size:12px}
+  .compare-detail-link{min-height:40px;font-size:12px}
+  .compare-price-row td{font-size:15px}
+}
+
+/* 2 询价抽屉：宽度按可用视口（不含滚动条），行内元素可收缩换行 */
+.alsvid-cart-drawer{width:min(100%,max(420px,33.333vw));max-width:100%}
+@media(max-width:900px){.alsvid-cart-drawer{width:100%;max-width:100%}}
+.alsvid-cart-drawer-inner{min-width:0;overflow-x:clip}
+.alsvid-cart-drawer-inner header h2{min-width:0;overflow-wrap:anywhere}
+.alsvid-cart-drawer-inner header button{flex:none}
+.alsvid-cart-drawer-lines{overflow-x:hidden}
+.alsvid-cart-drawer-lines article>*{min-width:0}
+.alsvid-cart-drawer-lines article>span{overflow-wrap:anywhere}
+.alsvid-cart-drawer-qty{flex-wrap:wrap}
+.alsvid-cart-drawer-bottom .button{width:100%;box-sizing:border-box}
+@media(max-width:720px){
+  .alsvid-cart-drawer-lines article{grid-template-columns:72px minmax(0,1fr) auto;gap:10px}
+  .alsvid-cart-drawer-lines article img,.alsvid-cart-drawer-thumb-empty{width:72px;height:60px}
+}
+/* 加载骨架：等待时有结构占位，不再纯文字空白 */
+.alsvid-cart-drawer-skeleton{display:grid;gap:14px}
+.alsvid-cart-drawer-skeleton p{margin:0;color:#66716b}
+.alsvid-cart-drawer-skeleton span{display:block;height:104px;border-radius:16px;background:linear-gradient(100deg,#f0f0ec 40%,#e6e6df 50%,#f0f0ec 60%);background-size:200% 100%;animation:alsvid-skeleton 1.2s ease-in-out infinite}
+@keyframes alsvid-skeleton{from{background-position:120% 0}to{background-position:-80% 0}}
+@media(prefers-reduced-motion:reduce){.alsvid-cart-drawer-skeleton span{animation:none}}
+
+/* 3 紧凑配置芯片：两列等宽、右侧预留勾位、长色名换行不截断 */
+.purchase-controls--compact .variant-option{flex:1 1 132px;max-width:calc(50% - 4px)}
+.purchase-controls--compact .variant-option__label{position:relative;width:100%;min-width:0;box-sizing:border-box;padding:10px 36px 10px 12px}
+.purchase-controls--compact .variant-option__label strong{font-size:13px;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.purchase-controls--compact .variant-option__label small{overflow-wrap:anywhere;line-height:1.35}
+.purchase-controls--compact .variant-swatch{flex:none;width:16px;height:16px}
+.purchase-controls--compact .variant-option.selected .variant-option__label::after{top:8px;right:8px;width:18px;height:18px;font-size:11px}
+
+/* 4 类目粘性栏单行横滑（不再多行增高遮挡）；dock 出现时页底留白 */
+.catalog-category-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-block:8px}
+.catalog-category-nav::-webkit-scrollbar{display:none}
+.catalog-category-nav a{flex:none;min-height:40px;padding:0 16px;white-space:nowrap}
+body:has(.compare-dock){padding-bottom:132px}
+@media(max-width:720px){body:has(.compare-dock){padding-bottom:200px}}
+
+/* 5 轮播上一张：与下一张同规格，左右对称 */
+.collection-prev{position:absolute;left:14px;top:50%;z-index:2;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 4px 14px rgb(0 0 0/.14);font-size:24px;cursor:pointer;transition:background .18s ease,color .18s ease}
+.collection-prev:hover{background:var(--action);color:var(--action-ink)}
+.collection-next{z-index:2}
+.collection-prev:focus-visible,.collection-next:focus-visible{outline:2px solid #4c7a1e;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.collection-prev{transition:none}}

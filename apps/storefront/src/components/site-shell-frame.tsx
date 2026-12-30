@@ -209,7 +209,7 @@ const FOOTER_COLUMNS: Record<
 // 底部自行车折叠车白色线稿 Logo
 function BikeLogoFooter() {
   return (
-    <svg width="42" height="28" viewBox="0 0 32 22" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="42" height="28" viewBox="0 0 32 22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="7" cy="15" r="4.5" />
       <circle cx="25" cy="15" r="4.5" />
       <path d="M7 15 L14.5 15 L12 7 L7 15" />

@@ -43,7 +43,7 @@ const copy = {
 // 顶部折叠自行车极简白色线稿 Logo
 function BikeLogoIcon() {
   return (
-    <svg width="32" height="22" viewBox="0 0 32 22" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="32" height="22" viewBox="0 0 32 22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="7" cy="15" r="4.5" />
       <circle cx="25" cy="15" r="4.5" />
       <path d="M7 15 L14.5 15 L12 7 L7 15" />

@@ -3,20 +3,34 @@ import Image from 'next/image';
 import type { Locale } from '@/lib/alsvid-api';
 import { ShowcaseVideo } from '@/components/showcase-video';
 
-// 首页装修区块（H01 首屏 + H02 四款车型）：代码侧固定版式，
-// 不依赖 CMS 快照内容，保证首屏永远有标题、卖点、CTA 与四款车型入口。
-// 文案只写已确认口径：中国直发、申请报价；不写价格、参数、包邮或售后网络承诺。
+// 首页第一块（独立站摄影优先语言）：摄影优先全幅 hero、四款产品瓷砖、
+// 参数大数字带、场景双图、视频全幅。代码侧固定版式，不依赖 CMS 快照，
+// 保证首屏永远有标题、CTA 与四款车型入口。
+// 文案只写已确认口径：中国直发、申请报价；大数字只用四款共同的已发布
+// 公开参数（20 Zoll / 250 W / 25 km/h，重量取已发布最小值并标注「ab」），
+// 不写价格、不编造参数与售后网络承诺。
 
 const copy = {
   de: {
     eyebrow: 'ALSVID Carbon-E-Falträder',
     title: 'Falten. Fahren. Freiheit.',
-    intro: 'Leichte Carbon-Klappräder mit Elektroantrieb – kompakt gefaltet für Bahn, Büro und Kofferraum, souverän im Stadtverkehr. Versand direkt aus China, unverbindliche Bestellanfrage mit Angebot.',
+    intro: 'Leichte Carbon-Klappräder mit Elektroantrieb – kompakt gefaltet für Bahn, Büro und Kofferraum. Versand direkt aus China, unverbindliche Bestellanfrage mit Angebot.',
     ctaModels: 'Modelle entdecken',
     ctaCompare: 'Alle E-Bikes ansehen',
     modelsTitle: 'Vier Modelle, ein Anspruch',
     modelsIntro: 'Vom kompakten Stadtflitzer bis zum Flaggschiff – finden Sie das Faltrad, das zu Ihrem Alltag passt.',
     detail: 'Mehr erfahren',
+    stats: [
+      { value: '20″', label: 'Laufradgröße' },
+      { value: '250 W', label: 'Nennleistung' },
+      { value: '25 km/h', label: 'Unterstützung' },
+      { value: 'ab 14,5 kg', label: 'Gewicht' },
+    ],
+    statsNote: 'Veröffentlichte Modelldaten; Details je Modell auf der Produktseite.',
+    scenes: [
+      { title: 'Die Stadt gehört dir.', link: 'Marke entdecken', href: '/brand', image: '/images/a1-ultra/a1-ultra-studio-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+      { title: 'Carbon. Kompakt gefaltet.', link: 'Modelle vergleichen', href: '/e-bikes#model-comparison', image: '/images/a1-ultra/a1-ultra-tech-beam-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+    ],
     videoTitle: 'ALSVID in Bewegung',
     videoIntro: 'Falten, einsteigen, losfahren – der Alltag mit einem ALSVID Carbon-E-Faltrad.',
     taglines: {
@@ -29,12 +43,23 @@ const copy = {
   en: {
     eyebrow: 'ALSVID Carbon Folding E-Bikes',
     title: 'Fold. Ride. Freedom.',
-    intro: 'Lightweight carbon folding e-bikes – compact for trains, office and car boot, confident in city traffic. Ships directly from China, non-binding order request with quote.',
+    intro: 'Lightweight carbon folding e-bikes – compact for trains, office and car boot. Ships directly from China, non-binding order request with quote.',
     ctaModels: 'Explore the models',
     ctaCompare: 'View all e-bikes',
     modelsTitle: 'Four models, one standard',
     modelsIntro: 'From the compact city runabout to the flagship – find the folding bike that fits your day.',
     detail: 'Explore details',
+    stats: [
+      { value: '20″', label: 'Wheel size' },
+      { value: '250 W', label: 'Rated power' },
+      { value: '25 km/h', label: 'Assist speed' },
+      { value: 'from 14.5 kg', label: 'Weight' },
+    ],
+    statsNote: 'Published model data; see each product page for details.',
+    scenes: [
+      { title: 'The city is yours.', link: 'Discover the brand', href: '/brand', image: '/images/a1-ultra/a1-ultra-studio-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+      { title: 'Carbon. Folds compact.', link: 'Compare models', href: '/e-bikes#model-comparison', image: '/images/a1-ultra/a1-ultra-tech-beam-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+    ],
     videoTitle: 'ALSVID in motion',
     videoIntro: 'Fold it, carry it, ride it – everyday life with an ALSVID carbon folding e-bike.',
     taglines: {
@@ -47,12 +72,23 @@ const copy = {
   zh: {
     eyebrow: 'ALSVID 碳纤维折叠电助力车',
     title: '折叠 · 骑行 · 自由',
-    intro: '轻量碳纤维折叠电助力车，折叠紧凑，地铁、办公室、后备箱都放得下，城市骑行从容。中国直发，非约束性订购申请，确认报价后再决定。',
+    intro: '轻量碳纤维折叠电助力车，折叠紧凑，地铁、办公室、后备箱都放得下。中国直发，非约束性订购申请，确认报价后再决定。',
     ctaModels: '查看四款车型',
     ctaCompare: '浏览全部整车',
     modelsTitle: '四款车型，一个标准',
     modelsIntro: '从紧凑城市款到旗舰款，找到适合你日常的那一辆。',
     detail: '查看详情',
+    stats: [
+      { value: '20″', label: '轮径' },
+      { value: '250 W', label: '额定功率' },
+      { value: '25 km/h', label: '助力速度' },
+      { value: '14.5 kg 起', label: '整车重量' },
+    ],
+    statsNote: '已发布车型数据；各车型详情见产品页。',
+    scenes: [
+      { title: '城市，由你穿行。', link: '了解品牌', href: '/brand', image: '/images/a1-ultra/a1-ultra-studio-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+      { title: '碳纤维，紧凑折叠。', link: '车型对比', href: '/e-bikes#model-comparison', image: '/images/a1-ultra/a1-ultra-tech-beam-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+    ],
     videoTitle: 'ALSVID 骑行瞬间',
     videoIntro: '折叠、拎起、出发——ALSVID 碳纤维折叠电助力车的日常。',
     taglines: {
@@ -62,7 +98,7 @@ const copy = {
       l1Pro: '中置电机，长距离更从容',
     },
   },
-} satisfies Record<Locale, Record<string, unknown>>;
+};
 
 // 四款卡片图必须与车型对版：A1=X7、L1=X8 蓝、A1 Ultra=灰紫 KV、L1 Pro=X5 黑。
 // A1/L1 先引用详情页同款目录图（工厂原图，车型正确）；加工好的统一画布 WebP
@@ -79,17 +115,17 @@ export function ModelShowcase({ locale }: { locale: Locale }) {
   return (
     <>
       <section className="showcase-hero" data-module-id="ALSVID-H01">
+        <div className="showcase-hero__media">
+          <Image src="/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg" alt="ALSVID A1 Ultra" width={2048} height={1152} sizes="100vw" priority />
+        </div>
         <div className="showcase-hero__copy">
           <p className="showcase-eyebrow">{t.eyebrow}</p>
           <h1>{t.title}</h1>
           <p className="showcase-hero__intro">{t.intro}</p>
           <div className="showcase-hero__actions">
-            <a className="button" href="#modelle">{t.ctaModels}</a>
-            <Link className="button secondary" href={`/${locale}/e-bikes`}>{t.ctaCompare}</Link>
+            <a className="button showcase-cta" href="#modelle">{t.ctaModels}</a>
+            <Link className="button secondary showcase-cta showcase-cta--glass" href={`/${locale}/e-bikes`}>{t.ctaCompare}</Link>
           </div>
-        </div>
-        <div className="showcase-hero__media">
-          <Image src="/images/a1-ultra/a1-ultra-studio-kv-4k.jpg" alt="ALSVID A1 Ultra" width={1600} height={1000} sizes="(max-width:900px) 92vw, 52vw" priority />
         </div>
       </section>
 
@@ -101,21 +137,45 @@ export function ModelShowcase({ locale }: { locale: Locale }) {
         <div className="showcase-model-grid">
           {models.map((model) => (
             <article className="showcase-model-card" key={model.key}>
-              <Link className="showcase-model-card__media" href={`/${locale}/e-bikes/${model.slug}`}>
-                <Image src={model.image} alt={`ALSVID ${model.name}`} width={900} height={640} sizes="(max-width:720px) 88vw, (max-width:1100px) 44vw, 22vw" />
+              <Link className="showcase-model-card__media" href={`/${locale}/e-bikes/${model.slug}`} aria-label={`ALSVID ${model.name}`}>
+                <Image src={model.image} alt={`ALSVID ${model.name}`} width={900} height={640} sizes="(max-width:720px) 88vw, 44vw" />
               </Link>
               <div className="showcase-model-card__copy">
                 <h3>ALSVID {model.name}</h3>
                 <p>{t.taglines[model.key]}</p>
-                <Link className="showcase-model-card__link" href={`/${locale}/e-bikes/${model.slug}`}>{t.detail} →</Link>
+                <Link className="showcase-model-card__link" href={`/${locale}/e-bikes/${model.slug}`}>{t.detail}<span aria-hidden="true"> →</span></Link>
               </div>
             </article>
           ))}
         </div>
       </section>
 
+      <section className="showcase-stats" data-module-id="ALSVID-H03" aria-label={t.statsNote}>
+        <div className="showcase-stats__grid">
+          {t.stats.map((stat) => (
+            <div className="showcase-stat" key={stat.label}>
+              <strong>{stat.value}</strong>
+              <span>{stat.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="showcase-stats__note">{t.statsNote}</p>
+      </section>
+
+      <section className="showcase-scenes" data-module-id="ALSVID-H04">
+        {t.scenes.map((scene) => (
+          <Link className="showcase-scene" key={scene.href} href={`/${locale}${scene.href}`}>
+            <Image src={scene.image} alt={scene.alt} width={2048} height={1152} sizes="(max-width:900px) 100vw, 50vw" />
+            <span className="showcase-scene__copy">
+              <strong>{scene.title}</strong>
+              <span className="showcase-scene__link">{scene.link}<span aria-hidden="true"> →</span></span>
+            </span>
+          </Link>
+        ))}
+      </section>
+
       <section className="showcase-video" data-module-id="ALSVID-H04">
-        <header className="showcase-section-head">
+        <header className="showcase-section-head showcase-section-head--dark">
           <h2>{t.videoTitle}</h2>
           <p>{t.videoIntro}</p>
         </header>

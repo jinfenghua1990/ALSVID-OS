@@ -287,7 +287,7 @@ export async function SiteShellFrame({
     { label: { de: 'Händler', en: 'Dealers', zh: '经销商合作' }[lang], href: `/${lang}/dealers` },
     { label: { de: 'Newsletter', en: 'Newsletter', zh: '邮件订阅' }[lang], href: `/${lang}/newsletter` },
     { label: 'My ALSVID', href: `/${lang}/account` },
-    { label: { de: 'Warenkorb', en: 'Cart', zh: '购物车' }[lang], href: `/${lang}/cart` },
+    { label: { de: 'Anfrage', en: 'Request bag', zh: '询价袋' }[lang], href: `/${lang}/cart` },
   ];
   const footerHrefs = new Set(availableFooterGroups.flatMap(group => group.links.map(link => link.href)));
   const missingEssentialLinks = essentialLinks.filter(link => !footerHrefs.has(link.href));

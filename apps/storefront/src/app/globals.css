@@ -1542,3 +1542,79 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
   .showcase-hero{padding-top:28px}
   .model-comparison{margin:40px 0}
 }
+
+/* 按键全量测试修复（2026-12-30） */
+/* 页眉搜索入口与账户图标同规格 */
+.site-header__search-link{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:#d1dde6}
+.site-header__search-link:hover{color:#ffffff}
+/* 颜色标注与图片可能不一致的呈现层提示 */
+.variant-color-note{margin:10px 0 0;font-size:12px;line-height:1.6;color:#66716b}
+/* 询价袋缩略图：加载前给底色占位，不再纯空白 */
+.alsvid-cart-drawer-lines article img{background:#f0f0ec;border-radius:10px}
+.alsvid-cart-drawer-thumb-empty{display:block;width:88px;height:72px;background:#f0f0ec;border-radius:10px}
+/* 放大弹窗：图片到达前有底色与最小高度，不先空白 */
+.gallery-dialog{background:#f0f0ec}
+.gallery-dialog-inner{min-height:min(70vh,560px);display:grid;place-items:center;background:#f0f0ec}
+.gallery-dialog-inner>img{max-width:100%;height:auto}
+/* 对比锚点：目录页有公告+页眉+分类导航三层吸顶，96px 会遮标题；
+   与 L0 区块同一套实测高度变量，详情页用固定值兜底 */
+.model-comparison{scroll-margin-top:128px}
+.catalog .model-comparison{scroll-margin-top:calc(var(--catalog-announcement-height,38px) + var(--catalog-header-height,68px) + var(--catalog-category-nav-height,58px) + 16px)}
+/* 品牌页 design/tech 锚点避开吸顶页眉 */
+[id="design"],[id="tech"]{scroll-margin-top:110px}
+
+/* 移动端按键测试补充修复（2026-12-30） */
+/* 灯箱：图完整适配不拉伸裁切，弹窗接近全屏而非半屏 */
+.gallery-dialog{width:min(96vw,1100px);max-width:96vw;max-height:92dvh;border:0;padding:0}
+.gallery-dialog-inner{min-height:0;max-height:92dvh;padding:12px;box-sizing:border-box}
+.gallery-dialog-inner>img{width:100%;height:min(84dvh,900px);object-fit:contain}
+.gallery-close{position:absolute;top:8px;right:8px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.92);font-size:24px;cursor:pointer}
+.gallery-dialog-inner{position:relative}
+/* 画廊主图可滑动换图；缩略图行不溢出、不留大片空白 */
+.product-gallery__main{touch-action:pan-y}
+.product-gallery{min-width:0;max-width:100%}
+.product-gallery__thumbs{max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:thin}
+@media(max-width:720px){.product-gallery__thumbs button{flex-basis:76px}}
+/* 抽屉/搜索初开全宽（此前平板/大屏手机抽屉约半屏） */
+@media(max-width:900px){.alsvid-cart-drawer{width:100vw;max-width:100vw}}
+.site-search .collection-filters{display:flex;flex-wrap:wrap;gap:10px}
+.site-search .collection-filters input[type="search"]{flex:1 1 220px;min-height:48px}
+.site-search .collection-filters button{min-height:48px}
+/* 锚点标题避开吸顶栏（通用兜底 + 目录/产品页实测变量覆盖） */
+[id]{scroll-margin-top:118px}
+.catalog [id^="ALSVID-L0"],.catalog .model-comparison{scroll-margin-top:calc(var(--catalog-announcement-height,38px) + var(--catalog-header-height,68px) + var(--catalog-category-nav-height,58px) + 16px)}
+.product-page--with-nav [id^="product-"]{scroll-margin-top:calc(var(--product-announcement-height,38px) + var(--product-nav-height,56px) + 16px)}
+[id="design"],[id="tech"]{scroll-margin-top:118px}
+/* 对比表移动端滑动提示 */
+.model-comparison__swipe-hint{display:none}
+@media(max-width:720px){
+  .model-comparison__swipe-hint{display:block;margin:0 0 8px;font-size:12px;color:var(--color-text-sub);text-align:center}
+  .model-comparison__wrap{box-shadow:inset -18px 0 18px -18px rgb(0 0 0/.35)}
+}
+/* 抽屉数量/移除与次级按钮 */
+.button--secondary{background:transparent!important;color:#1f2b27!important;border:1px solid #1f2b27!important}
+.alsvid-cart-drawer-qty{display:flex;align-items:center;gap:6px;margin-top:6px}
+.alsvid-cart-drawer-qty button{min-width:44px;min-height:44px;border:1px solid #cfd6d0;border-radius:10px;background:#fff;cursor:pointer;font-size:16px}
+.alsvid-cart-drawer-qty .alsvid-cart-drawer-remove{min-width:0;padding:0 12px;font-size:13px;color:#8a2f2a}
+.alsvid-cart-drawer-inner header button{min-width:44px;min-height:44px}
+.alsvid-cart-drawer-bottom .button{text-align:center;justify-content:center;min-height:48px;align-items:center}
+/* 汉堡面板满宽（站点菜单 + 产品页菜单） */
+.site-header .mobile-menu[open]>.site-nav{left:0;right:0;width:auto;max-height:calc(100dvh - 120px);box-sizing:border-box;align-items:stretch;gap:4px}
+.site-header .mobile-menu[open]>.site-nav a{display:flex;align-items:center;min-height:48px;padding:0 8px}
+@media(max-width:720px){
+  .product-nav-popover{left:0;right:0;width:auto;min-width:0;max-width:none;box-sizing:border-box}
+  .product-nav-purchase .product-nav-popover{left:0;right:0}
+  .product-nav-popover a{min-height:48px}
+}
+/* 小触控目标统一 ≥44px */
+.gallery-enlarge{width:44px;height:44px}
+.product-gallery__arrow{width:44px;height:44px}
+.collection-buttons>*,.collection-filters button,.collection-filters input,.collection-filters select{min-height:44px}
+.cart-line-actions button,.cart-error button{min-height:44px}
+.purchase-qty button{min-width:44px;min-height:44px}
+.variant-option{min-height:44px}
+.locale-switch summary{min-height:44px;display:inline-flex;align-items:center}
+.site-footer a{display:inline-flex;align-items:center;min-height:44px}
+.catalog-category-nav a{display:inline-flex;align-items:center;min-height:44px}
+.product-section-nav__links a{display:inline-flex;align-items:center;min-height:44px;padding-inline:6px}
+.cart-checkout textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid #cfd6d0;border-radius:12px;font:inherit;box-sizing:border-box}

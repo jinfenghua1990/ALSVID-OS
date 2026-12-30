@@ -630,6 +630,7 @@ function OrderDetail({ order, warehouses, busy, setForm, onReviewReturn }) {
         <p>{order.delivery?.name} · {order.delivery?.phone}</p>
         <p>{order.delivery?.address}</p>
         <p>{order.delivery?.postalCode} {order.delivery?.city} · {order.delivery?.country}</p>
+        {order.delivery?.note && <p>备注：{order.delivery.note}</p>}
         <h5>物流</h5>
         {(order.parcels||[]).length?order.parcels.map(p=><div key={p.id}><p>{componentLabel[p.component]} · {p.carrier} · {p.trackingNo}</p><p className="shop-grid__muted">{(p.items||[]).map(i=>i.sku+' × '+i.quantity).join('；')} · 发运 {stamp(p.shippedAt)} · {p.receivedAt?'签收 '+stamp(p.receivedAt):'未签收'}</p></div>):order.shipment ? <><p>{order.shipment.carrier} · {order.shipment.trackingNo}</p><p className="shop-grid__muted">发运 {stamp(order.shipment.shippedAt)}</p></> : <p className="shop-grid__muted">尚未发运</p>}
         {order.receipt && <p className="shop-grid__muted">签收 {stamp(order.receipt.receivedAt)}{order.receipt.note ? ` · ${order.receipt.note}` : ''}</p>}

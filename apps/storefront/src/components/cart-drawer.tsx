@@ -1,18 +1,19 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Locale, Offer } from '@/lib/alsvid-api';
-import { cartChangedEvent, guestCartKey, readGuestCart } from './cart-storage';
+import { cartChangedEvent, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 
 export const openCartDrawerEvent = 'alsvid:open-cart-drawer';
 type Item = { productId:string; sku:string; currency:string; quantity:number };
-type Row = Item & { title:string; image?:string; unitPrice?:string };
+type Row = Item & { title:string; image?:string; unitPrice?:string; guestQty:number; serverQty:number };
 const copy = {
-  zh:{title:'购物袋',close:'关闭',loading:'正在读取购物袋…',empty:'购物袋是空的',browse:'浏览整车',cart:'查看购物车',checkout:'前往结算',subtotal:'商品小计',error:'购物袋读取失败，请重试。',unavailable:'商品或价格不可用',note:'运费和税费以实际确认结果为准。',qty:'数量'},
-  en:{title:'Shopping bag',close:'Close',loading:'Loading your bag…',empty:'Your bag is empty',browse:'Explore E-Bikes',cart:'View cart',checkout:'Continue to checkout',subtotal:'Items subtotal',error:'Could not load your bag. Try again.',unavailable:'Product or price unavailable',note:'Shipping and tax are subject to confirmation.',qty:'Quantity'},
-  de:{title:'Warenkorb',close:'Schließen',loading:'Warenkorb wird geladen…',empty:'Ihr Warenkorb ist leer',browse:'E-Bikes ansehen',cart:'Warenkorb ansehen',checkout:'Zur Kasse',subtotal:'Zwischensumme',error:'Der Warenkorb konnte nicht geladen werden. Bitte erneut versuchen.',unavailable:'Artikel oder Preis nicht verfügbar',note:'Versand und Steuern werden noch bestätigt.',qty:'Menge'},
+  zh:{title:'询价袋',close:'关闭',loading:'正在读取询价袋…',empty:'询价袋是空的',browse:'浏览整车',cart:'编辑询价袋',checkout:'继续订购申请',subtotal:'商品小计',error:'询价袋读取失败，请重试。',unavailable:'商品或价格不可用',note:'非约束性订购申请；运费和税费以确认结果为准，暂不在线收款。',qty:'数量',remove:'移除',decrease:'减少数量',increase:'增加数量'},
+  en:{title:'Request bag',close:'Close',loading:'Loading your request bag…',empty:'Your request bag is empty',browse:'Explore E-Bikes',cart:'Edit request bag',checkout:'Continue request',subtotal:'Items subtotal',error:'Could not load your request bag. Try again.',unavailable:'Product or price unavailable',note:'Non-binding order request; shipping and tax are subject to confirmation, no online payment.',qty:'Quantity',remove:'Remove',decrease:'Decrease quantity',increase:'Increase quantity'},
+  de:{title:'Ihre Anfrage',close:'Schließen',loading:'Anfrage wird geladen…',empty:'Ihre Anfrage ist leer',browse:'E-Bikes ansehen',cart:'Anfrage bearbeiten',checkout:'Anfrage fortsetzen',subtotal:'Zwischensumme',error:'Die Anfrage konnte nicht geladen werden. Bitte erneut versuchen.',unavailable:'Artikel oder Preis nicht verfügbar',note:'Unverbindliche Bestellanfrage; Versand und Steuern werden noch bestätigt, keine Online-Zahlung.',qty:'Menge',remove:'Entfernen',decrease:'Menge verringern',increase:'Menge erhöhen'},
 } as const;
 async function json(url:string) {
   const response=await fetch(url,{cache:'no-store'});
@@ -43,24 +44,29 @@ export function CartDrawer({locale}:{locale:Locale}) {
     document.body.style.overflow='hidden';
     return()=>{document.body.style.overflow=overflow};
   },[open]);
-  const load=async()=>{
+  const load=async(keepRows=false)=>{
     const seq=++generation.current;
-    setBusy(true);setError(false);setRows([]);
+    if(!keepRows){setBusy(true);setRows([])}setError(false);
     try{
-      let items:Item[]=readGuestCart();
+      const guestItems:Item[]=readGuestCart();
+      let serverItems:Item[]=[];
       const auth=await fetch('/api/auth/status',{cache:'no-store'});
       if(auth.ok){
         const user=(await auth.json())?.user;
         if(user?.role==='owner'){
           const cart=await json('/api/portal/storefront/cart');
           if(!Array.isArray(cart?.items))throw new Error('invalid cart');
-          items=[...cart.items,...items];
+          serverItems=cart.items;
         }
       }else if(auth.status!==401&&auth.status!==403)throw new Error('auth unavailable');
-      const merged=new Map<string,Item>();
-      for(const item of items){
-        const key=JSON.stringify([item.productId,item.sku,item.currency]);
-        merged.set(key,{...item,quantity:(merged.get(key)?.quantity||0)+item.quantity});
+      const items=[...serverItems,...guestItems];
+      const merged=new Map<string,Item&{guestQty:number;serverQty:number}>();
+      for(const [list,field] of [[serverItems,'serverQty'],[guestItems,'guestQty']] as const){
+        for(const item of list){
+          const key=JSON.stringify([item.productId,item.sku,item.currency]);
+          const current=merged.get(key)||{...item,quantity:0,guestQty:0,serverQty:0};
+          current.quantity+=item.quantity;current[field]+=item.quantity;merged.set(key,current);
+        }
       }
       const products=await Promise.all([...new Set(items.map(item=>item.productId))].map(async id=>{
         try{
@@ -77,7 +83,7 @@ export function CartDrawer({locale}:{locale:Locale}) {
       });
       if(seq===generation.current)setRows(next);
     }catch{if(seq===generation.current)setError(true)}
-    finally{if(seq===generation.current)setBusy(false)}
+    finally{if(seq===generation.current&&!keepRows)setBusy(false)}
   };
   useEffect(()=>{
     if(!open)return;
@@ -88,6 +94,42 @@ export function CartDrawer({locale}:{locale:Locale}) {
     window.addEventListener('storage',storage);
     return()=>{generation.current++;window.removeEventListener(cartChangedEvent,refresh);window.removeEventListener('storage',storage)};
   },[open,locale]);
+  const [updating,setUpdating]=useState('');
+  const updateRow=async(row:Row,target:number)=>{
+    const key=JSON.stringify([row.productId,row.sku,row.currency]);
+    if(updating||target<0||target>100)return;
+    setUpdating(key);
+    try{
+      let delta=target-row.quantity;
+      // 增量记访客袋（结账合并流程统一处理）；减量先扣访客、再扣服务端。
+      const guest=readGuestCart();
+      const guestIndex=guest.findIndex(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency);
+      let serverDelta=0;
+      if(delta>=0){
+        if(guestIndex>=0)guest[guestIndex]={...guest[guestIndex],quantity:guest[guestIndex].quantity+delta};
+        else guest.push({productId:row.productId,sku:row.sku,currency:row.currency,quantity:delta});
+      }else{
+        let remaining=-delta;
+        const fromGuest=Math.min(remaining,row.guestQty);remaining-=fromGuest;
+        if(guestIndex>=0){
+          const nextQty=guest[guestIndex].quantity-fromGuest;
+          if(nextQty>0)guest[guestIndex]={...guest[guestIndex],quantity:nextQty};else guest.splice(guestIndex,1);
+        }
+        serverDelta=-remaining;
+      }
+      if(serverDelta!==0){
+        const cart=await json('/api/portal/storefront/cart');
+        if(!Array.isArray(cart?.items)||!Number.isSafeInteger(cart?.revision))throw new Error('invalid cart');
+        const nextItems=(cart.items as Item[]).map(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency?{...item,quantity:item.quantity+serverDelta}:item).filter(item=>item.quantity>0);
+        const response=await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:cart.revision,items:nextItems})});
+        if(!response.ok)throw new Error('update failed');
+      }
+      localStorage.setItem(guestCartKey,JSON.stringify(guest));
+      notifyCartChanged();
+      await load(true);
+    }catch{setError(true)}
+    finally{setUpdating('')}
+  };
   const totals=new Map<string,number>();
   const ready=rows.length>0&&rows.every(row=>Number(minor(row.unitPrice))>0&&row.quantity<=100)&&rows.length<=50;
   if(ready)for(const row of rows)totals.set(row.currency,(totals.get(row.currency)||0)+minor(row.unitPrice)!*row.quantity);
@@ -97,14 +139,14 @@ export function CartDrawer({locale}:{locale:Locale}) {
       <header><h2>{t.title}</h2><button type="button" onClick={()=>setOpen(false)} aria-label={t.close} autoFocus>×</button></header>
       <div className="alsvid-cart-drawer-lines" aria-live="polite">
         {busy?<p>{t.loading}</p>:error?<p role="alert">{t.error} <button type="button" onClick={()=>void load()}>{locale==='zh'?'重试':locale==='de'?'Erneut versuchen':'Retry'}</button></p>:!rows.length?<p>{t.empty} <Link href={'/'+locale+'/e-bikes'} onClick={()=>setOpen(false)}>{t.browse} →</Link></p>:rows.map(row=><article key={JSON.stringify([row.productId,row.sku,row.currency])}>
-          {row.image?<img src={row.image} alt=""/>:<span aria-hidden="true"/>}<div><strong>{row.title}</strong><small>{row.sku}</small><small>{t.qty}: {row.quantity}</small></div><span>{!(Number(minor(row.unitPrice))>0)?t.unavailable:money(minor(row.unitPrice)!*row.quantity,row.currency)}</span>
+          {row.image?(row.image.startsWith('/')?<Image src={row.image} alt="" width={176} height={144} sizes="88px" loading="eager" fetchPriority="high"/>:<img src={row.image} alt="" width={88} height={72} loading="eager"/>):<span className="alsvid-cart-drawer-thumb-empty" aria-hidden="true"/>}<div><strong>{row.title}</strong><small>{row.sku}</small><span className="alsvid-cart-drawer-qty"><button type="button" aria-label={t.decrease} disabled={!!updating} onClick={()=>void updateRow(row,row.quantity-1)}>−</button><span aria-label={t.qty}>{row.quantity}</span><button type="button" aria-label={t.increase} disabled={!!updating||row.quantity>=100} onClick={()=>void updateRow(row,row.quantity+1)}>+</button><button type="button" className="alsvid-cart-drawer-remove" disabled={!!updating} onClick={()=>void updateRow(row,0)}>{t.remove}</button></span></div><span>{!(Number(minor(row.unitPrice))>0)?t.unavailable:money(minor(row.unitPrice)!*row.quantity,row.currency)}</span>
         </article>)}
       </div>
       <div className="alsvid-cart-drawer-bottom">
         {ready&&[...totals].map(([currency,value])=><p key={currency}>{t.subtotal} <strong>{money(value,currency)}</strong></p>)}
         <small>{t.note}</small>
-        <Link className="button" href={'/'+locale+'/cart'} onClick={()=>setOpen(false)}>{t.cart}</Link>
         {ready&&!busy&&!error&&totals.size===1&&<Link className="button" href={'/'+locale+'/cart?step=checkout'} onClick={()=>setOpen(false)}>{t.checkout}</Link>}
+        <Link className="button button--secondary" href={'/'+locale+'/cart'} onClick={()=>setOpen(false)}>{t.cart}</Link>
       </div>
     </div>
   </dialog>;

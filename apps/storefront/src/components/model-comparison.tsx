@@ -6,9 +6,9 @@ import { catalogPrice } from '@/lib/format';
 import { cleanProductText, cleanSpecText } from '@/lib/product-text';
 
 const copy = {
-  de: { title: 'Modelle im Vergleich', intro: 'Alle vier Modelle mit den derzeit veröffentlichten technischen Daten. Fehlende Angaben sind mit — gekennzeichnet.', feature: 'Merkmal', price: 'Preis', priceOnRequest: 'Preis auf Anfrage', from: 'Ab', detail: 'Details ansehen', current: 'Dieses Modell', empty: 'Derzeit sind keine Vergleichsdaten veröffentlicht.' },
-  en: { title: 'Compare the models', intro: 'All four models with their currently published specifications. Missing values are marked —.', feature: 'Feature', price: 'Price', priceOnRequest: 'Price on request', from: 'From', detail: 'View details', current: 'This model', empty: 'No comparison data is currently published.' },
-  zh: { title: '四款车型参数对比', intro: '四款车型当前已公开参数一览；未公开的参数标 —，不作推测。', feature: '对比项目', price: '价格', priceOnRequest: '询价', from: '起', detail: '查看详情', current: '当前车型', empty: '当前暂无已发布的对比参数。' },
+  de: { title: 'Modelle im Vergleich', intro: 'Alle vier Modelle mit den derzeit veröffentlichten technischen Daten. Fehlende Angaben sind mit — gekennzeichnet.', feature: 'Merkmal', price: 'Preis', priceOnRequest: 'Preis auf Anfrage', from: 'Ab', detail: 'Details ansehen', current: 'Dieses Modell', empty: 'Derzeit sind keine Vergleichsdaten veröffentlicht.', swipe: '← Seitlich wischen, um alle Modelle zu sehen →' },
+  en: { title: 'Compare the models', intro: 'All four models with their currently published specifications. Missing values are marked —.', feature: 'Feature', price: 'Price', priceOnRequest: 'Price on request', from: 'From', detail: 'View details', current: 'This model', empty: 'No comparison data is currently published.', swipe: '← Swipe sideways to see all models →' },
+  zh: { title: '四款车型参数对比', intro: '四款车型当前已公开参数一览；未公开的参数标 —，不作推测。', feature: '对比项目', price: '价格', priceOnRequest: '询价', from: '起', detail: '查看详情', current: '当前车型', empty: '当前暂无已发布的对比参数。', swipe: '← 左右滑动查看全部车型 →' },
 } as const;
 
 // 四款车型参数对比表：只用目录已公开参数（并集行），缺的标 —，不编造。
@@ -21,8 +21,8 @@ export function ModelComparison({ products, locale, currentSlug }: { products: C
     <section id="model-comparison" className="model-comparison" aria-labelledby="model-comparison-title">
       <h2 id="model-comparison-title">{t.title}</h2>
       <p className="model-comparison__intro">{t.intro}</p>
-      {rows.length === 0 ? <p className="catalog-category-empty" role="status">{t.empty}</p> : (
-        <div className="model-comparison__wrap" tabIndex={0} role="region" aria-label={t.title}>
+      {rows.length === 0 ? <p className="catalog-category-empty" role="status">{t.empty}</p> : (<>
+        <p className="model-comparison__swipe-hint" aria-hidden="true">{t.swipe}</p><div className="model-comparison__wrap" tabIndex={0} role="region" aria-label={t.title}>
           <table className="model-comparison__table">
             <thead>
               <tr>
@@ -66,7 +66,7 @@ export function ModelComparison({ products, locale, currentSlug }: { products: C
               </tr>
             </tbody>
           </table>
-        </div>
+        </div></>
       )}
     </section>
   );

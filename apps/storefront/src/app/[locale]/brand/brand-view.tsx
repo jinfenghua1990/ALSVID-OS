@@ -96,6 +96,33 @@ const I18N = {
   }
 };
 
+
+// B04 技术区单独导出：CMS 版品牌页没有 tech 锚点区块时，品牌页在
+// CMS 区块后补这一节，使页脚/旧站的 /brand#tech 落点真实存在。
+// 文案与兜底版 BrandView 共用同一份，不另编内容。
+export function BrandTechSection({ locale }: BrandViewProps) {
+  const t = I18N[locale] || I18N.zh;
+  return (
+      <section id="tech" data-module-id="ALSVID-B04" style={{ padding: 'clamp(56px, 8vw, 96px) 24px', background: '#141a17', color: '#ffffff', scrollMarginTop: '110px' }}>
+        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', marginBottom: 56 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#9edb44', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{t.b04Heading}</span>
+            <h2 style={{ fontSize: 'clamp(28px, 4vw, 40px)', fontWeight: 700, margin: '12px 0 0' }}>{t.b04Tagline}</h2>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 32 }}>
+            {t.b04Items.map((item, idx) => (
+              <div key={idx} style={{ borderTop: '1px solid rgba(255, 255, 255, 0.24)', padding: '32px 0' }}>
+                <span style={{ display: 'inline-block', color: '#9edb44', fontSize: 24, fontWeight: 700, marginBottom: 12 }}>0{idx + 1}</span>
+                <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px', color: '#ffffff' }}>{item.title}</h3>
+                <p style={{ fontSize: 14, lineHeight: 1.7, color: 'rgba(255, 255, 255, 0.75)', margin: 0 }}>{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+  );
+}
+
 export function BrandView({ locale }: BrandViewProps) {
   const t = I18N[locale] || I18N.zh;
 
@@ -161,7 +188,7 @@ export function BrandView({ locale }: BrandViewProps) {
       </section>
 
       {/* ─── B03 · 设计哲学 ─── */}
-      <section id="design" data-module-id="ALSVID-B03" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', textAlign: 'center', background: '#ffffff', borderBottom: '1px solid #edf2ee', scrollMarginTop: '80px' }}>
+      <section id="design" data-module-id="ALSVID-B03" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', textAlign: 'center', background: '#ffffff', borderBottom: '1px solid #edf2ee', scrollMarginTop: '110px' }}>
         <div style={{ maxWidth: 800, margin: '0 auto' }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: '#2e694e', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{t.b03Heading}</span>
           <h2 style={{ fontSize: 'clamp(32px, 4.5vw, 48px)', fontWeight: 800, color: '#141a17', margin: '14px 0 20px', letterSpacing: '-0.01em' }}>{t.b03Tagline}</h2>
@@ -169,24 +196,7 @@ export function BrandView({ locale }: BrandViewProps) {
         </div>
       </section>
 
-      {/* ─── B04 · 技术与创新 ─── */}
-      <section id="tech" data-module-id="ALSVID-B04" style={{ padding: 'clamp(56px, 8vw, 96px) 24px', background: '#141a17', color: '#ffffff', scrollMarginTop: '80px' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: 56 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#9edb44', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{t.b04Heading}</span>
-            <h2 style={{ fontSize: 'clamp(28px, 4vw, 40px)', fontWeight: 700, margin: '12px 0 0' }}>{t.b04Tagline}</h2>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 32 }}>
-            {t.b04Items.map((item, idx) => (
-              <div key={idx} style={{ borderTop: '1px solid rgba(255, 255, 255, 0.24)', padding: '32px 0' }}>
-                <span style={{ display: 'inline-block', color: '#9edb44', fontSize: 24, fontWeight: 700, marginBottom: 12 }}>0{idx + 1}</span>
-                <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px', color: '#ffffff' }}>{item.title}</h3>
-                <p style={{ fontSize: 14, lineHeight: 1.7, color: 'rgba(255, 255, 255, 0.75)', margin: 0 }}>{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <BrandTechSection locale={locale} />
 
       {/* ─── B05 · 品牌生活方式 ─── */}
       <section data-module-id="ALSVID-B05" style={{ padding: 'clamp(56px, 8vw, 96px) 24px', background: '#fafbfa', borderBottom: '1px solid #edf2ee' }}>

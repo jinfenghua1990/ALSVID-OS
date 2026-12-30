@@ -5,9 +5,9 @@ import { CartPage } from '@/components/cart-actions';
 import { siteUrl, type Locale } from '@/lib/alsvid-api';
 
 const CART_TITLES: Record<Locale, string> = {
-  de: 'Warenkorb',
-  en: 'Shopping Bag',
-  zh: '购物袋',
+  de: 'Ihre Anfrage',
+  en: 'Your Request',
+  zh: '询价袋',
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {

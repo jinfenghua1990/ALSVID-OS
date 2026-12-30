@@ -8,7 +8,7 @@ type Text = Record<Locale, string>;
 export const UI = {
   // 通用
   home: { de: 'Startseite', en: 'Home', zh: '首页' } as Text,
-  cart: { de: 'Warenkorb', en: 'Cart', zh: '购物车' } as Text,
+  cart: { de: 'Anfrage', en: 'Request bag', zh: '询价袋' } as Text,
 
   // 整车列表 /e-bikes
   catalogTitle: { de: 'Unsere E-Bikes', en: 'Our E-Bikes', zh: '整车系列' } as Text,

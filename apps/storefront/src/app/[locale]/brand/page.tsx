@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { BrandView } from './brand-view';
+import { BrandTechSection, BrandView } from './brand-view';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
 import { getCmsContentReviewPreview, getCmsPage, localeLabels, siteUrl, type Locale } from '@/lib/alsvid-api';
@@ -58,7 +58,9 @@ export default async function BrandPage({ params, searchParams }: Props) {
     return (
       <main>
         {!review && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />}
-        <CmsBlocks blocks={page.blocks} locale={lang}/>
+        {/* CMS 版品牌页无 design/tech 锚点：features 区挂 design，页尾补既有 B04 技术区挂 tech；草稿预览不补，保持所见即草稿。 */}
+        <CmsBlocks blocks={page.blocks} locale={lang} sectionAnchors={review ? undefined : { features: 'design' }}/>
+        {!review && <BrandTechSection locale={lang} />}
         {review && <CmsHomeReviewConfirm receipt={review.receipt} session={review.session} locale={lang} device={query.device === 'mobile' ? 'mobile' : 'desktop'} draft={review.draft} parentOrigin={query.parent || ''}/>}
       </main>
     );

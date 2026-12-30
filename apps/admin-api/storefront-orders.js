@@ -182,6 +182,9 @@ function createStorefrontOrders(url){const pool=createPool(url,{max:2,connection
   async submit(user,input){
    const guest=!!user?.guestOrderToken, tokenHash=guest?guestTokenHash(user.guestOrderToken):null;
    const delivery={},limits={name:120,phone:80,country:100,city:120,postalCode:40,address:500};for(const [key,max] of Object.entries(limits)){if(typeof input.delivery?.[key]!=='string')fail('收货资料无效');delivery[key]=input.delivery[key].trim();if(!delivery[key]||delivery[key].length>max)fail('收货资料无效')}
+   // 备注可选，存 delivery JSONB（无 schema 变更）；德国邮编 5 位数字。
+   if(input.delivery?.note!==undefined){if(typeof input.delivery.note!=='string'||input.delivery.note.trim().length>1000)fail('收货资料无效');if(input.delivery.note.trim())delivery.note=input.delivery.note.trim()}
+   if(/^(de|deutschland|germany|德国)$/i.test(delivery.country)&&!/^\d{5}$/.test(delivery.postalCode))fail('收货资料无效');
    if(guest)delivery.email=emailOf(input.delivery?.email);
    const expected=input.items;if(!isUuidv7(input.id)||(!guest&&(!Number.isSafeInteger(input.cartRevision)||input.cartRevision<1))||!Array.isArray(expected)||expected.length<1||expected.length>50)fail('订单资料无效');
    const normalized=expected.map(x=>{if(!x||typeof x.productId!=='string'||!x.productId||x.productId.length>160||typeof x.sku!=='string'||!x.sku||x.sku.length>80||!['EUR','CNY'].includes(x.currency)||!Number.isSafeInteger(x.quantity)||x.quantity<1||x.quantity>100||!(cents(x.unitPrice)>0))fail('订单商品资料无效；普通购买行不得零元成交');return {productId:x.productId,sku:x.sku,currency:x.currency,quantity:x.quantity,unitPrice:x.unitPrice}}).sort((a,b)=>JSON.stringify([a.productId,a.sku,a.currency]).localeCompare(JSON.stringify([b.productId,b.sku,b.currency])));

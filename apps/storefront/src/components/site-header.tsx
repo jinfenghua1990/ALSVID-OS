@@ -14,6 +14,7 @@ const copy = {
     dealers: 'Händler weltweit',
     service: 'Besitzer-Service',
     story: 'Markengeschichte',
+    search: 'Suche',
   },
   en: {
     home: 'Home',
@@ -24,6 +25,7 @@ const copy = {
     dealers: 'Global Dealers',
     service: 'Owner Service',
     story: 'Brand Story',
+    search: 'Search',
   },
   zh: {
     home: '首页',
@@ -34,6 +36,7 @@ const copy = {
     dealers: '全球经销商',
     service: '车主服务',
     story: '品牌故事',
+    search: '搜索',
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -104,10 +107,18 @@ export function SiteHeader({
         ...modelItems,
         { label: t.service, href: `/${locale}/services` },
         { label: t.ride, href: `/${locale}/test-ride` },
+        { label: t.search, href: `/${locale}/search` },
       ]} />
 
       {/* 右侧动作区：语言、账户与购物袋 */}
       <div className="site-header-actions">
+        <Link className="site-header__search-link" href={`/${locale}/search`} aria-label={t.search}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.8-3.8" />
+          </svg>
+        </Link>
+
         <LocaleSwitcher locale={locale}/>
 
         <Link className="site-header__account-link" href={`/${locale}/account`} aria-label={t.owner}>

@@ -6,9 +6,9 @@ import type { Locale } from '@/lib/alsvid-api';
 import { CartNavLink } from './cart-nav-link';
 
 const copy = {
-  de: { nav: 'Produktnavigation', menu: 'Menü', home: 'Startseite', overview: 'Übersicht', specs: 'Technische Daten', video: 'Videos', downloads: 'Downloads', configure: 'Konfigurieren', account: 'Kundenbereich', unavailable: 'Derzeit nicht verfügbar' },
-  en: { nav: 'Product navigation', menu: 'Menu', home: 'Home', overview: 'Overview', specs: 'Specifications', video: 'Videos', downloads: 'Downloads', configure: 'Configure', account: 'Account', unavailable: 'Currently unavailable' },
-  zh: { nav: '商品导航', menu: '菜单', home: '返回首页', overview: '概览', specs: '技术参数', video: '视频', downloads: '下载', configure: '配置车型', account: '个人账户', unavailable: '暂无内容' },
+  de: { nav: 'Produktnavigation', menu: 'Menü', home: 'Startseite', overview: 'Übersicht', specs: 'Technische Daten', video: 'Videos', downloads: 'Downloads', configure: 'Konfigurieren', account: 'Kundenbereich', unavailable: 'Derzeit nicht verfügbar', models: 'Modelle', dealers: 'Händler weltweit', brand: 'Markengeschichte', service: 'Service & Kontakt', ride: 'Probefahrt', search: 'Suche', accessories: 'Zubehör' },
+  en: { nav: 'Product navigation', menu: 'Menu', home: 'Home', overview: 'Overview', specs: 'Specifications', video: 'Videos', downloads: 'Downloads', configure: 'Configure', account: 'Account', unavailable: 'Currently unavailable', models: 'Models', dealers: 'Global Dealers', brand: 'Brand Story', service: 'Service & Contact', ride: 'Test ride', search: 'Search', accessories: 'Accessories' },
+  zh: { nav: '商品导航', menu: '菜单', home: '返回首页', overview: '概览', specs: '技术参数', video: '视频', downloads: '下载', configure: '配置车型', account: '个人账户', unavailable: '暂无内容', models: '车型', dealers: '全球经销商', brand: '品牌故事', service: '服务与支持', ride: '试骑预约', search: '搜索', accessories: '配件' },
 } as const;
 
 function Icon({ name }: { name: 'menu' | 'cart' | 'account' }) {
@@ -65,7 +65,17 @@ export function ProductPageNav({ locale, model, hasSpecs, hasVideo, hasDownloads
     <div className="product-nav-leading">
       <details className="product-nav-menu">
         <summary className="product-nav-icon" aria-label={t.menu}><Icon name="menu"/></summary>
-        <div className="product-nav-popover"><Link href={'/' + locale} onClick={closeMenus}>{t.home}</Link></div>
+        <div className="product-nav-popover product-nav-popover--menu" onClick={closeMenus}>
+          <Link href={'/' + locale}>{t.home}</Link>
+          <Link href={'/' + locale + '/e-bikes'}>{t.models}</Link>
+          <Link href={'/' + locale + '/accessories'}>{t.accessories}</Link>
+          <Link href={'/' + locale + '/dealers'}>{t.dealers}</Link>
+          <Link href={'/' + locale + '/brand'}>{t.brand}</Link>
+          <Link href={'/' + locale + '/services'}>{t.service}</Link>
+          <Link href={'/' + locale + '/test-ride'}>{t.ride}</Link>
+          <Link href={'/' + locale + '/search'}>{t.search}</Link>
+          <Link href={'/' + locale + '/account'}>{t.account}</Link>
+        </div>
       </details>
       <strong className="product-nav-model" title={model}>{model}</strong>
     </div>

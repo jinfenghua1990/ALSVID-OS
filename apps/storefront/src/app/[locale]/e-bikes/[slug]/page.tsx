@@ -7,6 +7,7 @@ import { ModelComparison } from '@/components/model-comparison';
 import { catalogPrice } from '@/lib/format';
 import { ProductFlatShowcase } from '@/components/product-flat-showcase';
 import { ProductPageNav } from '@/components/product-page-nav';
+import { StickyPurchaseBar } from '@/components/sticky-purchase-bar';
 import { HeroVisualImage, ImmersiveScene } from '@/components/immersive-scene';
 import { StarRating } from '@/components/line-icon';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
@@ -180,7 +181,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const specGroups=groupSpecifications(specifications,locale);
 
   // 四项参数只使用 CMS 从公开商品主档读取的值；缺失字段保持隐藏，不填造默认值。
-  const coreSpecs = template?.performanceSpecs ?? [];
+  // CMS 未配置四项时，从同一已发布参数主档（P05）按优先序挑至多四项短数值
+  // 做大数字呈现，排除零值/包装重/重复值；后台一旦配置即以配置为准。
+  const coreSpecs = (template?.performanceSpecs?.length ? template.performanceSpecs : pickCoreSpecs(specifications));
   const coreContent = design?.coreVisible !== false;
   // 详情主体定稿：P01、P02、P04—P10；旧评价和政策附加区保留。
   const modules = template?.modules;
@@ -236,6 +239,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         {(reviews?.items || []).slice(0, reviewsConfig.limit).map(review => <article className="review" key={review.id}><strong><StarRating rating={review.rating} /></strong><p>{review.content}</p>{review.reply && <p className="review-reply">{UI.brandReply[locale]} {review.reply}</p>}</article>)}
       </section>}
       {copyModules.map(({key,id,row}) => <section className="product-business-module product-standard-module" key={key} data-module-id={id} data-module={key}><h2>{row.title || (key==='returns'?UI.returns[locale]:UI.other[locale])}</h2><p>{row.body}</p></section>)}
+      {!previewField && !listingReview && offers.length > 0 && <StickyPurchaseBar locale={locale} productId={product.productId} model={product.model || product.title} revealAfterId={showPurchase ? 'product-purchase' : undefined} initialPrice={new Intl.NumberFormat(locale === 'de' ? 'de-DE' : locale === 'zh' ? 'zh-CN' : 'en-IE', { style: 'currency', currency: offers[0].currency }).format(Number(offers[0].unitPrice))} disabled={availability?.available === false} />}
       {reviewPreview && query?.parent && <ProductTemplateReviewConfirm {...reviewPreview} parentOrigin={query.parent}/>}
       {listingReview && query?.parent && <ProductTemplateReviewConfirm receipt={listingReview.receipt} session={listingReview.session} locale={listingReview.locale} device={listingReview.device} draft={listingReview.draft} parentOrigin={query.parent} messageType="alsvid:storefront-listing-review-confirm"/>}
     </main>
@@ -258,12 +262,12 @@ function PerformanceBlock({config,specs,layout,legacy,alt,legacyHref,locale}:{co
   const rows = config?.showParameters === false ? [] : specs.slice(0,4);
   const media = config?.mediaType==='video'?config.videoId:config?.imageId;
   if (!old && !rows.length && !media && !config?.headline) return null;
-  return <section id="product-core-specs" data-module="reserved3" data-module-id="ALSVID-P01-02" data-component-style={layout === 'cards' ? 'cards' : 'standard'} style={{width:'100%',background:'transparent',color:'#171717',overflow:'hidden'}}>
+  return <section id="product-core-specs" className="product-core-band" data-module="reserved3" data-module-id="ALSVID-P01-02" data-component-style={layout === 'cards' ? 'cards' : 'standard'}>
     {old && legacy && <MarketingBlock name="reserved3" banner={legacy} alt={alt} href={legacyHref} nested/>}
     {media && (config?.mediaType==='video'?<video src={publicAssetUrl(media)} controls playsInline preload="none" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>:<img {...optimizedImageProps(publicAssetUrl(media))} alt={alt} loading="lazy" decoding="async" style={{display:'block',width:'100%',maxHeight:'75vh',objectFit:'cover'}}/>)}
     {config?.headline&&<h2 style={{textAlign:config.alignment,padding:'clamp(20px,4vw,48px)',margin:0,color:'inherit'}}>{config.headline}</h2>}
     {!!rows.length&&<dl className="product-core-specs">
-      {rows.map(row=>{const value=cleanSpecText(String(row.value),locale);return <div key={row.code}><dt style={{color:'inherit',fontSize:'0.9rem',marginBottom:8}}>{cleanProductText(row.label,locale)}</dt><dd style={{fontSize:'clamp(1.2rem,3vw,2.5rem)',fontWeight:600,margin:0,overflowWrap:'anywhere'}}>{value}{row.unit&&!specValueHasUnit(value,row.unit)?' '+row.unit:''}</dd></div>})}
+      {rows.map(row=>{const value=cleanSpecText(String(row.value),locale);return <div key={row.code}><dt>{cleanProductText(row.label,locale)}</dt><dd>{value}{row.unit&&!specValueHasUnit(value,row.unit)?' '+row.unit:''}</dd></div>})}
     </dl>}
   </section>;
 }
@@ -274,4 +278,17 @@ function groupSpecifications(rows:{code?:string;label:string;value:string}[],loc
  for(const row of rows){const key=(row.code||row.label).toLowerCase();
  const i=/frame|weight|fold|dimension|车架|车重|重量|折叠|尺寸|rahmen|gewicht|falt/.test(key)?0:/motor|battery|controller|display|charger|电机|电池|控制器|仪表|充电|akku|lade/.test(key)?1:/range|speed|torque|续航|速度|扭矩|reichweite|geschwindigkeit|drehmoment/.test(key)?2:/brake|tyre|tire|gear|wheel|chain|刹车|轮胎|变速|链条|车轮|bremse|reifen|schaltung/.test(key)?3:4;groups[i].rows.push(row);}
  return groups.filter(g=>g.rows.length);
+}
+
+const CORE_SPEC_PRIORITY = ['range', 'battery_capacity', 'motor_power', 'top_speed', 'max_speed', 'weight', 'net_weight', 'wheel_size', 'battery_capacity_ah', 'charge_time', 'torque', 'range_pure_electric'];
+function pickCoreSpecs(rows: { code?: string; label: string; value: string }[]): PerformanceSpec[] {
+  const usable = rows.filter(row => row.code !== 'package_weight' && /^\d/.test(row.value.trim()) && !/^0([.,]0+)?\b/.test(row.value.trim()) && row.value.trim().length <= 14);
+  const ranked = [...usable].sort((a, b) => {
+    const rank = (row: { code?: string }) => { const i = CORE_SPEC_PRIORITY.indexOf(row.code || ''); return i < 0 ? CORE_SPEC_PRIORITY.length : i; };
+    return rank(a) - rank(b);
+  });
+  const seen = new Set<string>();
+  return ranked.filter(row => { if (seen.has(row.value)) return false; seen.add(row.value); return true; })
+    .slice(0, 4)
+    .map(row => ({ code: row.code || row.label, label: row.label, value: row.value, unit: '' }));
 }

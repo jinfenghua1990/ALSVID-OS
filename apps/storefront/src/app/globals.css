@@ -1738,3 +1738,129 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
   .showcase-model-card__media img,.showcase-scene img{transition:none}
   .showcase-model-card:hover .showcase-model-card__media img,.showcase-scene:hover img{transform:none}
 }
+
+/* ── Amflow 风格第二块：详情页重构（2026-12-31）──────────────────────
+   大图画廊主导（桌面粘性）+ 右侧选配、底部粘性询价栏、颜色选择卡、
+   参数大数字深色带、滚动叙事收边。只改呈现层：数据/询价/颜色呈现/
+   模块编号不变。含第一块小修：L1 Pro 瓷砖深底、hero 占位、视频暂停钮。 */
+
+/* 第一块小修 */
+.showcase-model-card--dark{background:#101211}
+.showcase-model-card--dark .showcase-model-card__copy h3{color:#fff}
+.showcase-model-card--dark .showcase-model-card__copy p{color:#b9beb4}
+.showcase-model-card--dark .showcase-model-card__link{background:#fff;color:#111}
+.showcase-model-card--dark .showcase-model-card__link:hover{background:var(--action);color:var(--action-ink)}
+.showcase-hero__media{background:linear-gradient(115deg,#f2ede2 0%,#e9e4da 45%,#d8d2c2 100%)}
+.showcase-video__frame{position:relative}
+.showcase-video__toggle{position:absolute;right:clamp(16px,3vw,36px);bottom:clamp(16px,3vw,36px);display:grid;place-items:center;width:52px;height:52px;border:0;border-radius:50%;background:rgb(255 255 255/.92);color:#111;cursor:pointer;box-shadow:0 6px 24px rgb(0 0 0/.35);transition:background .18s ease,transform .18s ease}
+.showcase-video__toggle:hover{background:var(--action);transform:scale(1.06)}
+
+/* P00 商品导航：白玻璃 + 胶囊询价钮，与全站导航同一语言 */
+.product-section-nav.product-section-nav--single{background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(14px);color:var(--ink);border-bottom:1px solid #e8e8e4}
+.product-nav-model{font-weight:700;letter-spacing:.04em}
+.product-section-nav--single .product-section-nav__links a{color:#333}
+.product-section-nav--single .product-section-nav__links a:hover{color:#000}
+.product-section-nav--single .product-section-nav__links [aria-current="location"]{color:#000;text-decoration-color:var(--action);text-decoration-thickness:2px}
+.product-section-nav--single .product-section-nav__buy{background:var(--action);color:var(--action-ink);border-radius:999px;padding:8px 20px;font-weight:700}
+.product-section-nav--single .product-section-nav__buy:hover{background:#8fd44d}
+.product-section-nav--single :focus-visible{outline-color:#4c7a1e}
+.product-nav-popover{border-radius:16px;border-color:#e8e8e4;box-shadow:0 16px 40px rgb(0 0 0/.12)}
+.product-nav-popover a{border-radius:10px}
+
+/* P01 画廊主导：大图占 1.6 份、桌面粘性，右侧选配滚动 */
+.product-p01{background:var(--paper);padding:clamp(20px,3vw,48px) clamp(16px,4vw,56px) clamp(40px,5vw,72px)}
+.product-p01 .product-layout{max-width:1440px;grid-template-columns:minmax(0,1.6fr) minmax(320px,.9fr);gap:clamp(28px,4vw,72px);align-items:start}
+.product-p01 .product-gallery__main,.product-gallery__main{aspect-ratio:4/3;border-radius:28px;background:linear-gradient(160deg,#f7f7f4,#efefeb)}
+.product-gallery__img{animation:gallery-fade .45s ease}
+@keyframes gallery-fade{from{opacity:.35;transform:scale(1.012)}to{opacity:1;transform:none}}
+.product-gallery__counter{position:absolute;left:16px;bottom:16px;padding:5px 12px;border-radius:999px;background:rgb(17 17 17/.72);color:#fff;font-size:12px;font-weight:650;letter-spacing:.06em;pointer-events:none}
+.product-gallery__arrow{background:rgba(255,255,255,.94)}
+.product-gallery__arrow:hover{background:var(--action);color:var(--action-ink)}
+.gallery-enlarge:hover{background:var(--action)}
+.product-gallery__thumbs{gap:12px;padding:14px 2px 2px}
+.product-p01 .product-gallery__thumbs button,.product-gallery__thumbs button{flex-basis:118px;border-radius:16px;background:var(--tile);border:2px solid transparent;transition:border-color .18s ease,transform .18s ease}
+.product-gallery__thumbs button:hover{transform:translateY(-2px)}
+.product-gallery__thumbs button.is-active{border-color:var(--ink);padding:2px}
+.product-gallery__thumbs img{border-radius:12px}
+@media(min-width:901px){
+  .product-p01 .product-gallery{position:sticky;top:calc(var(--product-announcement-height,0px) + var(--product-nav-height,56px) + 20px)}
+  .product-selection{padding-top:clamp(8px,2vh,28px)}
+}
+@media(max-width:900px){.product-p01 .product-layout{grid-template-columns:minmax(0,1fr)}}
+
+/* 选配区：大标题、大价格、颜色选择卡、单一行动色胶囊 CTA */
+.product-selection .eyebrow{display:inline-block;padding:6px 13px;border-radius:999px;background:#111;color:#fff;font-size:11px}
+.product-selection h1{font-size:clamp(36px,3.8vw,58px);font-weight:700}
+.product-selection .lede{max-width:34em}
+.purchase-controls .purchase-price{font-size:clamp(32px,3vw,42px);font-weight:700;color:#0d0d0d}
+.purchase-controls .variant-options{gap:12px}
+.purchase-controls .variant-option__label{position:relative;min-width:138px;padding:14px 18px;border-radius:18px;border-color:#e0e0d8;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.purchase-controls .variant-option:hover .variant-option__label{transform:translateY(-2px);box-shadow:0 10px 24px rgb(0 0 0/.08)}
+.purchase-controls .variant-swatch{width:22px;height:22px;flex:none}
+.purchase-controls .variant-option.selected .variant-option__label{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.purchase-controls .variant-option.selected .variant-option__label::after{content:"✓";position:absolute;top:10px;right:10px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--action);color:var(--action-ink);font-size:12px;font-weight:800}
+.purchase-controls .availability{border-radius:999px;padding:8px 16px;display:inline-block}
+.cart-actions .button{background:var(--action);color:var(--action-ink);font-weight:700;min-height:54px;padding-inline:36px}
+.cart-actions .button:hover:not(:disabled){background:#8fd44d;color:var(--action-ink)}
+.cart-actions .button:disabled{opacity:.45}
+.purchase-controls .purchase-direct{min-height:54px}
+.purchase-controls .purchase-qty>div{min-height:48px}
+
+/* 底部粘性询价栏：滚过购买区后浮出，价格 + 胶囊 CTA */
+.sticky-purchase-bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;display:flex;align-items:center;gap:clamp(14px,3vw,28px);width:min(calc(100vw - 24px),720px);padding:10px 10px 10px 24px;border-radius:999px;background:rgb(13 15 12/.92);backdrop-filter:blur(14px);color:#fff;box-shadow:0 18px 48px rgb(0 0 0/.32);transform:translate(-50%,calc(100% + 32px));opacity:0;pointer-events:none;transition:transform .4s cubic-bezier(.22,1,.36,1),opacity .3s ease}
+.sticky-purchase-bar.is-visible{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.sticky-purchase-bar__meta{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sticky-purchase-bar__meta small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#b9beb4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sticky-purchase-bar__meta strong{font-size:clamp(19px,2.4vw,24px);font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.sticky-purchase-bar button{flex:none;margin-left:auto;min-height:50px;padding:0 30px;border:0;border-radius:999px;background:var(--action);color:var(--action-ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background .18s ease}
+.sticky-purchase-bar button:hover:not(:disabled){background:#8fd44d}
+.sticky-purchase-bar button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:560px){.sticky-purchase-bar{padding-left:18px}.sticky-purchase-bar button{padding-inline:20px;font-size:14px}}
+
+/* P01-02 参数大数字深色带（只呈现已发布参数，值来自主档） */
+.product-p01:has(>.product-core-band){padding-bottom:0}
+.product-core-band{width:100vw;max-width:none;margin-inline:calc(50% - 50vw);margin-top:clamp(40px,5vw,72px);background:#0d0f0c;color:#fff;overflow:hidden}
+.product-core-band>h2{max-width:1440px;margin:0 auto;padding:clamp(36px,5vw,64px) clamp(20px,5vw,72px) 0;font-size:clamp(28px,3.6vw,48px);font-weight:700;letter-spacing:-.025em}
+.product-core-specs{max-width:1440px;margin:0 auto;padding:clamp(32px,5vw,64px) clamp(20px,5vw,72px);text-align:start}
+.product-core-specs>div{border-top:2px solid var(--action);padding-top:18px}
+.product-core-specs dt{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#b9beb4;margin-bottom:10px}
+.product-core-specs dd{font-size:clamp(34px,4.4vw,64px);font-weight:700;letter-spacing:-.03em;line-height:1.02;margin:0;overflow-wrap:anywhere}
+[data-component-style="cards"] .product-core-specs>div{background:rgb(255 255 255/.06);border-top:2px solid var(--action);border-radius:0 0 16px 16px}
+
+/* 滚动叙事区块：全幅媒体、圆角收边、大标题 */
+.product-immersive{background:#0d0f0c}
+.product-overview-fallback{background:#0d0f0c}
+.product-visual-button{border-radius:999px;padding:13px 28px;font-weight:650}
+.product-visual-button:hover{background:var(--action);color:var(--action-ink);border-color:var(--action)}
+.product-detail-layer{background:var(--paper);padding:clamp(16px,3vw,40px) clamp(16px,4vw,56px) 0}
+.product-detail-layer__image{width:min(100%,1440px);border-radius:28px}
+.product-detail-layer__copy{max-width:900px;margin:0 auto}
+.product-detail-layer__copy h2{font-size:clamp(28px,3.8vw,50px);font-weight:700;letter-spacing:-.025em}
+.immersive-scene__copy h2{font-size:clamp(30px,4.6vw,60px);font-weight:700;letter-spacing:-.025em}
+
+/* P05 参数与支持区：大标题、值加重、分组绿标 */
+.product-support-section>h2,.reviews>h2{font-size:clamp(30px,3.8vw,48px);font-weight:700}
+.product-spec-group h3{display:flex;align-items:center;gap:10px}
+.product-spec-group h3::before{content:"";width:22px;height:3px;border-radius:2px;background:var(--action)}
+.spec-list li{padding:15px 2px}
+.spec-list li strong{font-size:16px;color:#0d0d0d}
+.product-support-section summary{min-height:44px;display:flex;align-items:center;font-weight:600}
+.product-related__grid a{transition:transform .25s ease,box-shadow .25s ease}
+.product-related__grid a:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgb(0 0 0/.10)}
+
+@media(max-width:720px){
+  .product-p01{padding:14px 14px 36px}
+  .product-gallery__main{aspect-ratio:4/3;border-radius:20px}
+  .product-gallery__thumbs button{flex-basis:88px}
+  .product-selection h1{font-size:34px}
+  .purchase-controls .variant-option{flex:1 1 calc(50% - 6px)}
+  .purchase-controls .variant-option__label{width:100%;min-width:0;box-sizing:border-box}
+  .product-core-specs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .product-detail-layer{padding:12px 0 0}
+  .product-detail-layer__image{border-radius:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .product-gallery__img{animation:none}
+  .sticky-purchase-bar,.purchase-controls .variant-option__label,.product-related__grid a,.showcase-video__toggle{transition:none}
+  .purchase-controls .variant-option:hover .variant-option__label,.product-related__grid a:hover{transform:none}
+}

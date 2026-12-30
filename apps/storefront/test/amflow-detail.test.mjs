@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const globals = read('src/app/globals.css');
+const detail = read('src/app/[locale]/e-bikes/[slug]/page.tsx');
+const sticky = read('src/components/sticky-purchase-bar.tsx');
+const gallery = read('src/components/product-gallery.tsx');
+const video = read('src/components/showcase-video.tsx');
+const showcase = read('src/components/model-showcase.tsx');
+
+test('detail: gallery-dominant layout, sticky gallery, counter', () => {
+  assert.match(globals, /\.product-p01 \.product-layout\{[^}]*grid-template-columns:minmax\(0,1\.6fr\)/);
+  assert.match(globals, /\.product-p01 \.product-gallery\{position:sticky/);
+  assert.match(gallery, /product-gallery__counter/);
+  // 颜色呈现与询价链路原样保留
+  assert.match(detail, /presentOffers\(product\.slug/);
+  assert.match(read('src/components/product-purchase-section.tsx'), /data-module-id="ALSVID-P01"/);
+});
+
+test('detail: sticky inquiry bar reveals after purchase section, capsule CTA', () => {
+  assert.match(detail, /<StickyPurchaseBar[^>]*revealAfterId=\{showPurchase \? 'product-purchase'/);
+  assert.match(sticky, /IntersectionObserver/);
+  assert.match(sticky, /alsvid:purchase-now/);
+  // 询价口径，不冒充在线下单
+  assert.match(sticky, /Anfrage hinzufügen/);
+  assert.doesNotMatch(sticky, /Jetzt bestellen|Order now/);
+  assert.match(globals, /\.sticky-purchase-bar\{position:fixed/);
+  assert.match(globals, /\.sticky-purchase-bar button\{[^}]*border-radius:999px;background:var\(--action\)/);
+});
+
+test('detail: color cards and big-number core specs, no invented values', () => {
+  assert.match(globals, /\.variant-option\.selected \.variant-option__label::after\{content:"✓"/);
+  assert.match(globals, /\.product-core-band\{[^}]*background:#0d0f0c/);
+  assert.match(globals, /\.product-core-specs dd\{font-size:clamp\(34px,4\.4vw,64px\)/);
+  // 参数仍只读主档 performanceSpecs
+  assert.match(detail, /pickCoreSpecs\(specifications\)/);
+  assert.match(detail, /package_weight/);
+});
+
+test('block 1 fixes: L1 Pro dark tile, hero placeholder, video pause toggle', () => {
+  assert.match(showcase, /showcase-model-card--dark/);
+  assert.match(globals, /\.showcase-model-card--dark\{background:#101211\}/);
+  assert.match(showcase, /placeholder="blur" blurDataURL=/);
+  assert.match(video, /showcase-video__toggle/);
+  assert.match(video, /manualPause/);
+  assert.match(showcase, /pauseLabel=\{t\.videoPause\}/);
+});

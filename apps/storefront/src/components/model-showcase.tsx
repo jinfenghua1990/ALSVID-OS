@@ -33,6 +33,7 @@ const copy = {
     ],
     videoTitle: 'ALSVID in Bewegung',
     videoIntro: 'Falten, einsteigen, losfahren – der Alltag mit einem ALSVID Carbon-E-Faltrad.',
+    videoPause: 'Video pausieren', videoPlay: 'Video abspielen',
     taglines: {
       a1: 'Der kompakte Einstieg ins Carbon-Faltrad',
       l1: 'Leicht und wendig für die Stadt',
@@ -62,6 +63,7 @@ const copy = {
     ],
     videoTitle: 'ALSVID in motion',
     videoIntro: 'Fold it, carry it, ride it – everyday life with an ALSVID carbon folding e-bike.',
+    videoPause: 'Pause video', videoPlay: 'Play video',
     taglines: {
       a1: 'The compact entry into carbon folding',
       l1: 'Light and nimble for the city',
@@ -91,6 +93,7 @@ const copy = {
     ],
     videoTitle: 'ALSVID 骑行瞬间',
     videoIntro: '折叠、拎起、出发——ALSVID 碳纤维折叠电助力车的日常。',
+    videoPause: '暂停视频', videoPlay: '播放视频',
     taglines: {
       a1: '碳纤维折叠的紧凑入门款',
       l1: '轻巧灵活的城市款',
@@ -116,7 +119,7 @@ export function ModelShowcase({ locale }: { locale: Locale }) {
     <>
       <section className="showcase-hero" data-module-id="ALSVID-H01">
         <div className="showcase-hero__media">
-          <Image src="/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg" alt="ALSVID A1 Ultra" width={2048} height={1152} sizes="100vw" priority />
+          <Image src="/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg" alt="ALSVID A1 Ultra" width={2048} height={1152} sizes="100vw" priority fetchPriority="high" placeholder="blur" blurDataURL="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNidgaGVpZ2h0PSc5Jz48cmVjdCB3aWR0aD0nMTYnIGhlaWdodD0nOScgZmlsbD0nI2U5ZTRkYScvPjwvc3ZnPg==" />
         </div>
         <div className="showcase-hero__copy">
           <p className="showcase-eyebrow">{t.eyebrow}</p>
@@ -136,7 +139,7 @@ export function ModelShowcase({ locale }: { locale: Locale }) {
         </header>
         <div className="showcase-model-grid">
           {models.map((model) => (
-            <article className="showcase-model-card" key={model.key}>
+            <article className={'showcase-model-card'+(model.key==='l1Pro'?' showcase-model-card--dark':'')} key={model.key}>
               <Link className="showcase-model-card__media" href={`/${locale}/e-bikes/${model.slug}`} aria-label={`ALSVID ${model.name}`}>
                 <Image src={model.image} alt={`ALSVID ${model.name}`} width={900} height={640} sizes="(max-width:720px) 88vw, 44vw" />
               </Link>
@@ -183,6 +186,8 @@ export function ModelShowcase({ locale }: { locale: Locale }) {
           src="/api/public/home-media/01a2c285-f61d-7ac0-9485-6f87cfade89e"
           poster="/api/public/home-media/01a2c285-f94b-77b4-a7f3-94fb3a2fadd2"
           label={t.videoTitle}
+          pauseLabel={t.videoPause}
+          playLabel={t.videoPlay}
         />
       </section>
     </>

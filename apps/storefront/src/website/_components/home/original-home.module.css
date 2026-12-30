@@ -1980,3 +1980,10 @@
   .home-product-image{aspect-ratio:3/2}
   .home-product-info{padding:19px}
 }
+
+/* 第九块视觉精修（源头修正，防未来快照复发）：eyebrow 浅灰只适用于深色区，
+   浅底区改深绿灰保证对比；按钮字号/高度与全站胶囊按钮对齐。 */
+.eyebrow { color: #4f6157; font-size: 12px; font-weight: 650; }
+.hero .eyebrow, .feature .eyebrow, .dealer .eyebrow { color: #c5c8c4; }
+.btn-white, .btn-outline, .btn-dark { font-size: 14px; min-height: 48px; padding-inline: 26px; }
+.text-link { font-size: 13px; display: inline-flex; align-items: center; min-height: 44px; }

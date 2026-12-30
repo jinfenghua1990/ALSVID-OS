@@ -9,7 +9,7 @@ import { LineIcon, type LineIconName } from '@/components/line-icon';
 // 卡片图标底座：与首页装修一致的浅底圆角方块 + 线条图标。
 function IconBadge({ name, dark = false }: { name: LineIconName; dark?: boolean }) {
   return (
-    <span style={{ width: 48, height: 48, borderRadius: 14, background: dark ? 'rgba(255,255,255,0.1)' : '#f0f0ec', color: dark ? '#7ee2b8' : '#163826', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+    <span style={{ width: 48, height: 48, borderRadius: 14, background: dark ? 'rgba(255,255,255,0.1)' : '#f0f0ec', color: dark ? '#b8e986' : '#163826', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
       <LineIcon name={name} size={24} />
     </span>
   );
@@ -175,7 +175,7 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
   const manuals = modelDownloads.filter(document => /manual|handbuch|说明书/i.test(document.title));
 
   return (
-    <div className="services-page" style={{ color: '#111827', background: '#ffffff' }}>
+    <div className="services-page" style={{ color: '#141a17', background: '#ffffff' }}>
       {/* ─── S01 · 服务与支持形象主视觉 ─── */}
       <section
         data-module-id="ALSVID-S01"
@@ -188,10 +188,10 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
         }}
       >
         <div style={{ maxWidth: 760, margin: '0 auto' }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#059669', letterSpacing: '0.14em', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#2e694e', letterSpacing: '0.14em', textTransform: 'uppercase' }}>
             {t.s01Eyebrow}
           </span>
-          <h1 style={{ fontSize: 'clamp(34px, 5vw, 54px)', fontWeight: 800, margin: '14px 0 16px', letterSpacing: '-0.02em', color: '#111827' }}>
+          <h1 style={{ fontSize: 'clamp(34px, 5vw, 54px)', fontWeight: 800, margin: '14px 0 16px', letterSpacing: '-0.02em', color: '#141a17' }}>
             {t.s01Title}
           </h1>
           <p style={{ fontSize: 17, color: '#526058', lineHeight: 1.6, margin: 0 }}>
@@ -359,21 +359,21 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
               <IconBadge name="chat" dark />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 8px' }}>{t.c1Title}</h3>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.6, margin: '0 0 20px' }}>{t.c1Desc}</p>
-              {contactEmail ? <a href={`mailto:${contactEmail}`} style={{ color: '#34d399', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c1Btn}</a> : <p role="status" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, margin: 0 }}>{t.c1Unavailable}</p>}
+              {contactEmail ? <a href={`mailto:${contactEmail}`} style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c1Btn}</a> : <p role="status" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, margin: 0 }}>{t.c1Unavailable}</p>}
             </div>
 
             <div style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: 32 }}>
               <IconBadge name="pin" dark />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 8px' }}>{t.c2Title}</h3>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.6, margin: '0 0 20px' }}>{t.c2Desc}</p>
-              <Link href={`/${locale}/dealers`} style={{ color: '#34d399', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c2Btn}</Link>
+              <Link href={`/${locale}/dealers`} style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c2Btn}</Link>
             </div>
 
             <div style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: 32 }}>
               <IconBadge name="wrench" dark />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 8px' }}>{t.c3Title}</h3>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.6, margin: '0 0 20px' }}>{t.c3Desc}</p>
-              <Link href={`/${locale}/account`} style={{ color: '#34d399', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c3Btn}</Link>
+              <Link href={`/${locale}/account`} style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c3Btn}</Link>
             </div>
           </div>
         </div>

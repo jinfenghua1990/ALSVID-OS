@@ -229,7 +229,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
   };
 
   return (
-    <div className="dealers-page" style={{ color: 'var(--color-text, #111827)' }}>
+    <div className="dealers-page" style={{ color: 'var(--color-text, #141a17)' }}>
       {/* ─── D01 · 首屏主视觉 ─── */}
       <section
         data-module-id="ALSVID-D01"
@@ -265,7 +265,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
               letterSpacing: '0.24em',
               fontSize: 13,
               fontWeight: 600,
-              color: '#34d399',
+              color: '#9edb44',
               marginBottom: 16,
               textTransform: 'uppercase',
             }}
@@ -301,7 +301,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
       <section data-module-id="ALSVID-D03" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: 'var(--color-surface, #ffffff)' }}>
         <div style={{ maxWidth: 1180, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
-            <p style={{ letterSpacing: '0.16em', fontSize: 13, fontWeight: 600, color: '#059669', marginBottom: 8 }}>
+            <p style={{ letterSpacing: '0.16em', fontSize: 13, fontWeight: 600, color: '#2e694e', marginBottom: 8 }}>
               COOPERATION ADVANTAGES
             </p>
             <h2 style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 700, margin: '0 0 12px' }}>
@@ -354,14 +354,14 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
         data-module-id="ALSVID-D04"
         style={{
           padding: 'clamp(56px, 8vw, 88px) 24px',
-          background: 'radial-gradient(ellipse at bottom, #111827 0%, #030712 100%)',
+          background: 'radial-gradient(ellipse at bottom, #141a17 0%, #0d1217 100%)',
           color: '#ffffff',
           scrollMarginTop: '80px',
         }}
       >
         <div style={{ maxWidth: 1080, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 52 }}>
-            <p style={{ letterSpacing: '0.16em', fontSize: 13, fontWeight: 600, color: '#34d399', marginBottom: 8 }}>
+            <p style={{ letterSpacing: '0.16em', fontSize: 13, fontWeight: 600, color: '#9edb44', marginBottom: 8 }}>
               DEALER COLLABORATION CENTER
             </p>
             <h2 style={{ fontSize: 'clamp(26px, 3.5vw, 40px)', fontWeight: 800, margin: '0 0 12px' }}>
@@ -394,7 +394,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
               }}
             >
               <div>
-                <span style={{ width: 56, height: 56, borderRadius: 16, background: 'rgba(255,255,255,0.1)', color: '#7ee2b8', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}><LineIcon name="handshake" size={28} /></span>
+                <span style={{ width: 56, height: 56, borderRadius: 16, background: 'rgba(255,255,255,0.1)', color: '#b8e986', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}><LineIcon name="handshake" size={28} /></span>
                 <h3 style={{ fontSize: 24, fontWeight: 700, margin: '0 0 12px' }}>{t.applyCardTitle}</h3>
                 <p style={{ fontSize: 15, color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.6, margin: '0 0 24px' }}>
                   {t.applyCardDesc}
@@ -404,7 +404,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                 type="button"
                 onClick={() => setShowApplyForm((prev) => !prev)}
                 style={{
-                  background: '#10b981',
+                  background: '#2e694e',
                   color: '#ffffff',
                   border: 0,
                   borderRadius: 999,
@@ -433,7 +433,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
               }}
             >
               <div>
-                <span style={{ width: 56, height: 56, borderRadius: 16, background: 'rgba(255,255,255,0.1)', color: '#7ee2b8', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}><LineIcon name="lock" size={28} /></span>
+                <span style={{ width: 56, height: 56, borderRadius: 16, background: 'rgba(255,255,255,0.1)', color: '#b8e986', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}><LineIcon name="lock" size={28} /></span>
                 <h3 style={{ fontSize: 24, fontWeight: 700, margin: '0 0 12px' }}>{t.portalCardTitle}</h3>
                 <p style={{ fontSize: 15, color: 'rgba(255, 255, 255, 0.7)', lineHeight: 1.6, margin: '0 0 24px' }}>
                   {t.portalCardDesc}
@@ -480,10 +480,10 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                   style={{
                     padding: '32px 20px',
                     textAlign: 'center',
-                    background: 'rgba(16, 185, 129, 0.15)',
+                    background: 'rgba(158, 219, 68, 0.14)',
                     borderRadius: 12,
-                    border: '1px solid rgba(16, 185, 129, 0.4)',
-                    color: '#34d399',
+                    border: '1px solid rgba(158, 219, 68, 0.45)',
+                    color: '#9edb44',
                   }}
                 >
                   <p role="status" style={{ fontSize: 18, fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}><LineIcon name="check" size={22} />{t.applySuccess}</p>
@@ -627,7 +627,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                     type="submit"
                     disabled={applyBusy}
                     style={{
-                      background: '#10b981',
+                      background: '#2e694e',
                       color: '#ffffff',
                       border: 0,
                       borderRadius: 999,
@@ -659,7 +659,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
       >
         <div style={{ maxWidth: 1180, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 48 }}>
-            <p style={{ letterSpacing: '0.16em', fontSize: 13, fontWeight: 600, color: '#059669', marginBottom: 8 }}>
+            <p style={{ letterSpacing: '0.16em', fontSize: 13, fontWeight: 600, color: '#2e694e', marginBottom: 8 }}>
               GLOBAL SHOWROOMS & CENTERS
             </p>
             <h2 style={{ fontSize: 'clamp(26px, 3.5vw, 38px)', fontWeight: 800, margin: '0 0 12px' }}>
@@ -730,7 +730,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
               <p style={{ fontSize: 16, color: 'var(--color-text-muted, #6b7280)', margin: '0 0 20px' }}>
                 {t.noLocationsNotice}
               </p>
-              <a href="#dealer-partner" style={{ display: 'inline-block', background: '#111827', color: '#ffffff', padding: '12px 24px', borderRadius: 24, fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+              <a href="#dealer-partner" style={{ display: 'inline-block', background: '#141a17', color: '#ffffff', padding: '12px 24px', borderRadius: 24, fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
                 {t.applyBtn}
               </a>
             </div>
@@ -762,8 +762,8 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                         style={{
                           fontSize: 12,
                           fontWeight: 600,
-                          background: 'rgba(5, 150, 105, 0.1)',
-                          color: '#059669',
+                          background: 'rgba(46, 105, 78, 0.1)',
+                          color: '#2e694e',
                           padding: '4px 10px',
                           borderRadius: 20,
                         }}
@@ -792,7 +792,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                         borderRadius: 999,
                         fontSize: 13,
                         fontWeight: 600,
-                        background: '#111827',
+                        background: '#141a17',
                         color: '#ffffff',
                         textDecoration: 'none',
                       }}
@@ -809,7 +809,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                         fontSize: 13,
                         fontWeight: 600,
                         border: '1px solid var(--color-border, #d1d5db)',
-                        color: 'var(--color-text, #111827)',
+                        color: 'var(--color-text, #141a17)',
                         textDecoration: 'none',
                       }}
                     >
@@ -825,7 +825,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                         fontSize: 13,
                         fontWeight: 600,
                         border: '1px solid var(--color-border, #d1d5db)',
-                        color: 'var(--color-text, #111827)',
+                        color: 'var(--color-text, #141a17)',
                         background: 'var(--color-surface, #ffffff)',
                         cursor: 'pointer',
                       }}
@@ -860,7 +860,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                 href={`/${locale}/test-ride`}
                 style={{
                   display: 'inline-block',
-                  background: '#111827',
+                  background: '#141a17',
                   color: '#ffffff',
                   padding: '12px 24px',
                   borderRadius: 24,

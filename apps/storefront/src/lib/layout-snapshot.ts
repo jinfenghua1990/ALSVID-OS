@@ -192,12 +192,29 @@ export function demoteSnapshotMedia(html: string): string {
     });
 }
 
+// 快照场景图是大轮非折叠概念车，与四款车型都对不上。注入前换成 A1 Ultra
+// 灰紫 KV 折叠车图（仓库 public 已有压缩版）；后台快照重新发布换图后，
+// 本替换匹配不到旧路径即自动失效。加工版 WebP 上传素材库后可再换引用。
+const SCENE_IMAGE_REPLACEMENTS: Record<string, string> = {
+  '/home/original/scene-city.webp': '/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg',
+  '/home/original/scene-touring.webp': '/images/a1-ultra/a1-ultra-tech-beam-kv-4k.jpg',
+};
+export function replaceSnapshotSceneImages(html: string): string {
+  let next = html;
+  for (const [from, to] of Object.entries(SCENE_IMAGE_REPLACEMENTS)) {
+    next = next.split(from).join(to);
+  }
+  return next
+    .replace(/alt="Konzeptbild: Radfahren in der Stadt"/g, 'alt="ALSVID A1 Ultra in der Stadt"')
+    .replace(/alt="Konzeptbild: Radreise"/g, 'alt="ALSVID A1 Ultra"');
+}
+
 // 注入前的唯一入口：剥外壳 + 链接本地化 + 字符图标替换。
 export function prepareLayoutSnapshot(html: string, locale: Locale, options?: { hideDuplicateModelSection?: boolean }): string {
   if (!html) return '';
   const deduped = options?.hideDuplicateModelSection ? stripDuplicateModelSection(html) : html;
   const prepared = options?.hideDuplicateModelSection ? demoteSnapshotMedia(deduped) : deduped;
-  return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(prepared), locale)), locale)
+  return replaceSnapshotSceneImages(replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(prepared), locale)), locale))
     .replace(/<section\b(?=[^>]*\bdata-home-carousel="true")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H01'))
     .replace(/<section\b(?=[^>]*\bid="folding")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-G03-02'))
     .replace(/<section\b(?=[^>]*\bid="platforms")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H02'))

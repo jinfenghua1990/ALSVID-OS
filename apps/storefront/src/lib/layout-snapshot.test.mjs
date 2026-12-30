@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeSnapshotCss, prepareLayoutSnapshot, replaceSnapshotCharIcons, replaceSnapshotServiceClaim, snapshotAnchorColors } from './layout-snapshot.ts';
+import { dedupeSnapshotCss, prepareLayoutSnapshot, replaceSnapshotCharIcons, replaceSnapshotSceneImages, replaceSnapshotServiceClaim, snapshotAnchorColors } from './layout-snapshot.ts';
 
 test('legacy snapshot keeps body, removes old shell and localizes links', () => {
   const html = '<header>old header</header><section data-home-carousel="true"><a href="https://www.alsvidbike.com/en/e-bikes">bikes</a><a href="https://www.alsvidbike.com/de/bikes#accessories">acc</a><a href="/de/service-locations">locs</a><a href="/de/explore/accessory-cup-holder">cup</a></section><footer>old footer</footer>';
@@ -55,4 +55,13 @@ test('duplicate snapshot model section is stripped only when requested, nested s
   assert.ok(preview.includes('Modellübersicht'));
   const noDup = prepareLayoutSnapshot('<section id="tech">x</section>', 'de', { hideDuplicateModelSection: true });
   assert.ok(noDup.includes('id="tech"'));
+});
+
+test('snapshot scene concept bikes become A1 Ultra folding-bike KV images', () => {
+  const html = '<img alt="Konzeptbild: Radfahren in der Stadt" src="/home/original/scene-city.webp"><img alt="Konzeptbild: Radreise" src="/home/original/scene-touring.webp">';
+  const result = replaceSnapshotSceneImages(html);
+  assert.ok(result.includes('src="/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg"'));
+  assert.ok(result.includes('src="/images/a1-ultra/a1-ultra-tech-beam-kv-4k.jpg"'));
+  assert.ok(!result.includes('scene-city') && !result.includes('scene-touring') && !result.includes('Konzeptbild'));
+  assert.equal(replaceSnapshotSceneImages('<p>kein Treffer</p>'), '<p>kein Treffer</p>');
 });

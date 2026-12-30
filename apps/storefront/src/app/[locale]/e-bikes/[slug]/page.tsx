@@ -6,6 +6,7 @@ import { ProductPurchaseSection } from '@/components/product-purchase-section';
 import { ProductFlatShowcase } from '@/components/product-flat-showcase';
 import { ProductPageNav } from '@/components/product-page-nav';
 import { ImmersiveScene } from '@/components/immersive-scene';
+import { StarRating } from '@/components/line-icon';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
 import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
@@ -97,7 +98,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const flatShowcaseLayout=design?.flatShowcaseLayout==='flat-compact'?'flat-compact':'flat-full';
   const showPurchase=design?.purchaseVisible!==false||(configure&&!showFlatShowcase);
   const purchaseHref=(showPurchase||showFlatShowcase)?'#product-purchase':`/${locale}/e-bikes/${encodeURIComponent(product.slug)}?configure=1#product-purchase`;
-  const visual=design?.visual;
+  const visual=design?.visual?.url?design.visual:undefined;
   const heroFirst = visible('P02') && visual?.placement === 'hero-first' && visual.mediaType === 'image' && !visual.hidden && !!visual.url;
   const faqTitle={zh:'常见问题',de:'Häufige Fragen',en:'Frequently asked questions'}[locale];
   const productLayout = template?.productLayout || { gallery: 'standard', specifications: 'list', reviews: 'list' };
@@ -221,7 +222,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       {reviewsConfig.enabled && <section className={`reviews reviews--${productLayout.reviews}`} id="product-reviews" data-module-id="ALSVID-P11" data-module="reviews">
         <p className="eyebrow">{UI.reviews[locale]}</p>
         <h2>{reviews?.counts.total ? `${reviews.counts.average} / 5 · ${reviews.counts.total}` : UI.noReviews[locale]}</h2>
-        {(reviews?.items || []).slice(0, reviewsConfig.limit).map(review => <article className="review" key={review.id}><strong>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</strong><p>{review.content}</p>{review.reply && <p className="review-reply">{UI.brandReply[locale]} {review.reply}</p>}</article>)}
+        {(reviews?.items || []).slice(0, reviewsConfig.limit).map(review => <article className="review" key={review.id}><strong><StarRating rating={review.rating} /></strong><p>{review.content}</p>{review.reply && <p className="review-reply">{UI.brandReply[locale]} {review.reply}</p>}</article>)}
       </section>}
       {copyModules.map(({key,id,row}) => <section className="product-business-module product-standard-module" key={key} data-module-id={id} data-module={key}><h2>{row.title || (key==='returns'?UI.returns[locale]:UI.other[locale])}</h2><p>{row.body}</p></section>)}
       {reviewPreview && query?.parent && <ProductTemplateReviewConfirm {...reviewPreview} parentOrigin={query.parent}/>}

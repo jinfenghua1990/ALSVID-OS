@@ -1382,3 +1382,34 @@ h1 { max-width:900px; margin:14px 0 20px; font-size:clamp(42px,7vw,92px); font-w
   .collection-image{aspect-ratio:16/10;border-radius:16px}
   .collection-specs{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* ── 第三块装修：剩余页面与全站收尾统一到第一块设计语言 ───────────────
+   浅底、深墨字、圆角媒体、胶囊按钮；移动端防横向溢出。 */
+.button{border-radius:999px;font-weight:650;padding:14px 26px}
+.button.secondary{background:transparent;color:#171717;border:1px solid #171717}
+.button.secondary:hover{background:#171717;color:#fff}
+.account-ghost{border-radius:999px;padding:8px 18px}
+.account-form input,.account-form select,.account-form textarea{border-radius:12px}
+.empty-state{border-radius:20px;background:#f7f7f3;border-color:#e2e2da;padding:28px}
+.location-card{border-radius:20px;border-color:#e2e2da}
+.catalog-category-empty{border:1px dashed #d8d8d0;border-radius:20px;background:#f7f7f3;padding:36px 28px;display:grid;gap:14px;justify-items:start}
+.catalog-category-empty p{margin:0;font-size:16px}
+.catalog-category-empty a{font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.cms-two-column img,.cms-article__hero{border-radius:24px}
+.cms-video video{border-radius:24px}
+.collection-filters input{border-radius:999px}
+.collection-filters button{border-radius:999px}
+/* 首页快照区块（技术/配件/服务/品牌/经销商）：内容来自后台快照，
+   只做防溢出与媒体圆角收尾，不改快照文案与结构。 */
+.home-route-layout{overflow-x:clip}
+.home-route-layout img{max-width:100%}
+.home-route-layout section{overflow-wrap:break-word}
+.site-footer-newsletter-form input{min-width:0}
+@media(max-width:720px){
+  .site-footer.site-footer--dark-theme{padding:44px 20px 28px}
+  .site-footer--dark-theme .site-footer-navs{justify-content:flex-start;gap:28px 36px}
+  .site-footer--dark-theme .site-footer-nav-col{min-width:calc(50% - 18px)}
+  .catalog>h1{font-size:32px}
+  .content-page{padding-top:36px}
+  .content-page h1{font-size:34px}
+}

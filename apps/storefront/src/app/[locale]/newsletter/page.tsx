@@ -50,7 +50,7 @@ export default async function NewsletterPage({ params }: Props) {
 
   return (
     <main className="container" style={{ minHeight: '65vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '64px 20px' }}>
-      <div style={{ maxWidth: 640, width: '100%', textAlign: 'center', background: 'var(--color-surface, #ffffff)', padding: '48px 32px', borderRadius: 16, border: '1px solid var(--color-border, #e5e7eb)', boxShadow: '0 4px 24px rgba(0,0,0,0.04)' }}>
+      <div style={{ maxWidth: 640, width: '100%', textAlign: 'center', background: 'var(--color-surface, #ffffff)', padding: '48px 32px', borderRadius: 24, border: '1px solid #e2e2da', boxShadow: '0 4px 24px rgba(0,0,0,0.04)' }}>
         <h1 style={{ fontSize: 26, fontWeight: 700, margin: '0 0 12px', color: 'var(--color-text, #111827)' }}>{t.headline}</h1>
         <p style={{ fontSize: 15, color: 'var(--color-text-muted, #4b5563)', lineHeight: 1.6, margin: '0 0 28px' }}>{t.subline}</p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 24 }}>

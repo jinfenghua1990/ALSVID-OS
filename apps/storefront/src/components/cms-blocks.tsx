@@ -3,6 +3,7 @@ import Image from 'next/image';
 import type { CmsBlock, Locale } from '@/lib/alsvid-api';
 import { publicApiUrl, publicAssetUrl } from '@/lib/alsvid-api';
 import { A1UltraShowcase } from './a1-ultra-showcase';
+import { StarRating } from './line-icon';
 
 function siteHref(href: string, locale: Locale) {
   return href
@@ -213,13 +214,13 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
         {props.heading && <h2>{props.heading}</h2>}
         <div className="cms-reviews-summary">
           <span className="cms-reviews-score">{rev.summary.average} / 5</span>
-          <span className="cms-reviews-stars">{'★'.repeat(Math.round(Number(rev.summary.average) || 0))}{'☆'.repeat(Math.max(0, 5 - Math.round(Number(rev.summary.average) || 0)))}</span>
+          <span className="cms-reviews-stars"><StarRating rating={Number(rev.summary.average) || 0} /></span>
           <span className="cms-reviews-meta">{locale === 'de' ? `${rev.summary.total} verifizierte Bewertungen (${rev.summary.goodRate}% positiv)` : locale === 'zh' ? `共 ${rev.summary.total} 条真实车主评价（好评率 ${rev.summary.goodRate}%）` : `${rev.summary.total} verified reviews (${rev.summary.goodRate}% positive)`}</span>
         </div>
         {rev.items?.length > 0 ? <div className="cms-reviews-list">
           {rev.items.map((item: any) => <article className="cms-review-card" key={item.id}>
             <div className="cms-review-card__head">
-              <span className="cms-reviews-stars">{'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}</span>
+              <span className="cms-reviews-stars"><StarRating rating={item.rating} /></span>
               <span className="cms-review-card__verified">{locale === 'de' ? 'Verifizierter Käufer' : locale === 'zh' ? '官方认证车主' : 'Verified Buyer'}</span>
             </div>
             <p className="cms-review-content">{item.content}</p>

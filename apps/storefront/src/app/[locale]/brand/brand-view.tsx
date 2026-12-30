@@ -141,14 +141,14 @@ export function BrandView({ locale }: BrandViewProps) {
       </section>
 
       {/* ─── B02 · 品牌故事 ─── */}
-      <section data-module-id="ALSVID-B02" style={{ padding: '96px 24px', background: '#fafbfa', borderBottom: '1px solid #edf2ee' }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '48px 64px', alignItems: 'center' }}>
+      <section data-module-id="ALSVID-B02" style={{ padding: 'clamp(56px, 8vw, 96px) 24px', background: '#fafbfa', borderBottom: '1px solid #edf2ee' }}>
+        <div style={{ maxWidth: 1120, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: '48px 64px', alignItems: 'center' }}>
           <div>
             <span style={{ fontSize: 13, fontWeight: 700, color: '#059669', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{t.b02Heading}</span>
             <h2 style={{ fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 700, color: '#111827', margin: '12px 0 20px', lineHeight: 1.2 }}>{t.b02Intro}</h2>
             <p style={{ fontSize: 15, lineHeight: 1.8, color: '#4b5563', margin: 0 }}>{t.b02Body}</p>
           </div>
-          <div style={{ position: 'relative', height: 380, overflow: 'hidden' }}>
+          <div style={{ position: 'relative', height: 380, overflow: 'hidden', borderRadius: 24 }}>
             <Image
               src="/api/public/home-media/01a1dd2a-3189-788f-bf7f-6be73fc5042d"
               alt={t.b02ImageAlt}
@@ -161,7 +161,7 @@ export function BrandView({ locale }: BrandViewProps) {
       </section>
 
       {/* ─── B03 · 设计哲学 ─── */}
-      <section id="design" data-module-id="ALSVID-B03" style={{ padding: '88px 24px', textAlign: 'center', background: '#ffffff', borderBottom: '1px solid #edf2ee', scrollMarginTop: '80px' }}>
+      <section id="design" data-module-id="ALSVID-B03" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', textAlign: 'center', background: '#ffffff', borderBottom: '1px solid #edf2ee', scrollMarginTop: '80px' }}>
         <div style={{ maxWidth: 800, margin: '0 auto' }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: '#059669', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{t.b03Heading}</span>
           <h2 style={{ fontSize: 'clamp(32px, 4.5vw, 48px)', fontWeight: 800, color: '#111827', margin: '14px 0 20px', letterSpacing: '-0.01em' }}>{t.b03Tagline}</h2>
@@ -170,13 +170,13 @@ export function BrandView({ locale }: BrandViewProps) {
       </section>
 
       {/* ─── B04 · 技术与创新 ─── */}
-      <section id="tech" data-module-id="ALSVID-B04" style={{ padding: '96px 24px', background: '#111827', color: '#ffffff', scrollMarginTop: '80px' }}>
+      <section id="tech" data-module-id="ALSVID-B04" style={{ padding: 'clamp(56px, 8vw, 96px) 24px', background: '#111827', color: '#ffffff', scrollMarginTop: '80px' }}>
         <div style={{ maxWidth: 1120, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: '#34d399', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{t.b04Heading}</span>
             <h2 style={{ fontSize: 'clamp(28px, 4vw, 40px)', fontWeight: 700, margin: '12px 0 0' }}>{t.b04Tagline}</h2>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 32 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 32 }}>
             {t.b04Items.map((item, idx) => (
               <div key={idx} style={{ borderTop: '1px solid rgba(255, 255, 255, 0.24)', padding: '32px 0' }}>
                 <span style={{ display: 'inline-block', color: '#34d399', fontSize: 24, fontWeight: 700, marginBottom: 12 }}>0{idx + 1}</span>
@@ -189,12 +189,12 @@ export function BrandView({ locale }: BrandViewProps) {
       </section>
 
       {/* ─── B05 · 品牌生活方式 ─── */}
-      <section data-module-id="ALSVID-B05" style={{ padding: '96px 24px', background: '#fafbfa', borderBottom: '1px solid #edf2ee' }}>
+      <section data-module-id="ALSVID-B05" style={{ padding: 'clamp(56px, 8vw, 96px) 24px', background: '#fafbfa', borderBottom: '1px solid #edf2ee' }}>
         <div style={{ maxWidth: 1120, margin: '0 auto', textAlign: 'center' }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: '#059669', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{t.b05Heading}</span>
           <h2 style={{ fontSize: 'clamp(26px, 3.8vw, 38px)', fontWeight: 700, color: '#111827', margin: '14px 0 20px' }}>{t.b05Tagline}</h2>
           <p style={{ fontSize: 16, lineHeight: 1.8, color: '#526058', maxWidth: 780, margin: '0 auto 48px' }}>{t.b05Desc}</p>
-          <div style={{ position: 'relative', height: 460, overflow: 'hidden' }}>
+          <div style={{ position: 'relative', height: 460, overflow: 'hidden', borderRadius: 24 }}>
             <Image
               src="/api/public/home-media/01a1dd2a-0370-7021-a8c3-24dd9028a8a4"
               alt={t.b05ImageAlt}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeSnapshotCss, prepareLayoutSnapshot, replaceSnapshotCharIcons, snapshotAnchorColors } from './layout-snapshot.ts';
+import { dedupeSnapshotCss, prepareLayoutSnapshot, replaceSnapshotCharIcons, replaceSnapshotServiceClaim, snapshotAnchorColors } from './layout-snapshot.ts';
 
 test('legacy snapshot keeps body, removes old shell and localizes links', () => {
   const html = '<header>old header</header><section data-home-carousel="true"><a href="https://www.alsvidbike.com/en/e-bikes">bikes</a><a href="https://www.alsvidbike.com/de/bikes#accessories">acc</a><a href="/de/service-locations">locs</a><a href="/de/explore/accessory-cup-holder">cup</a></section><footer>old footer</footer>';
@@ -32,4 +32,16 @@ test('snapshot char placeholder icons become inline SVG, battery before basket',
   assert.equal((result.match(/<svg/g) || []).length, 4);
   assert.ok(result.indexOf('M22 11v3') < result.indexOf('M8 9l3-5'));
   assert.ok(result.includes('正文里的▣不替换'));
+});
+
+test('snapshot service-centre claim becomes service & contact pointing at /services', () => {
+  const de = '<a class="x" href="/de/dealers"><b>Servicestellen</b><span>Servicecenter in der Nähe finden</span></a><a href="/de/dealers">Händler</a>';
+  const result = replaceSnapshotServiceClaim(de, 'de');
+  assert.ok(result.includes('href="/de/services"'));
+  assert.ok(result.includes('<b>Service &amp; Kontakt</b>'));
+  assert.ok(!result.includes('Servicecenter in der Nähe'));
+  assert.ok(result.includes('<a href="/de/dealers">Händler</a>'));
+  const zh = '<a href="/zh/dealers" class="x"><b>服务网点</b><span>查找附近服务中心</span></a>';
+  assert.ok(replaceSnapshotServiceClaim(zh, 'zh').includes('href="/zh/services"'));
+  assert.equal(replaceSnapshotServiceClaim('<p>kein Treffer</p>', 'de'), '<p>kein Treffer</p>');
 });

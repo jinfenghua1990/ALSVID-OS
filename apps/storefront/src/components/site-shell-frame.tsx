@@ -315,7 +315,7 @@ export async function SiteShellFrame({
           {/* 底部版权与法定信息 */}
           <div className="site-footer-bottom">
             <div className="site-footer-brand-row">
-              <span>{shell.footer?.brand || '© 2026 ALSVID. Alle Rechte vorbehalten.'}</span>
+              <span>{(() => { const brand = shell.footer?.brand?.trim(); const fallback = { de: '© 2026 ALSVID. Alle Rechte vorbehalten.', en: '© 2026 ALSVID. All rights reserved.', zh: '© 2026 ALSVID. 版权所有。' }[lang]; return !brand || brand === '© 2026 ALSVID. Alle Rechte vorbehalten.' ? fallback : brand; })()}</span>
             </div>
 
             <Link href={`/${lang}/search`}>{lang === 'zh' ? '全站搜索' : lang === 'de' ? 'Website durchsuchen' : 'Search the site'}</Link>

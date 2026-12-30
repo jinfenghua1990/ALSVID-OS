@@ -127,10 +127,31 @@ export function replaceSnapshotCharIcons(html: string): string {
   });
 }
 
+// 快照服务区仍有「附近服务中心」条目，但目前没有已发布网点（与服务页/经销商页
+// 如实口径冲突）。注入前把该条目改指服务页并换如实文案；后台快照重新发布
+// 修正后本替换自动失效（匹配不到原文即不动作）。
+const SERVICE_CLAIMS: Record<Locale, { title: string; desc: string; newTitle: string; newDesc: string }> = {
+  de: { title: 'Servicestellen', desc: 'Servicecenter in der Nähe finden', newTitle: 'Service &amp; Kontakt', newDesc: 'Support und Kontaktmöglichkeiten' },
+  en: { title: 'Service locations', desc: 'Find a service centre nearby', newTitle: 'Service &amp; Contact', newDesc: 'Support and contact options' },
+  zh: { title: '服务网点', desc: '查找附近服务中心', newTitle: '服务与支持', newDesc: '查看支持与联系方式' },
+};
+export function replaceSnapshotServiceClaim(html: string, locale: Locale): string {
+  const claim = SERVICE_CLAIMS[locale];
+  if (!claim) return html;
+  const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`<a\\b([^>]*)>(\\s*<b>${esc(claim.title)}</b>\\s*<span>${esc(claim.desc)}</span>\\s*)</a>`, 'g');
+  return html.replace(pattern, (_match, attrs: string) => {
+    const nextAttrs = /\bhref\s*=/.test(attrs)
+      ? attrs.replace(/\bhref\s*=\s*(["'])[^"']*\1/, `href="/${locale}/services"`)
+      : `${attrs} href="/${locale}/services"`;
+    return `<a${nextAttrs}><b>${claim.newTitle}</b><span>${claim.newDesc}</span></a>`;
+  });
+}
+
 // 注入前的唯一入口：剥外壳 + 链接本地化 + 字符图标替换。
 export function prepareLayoutSnapshot(html: string, locale: Locale): string {
   if (!html) return '';
-  return replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(html), locale))
+  return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(html), locale)), locale)
     .replace(/<section\b(?=[^>]*\bdata-home-carousel="true")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H01'))
     .replace(/<section\b(?=[^>]*\bid="folding")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-G03-02'))
     .replace(/<section\b(?=[^>]*\bid="platforms")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H02'))

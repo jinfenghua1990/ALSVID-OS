@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { translator, type Locale } from "../../_lib/i18n";
 import styles from "./fc1-test-ride.module.css";
+import { LineIcon } from "../../../components/line-icon";
 
 type RequestState = "idle" | "sending" | "sent" | "failed";
 
@@ -58,7 +59,7 @@ export function Fc1TestRide({
         onClick={() => { setStatus("idle"); dialogRef.current?.showModal(); }}
         aria-haspopup="dialog"
       >
-        <span aria-hidden="true" className={styles.icon}>⌖</span>
+        <span aria-hidden="true" className={styles.icon}><LineIcon name="pin" size={20} /></span>
         <span className={styles.triggerText}>
           <strong>{t("fc1.test_ride.cta")}</strong>
           <small>{t("fc1.test_ride.helper")}</small>

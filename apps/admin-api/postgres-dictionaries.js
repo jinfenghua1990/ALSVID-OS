@@ -10,6 +10,29 @@ async function seedBaselineWithClient(c) {
   for (const color of SEED_COLORS) await c.query('INSERT INTO colors(code,zh,en,de,hex,ral,sort,enabled) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(code) DO NOTHING', [color.code, color.zh, color.en, color.de, color.hex, color.ral || '', color.sort, color.enabled !== false]);
 }
 
+function validateField(f) {
+  const strList = v => Array.isArray(v) && v.length <= 200 && v.every(x => typeof x === 'string' && x.length <= 120);
+  if (!f || typeof f !== 'object' || !/^[a-z][a-z0-9_]{0,63}$/.test(String(f.code || ''))
+    || !String(f.nameZh || '').trim() || String(f.nameZh).length > 120
+    || String(f.nameEn || '').length > 120 || String(f.nameDe || '').length > 120
+    || !['text', 'number', 'enum'].includes(f.type || 'text')
+    || !['product', 'sku', 'bom'].includes(f.level || 'product')
+    || String(f.unit || '').length > 40
+    || !strList(f.options || []) || !strList(f.templates || [])
+    || ['required', 'searchable', 'skuGen', 'shopVisible', 'enabled'].some(k => f[k] !== undefined && typeof f[k] !== 'boolean')) {
+    throw Error('字段配置无效');
+  }
+}
+function validateColor(c) {
+  if (!c || typeof c !== 'object' || !/^[A-Z0-9]{1,16}$/.test(String(c.code || ''))
+    || ['zh', 'en', 'de'].some(k => String(c[k] || '').length > 120)
+    || !/^#[0-9a-fA-F]{6}$/.test(String(c.hex || '#cccccc'))
+    || String(c.ral || '').length > 40
+    || !Number.isSafeInteger(Number(c.sort ?? 50)) || Number(c.sort ?? 50) < -100000 || Number(c.sort ?? 50) > 100000
+    || (c.enabled !== undefined && typeof c.enabled !== 'boolean')) {
+    throw Error('颜色配置无效');
+  }
+}
 function createDictionaryStore(connectionString) {
   if (!connectionString) throw new Error('DATABASE_URL is required');
   const pool = createPool(connectionString, { max: 3, connectionTimeoutMillis: 10000 });
@@ -88,6 +111,7 @@ function createDictionaryStore(connectionString) {
     async listPlatforms() { return (await pool.query('SELECT code,name,material,note,enabled FROM platforms ORDER BY code')).rows; },
     async listConfigKits() { return (await pool.query('SELECT code,name,battery_spec AS "batterySpec",drivetrain,brakes,sort,enabled FROM config_kits ORDER BY sort,code')).rows; },
     async createField(f) {
+      validateField(f);
       if (!validSkuField(f,TEMPLATES)) throw Error('参与 SKU 生成的字段配置无效');
       return transaction('field.create', `fields/${f.code}`, async client => {
         const values = [f.code,f.nameZh,f.nameEn || '',f.nameDe || '',f.type || 'text',f.unit || '',JSON.stringify(f.options || []),f.level || 'product',JSON.stringify(f.templates || []),!!f.required,f.searchable !== false,!!f.skuGen,!!f.shopVisible,f.enabled !== false];
@@ -100,6 +124,7 @@ function createDictionaryStore(connectionString) {
         const prior = (await client.query(`SELECT ${fieldColumns} FROM fields WHERE code=$1 FOR UPDATE`, [code])).rows[0];
         if (!prior) throw new Error('字段不存在');
         const next = { ...prior, ...Object.fromEntries(Object.entries(patch).filter(([k]) => ['nameZh','nameEn','nameDe','unit','options','level','templates','required','searchable','skuGen','shopVisible','enabled'].includes(k))) };
+        validateField(next);
         if (!validSkuField(next,TEMPLATES)) throw Error('参与 SKU 生成的字段配置无效');
         const vals = [next.nameZh,next.nameEn,next.nameDe,next.unit,JSON.stringify(next.options),next.level,JSON.stringify(next.templates),next.required,next.searchable,next.skuGen,next.shopVisible,next.enabled,code];
         const result = await client.query(`UPDATE fields SET name_zh=$1,name_en=$2,name_de=$3,unit=$4,options=$5,level=$6,templates=$7,required=$8,searchable=$9,sku_gen=$10,shop_visible=$11,enabled=$12 WHERE code=$13 RETURNING ${fieldColumns}`, vals);
@@ -107,6 +132,7 @@ function createDictionaryStore(connectionString) {
       });
     },
     async createColor(c) {
+      validateColor(c);
       return transaction('color.create', `colors/${c.code}`, async client => {
         const result = await client.query(`INSERT INTO colors(code,zh,en,de,hex,ral,sort,enabled) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${colorColumns}`, [c.code,c.zh || '',c.en || '',c.de || '',c.hex || '#cccccc',c.ral || '',c.sort ?? 50,c.enabled !== false]);
         return { before: null, after: result.rows[0] };
@@ -117,6 +143,7 @@ function createDictionaryStore(connectionString) {
         const prior = (await client.query(`SELECT ${colorColumns} FROM colors WHERE code=$1 FOR UPDATE`, [code])).rows[0];
         if (!prior) throw new Error('颜色不存在');
         const next = { ...prior, ...Object.fromEntries(Object.entries(patch).filter(([k]) => ['zh','en','de','hex','ral','sort','enabled'].includes(k))) };
+        validateColor({ ...next, code });
         const result = await client.query(`UPDATE colors SET zh=$1,en=$2,de=$3,hex=$4,ral=$5,sort=$6,enabled=$7 WHERE code=$8 RETURNING ${colorColumns}`, [next.zh,next.en,next.de,next.hex,next.ral,next.sort,next.enabled,code]);
         return { before: prior, after: result.rows[0] };
       });

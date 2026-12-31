@@ -383,16 +383,14 @@ async function recordEvent(input, context) {
   if (!ALLOWED_EVENTS.has(event)) fail('事件类型无效', 400);
   const productId = shortText(input?.productId, 120);
   const sku = shortText(input?.sku, 120);
-  // 浏览器事件不携带金额；只有服务端 Purchase 才写金额
-  const hasAmount = input?.amount !== undefined && input?.amount !== null && input?.amount !== '';
-  const amount = hasAmount ? Number(input.amount) : undefined;
-  const currency = shortText(input?.currency, 3)?.toUpperCase();
+  // 浏览器事件不携带金额；只有服务端 Purchase 才写金额（客户端自带 amount/currency 一律忽略）
+  const amount = undefined;
+  const currency = undefined;
   const country = shortText(input?.country, 2)?.toUpperCase();
   const utmSource = shortText(input?.utmSource, 100);
   const utmMedium = shortText(input?.utmMedium, 100);
   const utmCampaign = shortText(input?.utmCampaign, 100);
   if (!productId && event !== 'BeginCheckout') fail('缺少商品标识', 400);
-  if (hasAmount && (!Number.isFinite(amount) || amount < 0)) fail('金额无效', 400);
   // visitor_token 由服务端签发（随机 id，不含任何个人身份信息），前端只透传
   const visitorToken = shortText(input?.visitorToken, 64) || context.visitorToken;
   await getPool().query(

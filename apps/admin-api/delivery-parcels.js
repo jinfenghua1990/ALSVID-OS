@@ -37,8 +37,9 @@ function decimalOrNull(value, field) {
 
 function dateOrNull(value, field) {
   if (!value) return null;
-  const out = String(value).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(out)) fail(`${field}格式应为 YYYY-MM-DD`);
+  const out = String(value).trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(out) ? new Date(`${out}T00:00:00Z`) : null;
+  if (!parsed || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== out) fail(`${field}须为有效日期（YYYY-MM-DD）`);
   return out;
 }
 

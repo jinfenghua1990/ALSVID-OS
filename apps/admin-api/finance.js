@@ -5,10 +5,10 @@ const { createHash } = require('node:crypto');
 
 const fail=(message,statusCode=400)=>{throw Object.assign(new Error(message),{statusCode})};
 const text=(value,max=2000)=>typeof value==='string'?value.trim().slice(0,max):'';
-const amount=(value,{positive=false}={})=>{const valueText=String(value??'').trim();if(!/^\d{1,14}(?:\.\d{1,6})?$/.test(valueText)||(positive&&!/[1-9]/.test(valueText)))fail(positive?'金额须为正数，最多六位小数':'金额须为非负数，最多六位小数');const [whole,fraction='']=valueText.split('.');return `${whole}.${fraction.padEnd(6,'0')}`};
+const amount=(value,{positive=false,maxWhole=14}={})=>{const valueText=typeof value==='number'&&Number.isFinite(value)?String(value):typeof value==='string'?value.trim():'';if(!new RegExp(`^\\d{1,${maxWhole}}(?:\\.\\d{1,6})?$`).test(valueText)||(positive&&!/[1-9]/.test(valueText)))fail(positive?'金额须为正数，最多六位小数':'金额须为非负数，最多六位小数');const [whole,fraction='']=valueText.split('.');return `${whole}.${fraction.padEnd(6,'0')}`};
 const units=value=>BigInt(value.replace('.',''));
 const fromUnits=value=>`${value/1000000n}.${String(value%1000000n).padStart(6,'0')}`;
-const currency=value=>{const valueText=text(value,3).toUpperCase();if(!/^[A-Z]{3}$/.test(valueText))fail('币种须为三位大写代码');return valueText};
+const currency=value=>{const valueText=typeof value==='string'?value.trim().toUpperCase():'';if(!/^[A-Z]{3}$/.test(valueText))fail('币种须为三位大写代码');return valueText};
 const date=value=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||Number.isNaN(Date.parse(`${value}T00:00:00Z`))||new Date(`${value}T00:00:00Z`).toISOString().slice(0,10)!==value)fail('日期格式须为 YYYY-MM-DD');return value};
 const sourceTypes=['MANUAL','PROCUREMENT_PO','COMMERCE_ORDER','LOGISTICS_SHIPMENT'];
 /**
@@ -55,13 +55,13 @@ function createFinanceStore(url,governance){
  return{
   summary,
   async createDocument(input){
-   if(!['SUPPLIER_INVOICE','CUSTOMER_INVOICE','SUPPLIER_CREDIT_NOTE','CUSTOMER_CREDIT_NOTE','DEBIT_NOTE','OTHER'].includes(input.documentType)||!isUuidv7(input.partnerId)||!Array.isArray(input.lines)||!input.lines.length)fail('财务单据资料无效');
+   if(!['SUPPLIER_INVOICE','CUSTOMER_INVOICE','SUPPLIER_CREDIT_NOTE','CUSTOMER_CREDIT_NOTE','DEBIT_NOTE','OTHER'].includes(input.documentType)||!isUuidv7(input.partnerId)||!Array.isArray(input.lines)||!input.lines.length||input.lines.length>500)fail('财务单据资料无效');
    const id=String(input.id||uuidv7()).toLowerCase();if(!isUuidv7(id))fail('财务单据请求编号无效');
    const curr=currency(input.currency),issue=date(input.issueDate),due=input.dueDate?date(input.dueDate):null,sourceType=input.sourceType||'MANUAL',sourceId=input.sourceId?String(input.sourceId).toLowerCase():null,externalReference=text(input.externalReference,200)||null,note=text(input.note,2000);
    if(due&&due<issue)fail('到期日不能早于开票日');if(!sourceTypes.includes(sourceType))fail('财务来源类型无效');
    const lines=input.lines.map(line=>{
     if(!categories.includes(line.category))fail('单据行类别无效');
-    const normalized={category:line.category,description:text(line.description,1000),quantity:amount(line.quantity??1,{positive:true}),unit:text(line.unit,40).toUpperCase()||'EA',unitPrice:amount(line.unitPrice??0),netAmount:amount(line.netAmount),taxAmount:amount(line.taxAmount??0),skuUuid:line.skuUuid?String(line.skuUuid).toLowerCase():null,shipmentUuid:line.shipmentUuid?String(line.shipmentUuid).toLowerCase():null,metadata:line.metadata||{}};
+    const normalized={category:line.category,description:text(line.description,1000),quantity:amount(line.quantity??1,{positive:true,maxWhole:12}),unit:text(line.unit,40).toUpperCase()||'EA',unitPrice:amount(line.unitPrice??0),netAmount:amount(line.netAmount),taxAmount:amount(line.taxAmount??0),skuUuid:line.skuUuid?String(line.skuUuid).toLowerCase():null,shipmentUuid:line.shipmentUuid?String(line.shipmentUuid).toLowerCase():null,metadata:line.metadata==null?{}:typeof line.metadata==='object'&&!Array.isArray(line.metadata)&&JSON.stringify(line.metadata).length<=10000?line.metadata:fail('单据行附加信息无效')};
     if(normalized.skuUuid&&!isUuidv7(normalized.skuUuid))fail('SKU 无效');if(normalized.shipmentUuid&&!isUuidv7(normalized.shipmentUuid))fail('发运批次无效');
     return normalized;
    });

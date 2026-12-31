@@ -28,13 +28,17 @@ const dateOnly = (value) => {
   return s;
 };
 const money = (value, { allowZero = true } = {}) => {
-  const n = Number(value ?? 0);
-  if (!Number.isFinite(n) || n < 0) fail('金额须为非负数');
+  // 只接受数字或十进制字符串（最多两位小数、12 位整数，与 numeric(14,2) 对齐）；
+  // 布尔/数组/十六进制/科学计数不得静默折算成金额。
+  const raw = value ?? 0;
+  const s = typeof raw === 'number' ? (Number.isFinite(raw) ? String(raw) : '') : typeof raw === 'string' ? raw.trim() : '';
+  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(s)) fail('金额须为非负数（最多两位小数）');
+  const n = Number(s);
   if (!allowZero && n === 0) fail('金额须大于 0');
-  return Math.round(n * 100) / 100;
+  return n;
 };
 const int = (value, { min = 1, max = 100000 } = {}) => {
-  const n = Number(value);
+  const n = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
   if (!Number.isInteger(n) || n < min || n > max) fail(`数量须为 ${min}-${max} 的整数`);
   return n;
 };
@@ -470,7 +474,7 @@ function createSalesOrderStore(url) {
     const factoryName = text(input.factory, 120);
     const idempotencyKey=String(input.idempotencyKey||'').trim().toLowerCase();
     if(!isUuidv7(idempotencyKey))fail('销售订单幂等编号无效');
-    const request={customerId:text(input.customerId,64)||null,customerName:text(input.customerName,120),skuCode,quantity,unitPrice,currency,channel,dueDate,factory:factoryName,consigneeName:text(input.consigneeName,120),consigneeCountry:text(input.consigneeCountry,80),consigneeAddress:text(input.consigneeAddress,300),consigneePhone:text(input.consigneePhone,60),consigneeEmail:text(input.consigneeEmail,120),note:text(input.note,500)};
+    if(text(input.customerId,64)&&!isUuidv7(text(input.customerId,64).toLowerCase()))fail('客户编号无效');if(text(input.consigneeEmail,120)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(input.consigneeEmail,120)))fail('收货邮箱格式无效');const request={customerId:text(input.customerId,64).toLowerCase()||null,customerName:text(input.customerName,120),skuCode,quantity,unitPrice,currency,channel,dueDate,factory:factoryName,consigneeName:text(input.consigneeName,120),consigneeCountry:text(input.consigneeCountry,80),consigneeAddress:text(input.consigneeAddress,300),consigneePhone:text(input.consigneePhone,60),consigneeEmail:text(input.consigneeEmail,120),note:text(input.note,500)};
     const requestHash=createHash('sha256').update(JSON.stringify(request)).digest('hex');
 
     return tx('sales.order.create', 'sales/orders', async (client) => {

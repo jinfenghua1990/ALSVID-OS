@@ -348,7 +348,11 @@ function createProductStore(connectionString) {
       if (master) validateVehicleStatus(input.status);
       if (master) input = { ...input, specs: master.specs };
       const id = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(input.id||'')) ? input.id.toLowerCase() : uuidv7();
-      if (!['vehicle','part'].includes(input.kind) || !input.name || !input.productType || !input.ownership) throw new Error('产品类型、名称、品类与归属必填');
+      if (!['vehicle','part'].includes(input.kind) || typeof input.name !== 'string' || !input.name.trim() || input.name.length > 200 || !input.productType || !input.ownership) throw new Error('产品类型、名称、品类与归属必填');
+      if (input.status !== undefined && !['启用','停用'].includes(input.status)) throw new Error('产品状态无效');
+      if (input.uses !== undefined && (!Array.isArray(input.uses) || input.uses.length > 100 || input.uses.some(u => typeof u !== 'string' || u.length > 120))) throw new Error('产品用途无效');
+      if (String(input.platform || '').length > 40) throw new Error('产品平台无效');
+      if (input.specs !== undefined && (!input.specs || typeof input.specs !== 'object' || Array.isArray(input.specs) || Object.keys(input.specs).length > 300 || JSON.stringify(input.specs).length > 100000)) throw new Error('产品参数无效');
       if (!validProductSkuBase(input.kind,input.ownership,input.productType,input.model,TEMPLATES,OWNERSHIP) || input.kind === 'vehicle' && (input.productType !== 'EBI')) throw new Error('产品型号或归属编码无效');
       return withAudit('product.create',`products/${id}`,async c=>{ const fields=(await c.query('SELECT code,data_type AS type,options,level,templates,enabled,required FROM fields')).rows;const specs={...(input.specs||{})};if(input.kind==='vehicle'&&input.productType==='EBI')specs.compliance_standard='EN 15194:2017+A1:2023';validateProductSpecs(specs,fields,input.productType);
         // SEO 商品 ID 是商城 URL 的唯一真源：建库前先规范化并确认没有被别的产品占用。
@@ -367,6 +371,11 @@ function createProductStore(connectionString) {
         if (!old) throw new Error('产品不存在');
         if (old.deleted_at) { const e=new Error('已删除商品请先恢复，再编辑'); e.code='PRODUCT_DELETED'; throw e; }
         if (old.kind === 'vehicle') { validateVehicleStatus(input.status); if (input.specs !== undefined) validatePhysicalSpecs(input.specs); }
+        if (input.status !== undefined && !['启用','停用'].includes(input.status)) throw new Error('产品状态无效');
+        if (input.name !== undefined && (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 200)) throw new Error('产品名称无效');
+        if (input.uses !== undefined && (!Array.isArray(input.uses) || input.uses.length > 100 || input.uses.some(u => typeof u !== 'string' || u.length > 120))) throw new Error('产品用途无效');
+        if (input.platform !== undefined && String(input.platform || '').length > 40) throw new Error('产品平台无效');
+        if (input.specs !== undefined && (!input.specs || typeof input.specs !== 'object' || Array.isArray(input.specs) || Object.keys(input.specs).length > 300 || JSON.stringify(input.specs).length > 100000)) throw new Error('产品参数无效');
         if (old.version !== input.version) { const e=new Error('数据已被其他操作更新'); e.code='VERSION_CONFLICT'; throw e; }
         const before=await hydrate(c,old);
         if (before.skus.length && ((input.ownership && input.ownership!==old.ownership) || (input.productType && input.productType!==old.productType) || (old.kind==='vehicle' && input.model!==undefined && input.model!==old.model))) throw new Error('已存在 SKU 的产品不能修改归属、型号或品类');
@@ -533,7 +542,8 @@ function createProductStore(connectionString) {
         const row = (await c.query('SELECT entity_uuid,note,safety_stock,ean13 FROM skus WHERE product_id=$1 AND code=$2', [id, sku])).rows[0];
         if (!row) throw new Error('SKU 不存在');
         const note = input.note === undefined ? row.note : String(input.note || '').slice(0, 200);
-        const stock = input.safetyStock === undefined ? row.safety_stock : Math.max(0, Math.trunc(Number(input.safetyStock) || 0));
+        if (input.safetyStock !== undefined && (!Number.isSafeInteger(Number(input.safetyStock)) || Number(input.safetyStock) < 0 || Number(input.safetyStock) > 100000000 || typeof input.safetyStock === 'boolean')) throw new Error('安全库存须为非负整数');
+        const stock = input.safetyStock === undefined ? row.safety_stock : Number(input.safetyStock);
         let ean13 = row.ean13;
         if (input.ean13 !== undefined) {
           const raw = String(input.ean13 || '').trim();

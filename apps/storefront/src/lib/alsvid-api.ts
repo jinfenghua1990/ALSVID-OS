@@ -282,11 +282,6 @@ export async function getPublishedLegalPaths(locale: Locale) {
   return await getJson<string[]>(`/api/cms/pages/legal-paths?locale=${locale}`) || [];
 }
 
-export async function getPublicLocations(capability: 'sales' | 'service') {
-  const result = await getJson<{ data: PublicLocation[] }>(`/api/public/dealer-locations?capability=${capability}`);
-  return result?.data || [];
-}
-
 export async function getPublicTestRideSlots() {
   const url = resolveUrl('/api/public/store-appointments/slots');
   if (!url) return { slots: [] as PublicTestRideSlot[], available: false };

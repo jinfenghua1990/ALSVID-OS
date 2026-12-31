@@ -19,10 +19,10 @@ function createFinanceReports(url, governance) {
   async function report() {
     const [cashflow, tax, unallocated, overdue, staleDrafts, duplicates, solo, balances] = await Promise.all([
       q(`SELECT to_char(value_date,'YYYY-MM') AS month, currency, direction, sum(amount)::text AS amount, count(*)::int AS n
-         FROM finance_v_payments WHERE allocation_status<>'REVERSED' GROUP BY 1,2,3 ORDER BY 1 DESC,2,3 LIMIT 120`),
+         FROM finance_v_payments WHERE allocation_status<>'REVERSED' GROUP BY 1,2,3 ORDER BY 1 DESC,2,3`),
       q(`SELECT to_char(d.issue_date,'YYYY-MM') AS month, d.currency, sum(l.net_amount)::text AS net, sum(l.tax_amount)::text AS tax, count(DISTINCT d.id)::int AS docs
          FROM finance_documents d JOIN finance_document_lines l ON l.document_id=d.id
-         WHERE d.status='POSTED' GROUP BY 1,2 ORDER BY 1 DESC,2 LIMIT 60`),
+         WHERE d.status='POSTED' GROUP BY 1,2 ORDER BY 1 DESC,2`),
       q(`SELECT p.id, p.payment_number, p.direction, p.currency, p.unallocated_amount::text AS amount, p.value_date::text AS "valueDate", pa.display_name AS partner
          FROM finance_v_payments p LEFT JOIN partners pa ON pa.id=p.partner_id
          WHERE p.allocation_status IN ('UNALLOCATED','PARTIAL') AND p.unallocated_amount>0 ORDER BY p.value_date LIMIT 50`),
@@ -62,7 +62,7 @@ function createFinanceReports(url, governance) {
     if (errors.length) anomalies.push({ key: 'fin-read-error', level: 'red', title: '财务报表部分数据读取失败（' + errors.join('、') + '），勿据此判断无异常', count: errors.length, target: ['finance', 'finance'] });
     let lockedPeriods = [];
     if (governance) { try { lockedPeriods = await governance.lockedPeriods(); } catch (_) { lockedPeriods = []; } }
-    return { cashflow, tax, unallocated, overdue, staleDrafts, duplicates, solo, balances, anomalies, errors, lockedPeriods, generatedAt: new Date().toISOString() };
+    return { cashflow, tax, unallocated, overdue, staleDrafts, duplicates, solo, balances, anomalies, errors, lockedPeriods, detailLimits: { unallocated: 50, overdue: 50, staleDrafts: 50, duplicates: 50, solo: 20 }, generatedAt: new Date().toISOString() };
   }
 
   async function statement(partnerId) {

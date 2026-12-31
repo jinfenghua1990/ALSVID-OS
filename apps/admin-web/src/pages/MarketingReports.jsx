@@ -23,7 +23,7 @@ export default function MarketingReports({ active = true, section }) {
         <div key={label} className="metric-card"><span className="metric-label">{label}</span><strong>{f.unknown ? '—' : v}</strong></div>)}
     </div>
     {(section === 'overview' || section === 'channels') && <div className="card mb16">
-      <div className="section-title" style={{ marginTop: 0 }}>UTM 归因</div>
+      <div className="section-title" style={{ marginTop: 0 }}>UTM 归因 <span className="hint">按浏览量 Top {data.utmLimit||50}</span></div>
       {data.utm.length ? <table className="table"><thead><tr><th>来源</th><th>媒介</th><th>活动</th><th>浏览</th><th>加购</th><th>结算</th><th>成交</th></tr></thead>
         <tbody>{data.utm.map((r, i) => <tr key={i}><td>{r.source}</td><td>{r.medium}</td><td>{r.campaign}</td><td>{r.views}</td><td>{r.carts}</td><td>{r.checkouts}</td><td>{r.purchases}</td></tr>)}</tbody></table>
         : <p className="hint">暂无带 UTM 的访问。用下方生成器发链接后自动归因。</p>}

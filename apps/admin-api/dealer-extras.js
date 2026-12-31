@@ -31,7 +31,7 @@ function createDealerExtras(url) {
       q(`SELECT c.id, c.name, count(DISTINCT o.id)::int AS orders FROM dealer_companies c
          LEFT JOIN dealer_company_memberships m ON m.company_id=c.id AND m.ended_at IS NULL
          LEFT JOIN dealer_orders o ON o.dealer_user_uuid=m.dealer_user_uuid
-         GROUP BY c.id,c.name ORDER BY c.name LIMIT 100`),
+         GROUP BY c.id,c.name ORDER BY c.name`),
     ]);
     return { todos: todos?.[0] || null, monthPurchase: month || [], unpaid: unpaid || [], companies: companies || [], generatedAt: new Date().toISOString() };
   }
@@ -42,7 +42,7 @@ function createDealerExtras(url) {
         o.created_at AS "createdAt"
       FROM dealer_orders o
       JOIN dealer_company_memberships m ON m.dealer_user_uuid=o.dealer_user_uuid AND m.ended_at IS NULL
-      WHERE m.company_id=$1 ORDER BY o.created_at DESC LIMIT 200`, [companyId]);
+      WHERE m.company_id=$1 ORDER BY o.created_at DESC`, [companyId]);
   }
 
   /** 复购：取该经销商最近一单行项目，返回草稿数据（不直接建单，用户确认后走现有订货提交）。 */

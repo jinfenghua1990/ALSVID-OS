@@ -79,12 +79,12 @@ function createInventory(connectionString){const pool=createPool(connectionStrin
   LEFT JOIN inventory_reservations r ON l.source_type='sales_order' AND r.id::text=l.source_id
   LEFT JOIN inventory_adjustments ia ON l.source_type='manual_adjustment' AND ia.id::text=l.source_id
   LEFT JOIN inventory_outbound_orders oo ON l.source_type='outbound_order' AND oo.id=l.source_id
-  ORDER BY l.created_at DESC,l.id DESC LIMIT 500`)).rows;const ready=(await pool.query("SELECT to_regclass('alsvid_v2.inventory_non_sku_ledger') IS NOT NULL AS ready")).rows[0].ready;if(!ready)return skuRows;const otherRows=(await pool.query(`SELECT l.id,l.source_type AS "sourceType",l.source_id::text AS "sourceId",l.line_no AS "lineNo",
+  ORDER BY l.created_at DESC,l.id DESC LIMIT 500`)).rows;const skuTotal=Number((await pool.query('SELECT count(*)::int AS n FROM inventory_ledger l JOIN inventory_location_ledger il ON il.inventory_ledger_uuid=l.id')).rows[0].n);const ready=(await pool.query("SELECT to_regclass('alsvid_v2.inventory_non_sku_ledger') IS NOT NULL AS ready")).rows[0].ready;if(!ready)return{rows:skuRows,total:skuTotal,limit:500};const otherRows=(await pool.query(`SELECT l.id,l.source_type AS "sourceType",l.source_id::text AS "sourceId",l.line_no AS "lineNo",
   CASE WHEN l.item_kind='PART' THEN '零件 · '||p.name ELSE '整车 · '||v.vin END AS sku,w.id AS "warehouseId",w.name AS warehouse,loc.code AS "locationCode",loc.name AS location,l.quantity_delta AS "quantityDelta",l.created_at AS "createdAt",
   NULL::text AS "fromWarehouse",w.name AS "toWarehouse",NULL::text AS actor,''::text AS note,''::text AS "orderNo"
   FROM inventory_non_sku_ledger l JOIN warehouse_locations loc ON loc.id=l.location_uuid JOIN warehouses w ON w.entity_uuid=loc.warehouse_uuid
   LEFT JOIN products p ON p.entity_uuid=l.product_uuid LEFT JOIN vins v ON v.entity_uuid=l.vin_uuid
-  ORDER BY l.created_at DESC,l.id DESC LIMIT 500`)).rows;return [...skuRows,...otherRows].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,500)}
+  ORDER BY l.created_at DESC,l.id DESC LIMIT 500`)).rows;const otherTotal=Number((await pool.query('SELECT count(*)::int AS n FROM inventory_non_sku_ledger')).rows[0].n);return{rows:[...skuRows,...otherRows].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,500),total:skuTotal+otherTotal,limit:500}}
  async function listLocations(warehouseId=null){return (await pool.query(`SELECT l.id,l.warehouse_uuid AS "warehouseUuid",w.id AS "warehouseId",w.name AS warehouse,
   l.code,l.name,l.location_type AS "locationType",l.parent_location_uuid AS "parentLocationUuid",pl.code AS "parentCode",l.is_default AS "isDefault",l.status,l.created_by AS "createdBy",l.created_at AS "createdAt"
   FROM warehouse_locations l JOIN warehouses w ON w.entity_uuid=l.warehouse_uuid LEFT JOIN warehouse_locations pl ON pl.id=l.parent_location_uuid
@@ -94,7 +94,7 @@ function createInventory(connectionString){const pool=createPool(connectionStrin
   FROM inventory_location_ledger l JOIN warehouse_locations loc ON loc.id=l.location_uuid
   JOIN warehouses w ON w.entity_uuid=loc.warehouse_uuid JOIN skus s ON s.entity_uuid=l.sku_uuid
   GROUP BY l.location_uuid,loc.code,loc.name,w.id,w.name,s.code HAVING sum(l.quantity_delta)<>0
-  ORDER BY w.name,loc.code,s.code`)).rows;const ready=(await pool.query("SELECT to_regclass('alsvid_v2.inventory_non_sku_ledger') IS NOT NULL AS ready")).rows[0].ready;if(!ready)return skuRows;const otherRows=(await pool.query(`SELECT l.location_uuid AS "locationId",loc.code AS "locationCode",loc.name AS location,w.id AS "warehouseId",w.name AS warehouse,
+  ORDER BY w.name,loc.code,s.code`)).rows;const ready=(await pool.query("SELECT to_regclass('alsvid_v2.inventory_non_sku_ledger') IS NOT NULL AS ready")).rows[0].ready;if(!ready)return{rows:skuRows,total:skuTotal,limit:500};const otherRows=(await pool.query(`SELECT l.location_uuid AS "locationId",loc.code AS "locationCode",loc.name AS location,w.id AS "warehouseId",w.name AS warehouse,
   CASE WHEN l.item_kind='PART' THEN '零件 · '||p.name ELSE '整车 · '||v.vin END AS sku,sum(l.quantity_delta) AS quantity
   FROM inventory_non_sku_ledger l JOIN warehouse_locations loc ON loc.id=l.location_uuid JOIN warehouses w ON w.entity_uuid=loc.warehouse_uuid
   LEFT JOIN products p ON p.entity_uuid=l.product_uuid LEFT JOIN vins v ON v.entity_uuid=l.vin_uuid
@@ -146,10 +146,11 @@ function createInventory(connectionString){const pool=createPool(connectionStrin
   LEFT JOIN condition_balances cb ON cb.sku_uuid=k.sku_uuid AND cb.warehouse_uuid=k.warehouse_uuid
   ORDER BY consistent,warehouse,sku`)).rows}
  async function requireStocktakeSchema(c=pool){const ready=(await c.query("SELECT to_regclass('alsvid_v2.inventory_stocktakes') IS NOT NULL AND to_regclass('alsvid_v2.inventory_stocktake_counts') IS NOT NULL AS ready")).rows[0].ready;if(!ready)throw Object.assign(new Error('库存盘点迁移尚未执行'),{code:'INVENTORY_STOCKTAKE_PENDING'})}
- async function listStocktakes(){await requireInventoryLedger();await requireStocktakeSchema();const [stocktakes,counts]=await Promise.all([
-  pool.query(`SELECT s.*,w.id AS warehouse_id,w.warehouse_code,w.name AS warehouse_name FROM inventory_stocktakes s JOIN warehouses w ON w.entity_uuid=s.warehouse_uuid ORDER BY s.opened_at DESC LIMIT 200`),
+ async function listStocktakes(){await requireInventoryLedger();await requireStocktakeSchema();const [stocktakes,counts,totals]=await Promise.all([
+  pool.query(`SELECT s.*,w.id AS warehouse_id,w.warehouse_code,w.name AS warehouse_name FROM inventory_stocktakes s JOIN warehouses w ON w.entity_uuid=s.warehouse_uuid ORDER BY (s.status='OPEN') DESC,s.opened_at DESC LIMIT 200`),
   pool.query(`SELECT c.*,s.stocktake_number,l.code AS location_code,l.name AS location,k.code AS sku,p.name AS part_name,v.vin AS vehicle_vin FROM inventory_stocktake_counts c JOIN inventory_stocktakes s ON s.id=c.stocktake_id JOIN warehouse_locations l ON l.id=c.location_uuid LEFT JOIN skus k ON k.entity_uuid=c.sku_uuid LEFT JOIN products p ON p.entity_uuid=c.product_uuid LEFT JOIN vins v ON v.entity_uuid=c.vin_uuid ORDER BY c.counted_at DESC,c.id DESC LIMIT 5000`),
- ]);return{stocktakes:stocktakes.rows,counts:counts.rows}}
+  pool.query(`SELECT (SELECT count(*) FROM inventory_stocktakes)::int AS stocktakes,(SELECT count(*) FROM inventory_stocktake_counts)::int AS counts`),
+ ]);return{stocktakes:stocktakes.rows,counts:counts.rows,totals:totals.rows[0]||{},limits:{stocktakes:200,counts:5000}}}
  async function listStocktakeItems(){await requireNonSkuInventorySchema();const [parts,vehicles]=await Promise.all([
   pool.query(`SELECT entity_uuid AS id,name,COALESCE(NULLIF(specs->>'unit',''),'件') AS unit FROM products WHERE kind='part' AND status='启用' ORDER BY name`),
   pool.query(`SELECT entity_uuid AS id,vin,sku_code AS sku FROM vins WHERE status<>'报废' ORDER BY vin`),

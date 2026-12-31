@@ -931,7 +931,7 @@ function createSalesOrderStore(url) {
          LEFT JOIN warehouses w ON w.entity_uuid = v.current_warehouse_uuid
          LEFT JOIN sales_orders o ON o.id = v.sales_order_uuid
         ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-        ORDER BY v.created_at DESC LIMIT 500`,
+        ORDER BY v.created_at DESC`,
       args,
     )).rows;
     // 8090 的「整车序列号」台账成本以 CNY 展示；8089 成本按订单币种存两位小数，这里折回 CNY。

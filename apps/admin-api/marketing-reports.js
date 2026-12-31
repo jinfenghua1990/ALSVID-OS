@@ -32,7 +32,7 @@ function createMarketingReports(url) {
     return {
       days: span,
       funnel: { views: byEvent.ViewProduct || 0, carts: byEvent.AddToCart || 0, checkouts: byEvent.BeginCheckout || 0, purchases: byEvent.Purchase || 0, unknown: funnel === null },
-      utm: utm || [],
+      utm: utm || [], utmLimit: 50,
       coupons: coupons.map(c => ({ id: c.id, name: c.name || c.id, enabled: !!c.enabled, start: c.start || null, end: c.end || null })),
       couponNote: '券配置以商城运营›价格设置为准；持有/核销未通电，配了暂不能用',
       pages: pages?.[0] || null,
@@ -51,14 +51,18 @@ function createMarketingReports(url) {
 
   /** GMC feed 草稿校验：只列已发布 listing 的真实字段缺口，不生成提交文件、不编运费/税费。 */
   async function gmcDraft() {
-    const rows = await q(`SELECT id::text AS id, status FROM storefront_listings ORDER BY created_at DESC LIMIT 100`);
-    if (rows === null) return { unknown: true, items: [], note: 'listing 读取失败' };
+    const [rows, counts] = await Promise.all([
+      q(`SELECT id::text AS id, status FROM storefront_listings ORDER BY created_at DESC LIMIT 20`),
+      q(`SELECT count(*)::int AS total, count(*) FILTER (WHERE status='published')::int AS published FROM storefront_listings`),
+    ]);
+    if (rows === null || counts === null) return { unknown: true, items: [], note: 'listing 读取失败' };
     return {
       unknown: false,
-      total: rows.length,
-      published: rows.filter(r => r.status === 'published').length,
+      total: counts[0]?.total ?? 0,
+      published: counts[0]?.published ?? 0,
+      itemsLimit: 20,
       note: '草稿校验：提交 GMC 前需主体/运费/税费口径拍板，本页不提交、不编造',
-      items: rows.slice(0, 20),
+      items: rows,
     };
   }
 

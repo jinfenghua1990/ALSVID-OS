@@ -5,7 +5,7 @@ import { uuidv7 } from '../uuidv7.js';
 // 库存盘点：后端盘点链（开批/录数/结账/取消）此前无前端入口。
 export default function StocktakePage({ active = true, user }) {
   const admin = user?.role === 'admin';
-  const [data, setData] = useState({ stocktakes: [], counts: [] });
+  const [data, setData] = useState({ stocktakes: [], counts: [], totals: {} });
   const [warehouses, setWarehouses] = useState([]);
   const [locations, setLocations] = useState([]);
   const [warehouseId, setWarehouseId] = useState('');
@@ -23,7 +23,7 @@ export default function StocktakePage({ active = true, user }) {
         api.inventoryStocktakes(),
         adminFetch('/api/warehouses').then(async r => { if (!r.ok) throw new Error('仓库读取失败'); return r.json(); }),
       ]);
-      setData({ stocktakes: result?.stocktakes || [], counts: result?.counts || [] });
+      setData({ stocktakes: result?.stocktakes || [], counts: result?.counts || [], totals: result?.totals || {} });
       setWarehouses((wh || []).filter(w => w.status === '启用'));
     } catch (e) { setError(e.message || '盘点数据读取失败'); }
     finally { setLoading(false); }
@@ -89,6 +89,6 @@ export default function StocktakePage({ active = true, user }) {
     </div>}
     {data.counts.length > 0 && <div className="table-scroll mt12"><table className="table"><thead><tr><th>批次</th><th>库位</th><th>对象</th><th>实盘</th><th>时间</th></tr></thead>
       <tbody>{data.counts.slice(0, 100).map(c => <tr key={c.id}><td>{c.stocktake_number}</td><td>{c.location_code}</td><td>{c.sku || c.part_name || c.vehicle_vin || c.item_kind}</td><td>{c.counted_quantity} {c.unit}</td><td>{c.counted_at ? new Date(c.counted_at).toLocaleString('zh-CN') : '—'}</td></tr>)}</tbody></table>
-      {data.counts.length > 100 && <p className="hint">最近 100 条（共 {data.counts.length} 条）</p>}</div>}
+      {data.counts.length > 100 && <p className="hint">最近 100 条（共 {data.totals?.counts ?? data.counts.length} 条）</p>}{Number(data.totals?.stocktakes)>data.stocktakes.length&&<p className="hint">盘点批次共 {data.totals.stocktakes} 个，页面显示进行中优先的最近 {data.stocktakes.length} 个。</p>}</div>}
   </section>;
 }

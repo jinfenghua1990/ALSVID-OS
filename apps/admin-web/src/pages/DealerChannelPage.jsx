@@ -3,9 +3,10 @@ import { portalRequest } from './PortalPage.jsx';
 import DealerCompaniesAdmin from './DealerCompaniesAdmin.jsx';
 import DealerOrdersAdmin from './DealerOrdersAdmin.jsx';
 import DealerReturnsAdmin from './DealerReturnsAdmin.jsx';
+import DealerExtras from './DealerExtras.jsx';
 import '../cockpit.css';
 
-const TABS = [['companies', '经销商管理与价格'], ['orders', '经销商订货'], ['returns', '退货处理']];
+const TABS = [['overview', '经销总览'], ['companies', '经销商管理与价格'], ['orders', '经销商订货'], ['returns', '退货处理']];
 
 export default function DealerChannelPage({ user, active = true, section = 'companies' }) {
   const [tab, setTab] = useState(section);
@@ -30,6 +31,7 @@ export default function DealerChannelPage({ user, active = true, section = 'comp
     <nav className="ck-seg" aria-label="渠道与经销分区">
       {TABS.map(([key, label]) => <button type="button" key={key} className={tab === key ? 'is-on' : ''} onClick={() => setTab(key)}>{label}</button>)}
     </nav>
+    {tab === 'overview' && <div className="ck-scroll"><DealerExtras active={active} onOpenTab={setTab} /></div>}
     {tab === 'companies' && <div className="ck-scroll"><DealerCompaniesAdmin active={active} accounts={accounts} /></div>}
     {tab === 'orders' && <DealerOrdersAdmin active={active} user={user} />}
     {tab === 'returns' && <DealerReturnsAdmin active={active} />}

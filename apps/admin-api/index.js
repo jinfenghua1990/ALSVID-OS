@@ -25,6 +25,13 @@ const { createInventory } = require('./inventory');
 const { createCompleteProductStore } = require('./create-complete');
 const { runAsActor } = require('./audit-context');
 const { apiAccessHook } = require('./access-policy');
+const { createGovernanceStore, DOMAINS } = require('./governance');
+const { createOrderOverview, registerOrderOverviewRoutes } = require('./order-overview');
+const { createFinanceReports, registerFinanceReportRoutes } = require('./finance-reports');
+const { createMarketingReports, registerMarketingReportRoutes } = require('./marketing-reports');
+const { createDealerExtras, registerDealerExtraRoutes } = require('./dealer-extras');
+const { createSupportDesk, registerSupportRoutes } = require('./support-desk');
+const { createTechSupport, registerTechSupportRoutes } = require('./tech-support');
 const { createCatalogStore, registerCatalogRoutes } = require('./catalog');
 const { createCmsStore, registerCmsRoutes } = require('./cms');
 const { createStorefrontListingStore, registerStorefrontListingRoutes } = require('./storefront-listings');
@@ -131,7 +138,8 @@ const authAttemptsCleanup = setInterval(() => {
 }, 60_000);
 authAttemptsCleanup.unref();
 function sessionToken(req) { const match=String(req.headers.cookie||'').match(/(?:^|;\s*)alsvid_session=([A-Za-z0-9_-]{43})(?:;|$)/); return match?.[1]||''; }
-app.addHook('onRequest',apiAccessHook(auth,sessionToken));
+const governance = process.env.DATABASE_URL ? createGovernanceStore(process.env.DATABASE_URL) : null;
+app.addHook('onRequest',apiAccessHook(auth,sessionToken,governance));
 app.addHook('onRequest',(req,reply,done)=>runAsActor(req.user?.username||'system',done));
 app.get('/api/auth/status',async req=>({initialized:auth?await auth.hasUsers():false,user:auth?await auth.user(sessionToken(req)):null}));
 app.get('/api/auth/registration',async()=>({enabled:!!auth?.registration.ready()}));
@@ -167,7 +175,8 @@ app.post('/api/auth/login',async(req,reply)=>{
   return{user:result.user};
 });
 app.post('/api/auth/logout',async(req,reply)=>{if(auth)await auth.logout(sessionToken(req));reply.header('Set-Cookie',`alsvid_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${cookieSecurity(req)}`);return{ok:true};});
-app.get('/api/accounts',async(req,reply)=>req.user.role==='admin'?auth.listUsers():reply.code(403).send({error:'仅管理员可管理账号'}));
+app.get('/api/accounts',async(req,reply)=>{if(req.user.role!=='admin')return reply.code(403).send({error:'仅管理员可管理账号'});const users=await auth.listUsers();const scopes=governance?await governance.listScopes().catch(()=>({})):{};return{users,scopes,domains:DOMAINS};});
+app.put('/api/accounts/:id/scopes',async(req,reply)=>{if(req.user.role!=='admin')return reply.code(403).send({error:'仅管理员可设置权限'});if(!governance)return reply.code(503).send({error:'权限服务不可用'});try{return await governance.setScopes(req.user.username,req.params.id,req.body?.domains)}catch(e){return reply.code(e.statusCode||500).send({error:e.statusCode?e.message:'权限设置失败'})}});
 app.post('/api/accounts',async(req,reply)=>{try{return reply.code(201).send(await auth.createUser(req.body||{},req.user.username))}catch(e){const allowed=['请输入有效邮箱或 3–64 位字母、数字、. _ - 账号','密码须为 8–20 个字符','角色无效'];return reply.code(e.code==='23505'?409:400).send({error:e.code==='23505'?'账号已存在':allowed.includes(e.message)?e.message:'创建账号失败'});}});
 app.patch('/api/accounts/:id',async(req,reply)=>{try{return await auth.updateUser(req.params.id,req.body||{},req.user.username)}catch(e){const allowed=['角色无效','状态无效','账号不存在','至少保留一个启用的管理员'];return reply.code(e.message==='账号不存在'?404:400).send({error:allowed.includes(e.message)?e.message:'更新账号失败'});}});
 app.post('/api/account/password',async(req,reply)=>{try{if(typeof req.body?.oldPassword!=='string')return reply.code(400).send({error:'请输入原密码'});await auth.setPassword(req.user.id,req.body?.newPassword,req.user.username,req.body.oldPassword);reply.header('Set-Cookie',`alsvid_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${cookieSecurity(req)}`);return{ok:true};}catch(e){const allowed=['原密码不正确','密码须为 8–20 个字符'];return reply.code(400).send({error:allowed.includes(e.message)?e.message:'修改密码失败'});}});
@@ -178,7 +187,13 @@ const dealerApplications = process.env.DATABASE_URL ? createDealerApplications(p
 registerDealerApplicationArchiveRoutes(app, process.env.DATABASE_URL ? createDealerApplicationArchive(process.env.DATABASE_URL) : null);
 const productDrafts = process.env.DATABASE_URL ? createProductDrafts(process.env.DATABASE_URL) : null;
 const pgService = process.env.DATABASE_URL ? createServiceStore(process.env.DATABASE_URL) : null;
-registerFinanceRoutes(app, process.env.DATABASE_URL ? createFinanceStore(process.env.DATABASE_URL) : null);
+registerFinanceRoutes(app, process.env.DATABASE_URL ? createFinanceStore(process.env.DATABASE_URL, governance) : null);
+registerOrderOverviewRoutes(app, process.env.DATABASE_URL ? createOrderOverview(process.env.DATABASE_URL) : null);
+registerFinanceReportRoutes(app, process.env.DATABASE_URL ? createFinanceReports(process.env.DATABASE_URL, governance) : null, governance);
+registerMarketingReportRoutes(app, process.env.DATABASE_URL ? createMarketingReports(process.env.DATABASE_URL) : null);
+registerDealerExtraRoutes(app, process.env.DATABASE_URL ? createDealerExtras(process.env.DATABASE_URL) : null);
+registerSupportRoutes(app, process.env.DATABASE_URL ? createSupportDesk(process.env.DATABASE_URL) : null);
+registerTechSupportRoutes(app, process.env.DATABASE_URL ? createTechSupport(process.env.DATABASE_URL) : null);
 registerSalesOrderRoutes(app, process.env.DATABASE_URL ? createSalesOrderStore(process.env.DATABASE_URL) : null);
 // 【孤儿遗留 · 待裁决】8090 口径库存台账（均价成本 / 流水金额 / 仓库健康度），只读迁移列，
 // 与原生库存核算双口径并存、无后台页面入口。保留或下线待用户裁决，见 docs/legacy-orphans.md。
@@ -922,8 +937,8 @@ app.put('/api/production-deliveries/:id/items',async(req,reply)=>{if(!pgService)
 app.put('/api/production-deliveries/:id/vins',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'生产服务不可用'});try{return await pgService.assignDeliveryVins(req.params.id,req.body||{})}catch(e){const a=['VIN 列表无效','发运记录不存在','只有待发运批次可以分配 VIN','VIN 数量不能超过批次发运数量','VIN 不属于该生产订单','VIN 已分配给其他发运批次'];return reply.code(e.message==='发运记录不存在'?404:e.code==='23505'?409:400).send({error:a.includes(e.message)?e.message:e.code==='23505'?'VIN 已分配给其他发运批次':'分配发运 VIN 失败'})}});
 app.get('/api/production-deliveries/:id/receipts',async(req,reply)=>pgService?pgService.listDeliveryReceipts(req.params.id):reply.code(503).send({error:'生产服务不可用'}));
 app.post('/api/production-deliveries/:id/receive',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'生产服务不可用'});try{return await pgService.receiveDelivery(req.params.id,req.body||{})}catch(e){const allowed=['签收编号、数量或 VIN 列表无效','发运记录不存在','只有在途发运记录可以签收','海外仓签收入库前须完成清关或确认无需清关','该发运记录已全部签收入库','该发运记录已签收入库','签收数量不能超过本批发运数量','本次签收后仍有未到数量，必须填写差异说明','签收数量超过本批剩余发运数量','签收数量超过该车型本批剩余分配数量','签收编号已用于其他记录','签收 VIN 未分配给该发运批次','签收 VIN 已登记到货','收货库位无效或已停用','库存账本与仓库余额不一致，不能入库'];return reply.code(e.statusCode||(e.message==='库存账本与仓库余额不一致，不能入库'?409:400)).send({error:allowed.includes(e.message)?e.message:'签收入库失败'})}});
-app.get('/api/finance/production-costs',async(req,reply)=>pgService?pgService.listProductionCosts():reply.code(503).send({error:'生产成本服务不可用'}));
-app.get('/api/production-orders/:id/finance',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'生产服务不可用'});try{return await pgService.listProductionFinance(req.params.id)}catch(e){return reply.code(e.message==='生产订单不存在'?404:500).send({error:e.message==='生产订单不存在'?e.message:'读取付款与发票失败'})}});
+app.get('/api/finance/production-costs',async(req,reply)=>req.user.role!=='admin'?reply.code(403).send({error:'仅管理员可查看生产成本'}):pgService?pgService.listProductionCosts():reply.code(503).send({error:'生产成本服务不可用'}));
+app.get('/api/production-orders/:id/finance',async(req,reply)=>{if(req.user.role!=='admin')return reply.code(403).send({error:'仅管理员可查看付款与发票'});if(!pgService)return reply.code(503).send({error:'生产服务不可用'});try{return await pgService.listProductionFinance(req.params.id)}catch(e){return reply.code(e.message==='生产订单不存在'?404:500).send({error:e.message==='生产订单不存在'?e.message:'读取付款与发票失败'})}});
 app.post('/api/production-orders/:id/payments',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'生产服务不可用'});try{return reply.code(201).send(await pgService.addProductionPayment(req.params.id,req.body||{}))}catch(e){const allowed=['生产订单不存在','请填写有效的付款日期、付款主体、收款方和付款金额','付款请求编号已用于不同内容'];return reply.code(e.statusCode|| (e.message==='生产订单不存在'?404:400)).send({error:allowed.includes(e.message)?e.message:'登记付款失败'})}});
 app.post('/api/production-orders/:id/invoices',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'生产服务不可用'});try{return reply.code(201).send(await pgService.addProductionInvoice(req.params.id,req.body||{}))}catch(e){const allowed=['生产订单不存在','发票状态、发票号码或备注无效','开票日期无效','请填写有效的开票日期、发票号码和发票金额','发票金额无效','发票请求编号已用于不同内容'];return reply.code(e.statusCode|| (e.message==='生产订单不存在'?404:400)).send({error:allowed.includes(e.message)?e.message:'登记发票失败'})}});
 app.get('/api/production-orders',async(req,reply)=>pgService?pgService.listProductionOrdersV3():reply.code(503).send({error:'生产订单需要数据库存储'}));
@@ -965,7 +980,7 @@ app.post('/api/repairs', async (req, reply) => {
   if (!b.vin || !b.fault) return reply.code(400).send({error:'VIN 和故障描述必填'});
   try { return reply.code(201).send(await pgService.createRepair(b)); } catch(e) { const known=['服务网点编号无效','服务网点不存在','只能将维修工单分配给已启用的服务网点','维修配件 SKU 不存在','新工单不能直接完成或关闭','工单状态无效','工单类型无效','VIN 档案不存在','故障描述必填','维修数量必须为正整数'];return reply.code(400).send({error:known.includes(e.message)?e.message:e.code==='23503'?'VIN 或配件 SKU 不存在':'维修工单写入失败'}); }
 });
-app.get('/api/repairs/:id/finance',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'维修服务不可用'});try{return await pgService.repairFinance(req.params.id)}catch(e){return reply.code(e.message==='维修工单不存在'?404:500).send({error:e.message==='维修工单不存在'?e.message:'读取维修报价失败'})}});
+app.get('/api/repairs/:id/finance',async(req,reply)=>{if(req.user.role!=='admin')return reply.code(403).send({error:'仅管理员可查看维修报价'});if(!pgService)return reply.code(503).send({error:'维修服务不可用'});try{return await pgService.repairFinance(req.params.id)}catch(e){return reply.code(e.message==='维修工单不存在'?404:500).send({error:e.message==='维修工单不存在'?e.message:'读取维修报价失败'})}});
 app.post('/api/repairs/:id/quotes',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'维修服务不可用'});try{return reply.code(201).send(await pgService.createRepairQuote(req.params.id,req.body||{}))}catch(e){const a=['维修工单不存在','维修报价资料无效','维修报价工时费、配件费、其他费用不能为负数，请填写 0 或正数','维修报价总额须大于 0；保修免费维修请走保修判定','已完成或关闭的工单不能报价','已有维修收款，不能新建报价版本','报价编号已用于其他内容'];return reply.code(e.message==='维修工单不存在'?404:e.code==='VERSION_CONFLICT'?409:400).send({error:a.includes(e.message)?e.message:'创建维修报价失败'})}});
 app.post('/api/repairs/:id/quotes/:quoteId/decision',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'维修服务不可用'});try{return reply.code(201).send(await pgService.decideRepairQuote(req.params.id,req.params.quoteId,req.body||{}))}catch(e){const a=['维修工单不存在','维修报价不存在','该报价已由不同内容确认','只能确认最新报价版本','报价确认资料无效'];return reply.code(e.message==='维修工单不存在'||e.message==='维修报价不存在'?404:e.code==='VERSION_CONFLICT'?409:400).send({error:a.includes(e.message)?e.message:'保存报价确认失败'})}});
 app.post('/api/repairs/:id/quotes/:quoteId/payments',async(req,reply)=>{if(!pgService)return reply.code(503).send({error:'维修服务不可用'});try{return reply.code(201).send(await pgService.recordRepairPayment(req.params.id,req.params.quoteId,req.body||{}))}catch(e){const a=['维修工单不存在','维修报价不存在','请确认实际到账并填写有效收款资料','客户接受报价后才能登记收款','只能为最新报价版本登记收款','收款金额超过报价总额'];return reply.code(e.message==='维修工单不存在'||e.message==='维修报价不存在'?404:e.code==='23505'?409:400).send({error:a.includes(e.message)?e.message:e.code==='23505'?'该收款凭据已登记':'登记维修收款失败'})}});

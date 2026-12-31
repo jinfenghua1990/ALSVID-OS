@@ -1011,7 +1011,7 @@ function registerSalesOrderRoutes(app, store) {
     });
 
   route('GET', '/api/sales-orders', (req) => store.list({ status: req.query.status, q: req.query.q }));
-  route('GET', '/api/sales-orders/summary', () => store.summary());
+  route('GET', '/api/sales-orders/summary', () => store.summary(), { write: true }); // 含金额/毛利，仅管理员（权限分权）
   route('GET', '/api/sales-orders/options', () => store.formOptions());
   route('GET', '/api/sales-orders/tracking', (req) => store.tracking({ q: req.query.q }));
   route('GET', '/api/sales-orders/assets', (req) => store.assetLedger({ owner: req.query.owner, q: req.query.q }));

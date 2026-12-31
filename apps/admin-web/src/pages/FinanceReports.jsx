@@ -1,0 +1,56 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { AnomalyList, money } from './UnifiedOrdersPage.jsx';
+
+// 财务软提醒报表：异常标红、现金流/税务分币种、期间软锁（只提醒不硬拦）
+export default function FinanceReports({ active = true }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const load = useCallback(async () => {
+    setError('');
+    try { const r = await api.financeReports(); setData(r.data ?? r); }
+    catch (e) { setError(e.message || '读取失败'); }
+  }, []);
+  useEffect(() => { if (active) load(); }, [active, load]);
+  if (!data) return <div className={error ? 'error-text' : 'hint'}>{error ? <>{error} <button type="button" className="btn small" onClick={load}>重新加载</button></> : '加载财务报表…'}</div>;
+  const locked = (data.lockedPeriods || []).map(p => p.period);
+  const toggleLock = async () => {
+    const isLocked = locked.includes(period);
+    const reason = isLocked ? window.prompt(`解锁 ${period} 原因（必填，留痕）`) : window.prompt(`软锁 ${period} 备注（只提醒，不硬拦登记）`) || '';
+    if (isLocked && !reason) return;
+    try { await api.financePeriodLock(period, isLocked ? 'unlock' : 'lock', reason); load(); }
+    catch (e) { setError(e.message); }
+  };
+  return <div>
+    <AnomalyList anomalies={data.anomalies} onOpen={() => {}} />
+    <div className="card mb16">
+      <div className="section-title" style={{ marginTop: 0 }}>期间软锁
+        <span className="hint">已锁：{locked.length ? locked.join('、') : '无'} · 只提醒标红，不硬拦</span></div>
+      <div className="row">
+        <input type="month" value={period} onChange={e => setPeriod(e.target.value)} aria-label="期间" />
+        <button type="button" className="btn small" onClick={toggleLock}>{locked.includes(period) ? '解锁' : '软锁本期'}</button>
+        <a className="btn small" href="/api/finance/reports/cashflow.csv">现金流 CSV ↓</a>
+        <button type="button" className="btn small" onClick={load}>刷新</button>
+      </div>
+      {error && <p className="error-text" role="alert">{error}</p>}
+    </div>
+    <div className="dashboard-grid">
+      <div className="card"><div className="section-title" style={{ marginTop: 0 }}>月度现金流 <span className="hint">分币种</span></div>
+        {data.cashflow?.length ? <table className="table"><thead><tr><th>月份</th><th>方向</th><th>金额</th><th>笔</th></tr></thead>
+          <tbody>{data.cashflow.slice(0, 24).map((r, i) => <tr key={i}><td>{r.month}</td><td>{r.direction === 'INBOUND' ? '收款' : '付款'}</td><td>{money(r.amount, r.currency)}</td><td>{r.n}</td></tr>)}</tbody></table>
+          : <p className="hint">暂无收付款。</p>}</div>
+      <div className="card"><div className="section-title" style={{ marginTop: 0 }}>税务汇总 <span className="hint">已入账单据</span></div>
+        {data.tax?.length ? <table className="table"><thead><tr><th>月份</th><th>不含税</th><th>税额</th><th>单</th></tr></thead>
+          <tbody>{data.tax.slice(0, 24).map((r, i) => <tr key={i}><td>{r.month}</td><td>{money(r.net, r.currency)}</td><td>{money(r.tax, r.currency)}</td><td>{r.docs}</td></tr>)}</tbody></table>
+          : <p className="hint">暂无已入账单据。</p>}</div>
+    </div>
+    {!!data.overdue?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>逾期未结</div>
+      <table className="table"><thead><tr><th>单号</th><th>合作方</th><th>方向</th><th>未结</th><th>逾期天</th></tr></thead>
+      <tbody>{data.overdue.map(r => <tr key={r.id}><td className="mono">{r.obligation_number}</td><td>{r.partner}</td><td>{r.direction === 'AR' ? '应收' : '应付'}</td>
+        <td style={{ color: '#dc2626', fontWeight: 600 }}>{money(r.amount, r.currency)}</td><td style={{ color: '#dc2626' }}>{r.overdueDays}</td></tr>)}</tbody></table></div>}
+    {!!data.unallocated?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>未分配收付款</div>
+      <table className="table"><thead><tr><th>编号</th><th>日期</th><th>合作方</th><th>未分配</th></tr></thead>
+      <tbody>{data.unallocated.map(r => <tr key={r.id}><td className="mono">{r.payment_number}</td><td>{r.valueDate}</td><td>{r.partner || '—'}</td><td>{money(r.amount, r.currency)}</td></tr>)}</tbody></table></div>}
+  </div>;
+}

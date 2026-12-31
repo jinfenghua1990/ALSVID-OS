@@ -1,6 +1,7 @@
 import React from 'react';
 import MarketingModule from './MarketingModules.jsx';
 import AssetWorkspaceV2 from './AssetWorkspaceV2.jsx';
+import MarketingReports from './MarketingReports.jsx';
 
 const SECTIONS = {
   coupons: {
@@ -30,11 +31,14 @@ export default function MarketingCenterPage({ section = 'overview', active = tru
     return <div className="page">
       <header className="prod-head">
         <div><div className="prod-head__eyebrow">MARKETING DEPT · 市场部</div><h2>{({ overview: '市场概览', ads: '站外推广', materials: '营销素材', ai: 'AI 内容生成', channels: '推广渠道管理', social: '社交媒体管理', publishing: '内容发布管理', brand: '品牌推广' })[section]}</h2></div>
-        <span className="tag plan">框架阶段</span>
+        <span className="tag on">真数据</span>
       </header>
       <MarketingModule section={section} user={user} />
     </div>;
   }
+  if (section === 'coupons' && user?.role === 'admin') return <div className="page">
+    <header className="prod-head"><div><div className="prod-head__eyebrow">MARKETING CENTER</div><h2>优惠券管理</h2></div></header>
+    <MarketingReports section="coupons" /></div>;
   const item = SECTIONS[section] || SECTIONS.coupons;
   return <div className="page">
     <header className="prod-head">

@@ -39,6 +39,9 @@ const LogisticsTrackingPage = lazy(() => import('./pages/LogisticsTrackingPage.j
 const VehicleAssetPage = lazy(() => import('./pages/VehicleAssetPage.jsx'));
 const OwnerLeadsPage = lazy(() => import('./pages/OwnerLeadsPage.jsx'));
 const MarketingCenterPage = lazy(() => import('./pages/MarketingCenterPage.jsx'));
+const UnifiedOrdersPage = lazy(() => import('./pages/UnifiedOrdersPage.jsx'));
+const SupportDeskPage = lazy(() => import('./pages/SupportDeskPage.jsx'));
+const TechSupportPage = lazy(() => import('./pages/TechSupportPage.jsx'));
 
 /* 一级导航：按业务链条排列——渠道销售 → 生产交付 → 库存管理 → 财务对账。
    每项都落到真实视图，不新增空页面。旧 key 通过 LEGACY_DOMAIN 映射兼容已保存的工作区。 */
@@ -146,11 +149,14 @@ function viewTitle(view) {
   if (view.type === 'dealer') return 'B2B 分销运营';
   if (view.type === 'service-requests') return '门户服务申请';
   if (view.type === 'sales-orders') return 'B2B 销售订单';
-  if (view.type === 'sales-orders-overview') return '订单总览';
+  if (view.type === 'sales-orders-overview') return 'B2B 销售总览';
+  if (view.type === 'unified-orders') return '统一订单台';
+  if (view.type === 'support-desk') return '客服台';
+  if (view.type === 'tech-support') return '技术支持';
   if (view.type === 'production-overview') return '生产总览';
   if (view.type === 'logistics') return '物流跟踪';
   if (view.type === 'assets') return '整车台账';
-  return ({workbench:'经营概览',production:'工厂订单',procurement:'采购管理',inventory:'库存总览','inventory-ledger':'出入库流水','warehouse-settings':'仓库设置','shipping-rate-templates':'运费模板',factories:'合作工厂',deliveries:'交付单',materials:'生产物料',attachments:'生产附件',finance:'财务对账',catalog:'官网商城',accounts:'内部账号','portal-admin':'门户权限',audit:'操作审计',rules:'规则与接口','system-connections':'连接状态','backup-center':'数据安全中心','b2b-customers':'客户档案','consumer-management':'消费者管理'})[view.type] || '业务页面';
+  return ({workbench:'经营总控',production:'工厂订单',procurement:'采购管理',inventory:'库存总览','inventory-ledger':'出入库流水','warehouse-settings':'仓库设置','shipping-rate-templates':'运费模板',factories:'合作工厂',deliveries:'交付单',materials:'生产物料',attachments:'生产附件',finance:'财务对账',catalog:'官网商城',accounts:'内部账号','portal-admin':'门户权限',audit:'操作审计',rules:'规则与接口','system-connections':'连接状态','backup-center':'数据安全中心','b2b-customers':'客户档案','consumer-management':'消费者管理'})[view.type] || '业务页面';
 }
 
 // 工作页同名去重：同一业务域内标题相同只留一个（保留最后打开的），
@@ -392,7 +398,11 @@ export default function App({ user, onLogout }) {
     else if (nd === 'settings') setView({ type: 'portal-admin' });
     else if (nd === 'delivery') setView({ type: 'production' });
     else if (nd === 'warehouse') setView({ type: 'inventory' });
-    else if (nd === 'mall') setView({ type: 'catalog', section: 'overview' });
+    else if (nd === 'mall') setView({ type: 'catalog', section: key === 'orders' ? 'orders' : 'overview' });
+    else if (nd === 'b2b-channels') setView({ type: key === 'sales' ? 'sales-orders' : 'sales-orders-overview' });
+    else if (nd === 'finance') setView({ type: 'finance' });
+    else if (nd === 'operations') setView({ type: key === 'unifiedOrders' ? 'unified-orders' : 'workbench' });
+    else if (nd === 'marketing') setView({ type: 'marketing-center', section: key || 'overview' });
   };
 
   const closeWorkspace = key => {
@@ -510,13 +520,14 @@ export default function App({ user, onLogout }) {
             {[['production-overview','生产总览'],['production','工厂订单'],...(user.role === 'admin' ? [['procurement','采购管理']] : []),['factories','合作工厂'],['logistics','物流跟踪']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label)}{label}</button>)}
           </>
         : domain === 'finance' ? <>
-            <button className={'side__item' + (view.type === 'finance' ? ' is-active' : '')} onClick={() => setView({ type: 'finance' })}>{sideIcon('财务工作台')}财务工作台</button>
+            {user.role === 'admin' ? <button className={'side__item' + (view.type === 'finance' ? ' is-active' : '')} onClick={() => setView({ type: 'finance' })}>{sideIcon('财务工作台')}财务工作台</button> : <div className="side__item">财务仅管理员</div>}
           </>
         : domain === 'warehouse' ? <>
             {[['assets','整车台账'],['inventory','库存总览'],['inventory-ledger','出入库流水'],['stocktake','库存盘点'],['warehouse-settings','仓库设置'],...(user.role === 'admin' ? [['shipping-rate-templates','运费模板']] : [])].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label === '整车台账' ? 'VIN 车辆档案' : label)}{label}</button>)}
           </>
         : domain === 'service' ? <>
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'service-requests' ? ' is-active' : '')} onClick={() => setView({ type: 'service-requests' })}>{sideIcon('服务申请')}门户服务申请</button>}
+            <button className={'side__item' + (view.type === 'tech-support' ? ' is-active' : '')} onClick={() => setView({ type: 'tech-support' })}>{sideIcon('服务申请')}技术支持</button>
             {[['repair','维修工单'],['fit','配件适配'],['substitute','配件替代']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === 'service' && serviceSection === k ? ' is-active' : '')} onClick={() => { setServiceSection(k); setView({ type: 'service', section: k }); }}>{sideIcon(label)}{label}</button>)}
           </>
         : domain === 'customers' ? <>
@@ -527,17 +538,21 @@ export default function App({ user, onLogout }) {
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'public-locations' ? ' is-active' : '')} onClick={() => setView({ type: 'public-locations' })}>{sideIcon('公开网点')}公开网点</button>}
           </>
         : domain === 'marketing' ? <>
-            {MARKETING_SECTIONS.map(([section, label]) => <button key={section} className={'side__item' + (view.type === 'marketing-center' && view.section === section ? ' is-active' : '')} onClick={() => setView({ type: 'marketing-center', section })}>{sideIcon(label)}{label}{section!=='materials'&&<span className="tag plan" style={{marginLeft:6}}>框架</span>}</button>)}
+            {MARKETING_SECTIONS.map(([section, label]) => <button key={section} className={'side__item' + (view.type === 'marketing-center' && view.section === section ? ' is-active' : '')} onClick={() => setView({ type: 'marketing-center', section })}>{sideIcon(label)}{label}{['ads','social','referrals','messaging'].includes(section)&&<span className="tag plan" style={{marginLeft:6}}>未通</span>}</button>)}
           </>
         : domain === 'b2b-channels' ? <>
             <button className={'side__item' + (view.type === 'b2b-customers' ? ' is-active' : '')} onClick={() => setView({ type: 'b2b-customers' })}>{sideIcon('客户档案')}客户档案</button>
-            <button className={'side__item' + (view.type === 'sales-orders-overview' ? ' is-active' : '')} onClick={() => setView({ type: 'sales-orders-overview' })}>{sideIcon('订单总览')}订单总览</button>
+            <button className={'side__item' + (view.type === 'sales-orders-overview' ? ' is-active' : '')} onClick={() => setView({ type: 'sales-orders-overview' })}>{sideIcon('订单总览')}B2B 销售总览</button>
             <button className={'side__item' + (view.type === 'sales-orders' ? ' is-active' : '')} onClick={() => setView({ type: 'sales-orders' })}>{sideIcon('B2B 销售订单')}B2B 销售订单</button>
           </>
         : domain === 'b2b' ? <>
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'dealer' ? ' is-active' : '')} onClick={() => setView({ type: 'dealer', section: 'companies' })}>{sideIcon('渠道与经销')}B2B 分销运营</button>}
           </>
-        : domain === 'operations' ? <div className="side__item is-active">{sideIcon('经营概览')}经营概览</div>
+        : domain === 'operations' ? <>
+            <button className={'side__item' + (view.type === 'workbench' ? ' is-active' : '')} onClick={() => setView({ type: 'workbench' })}>{sideIcon('经营概览')}经营总控</button>
+            {user.role === 'admin' && <button className={'side__item' + (view.type === 'unified-orders' ? ' is-active' : '')} onClick={() => setView({ type: 'unified-orders' })}>{sideIcon('订单总览')}统一订单台</button>}
+            {user.role === 'admin' && <button className={'side__item' + (view.type === 'support-desk' ? ' is-active' : '')} onClick={() => setView({ type: 'support-desk' })}>{sideIcon('消息与触达')}客服台</button>}
+          </>
         : domain === 'settings' ? <>
             {[['accounts','账号与权限'],['portal-admin','门户账号与车辆授权'],...(user.role==='admin'?[['audit','操作审计']]:[]),['system-connections','连接状态'],['backup-center','数据安全中心'],['rules','规则与接口']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label === '门户账号与车辆授权' ? '门户账号审核' : label)}{label}</button>)}
           </>
@@ -566,6 +581,9 @@ export default function App({ user, onLogout }) {
             {page.type==='editor-advanced'&&<EditorPage id={page.id} meta={meta} initialTab={page.tab} canEdit={user.role==='admin'} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'editor',id:page.id,fromKind:'vehicle'})}/>}
             {page.type==='create'&&user.role!=='admin'&&<div className="card">只读账号无法新建产品。</div>}
             {page.type==='workbench'&&<WorkbenchPage active={item.key===activeViewKey} user={user} onOpen={openWorkbenchItem}/>}
+            {page.type==='unified-orders'&&user.role==='admin'&&<UnifiedOrdersPage active={item.key===activeViewKey} onOpen={openWorkbenchItem}/>}
+            {page.type==='support-desk'&&user.role==='admin'&&<SupportDeskPage active={item.key===activeViewKey} user={user} onOpen={openWorkbenchItem}/>}
+            {page.type==='tech-support'&&<TechSupportPage active={item.key===activeViewKey} user={user} onOpen={openWorkbenchItem}/>}
             {page.type==='service'&&page.section==='customers'&&<CustomersPage active={item.key===activeViewKey} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty}/>}
             {page.type==='b2b-customers'&&<B2BCustomersPage active={item.key===activeViewKey} user={user}/>}
             {page.type==='consumer-management'&&<ConsumerManagementPage active={item.key===activeViewKey} user={user}/>}

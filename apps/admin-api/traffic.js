@@ -203,7 +203,7 @@ const COUNTRIES = [['DE', '德国'], ['FR', '法国'], ['AT', '奥地利'], ['NL
 //   paid / shipped / delivered = 已付清（成交）
 //   partially_paid / allocated = 未付清（不算成交金额，算「待付款」）
 //   cancelled / declined       = 不计
-const PAID_STATUSES = "('paid','shipped','delivered')";
+const PAID_STATUSES = "('partially_paid','paid','partially_shipped','shipped','delivered')";
 
 function normalizeRange(query = {}) {
   const days = Number(query.days || 30);

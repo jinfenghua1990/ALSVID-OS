@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { productFullName, productShortName } from '../product-name.js';
 import { portalRequest } from './PortalPage.jsx';
 import { readTodoCount, todoStatus } from './admin-load-state.js';
+import { ChainCards, AnomalyList } from './UnifiedOrdersPage.jsx';
 
 const localDateKey = () => {
   const date = new Date();
@@ -19,6 +20,7 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
   const [todos, setTodos] = useState(null);
   const [todoError, setTodoError] = useState('');
   const [today, setToday] = useState(localDateKey);
+  const [overview, setOverview] = useState(null);
   const loadVersion = useRef(0);
   useEffect(() => {
     const refreshToday = () => setToday(current => {
@@ -38,6 +40,7 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
     const version = ++loadVersion.current;
     setSummaryError('');
     Promise.all([api.summary(), api.products(undefined, { lite: true })]).then(([s, p]) => { if (version === loadVersion.current) { setSummary(s); setProducts(p); setSummaryError(''); } }).catch(e => { if (version === loadVersion.current) setSummaryError(e.message); });
+    if (user?.role === 'admin') { api.orderOverview().then(r => { if (version === loadVersion.current) setOverview(r.data ?? r); }).catch(() => {}); }
     if (user?.role === 'admin') { setFollowupError(''); api.pendingCustomerFollowups().then(rows => { if (version === loadVersion.current) setFollowups(rows); }).catch(e => { if (version === loadVersion.current) setFollowupError(e.message); }); }
     if (user?.role === 'admin') {
       setTodoError('');
@@ -79,6 +82,7 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
   return <div className="dashboard">
     {summaryError && <p className="error-text" role="alert">工作台摘要刷新失败：{summaryError} <button type="button" className="btn small" onClick={load}>重新加载</button></p>}
     <div className="page-title"><div><span className="hint" /></div><span className="tag on">业务服务已连接</span></div>
+    {user?.role === 'admin' && overview && <><ChainCards chains={overview.chains} onOpen={onOpen} /><AnomalyList anomalies={overview.anomalies} onOpen={onOpen} onAck={async key => { await api.ackAnomaly(key); load(); }} /></>}
     <div className="metric-grid">{cards.map(([key, label, domain, value]) => <button type="button" key={key} className="metric-card" onClick={() => onOpen(domain, key)}><span className="metric-label">{label}</span><strong>{value}</strong><span className="hint" /></button>)}</div>
     {user?.role === 'admin' && <div className="card mb16">
       <div className="section-title" style={{ marginTop: 0 }}>待办处理 <span className="hint">跨模块待处理事项汇总</span></div>

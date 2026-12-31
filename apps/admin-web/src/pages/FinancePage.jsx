@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {api} from '../api.js';
 import {uuidv7} from '../uuidv7.js';
 import {createRequestIds} from '../request-ids.js';
+import FinanceReports from './FinanceReports.jsx';
 
 const today=()=>new Date().toISOString().slice(0,10);
   const fmt=(value,currency)=>{const [whole,fraction='']=String(value??'0').split('.');const grouped=BigInt(whole||0).toLocaleString('zh-CN');const decimals=fraction.replace(/0+$/,'');return `${currency||''} ${grouped}${decimals?`.${decimals}`:''}`};
@@ -94,6 +95,7 @@ export default function FinancePage({active=true,user}){
    <span className="tag on">已核销 {aging?.closedCount??0} 笔</span>
   </div>
   {error&&<p className="error-text" role="alert">{error} <button className="btn small" type="button" disabled={busy} onClick={load}>重新加载</button></p>}
+  {user?.role==='admin'&&<FinanceReports active={active}/>}
   {/* 顶部三张 KPI：与 8090 财务对账同口径，金额全部折人民币 */}
   {aging&&<section className="metric-grid" style={{gridTemplateColumns:'repeat(3,minmax(0,1fr))'}} aria-label="财务总览">
    <article className="metric-card">

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import MarketingReports from './MarketingReports.jsx';
 
 // 市场部（原「营销中心」）：站外推广与品牌运营。
 // 职责边界：市场部负责站外，商城运营 › SEO 与流量中心负责站内；
@@ -188,6 +189,7 @@ export default function MarketingModule({ section, user }) {
   const meta = MODULES[section];
   if (!meta) return null;
   return <div className="shop-work">
+    {['overview','channels'].includes(section) && user?.role==='admin' && <MarketingReports section={section} />}
     <section className="card">
       <div className="card-title">{meta.title}<span className="card-sub">{meta.sub}</span></div>
       {meta.cards.map(card => (

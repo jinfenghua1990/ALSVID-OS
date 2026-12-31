@@ -218,6 +218,11 @@ export default function App({ user, onLogout }) {
   const [serviceSection, setServiceSection] = useState(()=>restoredWorkspaces?.view?.section||'vin');
   const navRef = useRef(null);
   const pillRef = useRef(null);
+  const navMeasureRef = useRef(null);
+  const navMoreRef = useRef(null);
+  // 顶导航溢出收纳：1920 下 12 个域 + 搜索/工具区装不下时末项（系统设置）被截断，
+  // 按实测宽度把装不下的域收进「更多」菜单，不再横滚截断。
+  const [navFit, setNavFit] = useState(DOMAINS.length);
   const timer = useRef(null);
   const searchVersion = useRef(0);
   const activeViewKey = viewKey(domain, view);
@@ -269,7 +274,7 @@ export default function App({ user, onLogout }) {
     if (!nav || !pill) return;
     const update = () => {
       const active = nav.querySelector('.alsvid-topbar__item.is-active');
-      if (!active) return;
+      if (!active) { pill.style.opacity = '0'; return; }
       pill.style.width = `${active.offsetWidth}px`;
       pill.style.height = `${active.offsetHeight}px`;
       pill.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
@@ -279,7 +284,34 @@ export default function App({ user, onLogout }) {
     const observer = new ResizeObserver(update);
     observer.observe(nav);
     return () => observer.disconnect();
-  }, [domain, meta]);
+  }, [domain, meta, navFit]);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const measure = navMeasureRef.current;
+    if (!nav || !measure) return;
+    const update = () => {
+      const widths = [...measure.children].map(el => el.offsetWidth);
+      if (!widths.length || widths.some(w => !w)) return;
+      const gap = 4;
+      const total = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1);
+      const avail = nav.clientWidth;
+      if (total <= avail) { setNavFit(DOMAINS.length); return; }
+      const moreWidth = 78; // 「更多」按钮预留
+      let used = 0, count = 0;
+      for (const w of widths) {
+        const next = used + (count ? gap : 0) + w;
+        if (next + gap + moreWidth > avail) break;
+        used = next; count += 1;
+      }
+      setNavFit(Math.max(1, count));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    observer.observe(measure); // 字体加载后项宽变化也要重测
+    return () => observer.disconnect();
+  }, [meta, hideOuterShell]);
 
   const onSearch = (v) => {
     setQ(v);
@@ -359,6 +391,14 @@ export default function App({ user, onLogout }) {
   if (!meta) return <div className="hint" style={{ padding: 24 }}>{metaError ? <><p className="error-text" role="alert">{metaError}</p><button className="btn" onClick={() => { setMetaError(''); setMetaAttempt(value => value + 1); }}>重新连接</button></> : '加载中…'}</div>;
   const tplName = (code) => (meta.templates.find(t => t.code === code) || {}).name || code;
   const domainLabel = DOMAINS.find(d => d.key === domain)?.label;
+  const activeDomainIndex = DOMAINS.findIndex(d => d.key === domain);
+  let visibleDomains = DOMAINS.slice(0, navFit);
+  let overflowDomains = DOMAINS.slice(navFit);
+  if (overflowDomains.length && activeDomainIndex >= navFit) {
+    // 当前域始终留在可见区（与最后一个可见项交换），其余进「更多」
+    visibleDomains = [...DOMAINS.slice(0, Math.max(0, navFit - 1)), DOMAINS[activeDomainIndex]];
+    overflowDomains = DOMAINS.filter(d => !visibleDomains.includes(d));
+  }
 
   return (
     <div className={'app' + (hideOuterShell ? ' app--standalone-storefront' : '') + (assetV2Route ? ' app--standalone-assets-v2' : '')} data-mode={theme}>
@@ -368,11 +408,33 @@ export default function App({ user, onLogout }) {
         </div>
         <nav className="alsvid-topbar__nav" ref={navRef} aria-label="一级业务导航">
           <span className="alsvid-topbar__pill" ref={pillRef} aria-hidden="true" />
-          {DOMAINS.map(d => (
+          <span className="alsvid-topbar__measure" ref={navMeasureRef} aria-hidden="true">
+            {DOMAINS.map(d => (
+              <button key={d.key} type="button" tabIndex={-1} className="alsvid-topbar__item">
+                <span className="alsvid-topbar__icon" aria-hidden="true">{d.icon}</span><span>{d.label}</span>
+              </button>
+            ))}
+          </span>
+          {visibleDomains.map(d => (
             <button key={d.key} type="button" className={'alsvid-topbar__item' + (domain === d.key ? ' is-active' : '')} onClick={() => chooseDomain(d.key)}>
               <span className="alsvid-topbar__icon" aria-hidden="true">{d.icon}</span><span>{d.label}</span>
             </button>
           ))}
+          {overflowDomains.length > 0 && (
+            <details className="alsvid-topbar__navmore" ref={navMoreRef}>
+              <summary className="alsvid-topbar__item" aria-label={`更多业务域（${overflowDomains.map(d => d.label).join('、')}）`}>
+                <span>更多</span>
+                <svg className="alsvid-topbar__caret" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </summary>
+              <div className="alsvid-topbar__menu alsvid-topbar__navmenu">
+                {overflowDomains.map(d => (
+                  <button key={d.key} type="button" className="alsvid-topbar__menu-item alsvid-topbar__navmenu-item" onClick={() => { if (navMoreRef.current) navMoreRef.current.open = false; chooseDomain(d.key); }}>
+                    <span className="alsvid-topbar__icon" aria-hidden="true">{d.icon}</span><span>{d.label}</span>
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
         </nav>
         <div className="alsvid-topbar__tools">
           <div className="alsvid-topbar__search">

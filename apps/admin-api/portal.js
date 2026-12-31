@@ -417,7 +417,8 @@ function createPortalStore(connectionString) {
     async quoteDealerOrder(id,input) {
       if(!isUuidv7(id)||!['CNY','EUR'].includes(input.currency)||!Array.isArray(input.items))fail('报价内容无效');
       const note=String(input.note||'').trim(),items=input.items.map(item=>({id:String(item?.id||''),priceText:typeof item?.price==='number'||typeof item?.price==='string'?String(item.price).trim():'',note:String(item?.note||'').trim()}));
-      if(note.length>2000||items.some(item=>!isUuidv7(item.id)||!/^\d+(?:\.\d{1,2})?$/.test(item.priceText)||Number(item.priceText)<=0||Number(item.priceText)>100000000||item.note.length>1000)||new Set(items.map(item=>item.id)).size!==items.length)fail('报价内容无效');
+      if(items.some(item=>/^-/.test(item.priceText)))fail('报价单价不能为负数，请填写 0 或正数单价');
+      if(note.length>2000||items.some(item=>!isUuidv7(item.id)||!/^\d+(?:\.\d{1,2})?$/.test(item.priceText)||Number(item.priceText)<=0||Number(item.priceText)>100000000||item.note.length>1000)||new Set(items.map(item=>item.id)).size!==items.length)fail('报价内容无效：每行单价须为 0 或正数金额，最多两位小数');
       if(!isUuidv7(id))fail('订货申请编号无效');
       await transaction('dealer.order.quote',`dealer-orders/${id}`,async c=>{
         const order=(await c.query('SELECT id,status FROM dealer_orders WHERE id=$1 FOR UPDATE',[id])).rows[0];

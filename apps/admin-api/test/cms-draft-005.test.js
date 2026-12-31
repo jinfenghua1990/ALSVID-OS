@@ -112,7 +112,7 @@ test('WEB-005: saveDraft 和 publish 均使用事务', () => {
 // ========== 8. 历史版本创建（发布时生成不可变快照）==========
 test('WEB-005: publish 在更新前创建 site_page_versions 快照', () => {
   const publishSection = cmsSource.slice(cmsSource.indexOf('async publish('), cmsSource.indexOf('async versions('));
-  const insertVersionIdx = publishSection.indexOf('INSERT INTO site_page_versions');
+  const insertVersionIdx = publishSection.indexOf('await insertVersion('); // 快照插入经 insertVersion 兼容 203 label 列
   const updatePagesIdx = publishSection.indexOf('UPDATE site_pages SET published');
   assert.ok(insertVersionIdx > 0, 'publish 应插入版本快照');
   assert.ok(updatePagesIdx > insertVersionIdx, '版本快照应在更新 published 之前创建');

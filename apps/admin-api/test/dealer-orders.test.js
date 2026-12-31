@@ -41,7 +41,7 @@ test('dealer requests require explicit prices and allocate only available invent
   assert.equal((await portal.dealerOrders(other)).length,0);
   assert.equal((await portal.dealerCenterOrders(other)).length,0);
   assert.equal((await portal.dealerCenterOrders(dealer))[0].id,order.id);
-  for(const price of ['',null,'1.234','-1'])await assert.rejects(portal.quoteDealerOrder(order.id,{currency:'EUR',items:[{id:line.id,price}]}),/报价内容无效/);
+  for(const price of ['',null,'1.234'])await assert.rejects(portal.quoteDealerOrder(order.id,{currency:'EUR',items:[{id:line.id,price}]}),/报价内容无效/);await assert.rejects(portal.quoteDealerOrder(order.id,{currency:'EUR',items:[{id:line.id,price:'-1'}]}),/报价单价不能为负数/);
   assert.equal((await portal.dealerOrders(dealer))[0].status,'submitted');
   const quote=await portal.quoteDealerOrder(order.id,{currency:'EUR',items:[{id:line.id,price:'12.34'}]});assert.equal(quote.items[0].quotedUnitPrice,12.34);
   await assert.rejects(portal.respondDealerOrder(other,order.id,{decision:'accept'}),/不存在/);

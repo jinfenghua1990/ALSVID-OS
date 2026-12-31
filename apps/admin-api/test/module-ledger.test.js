@@ -12,6 +12,8 @@ function fakeQuery(sql, params) {
     const name = String(params[0]).replace('alsvid_v2.', '');
     return Promise.resolve([{ reg: name === 'seo_traffic_sources' ? null : name }]);
   }
+  if (sql.includes('information_schema.columns')) return Promise.resolve([]); // 迁移 203 四列未应用
+  if (sql.includes('FROM site_page_versions')) return Promise.resolve([{ total: 7 }]);
   if (sql.includes('FROM payment_providers')) return Promise.resolve([{ total: 6, configured: 0, enabled: 0 }]);
   if (sql.includes('FROM site_pages')) return Promise.resolve([{ total: 18, published: 0, todo: 18 }]);
   if (sql.includes('FROM products')) return Promise.resolve([
@@ -29,6 +31,9 @@ test('module ledger derives status from live probes, never static done', async (
   const rows = Object.fromEntries(data.groups.flatMap(g => g.rows).map(r => [r.id, r]));
   assert.equal(rows.payments.status, 'blocked'); // 旧台账误标「已完成」
   assert.match(rows.payments.evidence, /未填商户凭据/);
+  assert.equal(rows['cms-decoration'].status, 'blocked'); // 装修故障在台账显形，不标 live
+  assert.match(rows['cms-decoration'].evidence, /迁移 203 未应用，缺列 site_pages\.published_label/);
+  assert.match(rows['cms-decoration'].evidence, /版本别名与历史版本软删除不可用/);
   assert.equal(rows['legal-pages'].status, 'blocked');
   assert.match(rows['legal-pages'].evidence, /TODO 占位符 18 页/);
   assert.equal(rows['consumer-registration'].status, 'blocked');
@@ -41,7 +46,7 @@ test('module ledger derives status from live probes, never static done', async (
   assert.equal(rows['distributor-tables'].status, 'legacy');
   assert.match(rows['distributor-tables'].evidence, /无代码引用/);
   assert.equal(rows['inventory-8090'].status, 'legacy');
-  assert.equal(data.counts.blocked, 3);
+  assert.equal(data.counts.blocked, 4);
 });
 
 test('module ledger probe failure is unknown, not fabricated zero', async () => {
@@ -52,6 +57,7 @@ test('module ledger probe failure is unknown, not fabricated zero', async () => 
   const data = await ledger.collect();
   const rows = Object.fromEntries(data.groups.flatMap(g => g.rows).map(r => [r.id, r]));
   assert.equal(rows.payments.status, 'unknown');
+  assert.equal(rows['cms-decoration'].status, 'unknown');
   assert.match(rows.payments.evidence, /ECONNREFUSED/);
   assert.equal(rows['consumer-registration'].status, 'live');
 });

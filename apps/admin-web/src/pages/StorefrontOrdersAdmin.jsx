@@ -209,6 +209,8 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
   const submitQuote = () => {
     const amount = v => /^\d{1,9}(?:\.\d{1,2})?$/.test(String(v ?? '').trim()) ? Number(v) : null;
     const shipping = amount(form.shipping), tax = amount(form.tax);
+    if (String(form.shipping ?? '').trim().startsWith('-')) { setError('报价运费不能为负数，请填写 0 或正数（包邮填 0）'); return; }
+    if (String(form.tax ?? '').trim().startsWith('-')) { setError('报价另加税费不能为负数，请填写 0 或正数'); return; }
     if (shipping === null || tax === null) { setError('请填写运费与另加税费（可为 0，但不能为空、不能为负数，最多两位小数）'); return; }
     const subtotal = Number(form.order?.subtotalMinor || 0) / 100;
     const currency = form.order?.currency || 'EUR';

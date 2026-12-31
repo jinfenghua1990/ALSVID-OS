@@ -17,7 +17,7 @@ test('storefront requests verify current price, isolate owners and retry without
   await assert.rejects(pool.query("UPDATE storefront_orders SET delivery='{}'::jsonb WHERE id=$1",[input.id]),{code:'23514'});
   assert.equal((await pool.query('SELECT count(*)::int n FROM storefront_orders')).rows[0].n,1);
   const firstQuote={id:uuidv7(),expectedRevision:0,shipping:'10.00',tax:'5.50',note:'confirmed manually'};
-  await assert.rejects(orders.quote(input.id,{...firstQuote,shipping:''}),/报价资料无效/);
+  await assert.rejects(orders.quote(input.id,{...firstQuote,shipping:''}),/报价资料无效/);await assert.rejects(orders.quote(input.id,{...firstQuote,shipping:'-1'}),/报价运费不能为负数/);await assert.rejects(orders.quote(input.id,{...firstQuote,tax:'-0.50'}),/报价另加税费不能为负数/);
   const q1=await orders.quote(input.id,firstQuote);assert.equal(q1.totalMinor,'21450');
   assert.equal((await orders.quote(input.id,firstQuote)).id,q1.id);
   await assert.rejects(orders.quote(input.id,{...firstQuote,id:uuidv7()}),/报价已更新/);

@@ -92,6 +92,36 @@ function createModuleLedger({ query, env = process.env }) {
         p.value == null ? '订单表不存在' : `已有 ${p.value} 张订购申请；这是报价流程，不是自助结账`,
         '商城运营 › 订单管理'));
     }
+    {
+      // 装修故障必须在台账显形：迁移 203 四列（label/deleted_at 等）未应用时，
+      // 装修接口靠兼容探测降级运行（别名/软删除不可用），不能标 live 掩盖。
+      const p = await probe(async () => {
+        if (!(await tableExists('site_pages')) || !(await tableExists('site_page_versions'))) return { schemaReady: false };
+        const cols = await query(`SELECT table_name,column_name FROM information_schema.columns
+          WHERE (table_name='site_pages' AND column_name IN ('published_label','draft_label'))
+             OR (table_name='site_page_versions' AND column_name IN ('label','deleted_at'))`);
+        const has = (t, c) => cols.some(r => r.table_name === t && r.column_name === c);
+        const missing = [
+          has('site_pages', 'published_label') ? null : 'site_pages.published_label',
+          has('site_pages', 'draft_label') ? null : 'site_pages.draft_label',
+          has('site_page_versions', 'label') ? null : 'site_page_versions.label',
+          has('site_page_versions', 'deleted_at') ? null : 'site_page_versions.deleted_at',
+        ].filter(Boolean);
+        const pages = await query(`SELECT count(*)::int AS total,
+          count(*) FILTER (WHERE published IS NOT NULL)::int AS published FROM site_pages`);
+        const versions = await query('SELECT count(*)::int AS total FROM site_page_versions');
+        return { schemaReady: true, missing, pages: pages[0], versions: versions[0].total };
+      });
+      if (!p.ok) trade.push(unknown('cms-decoration', '店铺装修 / 公共区域 / 页面管理（CMS）', '商城运营 › 店铺装修', p.error));
+      else if (!p.value.schemaReady) trade.push(row('cms-decoration', '店铺装修 / 公共区域 / 页面管理（CMS）', 'blocked',
+        'site_pages / site_page_versions 表不存在，装修接口不可用', '商城运营 › 店铺装修'));
+      else if (p.value.missing.length) trade.push(row('cms-decoration', '店铺装修 / 公共区域 / 页面管理（CMS）', 'blocked',
+        `迁移 203 未应用，缺列 ${p.value.missing.join('、')}：装修列表/公共/页面管理靠兼容探测降级运行（页面 ${p.value.pages.total} 个、已发布 ${p.value.pages.published} 个、历史版本 ${p.value.versions} 个），版本别名与历史版本软删除不可用，待维护窗口执行 203`,
+        '商城运营 › 店铺装修'));
+      else trade.push(row('cms-decoration', '店铺装修 / 公共区域 / 页面管理（CMS）', 'live',
+        `页面 ${p.value.pages.total} 个、已发布 ${p.value.pages.published} 个、历史版本 ${p.value.versions} 个，迁移 203 四列齐全`,
+        '商城运营 › 店铺装修'));
+    }
     groups.push({ title: '交易通电', rows: trade });
 
     // ---- 主数据（框架 B 的实时证据）----

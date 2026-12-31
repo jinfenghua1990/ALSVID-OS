@@ -367,7 +367,7 @@ html[data-accent='green'] .bom-drawing-marker.is-selected { color:#142b08; }
 .alsvid-topbar__mark { display:grid; place-items:center; width:31px; height:31px; border-radius:9px; background:var(--tn-mark-bg); color:var(--tn-mark-ink); font-size:16px; font-weight:800; }
 .alsvid-topbar__copy { display:inline-flex; align-items:baseline; gap:6px; font-size:16px; font-weight:750; letter-spacing:.01em; }
 .alsvid-topbar__copy small { color:var(--tn-sub); font-size:10px; font-weight:650; letter-spacing:.09em; }
-.alsvid-topbar__nav { position:relative; grid-area:modules; display:flex; align-items:center; gap:0 3px; min-width:0; padding:5px 0; overflow-x:auto; scrollbar-width:none; }
+.alsvid-topbar__nav { position:relative; grid-area:modules; display:flex; align-items:center; gap:0 3px; min-width:0; padding:5px 0; overflow:visible; }
 .alsvid-topbar__nav::-webkit-scrollbar { display:none; }
 .alsvid-topbar__pill { position:absolute; top:0; left:0; z-index:0; width:0; height:0; border:1px solid var(--tn-active-line); border-radius:9px; background:var(--tn-active-bg); box-shadow:var(--tn-active-shadow); opacity:0; pointer-events:none; transition:transform var(--vb-page) var(--vb-expo), width var(--vb-page) var(--vb-expo), height var(--vb-page) var(--vb-expo), opacity var(--vb-tap) ease; }
 .alsvid-topbar__item { position:relative; z-index:1; display:inline-flex; flex:0 0 auto; align-items:center; min-height:30px; padding:0 8px; border:1px solid transparent; border-radius:9px; color:var(--tn-item); background:transparent; cursor:pointer; font-size:12px; font-weight:500; white-space:nowrap; }
@@ -3002,7 +3002,7 @@ html[data-accent] .app[data-mode='dark'] :is(.shop-status.is-on,.shop-health.is-
 @media (max-width: 900px) {
   .app { grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
   .alsvid-topbar { grid-template-areas: 'brand tools' 'modules modules'; grid-template-columns: minmax(0,1fr) auto; height: auto; min-height: 52px; padding: 6px 10px; row-gap: 4px; }
-  .alsvid-topbar__nav { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .alsvid-topbar__nav { overflow: visible; }
   .alsvid-topbar__search { width: min(160px, 38vw); }
   .alsvid-topbar__copy { font-size: 14px; }
   .side { grid-row: 2; grid-column: 1; flex-direction: row; align-items: center; gap: 4px; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
@@ -3014,3 +3014,11 @@ html[data-accent] .app[data-mode='dark'] :is(.shop-status.is-on,.shop-health.is-
   .row { flex-wrap: wrap; }
   .search-results { left: auto; right: 0; max-width: min(92vw, 420px); }
 }
+
+/* 顶导航溢出收纳（1920 截断修复）：测量行不可见，装不下的域进「更多」菜单 */
+.alsvid-topbar__measure { position:absolute; left:0; top:0; display:flex; gap:0 4px; visibility:hidden; pointer-events:none; white-space:nowrap; }
+.alsvid-topbar__navmore { position:relative; flex:0 0 auto; }
+.alsvid-topbar__navmore summary { list-style:none; cursor:pointer; }
+.alsvid-topbar__navmore summary::-webkit-details-marker { display:none; }
+.alsvid-topbar__navmenu { min-width:168px; }
+.alsvid-topbar__navmenu-item { display:flex; align-items:center; gap:7px; width:100%; }

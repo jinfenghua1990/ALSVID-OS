@@ -505,21 +505,53 @@ function publicProductSpecifications(product, fields, locale, selectedCodes = ne
 
 function createCmsStore(connectionString) {
   const pool = createPool(connectionString, { max: 3, connectionTimeoutMillis: 10000 });
-  // site_page_versions.deleted_at 由迁移 203 引入，CX23 schema 门禁下尚未应用：
-  // 缺列时引用它会让版本列表/回滚/恢复全部 500（装修「页面操作失败」根因之一）。
-  // 缺列期间软删除不可能发生（deleteVersion 同样依赖该列），不按它过滤不会漏出已删版本；
-  // 203 应用后探测自动恢复过滤。探测结果缓存，失败时按缺列处理并在下次重试。
-  let deletedAtProbe = null;
-  async function versionNotDeleted(client) {
-    if (deletedAtProbe === null) {
-      try {
-        const rows = (await (client || pool).query("SELECT 1 FROM information_schema.columns WHERE table_name='site_page_versions' AND column_name='deleted_at'")).rows;
-        deletedAtProbe = rows.length > 0;
-      } catch (_) { return ''; }
+  // 迁移 203（CX23 schema 门禁下尚未应用）才引入四列：
+  // site_pages.published_label/draft_label、site_page_versions.label/deleted_at。
+  // 101 建表及后续迁移均无此四列，生产引用任一列都会 42703：
+  // 上一版只探测了 deleted_at，装修列表/公共/页面管理仍因 label 三列报
+  // 「数据库结构未就绪」。现统一探测四列：缺列时别名按 NULL 返回、
+  // 发布/回滚不写 label、软删除与别名设置明确 409，其余接口照常；
+  // 203 应用后探测（60 秒缓存）自动恢复。探测失败按缺列处理并下次重试。
+  let schemaProbe = null, schemaProbeAt = 0;
+  async function cmsSchema(client) {
+    if (schemaProbe && Date.now() - schemaProbeAt < 60000) return schemaProbe;
+    try {
+      const rows = (await (client || pool).query(
+        "SELECT table_name,column_name FROM information_schema.columns WHERE (table_name='site_pages' AND column_name IN ('published_label','draft_label')) OR (table_name='site_page_versions' AND column_name IN ('label','deleted_at'))")).rows;
+      const has = (t, c) => rows.some(r => r.table_name === t && r.column_name === c);
+      schemaProbe = {
+        pageLabels: has('site_pages', 'published_label') && has('site_pages', 'draft_label'),
+        versionLabel: has('site_page_versions', 'label'),
+        versionDeleted: has('site_page_versions', 'deleted_at'),
+      };
+      schemaProbeAt = Date.now();
+      return schemaProbe;
+    } catch (_) {
+      return { pageLabels: false, versionLabel: false, versionDeleted: false };
     }
-    return deletedAtProbe ? ' AND deleted_at IS NULL' : '';
   }
-  const columns = `id::text AS id,page_type AS "pageType",locale,path,page_name AS "name",status,draft,published,revision,published_revision AS "publishedRevision",published_version AS "publishedVersion",draft_seo AS "draftSeo",published_seo AS "publishedSeo",published_label AS "publishedLabel",draft_label AS "draftLabel",updated_by AS "updatedBy",updated_at AS "updatedAt"`;
+  async function versionNotDeleted(client) {
+    // 缺列期间软删除不可能发生，不按它过滤不会漏出已删版本。
+    return (await cmsSchema(client)).versionDeleted ? ' AND deleted_at IS NULL' : '';
+  }
+  async function versionLabelColumn(client) {
+    return (await cmsSchema(client)).versionLabel ? 'label' : 'NULL AS label';
+  }
+  async function insertVersion(client, id, next, document, seo, label) {
+    if ((await cmsSchema(client)).versionLabel) {
+      await client.query('INSERT INTO site_page_versions(page_id,version,snapshot,seo,label,created_by) VALUES($1,$2,$3,$4,$5,$6)',
+        [id, next, JSON.stringify(document), JSON.stringify(seo || {}), label || null, currentActor()]);
+    } else {
+      await client.query('INSERT INTO site_page_versions(page_id,version,snapshot,seo,created_by) VALUES($1,$2,$3,$4,$5)',
+        [id, next, JSON.stringify(document), JSON.stringify(seo || {}), currentActor()]);
+    }
+  }
+  async function columns(client) {
+    const labels = (await cmsSchema(client)).pageLabels
+      ? 'published_label AS "publishedLabel",draft_label AS "draftLabel"'
+      : 'NULL AS "publishedLabel",NULL AS "draftLabel"';
+    return `id::text AS id,page_type AS "pageType",locale,path,page_name AS "name",status,draft,published,revision,published_revision AS "publishedRevision",published_version AS "publishedVersion",draft_seo AS "draftSeo",published_seo AS "publishedSeo",${labels},updated_by AS "updatedBy",updated_at AS "updatedAt"`;
+  }
   async function validateAssets(client, document) {
     const images = [], videos = [];
     for (const block of document.blocks) {
@@ -549,7 +581,7 @@ function createCmsStore(connectionString) {
   }
   async function row(id) {
     if (!isUuidv7(id)) fail('页面不存在', 404);
-    const data = (await pool.query(`SELECT ${columns} FROM site_pages WHERE id=$1`, [id])).rows[0];
+    const data = (await pool.query(`SELECT ${await columns()} FROM site_pages WHERE id=$1`, [id])).rows[0];
     if (!data) fail('页面不存在', 404);
     return data;
   }
@@ -849,7 +881,7 @@ function createCmsStore(connectionString) {
       if (query.locale) { if (!LANGUAGES.includes(query.locale)) fail('语言无效'); values.push(query.locale); filters.push(`locale=$${values.length}`); }
       if (query.path) { values.push(normalizePath(query.path)); filters.push(`path=$${values.length}`); }
       if (query.q) { values.push(String(query.q).trim().slice(0, 120).toLocaleLowerCase()); filters.push(`(position($${values.length} in lower(page_name))>0 OR position($${values.length} in lower(path))>0)`); }
-      return (await pool.query(`SELECT id::text AS id,page_type AS "pageType",locale,path,page_name AS "name",status,revision,published_revision AS "publishedRevision",published_version AS "publishedVersion",published_label AS "publishedLabel",draft_label AS "draftLabel",draft IS NOT NULL AS "hasDraft",draft_seo AS "draftSeo",published_seo AS "publishedSeo",(SELECT v.created_at FROM site_page_versions v WHERE v.page_id=site_pages.id AND v.version=site_pages.published_version) AS "publishedAt",updated_by AS "updatedBy",updated_at AS "updatedAt" FROM site_pages WHERE ${filters.join(' AND ')} ORDER BY page_type='home' DESC,updated_at DESC LIMIT 200`, values)).rows;
+      return (await pool.query(`SELECT id::text AS id,page_type AS "pageType",locale,path,page_name AS "name",status,revision,published_revision AS "publishedRevision",published_version AS "publishedVersion",${(await cmsSchema()).pageLabels ? 'published_label AS "publishedLabel",draft_label AS "draftLabel"' : 'NULL AS "publishedLabel",NULL AS "draftLabel"'},draft IS NOT NULL AS "hasDraft",draft_seo AS "draftSeo",published_seo AS "publishedSeo",(SELECT v.created_at FROM site_page_versions v WHERE v.page_id=site_pages.id AND v.version=site_pages.published_version) AS "publishedAt",updated_by AS "updatedBy",updated_at AS "updatedAt" FROM site_pages WHERE ${filters.join(' AND ')} ORDER BY page_type='home' DESC,updated_at DESC LIMIT 200`, values)).rows;
     },
     async get(id) {
       const data = await row(id);
@@ -870,7 +902,7 @@ function createCmsStore(connectionString) {
         const slugBase = `cms-${locale}-${path.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'page'}`.slice(0, 100);
         let slug = slugBase, n = 1;
         while ((await c.query('SELECT 1 FROM site_pages WHERE slug=$1', [slug])).rowCount) slug = `${slugBase}-${++n}`.slice(0, 120);
-        const created = (await c.query(`INSERT INTO site_pages(slug,page_type,locale,path,page_name,status,draft,draft_seo,revision,updated_by,updated_at) VALUES($1,$2,$3,$4,$5,'active',$6,$7,1,$8,now()) RETURNING ${columns}`, [slug, input.pageType, locale, path, name, JSON.stringify(document), JSON.stringify(seo), currentActor()])).rows[0];
+        const created = (await c.query(`INSERT INTO site_pages(slug,page_type,locale,path,page_name,status,draft,draft_seo,revision,updated_by,updated_at) VALUES($1,$2,$3,$4,$5,'active',$6,$7,1,$8,now()) RETURNING ${await columns(c)}`, [slug, input.pageType, locale, path, name, JSON.stringify(document), JSON.stringify(seo), currentActor()])).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.create', `site-pages/${created.id}`, null, JSON.stringify({ name, pageType: input.pageType, locale, path })]);
         await c.query('COMMIT');
         return created;
@@ -886,14 +918,14 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面草稿已被其他人更新，请重新加载', 409);
         await validateAssets(c, document);
         const name = input.name === undefined ? old.name : text(input.name, 120, true);
         const path = old.pageType === 'home' || SITE_SHELL_PATHS.includes(old.path) || old.pageType === 'product_template' && old.path.startsWith('/products/') ? old.path : normalizePath(input.path === undefined ? old.path : input.path);
         assertShellDocument(path,old.pageType,document);
-        const after = (await c.query(`UPDATE site_pages SET page_name=$1,path=$2,draft=$3,draft_seo=$4,revision=revision+1,updated_by=$5,updated_at=now() WHERE id=$6 RETURNING ${columns}`, [name, path, JSON.stringify(document), JSON.stringify(seo), currentActor(), id])).rows[0];
+        const after = (await c.query(`UPDATE site_pages SET page_name=$1,path=$2,draft=$3,draft_seo=$4,revision=revision+1,updated_by=$5,updated_at=now() WHERE id=$6 RETURNING ${await columns(c)}`, [name, path, JSON.stringify(document), JSON.stringify(seo), currentActor(), id])).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.save', `site-pages/${id}`, JSON.stringify({ revision: old.rev }), JSON.stringify({ revision: after.revision })]);
         await c.query('COMMIT');
         return {...after,storefrontRevalidate:await refreshCms()};
@@ -908,7 +940,7 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面草稿已被其他人更新，请重新加载', 409);
         if (!old.draft) fail('请先保存页面草稿');
@@ -928,8 +960,8 @@ function createCmsStore(connectionString) {
         await validateAssets(c, document);
         if(review&&old.status==='disabled')await c.query("UPDATE site_pages SET status='active' WHERE id=$1",[id]);
         const next = (await c.query('SELECT COALESCE(max(version),0)+1 AS version FROM site_page_versions WHERE page_id=$1', [id])).rows[0].version;
-        await c.query('INSERT INTO site_page_versions(page_id,version,snapshot,seo,label,created_by) VALUES($1,$2,$3,$4,$5,$6)', [id, next, JSON.stringify(document), JSON.stringify(old.draftSeo || {}), old.draftLabel || null, currentActor()]);
-        const after = (await c.query(`UPDATE site_pages SET published=$1,published_seo=$2,published_revision=revision+1,published_version=$3,revision=revision+1,updated_by=$4,updated_at=now() WHERE id=$5 RETURNING ${columns}`, [JSON.stringify(document), JSON.stringify(old.draftSeo || {}), next, currentActor(), id])).rows[0];
+        await insertVersion(c, id, next, document, old.draftSeo, old.draftLabel);
+        const after = (await c.query(`UPDATE site_pages SET published=$1,published_seo=$2,published_revision=revision+1,published_version=$3,revision=revision+1,updated_by=$4,updated_at=now() WHERE id=$5 RETURNING ${await columns(c)}`, [JSON.stringify(document), JSON.stringify(old.draftSeo || {}), next, currentActor(), id])).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.publish', `site-pages/${id}`, JSON.stringify({ publishedVersion: old.publishedVersion, revision: old.rev }), JSON.stringify({ publishedVersion: next, revision: after.revision, ...(review?{review}: {}) })]);
         await c.query('COMMIT');
         return {...after,storefrontRevalidate:await refreshCms()};
@@ -937,7 +969,7 @@ function createCmsStore(connectionString) {
     },
     async versions(id) {
       await row(id);
-      return (await pool.query(`SELECT version,seo,label,created_by AS "createdBy",created_at AS "createdAt" FROM site_page_versions WHERE page_id=$1${await versionNotDeleted()} ORDER BY version DESC`, [id])).rows;
+      return (await pool.query(`SELECT version,seo,${await versionLabelColumn()},created_by AS "createdBy",created_at AS "createdAt" FROM site_page_versions WHERE page_id=$1${await versionNotDeleted()} ORDER BY version DESC`, [id])).rows;
     },
     async rollback(id, input = {}) {
       if (!Number.isSafeInteger(input.revision) || input.revision < 0) fail('请先加载最新页面');
@@ -946,22 +978,22 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面已更新，请重新加载', 409);
         if (old.pageType === 'home' && old.path === '/') fail('首页历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if (old.pageType === 'custom') fail('自定义页面历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if (old.pageType === 'product_template') fail('商品模板历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成跨页面预览发布',409);
-        const snapshot = (await c.query(`SELECT snapshot,seo,label FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted()}`, [id, version])).rows[0];
+        const snapshot = (await c.query(`SELECT snapshot,seo,${await versionLabelColumn(c)} FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted(c)}`, [id, version])).rows[0];
         if (!snapshot) fail('历史版本不存在', 404);
         const rollbackDocument = documentOf(snapshot.snapshot);
         assertLegalReady(old.path, rollbackDocument, snapshot.seo);
         assertShellDocument(old.path, old.pageType, rollbackDocument);
         await validateAssets(c, rollbackDocument);
         const next = (await c.query('SELECT COALESCE(max(version),0)+1 AS version FROM site_page_versions WHERE page_id=$1', [id])).rows[0].version;
-        await c.query('INSERT INTO site_page_versions(page_id,version,snapshot,seo,label,created_by) VALUES($1,$2,$3,$4,$5,$6)', [id, next, JSON.stringify(snapshot.snapshot), JSON.stringify(snapshot.seo || {}), snapshot.label || null, currentActor()]);
-        const after = (await c.query(`UPDATE site_pages SET published=$1,published_seo=$2,published_revision=revision+1,published_version=$3,revision=revision+1,updated_by=$4,updated_at=now() WHERE id=$5 RETURNING ${columns}`, [JSON.stringify(snapshot.snapshot), JSON.stringify(snapshot.seo || {}), next, currentActor(), id])).rows[0];
+        await insertVersion(c, id, next, snapshot.snapshot, snapshot.seo, snapshot.label);
+        const after = (await c.query(`UPDATE site_pages SET published=$1,published_seo=$2,published_revision=revision+1,published_version=$3,revision=revision+1,updated_by=$4,updated_at=now() WHERE id=$5 RETURNING ${await columns(c)}`, [JSON.stringify(snapshot.snapshot), JSON.stringify(snapshot.seo || {}), next, currentActor(), id])).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.rollback', `site-pages/${id}`, JSON.stringify({ publishedVersion: old.publishedVersion }), JSON.stringify({ rolledBackFrom: version, publishedVersion: next })]);
         await c.query('COMMIT');
         return {...after,storefrontRevalidate:await refreshCms()};
@@ -975,7 +1007,7 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面已更新，请重新加载', 409);
         const snap = (await c.query(`SELECT snapshot,seo FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted()}`, [id, version])).rows[0];
@@ -983,7 +1015,7 @@ function createCmsStore(connectionString) {
         const document = documentOf(snap.snapshot);
         assertShellDocument(old.path,old.pageType,document);
         await validateAssets(c, document);
-        const after = (await c.query(`UPDATE site_pages SET draft=$1,draft_seo=$2,revision=revision+1,updated_by=$3,updated_at=now() WHERE id=$4 RETURNING ${columns}`, [JSON.stringify(document), JSON.stringify(snap.seo || {}), currentActor(), id])).rows[0];
+        const after = (await c.query(`UPDATE site_pages SET draft=$1,draft_seo=$2,revision=revision+1,updated_by=$3,updated_at=now() WHERE id=$4 RETURNING ${await columns(c)}`, [JSON.stringify(document), JSON.stringify(snap.seo || {}), currentActor(), id])).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.restore_draft', `site-pages/${id}`, JSON.stringify({ revision: old.rev, draftHasContent: Boolean(old.draft) }), JSON.stringify({ revision: after.revision, restoredFrom: version })]);
         await c.query('COMMIT');
         return {...after,storefrontRevalidate:await refreshCms()};
@@ -996,7 +1028,7 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const page = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const page = (await c.query(`SELECT ${await columns(c)} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!page) fail('页面不存在', 404);
         if (Number(page.publishedVersion) === version) fail('当前线上版本不能删除', 409);
         if (!(await versionNotDeleted(c))) fail('历史版本软删除依赖迁移 203（deleted_at 列），当前数据库尚未应用，请在维护窗口执行后再删除', 409);
@@ -1016,10 +1048,10 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.name === name) { await c.query('COMMIT'); return old; }
-        const after = (await c.query(`UPDATE site_pages SET page_name=$1,updated_by=$2,updated_at=now() WHERE id=$3 RETURNING ${columns}`, [name, currentActor(), id])).rows[0];
+        const after = (await c.query(`UPDATE site_pages SET page_name=$1,updated_by=$2,updated_at=now() WHERE id=$3 RETURNING ${await columns(c)}`, [name, currentActor(), id])).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.rename', `site-pages/${id}`, JSON.stringify({ name: old.name }), JSON.stringify({ name })]);
         await c.query('COMMIT');
         return {...after,storefrontRevalidate:await refreshCms()};
@@ -1030,11 +1062,12 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
+        if (!(await cmsSchema(c)).pageLabels) fail('版本别名依赖迁移 203（published_label/draft_label 列），当前数据库尚未应用，请在维护窗口执行后再设置', 409);
         const publishedLabel = input.publishedLabel === undefined ? old.publishedLabel : (text(input.publishedLabel, 60) || null);
         const draftLabel = input.draftLabel === undefined ? old.draftLabel : (text(input.draftLabel, 60) || null);
-        const after = (await c.query(`UPDATE site_pages SET published_label=$1,draft_label=$2,updated_by=$3 WHERE id=$4 RETURNING ${columns}`, [publishedLabel, draftLabel, currentActor(), id])).rows[0];
+        const after = (await c.query(`UPDATE site_pages SET published_label=$1,draft_label=$2,updated_by=$3 WHERE id=$4 RETURNING ${await columns(c)}`, [publishedLabel, draftLabel, currentActor(), id])).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.labels', `site-pages/${id}`, JSON.stringify({ publishedLabel: old.publishedLabel, draftLabel: old.draftLabel }), JSON.stringify({ publishedLabel, draftLabel })]);
         await c.query('COMMIT');
         return {...after,storefrontRevalidate:await refreshCms()};
@@ -1047,8 +1080,9 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const page = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const page = (await c.query(`SELECT ${await columns(c)} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!page) fail('页面不存在', 404);
+        if (!(await cmsSchema(c)).versionLabel) fail('历史版本别名依赖迁移 203（label 列），当前数据库尚未应用，请在维护窗口执行后再设置', 409);
         const target = (await c.query(`SELECT version,label FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted()}`, [id, version])).rows[0];
         if (!target) fail('历史版本不存在或已删除', 404);
         const after = (await c.query('UPDATE site_page_versions SET label=$1 WHERE page_id=$2 AND version=$3 RETURNING version,label', [label, id, version])).rows[0];
@@ -1062,7 +1096,7 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if(SITE_SHELL_PATHS.includes(old.path)&&status==='active')fail('公共模块重新启用须经发布审核',409);
         if (old.pageType === 'home' && status === 'disabled') fail('官网首页不能停用');
@@ -1076,7 +1110,7 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.pageType === 'home') fail('官网首页不能删除');
         if (old.publishedVersion && old.status !== 'disabled') fail('已发布页面不能直接删除，请先停用', 409);
@@ -1228,7 +1262,7 @@ function createCmsStore(connectionString) {
         const tplPath = normalizePath(`/tpl/${targetType === 'product_template' ? 'product' : 'page'}/${tplSlug}`);
         const created = (await c.query(
           `INSERT INTO site_pages(slug,page_type,locale,path,page_name,status,draft,published,revision,published_revision,published_version,updated_by,updated_at)
-           VALUES($1,'page_template',$2,$3,$4,'active',$5,$5,1,1,1,$6,now()) RETURNING ${columns}`,
+           VALUES($1,'page_template',$2,$3,$4,'active',$5,$5,1,1,1,$6,now()) RETURNING ${await columns()}`,
           [tplSlug, locale, tplPath, name, JSON.stringify(doc), currentActor()]
         )).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.template.create', `site-pages/${created.id}`, null, JSON.stringify({ name, targetType, locale })]);
@@ -1256,7 +1290,7 @@ function createCmsStore(connectionString) {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const old = (await c.query(`SELECT ${columns},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [pageId])).rows[0];
+        const old = (await c.query(`SELECT ${await columns(c)},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [pageId])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面草稿已被其他人更新，请重新加载', 409);
         const currentDoc = old.draft || old.published || { blocks: [] };
@@ -1286,7 +1320,7 @@ function createCmsStore(connectionString) {
         }
         await validateAssets(c, nextDoc);
         const after = (await c.query(
-          `UPDATE site_pages SET draft=$1,revision=revision+1,updated_by=$2,updated_at=now() WHERE id=$3 RETURNING ${columns}`,
+          `UPDATE site_pages SET draft=$1,revision=revision+1,updated_by=$2,updated_at=now() WHERE id=$3 RETURNING ${await columns()}`,
           [JSON.stringify(nextDoc), currentActor(), pageId]
         )).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.template.apply', `site-pages/${pageId}`, JSON.stringify({ revision: old.rev }), JSON.stringify({ templateId, templateName: tplName, revision: after.revision })]);
@@ -1314,7 +1348,7 @@ function createCmsStore(connectionString) {
       const locale = LANGUAGES.includes(input.locale) ? input.locale : 'de';
       const overridePath = normalizePath(`/products/${productId}`);
       const existing = (await pool.query(
-        `SELECT ${columns} FROM site_pages WHERE page_type='product_template' AND locale=$1 AND path=$2`,
+        `SELECT ${await columns()} FROM site_pages WHERE page_type='product_template' AND locale=$1 AND path=$2`,
         [locale, overridePath]
       )).rows[0];
       if (existing) return existing;
@@ -1332,7 +1366,7 @@ function createCmsStore(connectionString) {
       const slug = `cms-${locale}-prod-${productId.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`.slice(0, 100);
       const created = (await pool.query(
         `INSERT INTO site_pages(slug,page_type,locale,path,page_name,status,draft,draft_seo,revision,updated_by,updated_at)
-         VALUES($1,'product_template',$2,$3,$4,'active',$5,$6,1,$7,now()) RETURNING ${columns}`,
+         VALUES($1,'product_template',$2,$3,$4,'active',$5,$6,1,$7,now()) RETURNING ${await columns()}`,
         [slug, locale, overridePath, name, JSON.stringify(doc), JSON.stringify({ title: '', description: '' }), currentActor()]
       )).rows[0];
       return created;

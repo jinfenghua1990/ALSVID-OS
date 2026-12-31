@@ -82,8 +82,8 @@ export default function ShopOverview({ active = true, onNavigate }) {
   const metrics = [
     { label: '商品总数', value: products.length, note: `在售档案 ${enabled.length} 个`, key: 'products' },
     { label: '官网已发布', value: liveCount, note: `待发布 ${pendingPublish} 个`, key: 'products' },
-    { label: '图片素材', value: assetTotal, note: assetTotal ? '可在素材库统一管理' : '尚未上传素材', key: 'media' },
-    { label: '订单申请', value: orderTotal, note: orderPending ? `待处理 ${orderPending} 单` : '暂无待处理', key: 'orders' },
+    { label: '图片素材', value: assetTotal, note: assetTotal ? '素材库' : '未上传', key: 'media' },
+    { label: '订单申请', value: orderTotal, note: orderPending ? `待处理 ${orderPending}` : '已清零', key: 'orders' },
   ];
 
   const todos = [
@@ -113,26 +113,26 @@ export default function ShopOverview({ active = true, onNavigate }) {
 
     <div className="shop-columns">
       <section className="card shop-panel">
-        <div className="shop-panel__head"><b>待办事项</b><span className="hint" /></div>
+        <div className="shop-panel__head"><b>待办事项</b></div>
         {todos.map(todo => <button type="button" className="shop-todo" key={todo.label} onClick={() => onNavigate?.(todo.section)}>
           <span className="shop-todo__dot" />
-          <span className="shop-todo__label">{todo.label}<span className="hint" /></span>
+          <span className="shop-todo__label">{todo.label}</span>
           <span className={'shop-todo__value' + (todo.value ? ' is-pending' : '')}>{loading ? '—' : todo.value}</span>
           <span className="shop-todo__go">›</span>
         </button>)}
       </section>
       <section className="card shop-panel">
-        <div className="shop-panel__head"><b>常用入口</b><span className="hint" /></div>
+        <div className="shop-panel__head"><b>常用入口</b></div>
         <div className="shop-shortcuts">
           {shortcuts.map(s => <button type="button" className="shop-shortcut" key={s.key} onClick={() => onNavigate?.(s.key)}>
-            <b>{s.title}</b><span className="hint" /><span className="shop-shortcut__go">进入 ›</span>
+            <b>{s.title}</b><span className="shop-shortcut__go">进入 ›</span>
           </button>)}
         </div>
       </section>
     </div>
 
     <section className="card shop-panel">
-      <div className="shop-panel__head"><b>商品状态</b><button type="button" className="btn small" onClick={() => onNavigate?.('products')}>查看全部</button></div>
+      <div className="shop-panel__head"><b>商品状态</b><button type="button" className="btn small" onClick={() => onNavigate?.('products')}>全部</button></div>
       {products.length ? <table className="table shop-table">
         <thead><tr><th>商品</th><th>车型代号</th><th>SKU 数</th><th>价格</th><th>档案状态</th><th>官网发布</th><th>操作</th></tr></thead>
         <tbody>{products.slice(0, 6).map(p => {
@@ -148,10 +148,10 @@ export default function ShopOverview({ active = true, onNavigate }) {
             <td className="mono">{productPriceRange(p, offers) || '—'}</td>
             <td><span className={'shop-status' + (p.status === '启用' ? ' is-on' : '')}>{p.status || '—'}</span></td>
             <td><span className={'shop-status' + (live ? ' is-on' : '')}>{live ? '已发布' : '未发布'}</span></td>
-            <td><button type="button" className="btn small" onClick={() => onNavigate?.('products')}>查看商品</button></td>
+            <td><button type="button" className="btn small" onClick={() => onNavigate?.('products')}>查看</button></td>
           </tr>;
         })}</tbody>
-      </table> : <div className="shop-empty">{loading ? '正在加载商品…' : '暂无商品主档，请先在「产品」模块建档。'}</div>}
+      </table> : <div className="shop-empty">{loading ? '读取中…' : '暂无商品'}</div>}
     </section>
   </div>;
 }

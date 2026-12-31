@@ -141,7 +141,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   // 外部页面导入的版式（如 V1.0 官网首页）没有 GrapesJS 方案：822 KB 的 project 在这种
   // 跨区数据库链路上要读几十秒。这类版式以 html/css 为准，画布由 html/css 现场重建。
   const importedRef = useRef(false);
-  const [ready, setReady] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('商城装修使用 V2 云端草稿，保存不会直接替换访客看到的官网。');
+  const [ready, setReady] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [dirty, setDirty] = useState(false), [version, setVersion] = useState(null), [busy, setBusy] = useState(false);
   const [publishedVersion, setPublishedVersion] = useState(null), [publishedAt, setPublishedAt] = useState('');
   const [syncStatus, setSyncStatus] = useState(null);
@@ -202,7 +202,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     if (user?.role !== 'admin' || !canvasRef.current || !blocksRef.current || !layersRef.current || !stylesRef.current) return undefined;
     let disposed = false;
     let editor = null;
-    setReady(false); setError(''); setVersion(null); setNotice('正在加载可视化装修引擎与 V2 云端草稿…');
+    setReady(false); setError(''); setVersion(null); setNotice('加载中…');
     (async () => {
       try {
         const [{ default: grapesjs }, { default: grapesjsZh }] = await Promise.all([
@@ -248,14 +248,14 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         if (disposed) return;
         const draft = result.data;
         if (draft) { importedRef.current = applyDraftToEditor(editor, draft); ensureMotionCss(editor); setMotionEffects(motionIds(editor)); nameLayers(editor); setVersion(draft.version); setPublishedVersion(draft.publishedVersion || null); setPublishedAt(draft.publishedAt || ''); const adopted = adoptTranslations(editor, draft.translations); setDirty(adopted.migrated > 0); setNotice((isImportedLayout(draft.project) ? '已读取导入版式草稿（以 HTML/CSS 为准，可直接可视化编辑）。' : '已读取 V2 云端商城装修草稿。') + (adopted.migrated ? ' 已把 ' + adopted.migrated + ' 条旧格式译文升级为内容 ID 格式（原文未变，译文照常生效），请保存草稿固化。' : '')); }
-        else { setVersion(0); setPublishedVersion(null); setNotice('V2 云端尚无装修草稿；已按现有商品自动生成一版首页，确认后点「发布到官网首页」。'); }
+        else { setVersion(0); setPublishedVersion(null); setNotice('已生成首页草稿 · 确认后发布'); }
         initialLoadComplete = true;
         setReady(true);
       } catch (reason) {
         if (!disposed) {
           setError(reason?.message || '读取失败');
           setVersion(null);
-          setNotice('云端草稿或装修引擎读取失败。可重试读取，或先导出本地方案；读取成功前不能保存到云端。');
+          setNotice('读取失败 · 请重试');
           setReady(true);
         }
       }
@@ -336,7 +336,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       const snapshot = pageSnapshot(), result = await api.saveStorefrontLayoutDraft({ ...snapshot, translations, expectedVersion: version });
       setVersion(result.data.version);
       setDirty(importedRef.current ? false : JSON.stringify(editor.getProjectData()) !== JSON.stringify(snapshot.project));
-      if (!quiet) setNotice('商城装修草稿已回写到云端，可继续编辑；点「发布到官网首页」访客才会看到。');
+      if (!quiet) setNotice('草稿已保存');
       return result.data.version;
     } catch (reason) {
       setError(reason.status === 409 ? '云端草稿已被其他修改更新，请先重新读取。' : reason.message || '保存云端草稿失败');
@@ -367,7 +367,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       setVersion(result.data.version);
       setDirty(false);
       setShowVersions(true);
-      setNotice('已保存版本 v' + (result.data.snapshotVersion ?? result.data.version) + (note.trim() ? '：' + note.trim() : '') + '；线上版本不变，可在下方「版本管理」查看或回滚。');
+      setNotice('已保存版本 v' + (result.data.snapshotVersion ?? result.data.version));
     } catch (reason) {
       setError(reason.status === 409 ? '云端草稿已被更新，请先重新读取草稿再保存版本。' : reason.message || '保存版本失败');
     } finally { setBusy(false); }
@@ -641,7 +641,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     editor.setStyle(INITIAL_CSS);
     refreshLayers();
     setDirty(true);
-    setNotice('云端尚无装修草稿：已按 ' + shopItems.length + ' 个商品反向生成首页草稿，确认后点「发布到官网首页」。');
+    setNotice('已按 ' + shopItems.length + ' 个商品生成草稿');
   }, [ready, version, dirty, registryState, products.length, registry.length, productLocale]);
 
   // 在新站（8091）里预览草稿：走 Draft Mode，看到的是真实商城的渲染结果，
@@ -842,7 +842,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   if (user?.role !== 'admin') return null;
 
   return <section className="storefront-editor" aria-label="商城网页装修">
-    <header className="storefront-editor__header"><div><p className="storefront-editor__eyebrow">ALSVID 商城装修工作台</p><h2 /><p>拖拽模块、编辑文字图片和样式。保存后写入 V2 云端草稿，可回读继续修改。</p></div>
+    <header className="storefront-editor__header"><div><p className="storefront-editor__eyebrow">首页装修</p></div>
       <div className="storefront-editor__actions">
         <div className="storefront-editor__actiongroup">
           <button className="btn" type="button" onClick={loadDraft} disabled={!ready || busy}>读取草稿</button>
@@ -850,19 +850,19 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
           <button className="btn" type="button" onClick={saveVersion} disabled={!ready || busy || version === null} title="留一份可回滚的快照，不影响线上版本">保存版本</button>
         </div>
         <div className="storefront-editor__actiongroup">
-          <button className="btn primary" type="button" onClick={publishLayout} disabled={!ready || busy || version === null}>发布到官网首页</button>
-          <button className="btn" type="button" onClick={unpublishLayout} disabled={!ready || busy || !publishedVersion}>撤回发布</button>
+          <button className="btn primary" type="button" onClick={publishLayout} disabled={!ready || busy || version === null}>发布</button>
+          <button className="btn" type="button" onClick={unpublishLayout} disabled={!ready || busy || !publishedVersion}>撤回</button>
           <button className="btn" type="button" onClick={previewOnStorefront} disabled={busy} title="在新站 8091 以草稿态打开，看到的是真实商城渲染结果">新站预览</button>
-          <button className="btn" type="button" onClick={() => setShowVersions((current) => !current)} aria-expanded={showVersions}>{showVersions ? '收起版本' : '版本管理'}</button>
+          <button className="btn" type="button" onClick={() => setShowVersions((current) => !current)} aria-expanded={showVersions}>{showVersions ? '收起' : '版本'}</button>
         </div>
         <div className="storefront-editor__actiongroup">
           <details className="storefront-editor__menu">
             <summary className="btn">导入 / 导出</summary>
             <div className="storefront-editor__menuitems">
-              <button className="btn" type="button" onClick={() => fileRef.current?.click()} disabled={!ready}>导入装修方案</button>
+              <button className="btn" type="button" onClick={() => fileRef.current?.click()} disabled={!ready}>导入方案</button>
               <button className="btn" type="button" onClick={exportHtml} disabled={!ready}>导出 HTML</button>
-              <button className="btn" type="button" onClick={exportProject} disabled={!ready}>导出装修方案</button>
-              <button className="btn" type="button" onClick={resetExample} disabled={!ready}>恢复示例版式</button>
+              <button className="btn" type="button" onClick={exportProject} disabled={!ready}>导出方案</button>
+              <button className="btn" type="button" onClick={resetExample} disabled={!ready}>恢复示例</button>
               <button className="btn" type="button" onClick={retryProductionSync} disabled={busy || !publishedVersion}>重试同步线上</button>
               <button className="btn" type="button" onClick={retryStorefrontRevalidate} disabled={busy || !publishedVersion} title="只刷新新站 8091 的缓存，不改变已发布版本">重试刷新新站</button>
             </div>
@@ -875,7 +875,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         </div>}
       </div>
     </header>
-    <div className="storefront-editor__notice"><strong>云端草稿</strong><span>{publishedVersion ? '官网首页正在展示已发布版本 v' + publishedVersion + (publishedAt ? '（' + String(publishedAt).slice(0, 16).replace('T', ' ') + '）' : '') + '，草稿改动需重新发布才生效。' : '官网首页当前是系统默认版式；点击「发布到官网首页」后才会展示装修效果。'}{syncStatus?.configured ? '发布后会同步到线上 www.alsvidbike.com。' : '当前未配置生产同步，发布只影响本系统官网前台，线上 www.alsvidbike.com 不会变化。'}</span><a className="storefront-editor__view" href="/www/zh" target="_blank" rel="noreferrer">查看前台首页 ↗</a><span className="storefront-editor__status">{dirty ? '有未保存修改' : version === null ? '正在读取' : '草稿 v' + version}{publishedVersion ? ' · 已发布 v' + publishedVersion : ' · 未发布'}</span></div>
+    <div className="storefront-editor__notice"><span className="shop-badge is-ok">{publishedVersion ? '线上 v' + publishedVersion : '未发布'}</span><span className={'shop-badge ' + (syncStatus?.configured ? 'is-info' : 'is-warn')} title={syncStatus?.configured ? '发布后同步 www.alsvidbike.com' : '未配置生产同步，线上不会变化'}>{syncStatus?.configured ? '同步线上' : '未同步线上'}</span><a className="storefront-editor__view" href="/www/zh" target="_blank" rel="noreferrer">前台 ↗</a><span className="storefront-editor__status">{dirty ? '● 未保存' : version === null ? '读取中…' : '草稿 v' + version}</span></div>
     {error && <p className="error-text" role="alert">{error}</p>}
     {showVersions && <div style={{ padding: '0 16px 16px' }}>
       <StorefrontLayoutVersions
@@ -887,9 +887,9 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         }}
       />
     </div>}
-    <div className="storefront-editor__toolbar"><div className="storefront-editor__toolgroup"><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:undo')} disabled={!ready}>撤销</button><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:redo')} disabled={!ready}>重做</button><span className="hint" /></div><div className="storefront-editor__toolgroup storefront-editor__langbar" role="group" aria-label="编辑语言">{[...LAYOUT_LANGS].map(([code, label]) => <button className={'btn' + (lang === code ? ' primary' : '')} type="button" key={code} disabled={!ready} onClick={() => switchLang(code)}>{code === 'zh' ? label + '（编辑）' : label}</button>)}<span className="hint" /></div><div className="storefront-editor__toolgroup">{['桌面端', '平板端', '手机端'].map(name => <button className={'btn' + (device === name ? ' primary' : '')} type="button" key={name} disabled={!ready} onClick={() => { editorRef.current?.setDevice(name); setDevice(name);  }}>{name}</button>)}<button className="btn" type="button" onClick={openPreview} disabled={!ready}>预览页面</button></div></div>
+    <div className="storefront-editor__toolbar"><div className="storefront-editor__toolgroup"><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:undo')} disabled={!ready}>撤销</button><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:redo')} disabled={!ready}>重做</button></div><div className="storefront-editor__toolgroup storefront-editor__langbar" role="group" aria-label="编辑语言">{[...LAYOUT_LANGS].map(([code, label]) => <button className={'btn' + (lang === code ? ' primary' : '')} type="button" key={code} disabled={!ready} onClick={() => switchLang(code)}>{label}</button>)}</div><div className="storefront-editor__toolgroup">{['桌面端', '平板端', '手机端'].map(name => <button className={'btn' + (device === name ? ' primary' : '')} type="button" key={name} disabled={!ready} onClick={() => { editorRef.current?.setDevice(name); setDevice(name);  }}>{name}</button>)}<button className="btn" type="button" onClick={openPreview} disabled={!ready}>预览</button></div></div>
     <div className="storefront-editor__layout">
-      <aside className="storefront-editor__left"><div className="storefront-editor__panelhead"><strong>页面结构</strong><span>拖拽添加</span></div><div className="storefront-editor__tabs"><button className={leftTab === 'blocks' ? 'active' : ''} type="button" onClick={() => setLeftTab('blocks')}>模块库</button><button className={leftTab === 'layers' ? 'active' : ''} type="button" onClick={() => setLeftTab('layers')}>图层</button><button className={leftTab === 'motion' ? 'active' : ''} type="button" onClick={() => setLeftTab('motion')}>交互动效</button><button className={leftTab === 'i18n' ? 'active' : ''} type="button" onClick={() => setLeftTab('i18n')}>翻译</button></div>
+      <aside className="storefront-editor__left"><div className="storefront-editor__panelhead"><strong>模块</strong></div><div className="storefront-editor__tabs"><button className={leftTab === 'blocks' ? 'active' : ''} type="button" onClick={() => setLeftTab('blocks')}>模块库</button><button className={leftTab === 'layers' ? 'active' : ''} type="button" onClick={() => setLeftTab('layers')}>图层</button><button className={leftTab === 'motion' ? 'active' : ''} type="button" onClick={() => setLeftTab('motion')}>交互动效</button><button className={leftTab === 'i18n' ? 'active' : ''} type="button" onClick={() => setLeftTab('i18n')}>翻译</button></div>
         {leftTab === 'layers' && <div className="storefront-editor__layertool">
           <button className="btn" type="button" onClick={() => layerAction('rename')}>重命名</button>
           <button className="btn" type="button" onClick={() => layerAction('up')}>上移</button>
@@ -897,14 +897,11 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
           <button className="btn" type="button" onClick={() => layerAction('duplicate')}>复制</button>
           <button className="btn" type="button" onClick={() => layerAction('toggle')}>显隐</button>
           <button className="btn" type="button" onClick={() => layerAction('remove')}>删除</button>
-          <span className="hint" />
         </div>}
         <div className="storefront-editor__blocks" ref={blocksRef} style={{ display: leftTab === 'blocks' ? 'block' : 'none' }} /><div className="storefront-editor__layers" ref={layersRef} style={{ display: leftTab === 'layers' ? 'block' : 'none' }} />
         {leftTab === 'motion' && <div className="storefront-editor__motions">
           <div className="storefront-editor__motion-summary"><strong>{motionEffects.length} 项已选</strong><button className="storefront-editor__drop" type="button" disabled={!motionEffects.length || !ready || lang !== 'zh' || preview} onClick={clearMotionEffects}>清空</button></div>
-          <p className="storefront-editor__motion-hint">勾选后可在中间画布预览。保存为草稿后会保留选择，正式发布后访客才能看到。</p>
           {[...new Set(MOTION_OPTIONS.map(option => option.group))].map(group => <section className="storefront-editor__motion-group" key={group}><h4>{group}</h4>{MOTION_OPTIONS.filter(option => option.group === group).map(option => <label className="storefront-editor__motion-option" key={option.id}><input type="checkbox" checked={motionEffects.includes(option.id)} disabled={!ready || lang !== 'zh' || preview} onChange={() => toggleMotionEffect(option.id)} /><span><strong>{option.name}</strong><small>{option.note}</small></span></label>)}</section>)}
-          <p className="storefront-editor__motion-foot">动效遵循访客设备的“减少动态效果”设置。带有组件条件的效果需在页面中加入对应组件或标记后显示。</p>
         </div>}
         {leftTab === 'i18n' && <div className="storefront-editor__i18n">
           <div className="storefront-editor__i18nhead">
@@ -918,7 +915,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
             <input ref={i18nFileRef} type="file" accept=".json,application/json" hidden onChange={importTranslations} />
             <button className="btn" type="button" onClick={clearLanguage}>清空本语言</button>
           </div>
-          <p className="storefront-editor__i18nhint">中文是唯一原稿；这里只维护「内容 ID → 译文」的文本层，改中文不会让译文失联。自动翻译只补空缺和已过期的条目，正常译文不会被覆盖。右上角切到 English / Deutsch 可预览效果。</p>
+          <p className="storefront-editor__i18nhint">中文为原稿 · 自动翻译只补空缺与过期</p>
           <div className="storefront-editor__localepub">
             {['zh', 'en', 'de'].map(code => {
               const label = code === 'zh' ? '中文' : (code === 'en' ? 'English' : 'Deutsch');
@@ -937,9 +934,8 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
                 </div>
               </div>;
             })}
-            <p className="storefront-editor__localefoot">每种语言各自上线：发英文不会动德文，也不会动中文。还有未翻译文案时服务端会拦下，确认后才能强制发布（未翻译处保留中文）。</p>
+            <p className="storefront-editor__localefoot">各语言独立发布</p>
           </div>
-          {!strings.length && <p className="hint" />}
           <ol className="storefront-editor__i18nlist">
             {strings.map(item => {
               const dict = translations[i18nLang];
@@ -955,10 +951,10 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
           </ol>
         </div>}
       </aside>
-      <main className="storefront-editor__canvas-panel"><div className="storefront-editor__caption"><span>{lang === 'zh' ? '页面预览' : (lang === 'en' ? 'English 预览' : 'Deutsch 预览')}</span><span>{lang === 'zh' ? '选中元素后可直接编辑' : '只读预览 · 中文原稿不会被改动'}</span></div><div className="storefront-editor__canvas" data-loading={!ready} aria-busy={!ready} ref={canvasRef} style={{ pointerEvents: ready ? '' : 'none' }} />
+      <main className="storefront-editor__canvas-panel"><div className="storefront-editor__caption"><span>{lang === 'zh' ? '画布' : (lang === 'en' ? 'English' : 'Deutsch')}</span>{lang !== 'zh' && <span className="shop-badge is-mute">只读</span>}</div><div className="storefront-editor__canvas" data-loading={!ready} aria-busy={!ready} ref={canvasRef} style={{ pointerEvents: ready ? '' : 'none' }} />
         {lang !== 'zh' && <div className="storefront-editor__langframe"><iframe title={lang + ' 语言预览'} srcDoc={langDoc} /></div>}
       </main>
-      <aside className="storefront-editor__right"><div className="storefront-editor__panelhead"><strong>样式设置</strong><span>选中元素后编辑</span></div><div className="storefront-editor__styles" ref={stylesRef} /></aside>
+      <aside className="storefront-editor__right"><div className="storefront-editor__panelhead"><strong>样式</strong></div><div className="storefront-editor__styles" ref={stylesRef} /></aside>
     </div>
     <p className="storefront-editor__footer" role="status">{notice}</p>
     {releaseReview&&<StorefrontLayoutReleaseReview request={releaseReview} onClose={()=>setReleaseReview(null)} onPublished={async data=>{setPublishedVersion(data.publishedVersion);setPublishedAt(data.publishedAt||'');setReleaseReview(null);if(releaseReview.scope!=='all')await refreshLocaleStatus();setNotice(releaseReview.scope==='all'?'发布已完成。'+(data.storefrontRevalidate?.ok?'前台缓存刷新成功。':'前台缓存刷新未确认，请查看发布状态。'):'已发布'+releaseReview.label+'首页（线上 v'+(data.publishedVersion??'—')+'，覆盖率 '+releaseReview.coverage+'%）。'+(releaseReview.autoNote||'')+(data.storefrontRevalidate?.ok?'新站缓存已刷新。':'缓存刷新尚未确认。'))}}/>}

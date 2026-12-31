@@ -270,9 +270,9 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
   const totalCount = num(counts.total);
   const toReview = reviewPending;
   const tips = [];
-  if (num(counts.pendingQuote)) tips.push(<span key="quote">有 <b>{counts.pendingQuote}</b> 单待报价，客户还在等回音。<button type="button" className="shop-tips__link" onClick={() => { setTab('pending_quote'); setPage(1); }}>去处理 →</button></span>);
-  if (num(counts.pendingShip)) tips.push(<span key="ship">有 <b>{counts.pendingShip}</b> 单已收款待发货。<button type="button" className="shop-tips__link" onClick={() => { setTab('pending_ship'); setPage(1); }}>去发货 →</button></span>);
-  if (toReview > 0) tips.push(<span key="review">有 <b>{toReview}</b> 条买家评价待回复。<button type="button" className="shop-tips__link" onClick={() => onGotoReviews?.()}>去评价管理 →</button></span>);
+  if (num(counts.pendingQuote)) tips.push(<span key="quote">待报价 <b>{counts.pendingQuote}</b><button type="button" className="shop-tips__link" onClick={() => { setTab('pending_quote'); setPage(1); }}>报价 →</button></span>);
+  if (num(counts.pendingShip)) tips.push(<span key="ship">待发货 <b>{counts.pendingShip}</b><button type="button" className="shop-tips__link" onClick={() => { setTab('pending_ship'); setPage(1); }}>发货 →</button></span>);
+  if (toReview > 0) tips.push(<span key="review">待回复评价 <b>{toReview}</b><button type="button" className="shop-tips__link" onClick={() => onGotoReviews?.()}>回复 →</button></span>);
 
   const primaryAction = order => {
     const status = order.status;
@@ -420,7 +420,7 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
           </table>
         </div>
       ) : (
-        <div className="shop-empty">{loading ? '正在读取订单…' : totalCount ? '当前筛选条件下没有订单，试试切换状态标签或清空时间范围。' : '还没有官网订单。买家在官网商城提交订单申请后会出现在这里。'}</div>
+        <div className="shop-empty">{loading ? '读取中…' : totalCount ? '无匹配订单' : '暂无订单'}</div>
       )}
 
       <div className="shop-grid__foot">
@@ -449,20 +449,20 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
 }
 
 const FORM_TITLES = {
-  quote: '核实费用后报价',
-  allocation: '选择仓库并预占库存',
+  quote: '报价',
+  allocation: '预占库存',
   payment: '登记线下收款',
-  reversal: '更正错误收款登记',
-  ship: '确认发货并出库',
+  reversal: '更正收款',
+  ship: '发货',
   cancel: '取消订单',
   returnReview: '退货申请审核',
-  returnReceipt: '登记实际退货收货',
+  returnReceipt: '退货收货',
   restock: '检查后入库',
   disposal: '登记退货处置',
   refund: '登记线下退款',
-  refundReversal: '更正错误退款登记',
+  refundReversal: '更正退款',
   cancelRefund: '登记取消退款',
-  cancelRefundReversal: '更正取消退款登记',
+  cancelRefundReversal: '更正取消退款',
 };
 
 function Row({ label, children }) {
@@ -477,7 +477,7 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
     const methods = [...new Set(shippingTemplates.filter(t => !form.warehouseId || t.warehouseId === form.warehouseId).map(t => t.method))];
     return <>
       {shippingTemplates.length > 0 && <div className="card" style={{ padding: 12, marginBottom: 10 }}>
-        <p className="hint" style={{ marginBottom: 8 }}>按 B2C 运费模板测算（结果将填入下方运费栏，仍可手动微调）</p>
+        <p className="hint" style={{ marginBottom: 8 }}>运费测算 · 可手动微调</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8 }}>
           <select value={form.warehouseId || ''} onChange={e => patch({ warehouseId: e.target.value })}>
             <option value="">发货仓库</option>
@@ -493,14 +493,13 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
       </div>}
       <Row label="运费"><input type="number" min="0" step="0.01" required value={form.shipping} onChange={e => patch({ shipping: e.target.value })} placeholder="必填，可为 0（包邮）" /></Row>
       <Row label="另加税费"><input type="number" min="0" step="0.01" required value={form.tax} onChange={e => patch({ tax: e.target.value })} placeholder="必填，可为 0" /></Row>
-      {(() => { const subtotal = Number(form.order?.subtotalMinor || 0) / 100; const shipping = Number(form.shipping); const tax = Number(form.tax); const valid = form.shipping !== '' && form.tax !== '' && Number.isFinite(shipping) && Number.isFinite(tax) && shipping >= 0 && tax >= 0; const currency = form.order?.currency || 'EUR'; return <p className="hint" role="status">商品小计 {currency} {subtotal.toFixed(2)}{valid ? ` + 运费 ${currency} ${shipping.toFixed(2)} + 税费 ${currency} ${tax.toFixed(2)} = 合计 ${currency} ${(subtotal + shipping + tax).toFixed(2)}` : '（填写运费与税费后显示合计）'}</p>; })()}
+      {(() => { const subtotal = Number(form.order?.subtotalMinor || 0) / 100; const shipping = Number(form.shipping); const tax = Number(form.tax); const valid = form.shipping !== '' && form.tax !== '' && Number.isFinite(shipping) && Number.isFinite(tax) && shipping >= 0 && tax >= 0; const currency = form.order?.currency || 'EUR'; return <p className="hint" role="status">小计 {currency} {subtotal.toFixed(2)}{valid ? ` + 运费 ${shipping.toFixed(2)} + 税费 ${tax.toFixed(2)} = 合计 ${currency} ${(subtotal + shipping + tax).toFixed(2)}` : ''}</p>; })()}
       <Row label="报价说明"><input maxLength={2000} value={form.note} onChange={e => patch({ note: e.target.value })} placeholder="交期、运费口径等" /></Row>
       <div className="shop-modal__foot">{ok('发送报价')}</div>
     </>;
   }
 
   if (form.type === 'allocation') return <>
-    <p className="hint" />
     {form.items.map((item, index) => (
       <Row key={item.itemId} label={`${item.sku} × ${item.quantity}`}>
         <select value={item.warehouseId} onChange={e => patch({ items: form.items.map((x, i) => i === index ? { ...x, warehouseId: e.target.value } : x) })}>
@@ -513,7 +512,6 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   </>;
 
   if (form.type === 'payment') return <>
-    <p className="hint" />
     <Row label="金额"><input type="number" min="0.01" step="0.01" value={form.amount} onChange={e => patch({ amount: e.target.value })} /></Row>
     <Row label="方式"><select value={form.method} onChange={e => patch({ method: e.target.value })}><option value="bank_transfer">银行转账</option><option value="cash">现金</option><option value="other">其他</option></select></Row>
     <Row label="收款凭据号"><input maxLength={200} value={form.reference} onChange={e => patch({ reference: e.target.value })} /></Row>
@@ -524,13 +522,12 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   </>;
 
   if (form.type === 'reversal') return <>
-    <p className="hint" />
     <Row label="更正原因"><input maxLength={2000} value={form.reason} onChange={e => patch({ reason: e.target.value })} /></Row>
     <div className="shop-modal__foot">{ok('确认更正')}</div>
   </>;
 
   if (form.type === 'ship') return <>
-    <p className="hint">按包裹登记；整车车体与电池分别发运，全部组件发出后扣减该商品行整车库存。</p>
+    <p className="hint">按包裹登记 · 车体与电池分开发运</p>
     <Row label="包裹类型"><select value={form.component} onChange={e=>patch({component:e.target.value,items:remainingParcelItems(form.order,e.target.value),batteryApproved:false})}>{Object.entries(componentLabel).map(([key,label])=><option key={key} value={key} disabled={!remainingParcelItems(form.order,key).length}>{label}</option>)}</select></Row>
     {form.items.map((i,index)=><Row key={i.itemId} label={i.sku+'（剩余 '+i.remaining+'）'}><input type="number" min="0" max={i.remaining} value={i.quantity} onChange={e=>patch({items:form.items.map((x,j)=>j===index?{...x,quantity:e.target.value}:x)})}/></Row>)}
     {form.component==='battery'&&<label className="shop-form__check"><input type="checkbox" checked={form.batteryApproved} onChange={e=>patch({batteryApproved:e.target.checked})}/>已核实承运商接受符合要求的电池运输</label>}
@@ -540,20 +537,18 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   </>;
 
   if (form.type === 'cancel') return <>
-    {form.hasPayment ? <p className="hint">该订单已登记收款。取消后请在订单详情里登记「取消退款」退回款项。</p> : <p className="hint" />}
+    {form.hasPayment && <p className="hint">已收款 · 取消后登记「取消退款」</p>}
     <Row label="取消原因"><input maxLength={2000} value={form.reason} onChange={e => patch({ reason: e.target.value })} /></Row>
     <div className="shop-modal__foot">{ok('确认取消')}</div>
   </>;
 
   if (form.type === 'returnReview') return <>
-    <p className="hint" />
     <Row label="审核结论"><select value={form.decision} onChange={e => patch({ decision: e.target.value })}><option value="approved">批准</option><option value="rejected">不批准</option></select></Row>
     <Row label="审核说明"><input maxLength={2000} value={form.note} onChange={e => patch({ note: e.target.value })} /></Row>
     <div className="shop-modal__foot">{ok('提交审核')}</div>
   </>;
 
   if (form.type === 'returnReceipt') return <>
-    <p className="hint" />
     {form.items.map((item, index) => (
       <div className="shop-form__row" key={item.returnItemId}>
         <label>{item.sku} · 剩余 {item.remaining}</label>
@@ -578,7 +573,6 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   </>;
 
   if (form.type === 'restock') return <>
-    <p className="hint" />
     <Row label="数量"><input type="number" min="1" max={form.remaining} step="1" value={form.quantity} onChange={e => patch({ quantity: e.target.value })} /></Row>
     <Row label="入库仓库"><select value={form.warehouseId} onChange={e => patch({ warehouseId: e.target.value })}><option value="">选择仓库</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name} · {w.kind}</option>)}</select></Row>
     <Row label="检查备注"><input maxLength={2000} value={form.note} onChange={e => patch({ note: e.target.value })} /></Row>
@@ -587,7 +581,6 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   </>;
 
   if (form.type === 'disposal') return <>
-    <p className="hint" />
     <Row label="数量"><input type="number" min="1" max={form.remaining} step="1" value={form.quantity} onChange={e => patch({ quantity: e.target.value })} /></Row>
     <Row label="处置结果"><select value={form.disposition} onChange={e => patch({ disposition: e.target.value })}><option value="scrapped">已报废</option><option value="returned_to_supplier">已退回供应商</option></select></Row>
     <Row label="处置原因"><input maxLength={2000} value={form.reason} onChange={e => patch({ reason: e.target.value })} /></Row>
@@ -598,7 +591,6 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   </>;
 
   if (form.type === 'refund' || form.type === 'cancelRefund') return <>
-    <p className="hint" />
     <Row label="金额"><input type="number" min="0.01" step="0.01" value={form.amount} onChange={e => patch({ amount: e.target.value })} /></Row>
     <Row label="方式"><select value={form.method} onChange={e => patch({ method: e.target.value })}><option value="bank_transfer">银行转账</option><option value="cash">现金</option><option value="other">其他</option></select></Row>
     <Row label="退款凭据号"><input maxLength={200} value={form.reference} onChange={e => patch({ reference: e.target.value })} /></Row>
@@ -609,7 +601,6 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   </>;
 
   if (form.type === 'refundReversal' || form.type === 'cancelRefundReversal') return <>
-    <p className="hint" />
     <Row label="更正原因"><input maxLength={2000} value={form.reason} onChange={e => patch({ reason: e.target.value })} /></Row>
     <div className="shop-modal__foot">{ok('确认更正')}</div>
   </>;

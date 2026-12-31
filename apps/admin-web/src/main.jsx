@@ -6,6 +6,7 @@ import { parsePortalRoute } from './portal-route.js';
 import { parseWebsiteProductRoute, parseUnmigratedWebsiteRoute, parsePublicLocationsRoute, parseDealerPartnershipRoute } from './website-route.js';
 import './styles.css';
 import './admin-dark-neutral.css';
+import './admin-design.css';
 
 const HomeRoute = lazy(() => import('./pages/HomeRoute.jsx'));
 const CatalogPage = lazy(() => import('./pages/CatalogPage.jsx'));

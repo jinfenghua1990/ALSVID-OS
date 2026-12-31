@@ -48,7 +48,7 @@ export default async function TestRidePage({ params, searchParams }: { params: P
     pageLabel: meta.title,
   });
   return (
-    <main className="container content-page">
+    <main className="container content-page test-ride-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       <TestRideBooking locale={currentLocale} initialSlots={slots} initialSlotsAvailable={available} initialLocationId={initialLocationId}/>
     </main>

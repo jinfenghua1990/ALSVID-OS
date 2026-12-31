@@ -236,38 +236,38 @@ export function TestRideBooking({ locale, initialSlots, initialSlotsAvailable, i
   };
 
   return <>
-    <p className="eyebrow">ALSVID / {t.eyebrow}</p>
+    <div className="test-ride-hero"><p className="eyebrow story-eyebrow">ALSVID / {t.eyebrow}</p>
     <h1>{t.title}</h1>
-    <p className="lede">{t.lede}</p>
+    <p className="lede">{t.lede}</p></div>
     {error && <p className="account-error" role="alert">{error}</p>}
     {notice && <p className="account-success" role="status">{notice}</p>}
     {!slotsAvailable && <p className="account-muted" role="status">{slots.length ? t.slotsStale : t.slotsUnavailable}</p>}
-    <p><button className="account-ghost" type="button" disabled={refreshingSlots || busy} onClick={() => void refreshSlots()}>{refreshingSlots ? t.refreshingSlots : t.refreshSlots}</button></p>
-    {booking && <section className="account-panel" aria-live="polite">
+    <p><button className="account-ghost tr-refresh" type="button" disabled={refreshingSlots || busy} onClick={() => void refreshSlots()}>{refreshingSlots ? t.refreshingSlots : t.refreshSlots}</button></p>
+    {booking && <section className="account-panel tr-panel" aria-live="polite">
       <h2>{t.reference}: {booking.id}</h2>
       {booking.locationName && booking.startsAt && <p>{booking.locationName} · {dateTime(booking.startsAt)}</p>}
       <p>{t.tokenLabel}: <code>{booking.token}</code></p>
       <p className="account-muted">{t.saveCredential}</p>
       {!bookingConfirmed && <div className="account-form">
         <button className="button" type="button" disabled={busy || !pendingRequest.current} onClick={() => void retryBooking()}>{t.retryBooking}</button>
-        <form className="account-form" onSubmit={(event) => void lookup(event)}>
+        <form className="account-form tr-form" onSubmit={(event) => void lookup(event)}>
           <button className="account-ghost" type="submit" disabled={busy || !lookupId || !lookupToken}>{t.checkBooking}</button>
         </form>
       </div>}
       {bookingConfirmed && <button className="account-ghost" type="button" disabled={busy} onClick={() => void cancel()}>{busy ? t.cancelling : t.cancel}</button>}
     </section>}
     {!slots.length
-      ? slotsAvailable ? <p className="empty-state">{t.empty}</p> : null
+      ? slotsAvailable ? <p className="empty-state tr-empty">{t.empty}</p> : null
       : <>
         <div className="location-grid" role="radiogroup" aria-label={t.title}>
-          {slots.map((slot) => <label className="location-card" key={slot.id} style={{ cursor: 'pointer' }}>
+          {slots.map((slot) => <label className="location-card tr-slot" key={slot.id} style={{ cursor: 'pointer' }}>
             <span style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
               <input type="radio" name="test-ride-slot" value={slot.id} checked={selectedSlot === slot.id} onChange={() => setSelectedSlot(slot.id)} disabled={Boolean(booking) || busy}/>
               <span><strong>{slot.locationName}</strong><br/>{slot.city}, {slot.country}<br/><time dateTime={slot.startsAt}>{dateTime(slot.startsAt)}</time> – <time dateTime={slot.endsAt}>{dateTime(slot.endsAt)}</time><br/><small>{slot.remaining} {t.remaining}</small><br/><a href={`https://maps.google.com/?q=${encodeURIComponent(`${slot.locationName}, ${slot.address}, ${slot.city}`)}`} target="_blank" rel="noreferrer">{locale === 'zh' ? '地图' : locale === 'de' ? 'Karte' : 'Map'} ↗</a></span>
             </span>
           </label>)}
         </div>
-        {!booking && <form className="account-form" onSubmit={(event) => void submit(event)}>
+        {!booking && <form className="account-form tr-form" onSubmit={(event) => void submit(event)}>
           <label>{t.name}<input required maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)}/></label>
           <label>{t.email}<input required maxLength={254} type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)}/></label>
           <label>{t.model}<select value={model} onChange={(event) => setModel(event.target.value)}><option value="">{t.anyModel}</option>{MODELS.map((item) => <option key={item}>{item}</option>)}</select></label>
@@ -275,9 +275,9 @@ export function TestRideBooking({ locale, initialSlots, initialSlotsAvailable, i
           <button className="button" type="submit" disabled={busy || !selectedSlot || !consent}>{busy ? t.submitting : t.submit}</button>
         </form>}
       </>}
-    {!booking && <section className="account-panel">
+    {!booking && <section className="account-panel tr-panel">
       <h2>{t.findBooking}</h2>
-      <form className="account-form" onSubmit={(event) => void lookup(event)}>
+      <form className="account-form tr-form" onSubmit={(event) => void lookup(event)}>
         <label>{t.reference}<input required autoComplete="off" value={lookupId} onChange={(event) => setLookupId(event.target.value)}/></label>
         <label>{t.tokenLabel}<input required autoComplete="off" value={lookupToken} onChange={(event) => setLookupToken(event.target.value)}/></label>
         <button className="button" type="submit" disabled={busy || !lookupId.trim() || !lookupToken.trim()}>{busy ? t.lookingUp : t.lookup}</button>

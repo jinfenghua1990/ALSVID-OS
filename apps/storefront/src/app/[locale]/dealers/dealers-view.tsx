@@ -229,11 +229,11 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
   };
 
   return (
-    <div className="dealers-page" style={{ color: 'var(--color-text, #141a17)' }}>
+    <div className="dealers-page story-page" style={{ color: 'var(--color-text, #141a17)' }}>
       {/* ─── D01 · 首屏主视觉 ─── */}
       <section
         data-module-id="ALSVID-D01"
-        className="dealer-hero"
+        className="dealer-hero story-hero"
         style={{
           position: 'relative',
           minHeight: 'min(78vh, 640px)',
@@ -248,6 +248,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
           overflow: 'hidden',
         }}
       >
+        <div className="dealer-hero__photo" aria-hidden="true" />
         <div
           style={{
             position: 'absolute',
@@ -294,11 +295,15 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
           >
             {t.heroLede}
           </p>
+          <div className="story-hero__actions">
+            <a className="story-cta" href="#dealer-search">{t.btnFindDealer}</a>
+            <a className="story-cta story-cta--glass" href="#dealer-partner">{t.btnBecomeDealer}</a>
+          </div>
         </div>
       </section>
 
       {/* ─── D03 · 经销商合作优势（保持不变） ─── */}
-      <section data-module-id="ALSVID-D03" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: 'var(--color-surface, #ffffff)' }}>
+      <section className="dealer-section" data-module-id="ALSVID-D03" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: 'var(--color-surface, #ffffff)' }}>
         <div style={{ maxWidth: 1180, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
             <p style={{ letterSpacing: '0.16em', fontSize: 13, fontWeight: 600, color: '#2e694e', marginBottom: 8 }}>
@@ -327,6 +332,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
             ].map((adv, i) => (
               <div
                 key={i}
+                className="dealer-adv-tile"
                 style={{
                   padding: '36px 28px',
                   borderRadius: 20,
@@ -351,6 +357,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
       {/* ─── D04 · 经销商合作中心（承接「成为经销商 ↓」） ─── */}
       <section
         id="dealer-partner"
+        className="dealer-section dealer-partner"
         data-module-id="ALSVID-D04"
         style={{
           padding: 'clamp(56px, 8vw, 88px) 24px',
@@ -383,6 +390,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
           >
             {/* 入口 ①：申请合作 */}
             <div
+              className="dealer-entry-tile"
               style={{
                 background: 'rgba(255, 255, 255, 0.05)',
                 border: '1px solid rgba(255, 255, 255, 0.12)',
@@ -422,6 +430,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
 
             {/* 入口 ②：经销商登录 */}
             <div
+              className="dealer-entry-tile"
               style={{
                 background: 'rgba(255, 255, 255, 0.05)',
                 border: '1px solid rgba(255, 255, 255, 0.12)',
@@ -463,6 +472,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
           {/* 在线申请合作表单展开区 */}
           {showApplyForm && (
             <div
+              className="dealer-apply-panel"
               style={{
                 background: 'rgba(255, 255, 255, 0.07)',
                 border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -650,6 +660,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
       {/* ─── D02 · 全球经销商查询（承接「查找经销商 ↓」） ─── */}
       <section
         id="dealer-search"
+        className="dealer-section dealer-search"
         data-module-id="ALSVID-D02"
         style={{
           padding: 'clamp(56px, 8vw, 88px) 24px',
@@ -672,6 +683,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
 
           {/* 筛选与搜索工具条 */}
           <div
+            className="dealer-searchbar"
             style={{
               display: 'flex',
               gap: 16,
@@ -719,6 +731,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
           {/* 门店网点平铺列表 */}
           {locationsState !== 'ready' ? <p role="status">{locationsState === 'loading' ? (locale === 'zh' ? '正在加载网点…' : locale === 'de' ? 'Standorte werden geladen…' : 'Loading locations…') : (locale === 'zh' ? '暂时无法获取网点，请稍后重试。' : locale === 'de' ? 'Standorte sind vorübergehend nicht verfügbar.' : 'Locations are temporarily unavailable.')}</p> : locations.length === 0 ? (
             <div
+              className="dealer-empty"
               style={{
                 textAlign: 'center',
                 padding: '64px 20px',
@@ -745,6 +758,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
               {filteredStores.map((store) => (
                 <article
                   key={store.id}
+                  className="dealer-store-tile"
                   style={{
                     padding: '30px',
                     borderRadius: 16,
@@ -845,6 +859,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
             </div>
           ) : (
             <div
+              className="dealer-empty"
               style={{
                 textAlign: 'center',
                 padding: '64px 20px',

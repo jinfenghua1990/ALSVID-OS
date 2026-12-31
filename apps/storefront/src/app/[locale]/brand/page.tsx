@@ -56,7 +56,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
   });
   if (page) {
     return (
-      <main>
+      <main className="brand-page">
         {!review && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />}
         {/* CMS 版品牌页无 design/tech 锚点：features 区挂 design，页尾补既有 B04 技术区挂 tech；草稿预览不补，保持所见即草稿。 */}
         <CmsBlocks blocks={page.blocks} locale={lang} sectionAnchors={review ? undefined : { features: 'design' }}/>

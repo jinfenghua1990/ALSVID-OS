@@ -175,10 +175,10 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
   const manuals = modelDownloads.filter(document => /manual|handbuch|说明书/i.test(document.title));
 
   return (
-    <div className="services-page" style={{ color: '#141a17', background: '#ffffff' }}>
+    <div className="services-page story-page" style={{ color: '#141a17', background: '#ffffff' }}>
       {/* ─── S01 · 服务与支持形象主视觉 ─── */}
       <section
-        data-module-id="ALSVID-S01"
+        className="services-hero" data-module-id="ALSVID-S01"
         style={{
           position: 'relative',
           padding: 'clamp(56px, 8vw, 88px) 24px',
@@ -197,11 +197,17 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
           <p style={{ fontSize: 17, color: '#526058', lineHeight: 1.6, margin: 0 }}>
             {t.s01Sub}
           </p>
+          <nav className="story-anchor-nav" aria-label={t.s01Title}>
+            <a href="#product-support">{t.s02Heading}</a>
+            <a href="#service-policies">{t.s03Heading}</a>
+            <a href="#faq">{t.s04Heading}</a>
+            <a href="#contact">{t.s05Heading}</a>
+          </nav>
         </div>
       </section>
 
       {/* ─── S02 · 产品支持（四款车型联动说明书/视频/技术资料） ─── */}
-      <section id="product-support" data-module-id="ALSVID-S02" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', maxWidth: 1120, margin: '0 auto', scrollMarginTop: 80 }}>
+      <section id="product-support" className="services-section" data-module-id="ALSVID-S02" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', maxWidth: 1120, margin: '0 auto', scrollMarginTop: 80 }}>
         <div style={{ textAlign: 'center', marginBottom: 44 }}>
           <h2 style={{ fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 700, margin: '0 0 10px' }}>{t.s02Heading}</h2>
           <p style={{ fontSize: 15, color: '#667d70', margin: 0 }}>{t.s02Sub}</p>
@@ -213,7 +219,7 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
             <button
               key={m.key}
               type="button"
-              aria-pressed={selectedModel === m.key}
+              className="svc-model-tab" aria-pressed={selectedModel === m.key}
               onClick={() => setSelectedModel(m.key)}
               style={{
                 padding: '12px 28px',
@@ -234,20 +240,20 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
 
         {/* 车型支持资料三卡片 */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 24 }}>
-          <div style={{ padding: 28, background: '#f8faf9', border: '1px solid #e2e8e4', borderRadius: 20 }}>
+          <div className="svc-tile" style={{ padding: 28, background: '#f8faf9', border: '1px solid #e2e8e4', borderRadius: 20 }}>
             <IconBadge name="manual" />
             <h3 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 8px' }}>{activeModelObj.name} · {t.manual}</h3>
             {manuals.length ? <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 10 }}>{manuals.map(document => <li key={document.id}><a href={document.downloadUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#163826', fontWeight: 600, fontSize: 14 }}>{document.title} · PDF ↗</a></li>)}</ul> : <><p style={{ fontSize: 13, color: '#627269', lineHeight: 1.6, margin: '0 0 20px' }}>{locale === 'zh' ? '官方说明书尚未在本页面发布。' : locale === 'de' ? 'Das offizielle Handbuch ist auf dieser Seite noch nicht veröffentlicht.' : 'The official manual is not yet published on this page.'}</p><span aria-disabled="true" style={{ color: '#68756d', fontWeight: 600, fontSize: 14 }}>{t.download}</span></>}
           </div>
 
-          <div style={{ padding: 28, background: '#f8faf9', border: '1px solid #e2e8e4', borderRadius: 20 }}>
+          <div className="svc-tile" style={{ padding: 28, background: '#f8faf9', border: '1px solid #e2e8e4', borderRadius: 20 }}>
             <IconBadge name="video" />
             <h3 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 8px' }}>{activeModelObj.name} · {t.video}</h3>
             <p style={{ fontSize: 13, color: '#627269', lineHeight: 1.6, margin: '0 0 20px' }}>{locale === 'zh' ? '官方教学视频尚未在本页面发布。' : locale === 'de' ? 'Ein offizielles Anleitungsvideo ist auf dieser Seite noch nicht veröffentlicht.' : 'An official tutorial video is not yet published on this page.'}</p>
             <span aria-disabled="true" style={{ color: '#68756d', fontWeight: 600, fontSize: 14 }}>{t.watch}</span>
           </div>
 
-          <div style={{ padding: 28, background: '#f8faf9', border: '1px solid #e2e8e4', borderRadius: 20 }}>
+          <div className="svc-tile" style={{ padding: 28, background: '#f8faf9', border: '1px solid #e2e8e4', borderRadius: 20 }}>
             <IconBadge name="doc" />
             <h3 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 8px' }}>{activeModelObj.name} · {t.techDoc}</h3>
             {modelDownloads.length ? <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 10 }}>{modelDownloads.map(document => <li key={document.id}><a href={document.downloadUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#163826', fontWeight: 600, fontSize: 14 }}>{document.title} · PDF ↗</a></li>)}</ul> : <><p style={{ fontSize: 13, color: '#627269', lineHeight: 1.6, margin: '0 0 20px' }}>{locale === 'zh' ? '该车型尚无可公开下载的产品 PDF 资料。' : locale === 'de' ? 'Für dieses Modell sind noch keine öffentlichen Produkt-PDFs verfügbar.' : 'No public product PDFs are currently available for this model.'}</p><span aria-disabled="true" style={{ color: '#68756d', fontWeight: 600, fontSize: 14 }}>{t.download}</span></>}
@@ -256,35 +262,35 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
       </section>
 
       {/* ─── S03 · 服务政策（质保 / 配送 / 退换货 三栏网格） ─── */}
-      <section id="service-policies" data-module-id="ALSVID-S03" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: '#fafbfa', borderTop: '1px solid #edf2ee', borderBottom: '1px solid #edf2ee', scrollMarginTop: 80 }}>
+      <section id="service-policies" className="services-section services-section--tile" data-module-id="ALSVID-S03" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: '#fafbfa', borderTop: '1px solid #edf2ee', borderBottom: '1px solid #edf2ee', scrollMarginTop: 80 }}>
         <div style={{ maxWidth: 1120, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 48 }}>
             <h2 style={{ fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 700, margin: '0 0 10px' }}>{t.s03Heading}</h2>
             <p style={{ fontSize: 15, color: '#667d70', margin: 0 }}>{t.s03Sub}</p>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 32 }}>
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 20, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+            <div className="svc-tile svc-tile--policy" style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 20, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
               <IconBadge name="shield" />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{t.p1Title}</h3>
               <p style={{ fontSize: 14, lineHeight: 1.7, color: '#56665c', margin: 0 }}>{t.p1Desc}</p>
             </div>
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 20, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+            <div className="svc-tile svc-tile--policy" style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 20, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
               <IconBadge name="box" />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{t.p2Title}</h3>
               <p style={{ fontSize: 14, lineHeight: 1.7, color: '#56665c', margin: 0 }}>{t.p2Desc}</p>
             </div>
-            <div style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 20, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+            <div className="svc-tile svc-tile--policy" style={{ background: '#ffffff', border: '1px solid #e2e8e4', borderRadius: 20, padding: 32, boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
               <IconBadge name="returns" />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{t.p3Title}</h3>
               <p style={{ fontSize: 14, lineHeight: 1.7, color: '#56665c', margin: 0 }}>{t.p3Desc}</p>
-              {withdrawalPublished ? <Link href={`/${locale}/legal/widerrufsbelehrung`} style={{ display: 'inline-block', marginTop: 14, color: '#163826', fontWeight: 600, fontSize: 14 }}>{locale === 'zh' ? '查看撤销权说明 →' : locale === 'de' ? 'Widerrufsbelehrung ansehen →' : 'View withdrawal information →'}</Link> : <p style={{ margin: '14px 0 0', color: '#68756d', fontSize: 13 }}>{locale === 'zh' ? '撤销权说明尚未发布。' : locale === 'de' ? 'Die Widerrufsbelehrung ist noch nicht veröffentlicht.' : 'Withdrawal information is not yet published.'}</p>}
+              {withdrawalPublished ? <Link href={`/${locale}/legal/widerrufsbelehrung`} className="svc-pill-link" style={{ display: 'inline-block', marginTop: 14, color: '#163826', fontWeight: 600, fontSize: 14 }}>{locale === 'zh' ? '查看撤销权说明 →' : locale === 'de' ? 'Widerrufsbelehrung ansehen →' : 'View withdrawal information →'}</Link> : <p style={{ margin: '14px 0 0', color: '#68756d', fontSize: 13 }}>{locale === 'zh' ? '撤销权说明尚未发布。' : locale === 'de' ? 'Die Widerrufsbelehrung ist noch nicht veröffentlicht.' : 'Withdrawal information is not yet published.'}</p>}
             </div>
           </div>
         </div>
       </section>
 
       {/* ─── S04 · 常见问题 FAQ（分类 Tabs 与手风琴） ─── */}
-      <section id="faq" data-module-id="ALSVID-S04" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', maxWidth: 840, margin: '0 auto', scrollMarginTop: 80 }}>
+      <section id="faq" className="services-section services-faq" data-module-id="ALSVID-S04" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', maxWidth: 840, margin: '0 auto', scrollMarginTop: 80 }}>
         <div style={{ textAlign: 'center', marginBottom: 36 }}>
           <h2 style={{ fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 700, margin: '0 0 10px' }}>{t.s04Heading}</h2>
         </div>
@@ -293,7 +299,7 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
             <button
               key={idx}
               type="button"
-              aria-pressed={activeTab === idx}
+              className="svc-faq-tab" aria-pressed={activeTab === idx}
               onClick={() => { setActiveTab(idx); setOpenFaq(null); }}
               style={{
                 padding: '8px 20px',
@@ -314,7 +320,7 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
           {filteredFaqs.map((faq, idx) => {
             const isOpen = openFaq === idx;
             return (
-              <div key={idx} style={{ border: '1px solid #e2e8e4', borderRadius: 16, overflow: 'hidden' }}>
+              <div key={idx} className="svc-faq-item" style={{ border: '1px solid #e2e8e4', borderRadius: 16, overflow: 'hidden' }}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
@@ -348,32 +354,32 @@ export function ServicesView({ locale, downloads = {}, withdrawalPublished, cont
       </section>
 
       {/* ─── S05 · 联系与服务通道 ─── */}
-      <section id="contact" data-module-id="ALSVID-S05" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: '#0e1812', color: '#ffffff', scrollMarginTop: 80 }}>
+      <section id="contact" className="services-section services-contact" data-module-id="ALSVID-S05" style={{ padding: 'clamp(56px, 8vw, 88px) 24px', background: '#0e1812', color: '#ffffff', scrollMarginTop: 80 }}>
         <div style={{ maxWidth: 1120, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 48 }}>
             <h2 style={{ fontSize: 'clamp(26px, 3.6vw, 36px)', fontWeight: 700, margin: '0 0 10px' }}>{t.s05Heading}</h2>
             <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.7)', margin: 0 }}>{t.s05Sub}</p>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 24 }}>
-            <div style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: 32 }}>
+            <div className="svc-tile svc-tile--dark" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: 32 }}>
               <IconBadge name="chat" dark />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 8px' }}>{t.c1Title}</h3>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.6, margin: '0 0 20px' }}>{t.c1Desc}</p>
-              {contactEmail ? <a href={`mailto:${contactEmail}`} style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c1Btn}</a> : <p role="status" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, margin: 0 }}>{t.c1Unavailable}</p>}
+              {contactEmail ? <a href={`mailto:${contactEmail}`} className="svc-pill-link svc-pill-link--dark" style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c1Btn}</a> : <p role="status" style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, margin: 0 }}>{t.c1Unavailable}</p>}
             </div>
 
-            <div style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: 32 }}>
+            <div className="svc-tile svc-tile--dark" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: 32 }}>
               <IconBadge name="pin" dark />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 8px' }}>{t.c2Title}</h3>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.6, margin: '0 0 20px' }}>{t.c2Desc}</p>
-              <Link href={`/${locale}/dealers`} style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c2Btn}</Link>
+              <Link href={`/${locale}/dealers`} className="svc-pill-link svc-pill-link--dark" style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c2Btn}</Link>
             </div>
 
-            <div style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: 32 }}>
+            <div className="svc-tile svc-tile--dark" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 20, padding: 32 }}>
               <IconBadge name="wrench" dark />
               <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 8px' }}>{t.c3Title}</h3>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 1.6, margin: '0 0 20px' }}>{t.c3Desc}</p>
-              <Link href={`/${locale}/account`} style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c3Btn}</Link>
+              <Link href={`/${locale}/account`} className="svc-pill-link svc-pill-link--dark" style={{ color: '#9edb44', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>{t.c3Btn}</Link>
             </div>
           </div>
         </div>

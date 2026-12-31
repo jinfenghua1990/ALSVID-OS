@@ -6,14 +6,20 @@ import { catalogPrice } from '@/lib/format';
 import { A1UltraShowcase } from './a1-ultra-showcase';
 import { StarRating } from './line-icon';
 
-function siteHref(href: string) {
-  return href
+// CMS 作者填的站内路径统一归一化：旧 /www/<lang>/ 前缀改直达，
+// 无语言前缀的 /e-bikes、/brand 等补当前语言，避免链到 404。
+export function siteHref(href: string, locale: Locale) {
+  const normalized = String(href || '')
     .replace(/^\/www\/(de|en|zh)\/products(?:\/|$)/, (_, lang: Locale) => `/${lang}/e-bikes/`)
     .replace(/^\/www\/(de|en|zh)(\/|$)/, (_, lang: Locale, sep: string) => `/${lang}${sep}`);
+  if (normalized.startsWith('/') && !/^\/(de|en|zh)(\/|$|\?|#)/.test(normalized) && !normalized.startsWith('/api/')) {
+    return `/${locale}${normalized === '/' ? '' : normalized}`;
+  }
+  return normalized;
 }
 
 function CtaLink({ href, children, locale }: { href: string; children: React.ReactNode; locale: Locale }) {
-  const target = siteHref(href || `/${locale}`);
+  const target = siteHref(href || `/${locale}`, locale);
   if (/^https?:\/\//.test(target)) return <a href={target} rel="noreferrer">{children}</a>;
   return <Link href={target}>{children}</Link>;
 }
@@ -21,8 +27,12 @@ function CtaLink({ href, children, locale }: { href: string; children: React.Rea
 export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading = true, sectionAnchors = {}, priorityFirst = false }: { blocks: CmsBlock[]; locale: Locale; moduleIds?: Record<string, string>; allowPrimaryHeading?: boolean; sectionAnchors?: Record<string, string>; priorityFirst?: boolean }) {
   const usedAnchors = new Set<string>();
   const anchorId = (componentKey: string) => { const id = sectionAnchors[componentKey]; if (!id || usedAnchors.has(id)) return undefined; usedAnchors.add(id); return id; };
-  const Heading = allowPrimaryHeading ? 'h1' : 'h2';
+  let primaryHeadingUsed = false;
   return <div className="cms-blocks">{blocks.filter(block => block.visible !== false).map((block, blockIndex) => {
+    // 每页至多一个 h1：首个主标题区块用 h1，其余降 h2（视觉样式不变）
+    const isPrimaryBlock = ['hero', 'article', 'pageHeader'].includes(block.componentKey) && block.id !== 'b-home-a1-ultra';
+    const Heading = allowPrimaryHeading && isPrimaryBlock && !primaryHeadingUsed ? 'h1' : 'h2';
+    if (Heading === 'h1') primaryHeadingUsed = true;
     let { props = {}, data = {} } = block;
     const moduleId=moduleIds[block.id]||moduleIds[block.componentKey]||block.moduleId;
     if (block.componentKey === 'hero') {
@@ -149,15 +159,15 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
         </section>
       );
     }
-    if (block.componentKey === 'twoColumn') return <section className="container cms-two-column" key={block.id} data-module-id={moduleId}>{props.imageId && <Image src={publicAssetUrl(props.imageId)} alt={props.imageAlt || ''} width={1000} height={760} sizes="(max-width:720px) 90vw, 45vw"/>}<div><h2>{props.title}</h2>{String(props.body || '').split('\n').filter(Boolean).map((line: string, i: number) => <p key={i}>{line}</p>)}</div></section>;
+    if (block.componentKey === 'twoColumn') return <section className="container cms-two-column" key={block.id} data-module-id={moduleId}>{props.imageId && <Image src={publicAssetUrl(props.imageId)} alt={props.imageAlt || props.title || ''} width={1000} height={760} sizes="(max-width:720px) 90vw, 45vw"/>}<div><h2>{props.title}</h2>{String(props.body || '').split('\n').filter(Boolean).map((line: string, i: number) => <p key={i}>{line}</p>)}</div></section>;
     if (block.componentKey === 'image') return props.imageId ? <section className="container cms-image" key={block.id} data-module-id={moduleId}>
-      {props.href ? <CtaLink locale={locale} href={props.href}><Image src={publicAssetUrl(props.imageId)} alt={props.alt || ''} width={1600} height={1000} sizes="(max-width:900px) 94vw, 1200px"/></CtaLink> : <Image src={publicAssetUrl(props.imageId)} alt={props.alt || ''} width={1600} height={1000} sizes="(max-width:900px) 94vw, 1200px"/>}
+      {props.href ? <CtaLink locale={locale} href={props.href}><Image src={publicAssetUrl(props.imageId)} alt={props.alt || props.caption || ''} width={1600} height={1000} sizes="(max-width:900px) 94vw, 1200px"/></CtaLink> : <Image src={publicAssetUrl(props.imageId)} alt={props.alt || props.caption || ''} width={1600} height={1000} sizes="(max-width:900px) 94vw, 1200px"/>}
       {props.caption && <p>{props.caption}</p>}
     </section> : null;
     if (block.componentKey === 'carousel') return <section className="container cms-carousel" key={block.id} data-module-id={moduleId}>
       {props.heading && <h2>{props.heading}</h2>}
       <div className="cms-carousel__track">{(props.items || []).filter((item: any) => item.imageId).map((item: any, i: number) => <figure key={i}>
-        {item.href ? <CtaLink locale={locale} href={item.href}><Image src={publicAssetUrl(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes="(max-width:720px) 86vw, 50vw"/></CtaLink> : <Image src={publicAssetUrl(item.imageId)} alt={item.alt || ''} width={1400} height={900} sizes="(max-width:720px) 86vw, 50vw"/>}
+        {item.href ? <CtaLink locale={locale} href={item.href}><Image src={publicAssetUrl(item.imageId)} alt={item.alt || item.caption || props.heading || ''} width={1400} height={900} sizes="(max-width:720px) 86vw, 50vw"/></CtaLink> : <Image src={publicAssetUrl(item.imageId)} alt={item.alt || item.caption || props.heading || ''} width={1400} height={900} sizes="(max-width:720px) 86vw, 50vw"/>}
         {item.caption && <figcaption>{item.caption}</figcaption>}
       </figure>)}</div>
     </section>;

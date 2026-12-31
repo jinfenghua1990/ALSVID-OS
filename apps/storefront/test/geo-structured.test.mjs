@@ -114,3 +114,14 @@ test('geo: home ItemList and listing CMS FAQ are structured, review state suppre
   assert.match(listing, /\{!reviewPreview && <script type="application\/ld\+json"/);
   assert.match(read('src/app/[locale]/page.tsx'), /getProducts\(locale, undefined, 'vehicle'\)/);
 });
+
+test('seo: internal links normalized, h1 unique, legal links only when published', () => {
+  const cms = read('src/components/cms-blocks.tsx');
+  assert.match(cms, /export function siteHref\(href: string, locale: Locale\)/);
+  assert.match(cms, /primaryHeadingUsed/);
+  assert.match(read('src/app/[locale]/page.tsx'), /allowPrimaryHeading=\{false\}/);
+  assert.match(read('src/app/[locale]/dealers/dealers-view.tsx'), /privacyPublished \? \(/);
+  assert.match(read('src/components/test-ride-booking.tsx'), /privacyPublished \? <Link/);
+  assert.match(read('src/components/collection-cards.tsx'), /priority=\{index<2\}/);
+  assert.match(read('src/app/[locale]/e-bikes/[slug]/page.tsx'), /aria-label="breadcrumb"/);
+});

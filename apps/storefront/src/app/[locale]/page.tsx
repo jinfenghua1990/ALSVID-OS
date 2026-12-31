@@ -135,7 +135,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
     return <main data-alsvid-layout-source="cms-page">
       {!cmsReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }} />}
       {!cmsReview && <ModelShowcase locale={locale} />}
-      <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}/>
+      <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)} allowPrimaryHeading={false}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }

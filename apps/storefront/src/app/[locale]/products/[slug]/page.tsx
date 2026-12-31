@@ -103,7 +103,7 @@ export default async function AccessoryPage({ params, searchParams }: Props) {
   return (
     <main className="container product-page accessory-page">
       {!listingReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />}
-      <nav className="product-crumb"><a href={`/${locale}/accessories`}>{accessoriesLabel[locale]}</a> / {product.title}</nav>
+      <nav className="product-crumb" aria-label="breadcrumb"><ol style={{display:'flex',gap:6,listStyle:'none',margin:0,padding:0,flexWrap:'wrap'}}><li><a href={`/${locale}`}>{UI.home[locale]}</a></li><li aria-hidden="true">/</li><li><a href={`/${locale}/accessories`}>{accessoriesLabel[locale]}</a></li><li aria-hidden="true">/</li><li aria-current="page">{product.title}</li></ol></nav>
       <ProductPurchaseSection product={product} locale={locale} offers={eur} availability={availability} />
       {product.detailBlocks?.some(block => !block.hidden) && <section className="product-immersive" id="product-details" data-module-id="ALSVID-P04" data-module="detail">{product.detailBlocks.filter(block => !block.hidden && ((block.type === 'text' && block.text) || (['image', 'video'].includes(block.type) && block.url))).map((block, i) => <ImmersiveScene key={i} scene={block} index={i + 1} alt={product.title} />)}</section>}
       {product.specifications.length > 0 && <section className="product-support-section" id="product-specifications" data-module-id="ALSVID-P05" data-module="specifications"><h2>{locale === 'de' ? 'Technische Daten' : locale === 'en' ? 'Specifications' : '产品参数'}</h2><ul className="spec-list">{product.specifications.map((row, i) => <li key={i}><span>{row.label}</span><strong>{row.value}</strong></li>)}</ul></section>}

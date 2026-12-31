@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getPublicTestRideSlots, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { getPublicTestRideSlots, getPublishedLegalPaths, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { TestRideBooking } from '@/components/test-ride-booking';
 import { buildSocialMetadata, buildWebPageGraph, localeAlternates, serializeJsonLd } from '@/lib/seo';
 
@@ -50,7 +50,7 @@ export default async function TestRidePage({ params, searchParams }: { params: P
   return (
     <main className="container content-page test-ride-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <TestRideBooking locale={currentLocale} initialSlots={slots} initialSlotsAvailable={available} initialLocationId={initialLocationId}/>
+      <TestRideBooking locale={currentLocale} initialSlots={slots} initialSlotsAvailable={available} initialLocationId={initialLocationId} privacyPublished={(await getPublishedLegalPaths(currentLocale)).includes('/legal/datenschutz')}/>
     </main>
   );
 }

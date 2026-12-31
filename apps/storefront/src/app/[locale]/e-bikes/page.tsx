@@ -98,7 +98,7 @@ export default async function EbikeListing({ params, searchParams }: { params: P
     <p className="eyebrow catalog-eyebrow">ALSVID / E-BIKES</p>
     <h1>{UI.catalogTitle[locale]}</h1>
     <CatalogCategoryNav locale={locale} categories={categories} activeCategory={active} accessories={accessories.length>0} services={services.length>0}/>
-    <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey!=='faq'&&block.componentKey!=='productGallery')} locale={locale}/>
+    <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey!=='faq'&&block.componentKey!=='productGallery')} locale={locale} allowPrimaryHeading={false}/>
     {products.length>=2&&<p className="model-comparison-entry"><a href="#model-comparison">{locale==='de'?'Alle Modelle im Vergleich ansehen':locale==='en'?'Compare all models':'查看四款车型参数对比'} ↓</a></p>}
     <div id="ALSVID-L02" data-module-id="ALSVID-L02"><CollectionCards products={shown} locale={locale} initialSearch={q||''} comparisonConfig={catalogLayout?.comparison}/></div>
     <ModelComparison products={products} locale={locale}/>
@@ -110,7 +110,7 @@ export default async function EbikeListing({ params, searchParams }: { params: P
       <h2>{listingServicesCopy[locale].title}</h2>
       <div className="listing-services__grid">{services.map(item=>{const fallback=serviceEntryCopy[locale][item.key];return <article key={item.key}><h3>{item.title||fallback.title}</h3><p>{item.description||fallback.description}</p><Link href={`/${locale}/${item.key==='test-ride'?'test-ride':'account/service'}`}>{item.buttonText||fallback.buttonText} →</Link></article>})}</div>
     </section>}
-    <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey==='faq')} locale={locale}/>
+    <CmsBlocks blocks={(page?.blocks||[]).filter(block=>block.componentKey==='faq')} locale={locale} allowPrimaryHeading={false}/>
     {categories.length > 0 && active >= 0 && !shown.length && <p className="catalog-category-empty">{locale === 'zh' ? '该分类下暂无已发布产品。' : locale==='de'?'Noch keine veröffentlichten Produkte in dieser Kategorie.':'No published products in this category yet.'}</p>}
     {reviewPreview && parent && <ProductTemplateReviewConfirm {...reviewPreview} parentOrigin={parent}/>}
   </main>;

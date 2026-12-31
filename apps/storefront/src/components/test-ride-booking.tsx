@@ -57,7 +57,7 @@ function clearBooking(): boolean {
   }
 }
 
-export function TestRideBooking({ locale, initialSlots, initialSlotsAvailable, initialLocationId = '' }: { locale: Locale; initialSlots: PublicTestRideSlot[]; initialSlotsAvailable: boolean; initialLocationId?: string }) {
+export function TestRideBooking({ locale, initialSlots, initialSlotsAvailable, initialLocationId = '', privacyPublished = false }: { locale: Locale; initialSlots: PublicTestRideSlot[]; initialSlotsAvailable: boolean; initialLocationId?: string; privacyPublished?: boolean }) {
   const t = COPY[locale];
   const [slots, setSlots] = useState(initialSlots);
   const [slotsAvailable, setSlotsAvailable] = useState(initialSlotsAvailable);
@@ -283,7 +283,7 @@ export function TestRideBooking({ locale, initialSlots, initialSlotsAvailable, i
           <label>{t.name}<input required maxLength={80} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)}/></label>
           <label>{t.email}<input required maxLength={254} type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)}/></label>
           <label>{t.model}<select value={model} onChange={(event) => setModel(event.target.value)}><option value="">{t.anyModel}</option>{MODELS.map((item) => <option key={item}>{item}</option>)}</select></label>
-          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)}/><span>{t.consent} <Link href={`/${locale}/legal/datenschutz`}>{t.privacy}</Link></span></label>
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)}/><span>{t.consent} {privacyPublished ? <Link href={`/${locale}/legal/datenschutz`}>{t.privacy}</Link> : t.privacy}</span></label>
           <button className="button" type="submit" disabled={busy || !selectedSlot || !consent}>{busy ? t.submitting : t.submit}</button>
         </form>}
       </>}

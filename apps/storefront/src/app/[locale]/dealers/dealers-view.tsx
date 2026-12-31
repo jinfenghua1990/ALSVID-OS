@@ -9,13 +9,14 @@ import { LineIcon, type LineIconName } from '@/components/line-icon';
 interface DealersViewProps {
   locale: Locale;
   portalUrl?: string;
+  privacyPublished?: boolean;
 }
 
 const I18N = {
   zh: {
     heroEyebrow: 'GLOBAL DEALERS',
     heroTitle: 'ALSVID 全球经销商网络',
-    heroLede: '查找附近的 ALSVID 官方授权体验店与服务中心，或了解如何在您的区域成为官方合作伙伴。',
+    heroLede: '了解如何在您的区域成为 ALSVID 官方合作伙伴；当前官网暂无可公开查询的授权网点。',
     btnBecomeDealer: '成为经销商 ↓',
     btnFindDealer: '查找经销商 ↓',
 
@@ -71,7 +72,7 @@ const I18N = {
   de: {
     heroEyebrow: 'GLOBAL DEALERS',
     heroTitle: 'ALSVID Händlernetzwerk',
-    heroLede: 'Finden Sie einen autorisierten ALSVID Standort oder informieren Sie sich über eine Partnerschaft.',
+    heroLede: 'Informieren Sie sich über eine Partnerschaft in Ihrer Region; derzeit sind keine öffentlichen Standorte gelistet.',
     btnBecomeDealer: 'Händler werden ↓',
     btnFindDealer: 'Händler finden ↓',
 
@@ -127,7 +128,7 @@ const I18N = {
   en: {
     heroEyebrow: 'GLOBAL DEALERS',
     heroTitle: 'ALSVID Global Dealer Network',
-    heroLede: 'Find an authorized ALSVID showroom and service partner near you, or explore opportunities to partner with us.',
+    heroLede: 'Explore partnership opportunities in your region; no public locations are currently listed.',
     btnBecomeDealer: 'Become a dealer ↓',
     btnFindDealer: 'Find a dealer ↓',
 
@@ -194,7 +195,7 @@ const COUNTRY_NAMES: Record<string, Record<Locale, string>> = {
   DK: { zh: '丹麦', de: 'Dänemark', en: 'Denmark' },
 };
 
-export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
+export function DealersView({ locale, portalUrl = '', privacyPublished = false }: DealersViewProps) {
   const t = I18N[locale] || I18N.de;
 
   // D02 筛选交互状态
@@ -753,9 +754,11 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                     />
                     <span>
                       {t.consentLabel}{' '}
-                      <Link href={`/${locale}/legal/datenschutz`} target="_blank" rel="noreferrer" style={{ color: '#9edb44', textDecoration: 'underline' }}>
-                        {t.privacyLink}
-                      </Link>
+                      {privacyPublished ? (
+                        <Link href={`/${locale}/legal/datenschutz`} target="_blank" rel="noreferrer" style={{ color: '#9edb44', textDecoration: 'underline' }}>
+                          {t.privacyLink}
+                        </Link>
+                      ) : t.privacyLink}
                       {t.consentSuffix}
                     </span>
                   </label>

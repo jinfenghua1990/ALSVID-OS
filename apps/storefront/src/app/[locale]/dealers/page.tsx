@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { getCmsPage, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { getCmsPage, getPublishedLegalPaths, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { buildSocialMetadata, buildWebPageGraph, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 import { DealersView } from './dealers-view';
 
@@ -64,7 +64,7 @@ export default async function DealersPage({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <DealersView locale={locale} portalUrl={portalUrl} />
+      <DealersView locale={locale} portalUrl={portalUrl} privacyPublished={(await getPublishedLegalPaths(locale)).includes('/legal/datenschutz')} />
     </>
   );
 }

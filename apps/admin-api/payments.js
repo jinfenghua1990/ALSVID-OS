@@ -270,6 +270,10 @@ async function refund(provider,intentId,input){
   if(intent.status!=='succeeded')fail('只有已确认收款的支付记录可以发起线上退款',409);
   if(amountMinor>Number(intent.amount_minor))fail('线上退款金额不能超过该笔支付总额',409);
 
+  // 同订单退款串行化：会话咨询锁跨服务商调用持有，累计校验与出款/入账不可被并发穿透
+  const lockClient=typeof db.connect==='function'?await db.connect():null;
+  if(lockClient)await lockClient.query('SELECT pg_advisory_lock(hashtextextended($1,0))',[`online-refund:${intent.order_id}`]);
+  try{
   const order=(await db.query('SELECT id,status FROM storefront_orders WHERE id=$1',[intent.order_id])).rows[0];
   if(!order)fail('关联订单不存在',404);
   const ledger=(await db.query('SELECT COALESCE((SELECT sum(p.amount_minor) FROM storefront_order_payments p WHERE p.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_payment_reversals z WHERE z.payment_id=p.id)),0)::bigint AS paid,COALESCE((SELECT sum(f.amount_minor) FROM storefront_return_refunds f WHERE f.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_refund_reversals z WHERE z.refund_id=f.id)),0)::bigint AS refunded',[intent.order_id])).rows[0];
@@ -310,6 +314,9 @@ async function refund(provider,intentId,input){
     await db.query("UPDATE payment_intents SET status='refunded',updated_at=now() WHERE id=$1",[intent.id]);
   }
   return {ok:true,refundId:input.refundId,providerRefundId:providerRes.refundId,status:providerRes.status||'succeeded'};
+  }finally{
+    if(lockClient){await lockClient.query('SELECT pg_advisory_unlock(hashtextextended($1,0))',[`online-refund:${intent.order_id}`]).catch(()=>{});lockClient.release();}
+  }
 }
 
 async function status(intentId) {

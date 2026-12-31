@@ -547,7 +547,7 @@ function createProductStore(connectionString) {
           const raw = String(input.price).trim();
           if (!/^\d+(?:\.\d{1,2})?$/.test(raw) || Number(raw) > 100000000) throw new Error('价格格式无效');
           price = raw;
-          if (product.kind === 'vehicle') await c.query("INSERT INTO storefront_offers(sku_uuid,currency,unit_price,published) VALUES($1,'EUR',$2,false) ON CONFLICT (sku_uuid,currency) DO UPDATE SET unit_price=EXCLUDED.unit_price,updated_at=now()", [row.entity_uuid, raw]);
+          if (product.kind === 'vehicle') await c.query("INSERT INTO storefront_offers(sku_uuid,currency,unit_price,published) VALUES($1,'EUR',$2,false) ON CONFLICT (sku_uuid,currency) DO UPDATE SET unit_price=EXCLUDED.unit_price,revision=storefront_offers.revision+1,updated_at=now()", [row.entity_uuid, raw]);
           else await c.query('UPDATE skus SET price=$2 WHERE entity_uuid=$1', [row.entity_uuid, raw]);
         }
         await c.query('UPDATE products SET version=version+1,updated_at=now() WHERE id=$1', [id]);

@@ -835,6 +835,7 @@ function createAssetLibraryStore(url, objectStorage) {
       const after = await tx(async client => {
         const locked = (await client.query(`SELECT ${ASSET_COLUMNS} FROM media_assets WHERE id=$1 FOR UPDATE`,[id])).rows[0];
         if(!locked)fail('素材不存在',404);
+        if(String(locked.updatedAt)!==String(before.updatedAt))fail('素材已被其他操作更新，请重新载入后再保存',409);
         if(locked.visibility==='public'&&locked.status==='published'&&(visibility!=='public'||status!=='published')){
           await assertNotFrozen(client,id,locked.objectKey);
         }

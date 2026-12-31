@@ -46,6 +46,8 @@ const client = {
       const row = { id: uuidv7(), component_id: values[0], cargo_vin_uuid: values[1], basis_value: values[2], allocated_amount: values[3] };
       landedAllocations.set(row.id, row); return { rows: [row], rowCount: 1 };
     }
+    if (sql.includes('SELECT status FROM finance_landed_cost_batches WHERE id=$1 FOR UPDATE')) return { rows: [{ status: 'DRAFT' }], rowCount: 1 };
+    if (sql.includes('SELECT batch_id FROM finance_landed_cost_components WHERE id=$1')) return { rows: [{ batch_id: uuidv7() }], rowCount: 1 };
     if (sql.includes('SELECT * FROM finance_landed_cost_batches WHERE id=$1 FOR UPDATE')) return { rows: [{ id: values[0], status: 'DRAFT', currency: 'EUR', allocation_basis: 'QUANTITY', shipment_uuid: uuidv7() }], rowCount: 1 };
     if (sql.includes('FROM production_delivery_vins')) return { rows: [{ id: uuidv7() }, { id: uuidv7() }], rowCount: 2 };
     if (sql.includes('INSERT INTO finance_documents')) { documents.set(values[0], true); return { rows: [], rowCount: 1 }; }

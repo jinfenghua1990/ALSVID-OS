@@ -529,7 +529,7 @@ function createCatalogStore(connectionString) {
       }
       const releaseVersion=await nextLayoutVersion(c,old);
       const snapshot=JSON.stringify({html:packText(html),css:packText(css||''),version:releaseVersion,sourceDraftVersion:old.version,locales:packedLocales});
-      const after=(await c.query('UPDATE storefront_layout_drafts SET html=$1,css=$2,published=$3::jsonb,published_version=$6,published_by=$4,published_at=now() WHERE id=$5 RETURNING published_version AS "publishedVersion",published_at AS "publishedAt"',[packText(html),packText(css||''),snapshot,currentActor(),old.id,releaseVersion])).rows[0];
+      const after=(await c.query('UPDATE storefront_layout_drafts SET html=$1,css=$2,published=$3::jsonb,published_version=$6,published_by=$4,published_at=now(),version=version+1 WHERE id=$5 RETURNING published_version AS "publishedVersion",published_at AS "publishedAt",version AS "draftVersion"',[packText(html),packText(css||''),snapshot,currentActor(),old.id,releaseVersion])).rows[0];
       await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),'storefront.layout.publish','storefront-layout-drafts/home',JSON.stringify({publishedVersion:old.publishedVersion||null}),JSON.stringify({publishedVersion:after.publishedVersion,bytes:Buffer.byteLength(html,'utf8'),locales:Object.keys(locales)})]);
       // 版本快照：回滚的唯一依据。audit_log 只记元数据，不含内容，故单独落表。
       // 快照失败则整个发布事务回滚。
@@ -592,7 +592,7 @@ function createCatalogStore(connectionString) {
       if(locale==='zh'){snapshot.html=packText(html);snapshot.css=packText(rawCss||'')}
       else snapshot.locales[locale]={html:packText(html),css:packText(rawCss||''),version:releaseVersion,publishedAt:new Date().toISOString(),publishedBy:currentActor()};
       snapshot.version=releaseVersion;snapshot.sourceDraftVersion=old.version;
-      const after=(await c.query('UPDATE storefront_layout_drafts SET published=$1::jsonb,published_version=$4,published_by=$2,published_at=now() WHERE id=$3 RETURNING published_version AS "publishedVersion",published_at AS "publishedAt"',[JSON.stringify(snapshot),currentActor(),old.id,releaseVersion])).rows[0];
+      const after=(await c.query('UPDATE storefront_layout_drafts SET published=$1::jsonb,published_version=$4,published_by=$2,published_at=now(),version=version+1 WHERE id=$3 RETURNING published_version AS "publishedVersion",published_at AS "publishedAt",version AS "draftVersion"',[JSON.stringify(snapshot),currentActor(),old.id,releaseVersion])).rows[0];
       // 单语言发布同样改变 published，必须留版本快照，否则回滚会跨过这一步
       await recordLayoutVersion(c,{version:after.publishedVersion,snapshot:JSON.stringify(snapshot),origin:'locale',publishedBy:currentActor(),note:(LAYOUT_LOCALE_LABELS[locale]||locale)+' 单独发布'});
       await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),'storefront.layout.publish_locale','storefront-layout-drafts/home',JSON.stringify({publishedVersion:old.publishedVersion||null,locale}),JSON.stringify({publishedVersion:after.publishedVersion,locale,untranslated})]);
@@ -619,13 +619,13 @@ function createCatalogStore(connectionString) {
       delete snapshot.locales[locale];
       const releaseVersion=await nextLayoutVersion(c,old);
       snapshot.version=releaseVersion;snapshot.sourceDraftVersion=old.version;
-      const after=(await c.query('UPDATE storefront_layout_drafts SET published=$1::jsonb,published_version=$4,published_by=$2,published_at=now() WHERE id=$3 RETURNING published_version AS "publishedVersion"',[JSON.stringify(snapshot),currentActor(),old.id,releaseVersion])).rows[0];
+      const after=(await c.query('UPDATE storefront_layout_drafts SET published=$1::jsonb,published_version=$4,published_by=$2,published_at=now(),version=version+1 WHERE id=$3 RETURNING published_version AS "publishedVersion",version AS "draftVersion"',[JSON.stringify(snapshot),currentActor(),old.id,releaseVersion])).rows[0];
       await recordLayoutVersion(c,{version:after.publishedVersion,snapshot:JSON.stringify(snapshot),origin:'locale',publishedBy:currentActor(),note:(LAYOUT_LOCALE_LABELS[locale]||locale)+' 下线'});
       await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),'storefront.layout.unpublish_locale','storefront-layout-drafts/home',JSON.stringify({locale}),JSON.stringify({locale,publishedVersion:after.publishedVersion})]);
       await c.query('COMMIT');
       clearPublishedLayoutCache();
       const storefrontRevalidate=await revalidateStorefront();
-      return {locale,removed:true,publishedVersion:after.publishedVersion,storefrontRevalidate};
+      return {locale,removed:true,publishedVersion:after.publishedVersion,draftVersion:after.draftVersion,storefrontRevalidate};
     }catch(error){await c.query('ROLLBACK').catch(()=>{});throw error}finally{c.release()}
   }
   // 每种语言各自的发布状态：只从 jsonb 里取几个小字段，不把几百 KB 的快照读出来。
@@ -804,7 +804,7 @@ function createCatalogStore(connectionString) {
       const releaseVersion=await nextLayoutVersion(c,old);
       const original=typeof source.snapshot==='string'?JSON.parse(source.snapshot):source.snapshot;
       const snapshot=JSON.stringify({...original,version:releaseVersion});
-      const after=(await c.query('UPDATE storefront_layout_drafts SET published=$1::jsonb,published_version=$4,published_by=$2,published_at=now() WHERE id=$3 RETURNING published_version AS "publishedVersion",published_at AS "publishedAt"',[snapshot,currentActor(),old.id,releaseVersion])).rows[0];
+      const after=(await c.query('UPDATE storefront_layout_drafts SET published=$1::jsonb,published_version=$4,published_by=$2,published_at=now(),version=version+1 WHERE id=$3 RETURNING published_version AS "publishedVersion",published_at AS "publishedAt",version AS "draftVersion"',[snapshot,currentActor(),old.id,releaseVersion])).rows[0];
       await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),'storefront.layout.rollback','storefront-layout-drafts/home',JSON.stringify({publishedVersion:old.publishedVersion||null}),JSON.stringify({publishedVersion:after.publishedVersion,rolledBackFrom:target})]);
       await recordLayoutVersion(c,{version:after.publishedVersion,snapshot,origin:'rollback',rolledBackFrom:target,publishedBy:currentActor(),note:typeof note==='string'&&note.trim()?note.trim().slice(0,500):null});
       await c.query('COMMIT');
@@ -820,13 +820,13 @@ function createCatalogStore(connectionString) {
       await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
       const old=(await c.query('SELECT id,published_version AS "publishedVersion" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE',['home'])).rows[0];
       if(!old||!old.publishedVersion){await c.query('ROLLBACK');return {publishedVersion:null};}
-      await c.query('UPDATE storefront_layout_drafts SET published=NULL,published_version=NULL,published_by=NULL,published_at=NULL WHERE id=$1',[old.id]);
+      const after=(await c.query('UPDATE storefront_layout_drafts SET published=NULL,published_version=NULL,published_by=NULL,published_at=NULL,version=version+1 WHERE id=$1 RETURNING version AS "draftVersion"',[old.id])).rows[0];
       await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),'storefront.layout.unpublish','storefront-layout-drafts/home',JSON.stringify({publishedVersion:old.publishedVersion}),JSON.stringify({publishedVersion:null})]);
       await c.query('COMMIT');
       clearPublishedLayoutCache();
       // 撤回后前台阶必须立即回到默认模板，否则访客仍会看到已撤回的版式
       const storefrontRevalidate = await revalidateStorefront();
-      return {publishedVersion:null,storefrontRevalidate};
+      return {publishedVersion:null,draftVersion:after?.draftVersion,storefrontRevalidate};
     }catch(error){await c.query('ROLLBACK').catch(()=>{});throw error}finally{c.release()}
   }
   async function saveStorefrontLayoutDraft(input,saveSnapshot=false) {

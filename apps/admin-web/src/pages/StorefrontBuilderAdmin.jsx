@@ -585,7 +585,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     if (!window.confirm('下线' + label + '首页后，访客打开 /www/' + code + ' 会回到系统默认模板（中文首页不受影响）。确定下线？')) return;
     setBusy(true); setError('');
     try {
-      await api.unpublishStorefrontLocale({ locale: code });
+      const r=await api.unpublishStorefrontLocale({ locale: code }); if(Number.isSafeInteger(r?.data?.draftVersion))setVersion(r.data.draftVersion);
       await refreshLocaleStatus();
       setNotice('已下线' + label + '首页，中文首页未受影响。');
     } catch (reason) {
@@ -621,7 +621,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     if (busy || !window.confirm('撤回发布后，官网首页回到系统默认版式。确定撤回？')) return;
     setBusy(true); setError('');
     try {
-      const result = await api.unpublishStorefrontLayout();
+      const result = await api.unpublishStorefrontLayout(); if(Number.isSafeInteger(result?.data?.draftVersion))setVersion(result.data.draftVersion);
       setPublishedVersion(null); setPublishedAt('');
       const refresh = result?.data?.storefrontRevalidate;
       const refreshNote = !refresh ? '' : refresh.ok ? '新站商城已同步回默认版式。' : refresh.skipped ? '（未配置新站刷新，缓存最多 1 小时后自然过期）' : '（新站刷新失败，可用「重试刷新新站」补刷）';
@@ -909,7 +909,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         currentVersion={publishedVersion}
         onRolledBack={(data) => {
           // 回滚后线上版本号变了，顶部提示条的「已发布 vN」必须同步
-          setPublishedVersion(data?.publishedVersion ?? null);
+          setPublishedVersion(data?.publishedVersion ?? null); if(Number.isSafeInteger(data?.draftVersion))setVersion(data.draftVersion);
           setNotice('已回滚，线上版本变为 v' + (data?.publishedVersion ?? '—') + '。草稿未改动，如需保留回滚后的内容请重新读取草稿。');
         }}
       />
@@ -984,6 +984,6 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       <aside className="storefront-editor__right"><div className="storefront-editor__panelhead"><strong>样式</strong></div><div className="storefront-editor__styles" ref={stylesRef} /></aside>
     </div>
     <p className="storefront-editor__footer" role="status">{notice}</p>
-    {releaseReview&&<StorefrontLayoutReleaseReview request={releaseReview} onClose={()=>setReleaseReview(null)} onPublished={async data=>{setPublishedVersion(data.publishedVersion);setPublishedAt(data.publishedAt||'');setReleaseReview(null);if(releaseReview.scope!=='all')await refreshLocaleStatus();setNotice(releaseReview.scope==='all'?'发布已完成。'+(data.storefrontRevalidate?.ok?'前台缓存刷新成功。':'前台缓存刷新未确认，请查看发布状态。'):'已发布'+releaseReview.label+'首页（线上 v'+(data.publishedVersion??'—')+'，覆盖率 '+releaseReview.coverage+'%）。'+(releaseReview.autoNote||'')+(data.storefrontRevalidate?.ok?'新站缓存已刷新。':'缓存刷新尚未确认。'))}}/>}
+    {releaseReview&&<StorefrontLayoutReleaseReview request={releaseReview} onClose={()=>setReleaseReview(null)} onPublished={async data=>{if(Number.isSafeInteger(data.draftVersion))setVersion(data.draftVersion);setPublishedVersion(data.publishedVersion);setPublishedAt(data.publishedAt||'');setReleaseReview(null);if(releaseReview.scope!=='all')await refreshLocaleStatus();setNotice(releaseReview.scope==='all'?'发布已完成。'+(data.storefrontRevalidate?.ok?'前台缓存刷新成功。':'前台缓存刷新未确认，请查看发布状态。'):'已发布'+releaseReview.label+'首页（线上 v'+(data.publishedVersion??'—')+'，覆盖率 '+releaseReview.coverage+'%）。'+(releaseReview.autoNote||'')+(data.storefrontRevalidate?.ok?'新站缓存已刷新。':'缓存刷新尚未确认。'))}}/>}
   </section>;
 }

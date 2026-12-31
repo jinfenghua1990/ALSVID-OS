@@ -102,7 +102,10 @@ export function publicApiUrl(path: string) {
 /** 需要绝对地址的场合（JSON-LD、canonical、邮件）才用这个，前缀用站点对外地址。 */
 export function absoluteApiUrl(path: string) {
   if (/^https?:\/\//i.test(path)) return path;
-  const base = canonicalSiteUrl() || apiUrl('/').origin;
+  // 绝不回落到 ALSVID_API_ORIGIN（内部地址）：JSON-LD/OG 里的图片地址
+  // 一旦是 127.0.0.1:8089，搜索引擎与分享卡片全部裂图。未配置站点地址时
+  // 用正式域名（与下方 siteUrl 常量同口径）。
+  const base = canonicalSiteUrl() || 'https://www.alsvidbike.com';
   return `${base.replace(/\/+$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
 }
 

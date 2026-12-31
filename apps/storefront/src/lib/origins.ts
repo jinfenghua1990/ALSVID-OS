@@ -85,8 +85,22 @@ export function siteIsHttps(): boolean {
   return siteOrigins().some((origin) => origin.startsWith('https://'));
 }
 
-/** 供页面 metadata / canonical 使用的站点绝对地址（不含末尾斜杠）。 */
+/** 供页面 metadata / canonical 使用的站点绝对地址（不含末尾斜杠）。
+ *
+ * 生产构建期 SITE_URL 常是 loopback 占位（Dockerfile 为让构建通过而注入），
+ * sitemap/robots/metadataBase 在构建期求值时会把 127.0.0.1 烘进静态产物，
+ * 线上 canonical/hreflang/JSON-LD 全指向本机，搜索引擎直接忽略。
+ * 生产环境下 loopback 一律视为未配置，返回空串由调用方回落正式域名；
+ * 开发环境保留 loopback，本地预览的 canonical 仍指向本地。 */
 export function siteUrl(): string {
-  const first = siteOrigins()[0] || '';
-  return first.replace(/\/+$/, '');
+  const first = (siteOrigins()[0] || '').replace(/\/+$/, '');
+  if (first && isProduction()) {
+    try {
+      const hostname = new URL(first).hostname.replace(/^\[|\]$/g, '');
+      if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname.endsWith('.local')) return '';
+    } catch {
+      return '';
+    }
+  }
+  return first;
 }

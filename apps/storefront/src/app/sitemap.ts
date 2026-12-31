@@ -4,6 +4,11 @@ import { localeSearchLanguages, vehicleSearchLanguages } from '@/lib/seo';
 import { isPrivateSitemapPath } from '@/lib/sitemap-path-policy.mjs';
 
 
+// 必须运行时生成：构建期后端不可达，静态烘焙的 sitemap 只有静态路径、
+// 没有商品与 CMS 页面，且构建期 SITE_URL 占位会把 loopback 写进 loc。
+// 数据层 fetch 自带 60s 缓存，爬虫请求成本可控。
+export const dynamic = 'force-dynamic';
+
 const LOCALES: Locale[] = ['de', 'en', 'zh'];
 const STATIC_PUBLIC_PATHS = ['/e-bikes', '/accessories', '/brand', '/dealers', '/services', '/test-ride', '/explore/fc1', '/explore/fc2', '/explore/l7', '/explore/l8', '/explore/cup-holder'] as const;
 

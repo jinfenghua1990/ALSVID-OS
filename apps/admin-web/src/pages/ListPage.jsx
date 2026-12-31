@@ -393,6 +393,13 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
             <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="2.5" width="13" height="2.6" rx="1" /><rect x="1.5" y="6.7" width="13" height="2.6" rx="1" /><rect x="1.5" y="10.9" width="13" height="2.6" rx="1" /></svg>
           </button>
         </span>}
+        {isVehicle && <button type="button" className="btn small" onClick={() => {
+          const rows = [['车型', '参数code', '参数名', '单位', '分组']];
+          for (const prod of list) for (const m of paramCompleteness(prod.specs).missing) rows.push([prod.model || prod.name || '', m.code, m.nameZh, m.unit || '', m.group]);
+          const csv = '\uFEFF' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+          a.download = '全部车型待补参数.csv'; a.click(); URL.revokeObjectURL(a.href);
+        }}>导出全部待补 ↓</button>}
         {user.role === 'admin' && <button type="button" className="pc-btn-create" onClick={() => onCreate(kind)}>＋ 新建{isVehicle ? '车型' : '零配件'}</button>}
       </div>
       {error&&<p className="error-text" role="alert">{error} <button type="button" className="btn small" disabled={loading} onClick={refresh}>重新加载</button></p>}

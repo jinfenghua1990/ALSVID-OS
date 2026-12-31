@@ -102,6 +102,7 @@ export function buildSocialMetadata({
   description,
   imageUrl,
   imageAlt,
+  type = 'website',
 }: {
   siteUrl: string;
   locale: SeoLocale;
@@ -110,6 +111,7 @@ export function buildSocialMetadata({
   description?: string;
   imageUrl?: string;
   imageAlt?: string;
+  type?: 'website' | 'product' | 'article';
 }) {
   const normalizedTitle = title.includes('ALSVID') ? title : `${pageTitle(title)} · ALSVID`;
   const url = `${siteUrl}/${locale}${normalizePathSuffix(path)}`;
@@ -126,7 +128,8 @@ export function buildSocialMetadata({
       url,
       siteName: 'ALSVID',
       locale: OG_LOCALE_MAP[locale],
-      type: 'website' as const,
+      alternateLocale: SUPPORTED_LOCALES.filter((code) => code !== locale).map((code) => OG_LOCALE_MAP[code]),
+      type,
       images: [{
         url: resolvedImage,
         // 默认 KV 图尺寸固定（3840×2160）；商品图尺寸随素材而变，不写死以免与实际不符。
@@ -138,7 +141,7 @@ export function buildSocialMetadata({
       card: 'summary_large_image' as const,
       title: normalizedTitle,
       ...(description ? { description } : {}),
-      images: [resolvedImage],
+      images: [{ url: resolvedImage, alt: imageAlt?.trim() || normalizedTitle }],
     },
   };
 }

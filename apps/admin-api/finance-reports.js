@@ -40,16 +40,28 @@ function createFinanceReports(url, governance) {
       q(`SELECT b.currency, b.direction, sum(b.outstanding_amount)::text AS outstanding, count(*)::int AS partners
          FROM finance_v_partner_balances b GROUP BY 1,2 ORDER BY 1,2`),
     ]);
+    // 读取失败的区块如实标记，绝不显示为「暂无/无异常」；异常计数另查 count(*) 不受明细 LIMIT 截断
+    const sections = { cashflow, tax, unallocated, overdue, staleDrafts, duplicates, solo, balances };
+    const errors = Object.entries(sections).filter(([, v]) => v === null).map(([k]) => k);
+    const countOf = async (sql) => { const rows = await q(sql); return rows ? Number(rows[0]?.n || 0) : null; };
+    const [cOverdue, cUnallocated, cDuplicates, cStale, cSolo] = await Promise.all([
+      countOf(`SELECT count(*)::int AS n FROM finance_v_obligations WHERE settlement_status<>'VOID' AND outstanding_amount>0 AND due_date<CURRENT_DATE`),
+      countOf(`SELECT count(*)::int AS n FROM finance_v_payments WHERE allocation_status IN ('UNALLOCATED','PARTIAL') AND unallocated_amount>0`),
+      countOf(`SELECT count(*)::int AS n FROM (SELECT 1 FROM finance_payments WHERE external_reference IS NOT NULL AND external_reference<>'' GROUP BY external_reference,currency,amount HAVING count(*)>1) d`),
+      countOf(`SELECT count(*)::int AS n FROM finance_documents WHERE status='DRAFT' AND created_at<now()-interval '7 days'`),
+      countOf(`SELECT count(*)::int AS n FROM finance_documents WHERE status='POSTED' AND created_by IS NOT NULL AND created_by=verified_by AND created_by=posted_by`),
+    ]);
     const anomalies = [];
     const push = (key, level, title, count) => { if (count) anomalies.push({ key, level, title, count, target: ['finance', 'finance'] }); };
-    push('fin-overdue', 'red', '应收/应付已逾期未结', overdue?.length);
-    push('fin-unallocated', 'amber', '收付款未分配核销', unallocated?.length);
-    push('fin-duplicate-ref', 'red', '外部流水号重复（疑似重复登记）', duplicates?.length);
-    push('fin-stale-draft', 'amber', '财务单据草稿超 7 天未核验', staleDrafts?.length);
-    push('fin-solo', 'amber', '单据一人全程经办（AI提醒，非硬锁）', solo?.length);
+    push('fin-overdue', 'red', '应收/应付已逾期未结', cOverdue);
+    push('fin-unallocated', 'amber', '收付款未分配核销', cUnallocated);
+    push('fin-duplicate-ref', 'red', '外部流水号重复（疑似重复登记）', cDuplicates);
+    push('fin-stale-draft', 'amber', '财务单据草稿超 7 天未核验', cStale);
+    push('fin-solo', 'amber', '单据一人全程经办（AI提醒，非硬锁）', cSolo);
+    if (errors.length) anomalies.push({ key: 'fin-read-error', level: 'red', title: '财务报表部分数据读取失败（' + errors.join('、') + '），勿据此判断无异常', count: errors.length, target: ['finance', 'finance'] });
     let lockedPeriods = [];
     if (governance) { try { lockedPeriods = await governance.lockedPeriods(); } catch (_) { lockedPeriods = []; } }
-    return { cashflow, tax, unallocated, overdue, staleDrafts, duplicates, solo, balances, anomalies, lockedPeriods, generatedAt: new Date().toISOString() };
+    return { cashflow, tax, unallocated, overdue, staleDrafts, duplicates, solo, balances, anomalies, errors, lockedPeriods, generatedAt: new Date().toISOString() };
   }
 
   async function statement(partnerId) {

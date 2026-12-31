@@ -43,6 +43,12 @@ export default function ModuleLedger() {
         <span style={{ marginLeft: 'auto' }} className="row">
           {data?.generatedAt && <span className="hint">探测于 {new Date(data.generatedAt).toLocaleString('zh-CN')}</span>}
           <button type="button" className="btn small" disabled={loading} onClick={load}>{loading ? '探测中…' : '重新探测'}</button>
+          {data?.groups?.length > 0 && <button type="button" className="btn small" onClick={() => {
+            const rows = [['分组', '模块', '状态', '证据', '入口'], ...data.groups.flatMap(g => g.rows.map(r => [g.title, r.name, (STATUS_META[r.status] || STATUS_META.unknown).label, r.evidence, r.touch]))];
+            const csv = '\uFEFF' + rows.map(r => r.map(c => '"' + String(c ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            a.download = '模块台账.csv'; a.click(); URL.revokeObjectURL(a.href);
+          }}>导出台账 CSV ↓</button>}
         </span>
       </div>
       {error && <p className="error-text" role="alert">{error} <button type="button" className="btn small" disabled={loading} onClick={load}>重试</button></p>}
@@ -53,6 +59,7 @@ export default function ModuleLedger() {
             <div className="stat" key={key}><strong>{counts[key] || 0}</strong><span>{meta.label}</span></div>
           ))}
         </div>
+        {!data.groups?.length && <p className="hint">台账暂无分组数据，请重新探测。</p>}
         {data.groups.map(group => <div key={group.title} className="ledger-group">
           <h3 className="ledger-group__title">{group.title}</h3>
           <div className="ledger-table">

@@ -154,6 +154,37 @@ function createModuleLedger({ query, env = process.env }) {
           '产品研发 › 整车产品 › 产品详情'));
       }
     }
+    {
+      // 数据完整度三维：图集 / SKU 价格覆盖 / 三语标题（与参数维并列，缺表标 unknown 不虚构）
+      const p = await probe(async () => {
+        if (!(await tableExists('product_media')) || !(await tableExists('storefront_offers')) || !(await tableExists('storefront_listings'))) return null;
+        const gallery = await query(`SELECT p.model, p.name, count(m.id) FILTER (WHERE m.content_type LIKE 'image/%')::int AS images
+          FROM products p LEFT JOIN product_media m ON m.product_id=p.id
+          WHERE p.kind='vehicle' AND p.deleted_at IS NULL AND p.status='启用' GROUP BY p.id,p.model,p.name ORDER BY p.model`);
+        const price = await query(`SELECT count(*)::int AS total,
+          count(*) FILTER (WHERE EXISTS (SELECT 1 FROM storefront_offers o WHERE o.sku_uuid=s.entity_uuid AND o.published))::int AS priced
+          FROM skus s JOIN products p ON p.entity_uuid=s.product_uuid
+          WHERE NOT s.disabled AND p.kind='vehicle' AND p.deleted_at IS NULL AND p.status='启用'`);
+        const i18n = await query(`SELECT count(*)::int AS total,
+          count(*) FILTER (WHERE coalesce(published->'languages'->'de'->>'title','')='')::int AS miss_de,
+          count(*) FILTER (WHERE coalesce(published->'languages'->'en'->>'title','')='')::int AS miss_en,
+          count(*) FILTER (WHERE coalesce(published->'languages'->'zh'->>'title','')='')::int AS miss_zh
+          FROM storefront_listings WHERE channel='website' AND published IS NOT NULL`);
+        return { gallery, price: price[0], i18n: i18n[0] };
+      });
+      if (!p.ok || !p.value) master.push(unknown('data-completeness', '数据完整度（图集/价格/三语）', '产品研发 › 整车产品', p.ok ? '相关表缺失' : p.error));
+      else {
+        const noImg = p.value.gallery.filter(g => !g.images);
+        const thin = p.value.gallery.filter(g => g.images > 0 && g.images < 6);
+        const total = Number(p.value.price.total || 0), priced = Number(p.value.price.priced || 0);
+        const missDe = Number(p.value.i18n.miss_de || 0), missEn = Number(p.value.i18n.miss_en || 0), missZh = Number(p.value.i18n.miss_zh || 0);
+        const miss = missDe + missEn + missZh;
+        master.push(row('data-completeness', '数据完整度（图集/价格/三语）',
+          (noImg.length || priced < total || miss) ? 'ready' : 'live',
+          `图集：${p.value.gallery.map(g => `${g.model || g.name} ${Number(g.images || 0)} 张`).join('、') || '无启用整车'}${noImg.length ? `（${noImg.length} 款零图）` : ''}${thin.length ? `（${thin.length} 款少于 6 张）` : ''}；SKU 公开价覆盖 ${priced}/${total}；已发布 listing ${p.value.i18n.total} 个，三语标题缺失 de ${missDe} / en ${missEn} / zh ${missZh}`,
+          '产品研发 › 整车产品 / 商城运营 › 商品列表'));
+      }
+    }
     groups.push({ title: '主数据', rows: master });
 
     // ---- 运营模块 ----

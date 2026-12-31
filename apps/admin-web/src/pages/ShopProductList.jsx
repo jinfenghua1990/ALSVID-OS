@@ -42,6 +42,8 @@ function healthOf(product, price) {
   if (!productThumbUrl(product)) issues.push('缺主图');
   if (price.state === 'none') issues.push('缺价格');
   else if (price.state === 'unpublished') issues.push('价格未公开');
+  else if (price.state === 'unverified') issues.push('价格未核验');
+  if (price.unpricedSkus > 0 && price.pricedSkus > 0) issues.push(`部分 SKU 未定价 ${price.unpricedSkus}/${price.totalSkus}`);
   if (!(product.skus || []).length) issues.push('缺 SKU');
   if (!product.model && !product.officialModelName) issues.push('缺型号');
 

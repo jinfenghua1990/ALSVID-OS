@@ -46,6 +46,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     // OG 图走优化器 1200 宽：原图 PNG 350KB+，分享爬虫抓取慢且易超时。
     imageUrl: product.images[0]?.url ? absoluteApiUrl(optimizedImageProps(product.images[0].url, [1200]).src) : undefined,
     imageAlt: product.title,
+    type: 'product',
   });
   return {
     title: vehicleSearchTitle(product.title),
@@ -116,7 +117,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   if (purchaseTrial) {
     return <main className="product-component-trial">
       <ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability}
-        galleryStyle={productLayout.gallery} layoutOverride={style} preview/>
+        galleryStyle={productLayout.gallery} galleryPriority={!heroFirst} layoutOverride={style} preview/>
     </main>;
   }
   if (flatTrial) {
@@ -204,7 +205,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         <HeroVisualImage src={visual!.url!} alt={product.title}/>
       </section>}
       {!showPurchase&&!showFlatShowcase&&<h1 className="sr-only">{product.title}</h1>}
-      {(showPurchase||coreContent||showFlatShowcase)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} preview={shellVisualOnly} showPurchase={showPurchase} backgroundOverride={showFlatShowcase&&!showPurchase?'#ffffff':undefined}>
+      {(showPurchase||coreContent||showFlatShowcase)&&<ProductPurchaseSection product={product} locale={locale} offers={offers} availability={availability} galleryStyle={productLayout.gallery} galleryPriority={!heroFirst} preview={shellVisualOnly} showPurchase={showPurchase} backgroundOverride={showFlatShowcase&&!showPurchase?'#ffffff':undefined}>
       {showFlatShowcase&&<ProductFlatShowcase product={product} locale={locale} offers={offers} availability={availability} layout={flatShowcaseLayout} preview={shellVisualOnly} standalonePurchase={!showPurchase}/>}
       {coreContent&&<PerformanceBlock config={template?.performance} specs={coreSpecs} layout={design?.coreLayout} alt={product.title} legacyHref="" locale={locale}/>}
       </ProductPurchaseSection>}

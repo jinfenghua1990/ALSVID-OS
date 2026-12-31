@@ -2603,3 +2603,19 @@ body:has(.sticky-purchase-bar.is-visible) .support-consult__panel{bottom:calc(96
   .catalog-category-nav a{min-height:44px}
 }
 .cms-manual-card.is-disabled{opacity:.55;cursor:not-allowed}
+
+/* ── 移动端逐键二期 + SEO/性能（2026-12-31）── */
+html{-webkit-tap-highlight-color:transparent;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #2e694e;outline-offset:2px}
+@media(max-width:720px){
+  /* iOS 聚焦缩放全局兜底：枚举清单漏掉询价备注/数量框/经销申请/试骑/评价筛选等 */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),select,textarea{font-size:16px!important}
+  /* 咨询胶囊常驻右下：页底留白，页脚链接/提交区不被盖住（粘性栏/dock 规则更高时取其值） */
+  body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  body:has(.sticky-purchase-bar.is-visible){padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  /* 触控热区补齐 44px */
+  .support-consult__close{width:44px;height:44px}
+  .search-bar .search-bar__clear{width:44px;height:44px;min-height:44px}
+  .collection-chip{min-height:44px}
+  .product-section-nav a{min-height:44px}
+}

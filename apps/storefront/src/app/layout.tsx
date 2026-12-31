@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // viewportFit cover: 让 env(safe-area-inset-*) 在 iOS 刘海机上真实生效（粘性栏/胶囊/抽屉避让）。
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#111111' };
 
 const LOCALES = new Set(['de', 'en', 'zh']);
 

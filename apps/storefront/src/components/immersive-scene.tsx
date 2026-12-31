@@ -48,5 +48,5 @@ export function ImmersiveScene({scene,index,alt,anchor}:{scene:ProductScene;inde
 export function HeroVisualImage({src,alt}:{src:string;alt:string}) {
   const [failed,setFailed]=useState(false);
   if(failed)return null;
-  return <img src={src} alt={alt} fetchPriority="high" decoding="async" onError={()=>setFailed(true)}/>;
+  return <img {...optimizedImageProps(src,[828,1200,1920],'100vw')} alt={alt} fetchPriority="high" decoding="async" onError={()=>setFailed(true)}/>;
 }

@@ -77,7 +77,8 @@ export default function ShopOverview({ active = true, onNavigate }) {
   const enabled = products.filter(p => p.status !== '停用');
   const publishedIds = new Set(published.map(p => String(p.id || p.productId || p.model || '')));
   const liveCount = products.filter(p => publishedIds.has(String(p.id)) || publishedIds.has(String(p.model))).length;
-  const pendingPublish = Math.max(products.length - liveCount, 0);
+  const pendingPublish = enabled.filter(p => !publishedIds.has(String(p.id)) && !publishedIds.has(String(p.model))).length;
+  const missingThumb = enabled.filter(p => !productThumbUrl(p)).length;
 
   const metrics = [
     { label: '商品总数', value: products.length, note: `在售档案 ${enabled.length} 个`, key: 'products' },
@@ -88,7 +89,7 @@ export default function ShopOverview({ active = true, onNavigate }) {
 
   const todos = [
     { label: '待发布官网内容', value: pendingPublish, section: 'products', hint: '产品主档尚未同步到官网目录' },
-    { label: '商品主图待补充', value: assetTotal ? 0 : products.length, section: 'media', hint: '在素材库上传后可被商品与页面引用' },
+    { label: '商品主图待补充', value: missingThumb, section: 'media', hint: '在素材库上传后可被商品与页面引用' },
     { label: '订单申请待处理', value: orderPending, section: 'orders', hint: '报价、分配与发货在订单模块完成' },
     { label: '页面草稿', value: draftPages, section: 'pages', hint: '页面管理维护官网多语言内容' },
   ];

@@ -18,11 +18,11 @@ function CtaLink({ href, children, locale }: { href: string; children: React.Rea
   return <Link href={target}>{children}</Link>;
 }
 
-export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading = true, sectionAnchors = {} }: { blocks: CmsBlock[]; locale: Locale; moduleIds?: Record<string, string>; allowPrimaryHeading?: boolean; sectionAnchors?: Record<string, string> }) {
+export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading = true, sectionAnchors = {}, priorityFirst = false }: { blocks: CmsBlock[]; locale: Locale; moduleIds?: Record<string, string>; allowPrimaryHeading?: boolean; sectionAnchors?: Record<string, string>; priorityFirst?: boolean }) {
   const usedAnchors = new Set<string>();
   const anchorId = (componentKey: string) => { const id = sectionAnchors[componentKey]; if (!id || usedAnchors.has(id)) return undefined; usedAnchors.add(id); return id; };
   const Heading = allowPrimaryHeading ? 'h1' : 'h2';
-  return <div className="cms-blocks">{blocks.filter(block => block.visible !== false).map(block => {
+  return <div className="cms-blocks">{blocks.filter(block => block.visible !== false).map((block, blockIndex) => {
     let { props = {}, data = {} } = block;
     const moduleId=moduleIds[block.id]||moduleIds[block.componentKey]||block.moduleId;
     if (block.componentKey === 'hero') {
@@ -75,7 +75,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
               src={publicAssetUrl(props.imageId)}
               alt={props.title || ''}
               fill
-              priority
+              priority={priorityFirst && blockIndex === 0}
               style={{ objectFit: 'cover', objectPosition: 'center' }}
               sizes="100vw"
             />
@@ -172,7 +172,7 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
     if (block.componentKey === 'article') return <article className="container cms-article" key={block.id} data-module-id={moduleId}>
       {props.heading && <Heading>{props.heading}</Heading>}
       {props.intro && <p className="lede">{props.intro}</p>}
-      {props.imageId && <Image className="cms-article__hero" src={publicAssetUrl(props.imageId)} alt={props.imageAlt || props.heading || ''} width={1536} height={1024} sizes="(max-width:900px) 94vw, 860px" priority/>}
+      {props.imageId && <Image className="cms-article__hero" src={publicAssetUrl(props.imageId)} alt={props.imageAlt || props.heading || ''} width={1536} height={1024} sizes="(max-width:900px) 94vw, 860px" priority={priorityFirst && blockIndex === 0}/>}
       {(props.sections || []).map((section: any, i: number) => <section className="cms-article__section" id={`abschnitt-${i + 1}`} key={i}>
         {section.heading && <h2>{section.heading}</h2>}
         {section.imageId && <Image className="cms-article__image" src={publicAssetUrl(section.imageId)} alt={section.imageAlt || section.heading || ''} width={1200} height={800} sizes="(max-width:900px) 92vw, 820px"/>}

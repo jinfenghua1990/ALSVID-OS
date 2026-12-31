@@ -6,7 +6,7 @@ import { isPrivateSitemapPath } from '@/lib/sitemap-path-policy.mjs';
 export const dynamic = 'force-dynamic';
 
 const LOCALES: Locale[] = ['de', 'en', 'zh'];
-const STATIC_PUBLIC_PATHS = ['/e-bikes', '/accessories', '/brand', '/dealers', '/services', '/test-ride'] as const;
+const STATIC_PUBLIC_PATHS = ['/e-bikes', '/accessories', '/brand', '/dealers', '/services', '/test-ride', '/explore/fc1', '/explore/fc2', '/explore/l7', '/explore/l8', '/explore/cup-holder'] as const;
 
 // 三语 sitemap：默认语言德语，x-default 指向德语。
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

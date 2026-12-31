@@ -29,5 +29,5 @@ export default async function CmsPage({ params, searchParams }: Props) {
   if (query.cmsReviewToken && !review) return <main className="container"><h1>页面草稿预览不可用</h1><p>预览凭证无效、已过期，或草稿已更新。请回到装修工作台重新开始审核。</p></main>;
   const page = review?.page || await getCmsPage(locale, `/${slug.join('/')}`);
   if (!page) notFound();
-  return <main><CmsBlocks blocks={page.blocks} locale={locale}/>{review&&<CmsHomeReviewConfirm receipt={review.receipt} session={review.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={review.draft} parentOrigin={query.parent||''}/>}</main>;
+  return <main><CmsBlocks blocks={page.blocks} locale={locale} priorityFirst/>{review&&<CmsHomeReviewConfirm receipt={review.receipt} session={review.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={review.draft} parentOrigin={query.parent||''}/>}</main>;
 }

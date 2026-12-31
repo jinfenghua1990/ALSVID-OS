@@ -133,7 +133,7 @@ export default async function ExplorePage({ params }: Props) {
   // 迁移是逐页完成的，所以这里也是逐页判断，不存在「关开关那天一部分页面掉 404」。
   const page = await getCmsPage(lang, `/explore/${model}`);
   if (page) {
-    return <main><CmsBlocks blocks={page.blocks} locale={lang} /></main>;
+    return <main><CmsBlocks blocks={page.blocks} locale={lang} priorityFirst /></main>;
   }
   const fallback = exploreFallback(model);
   if (fallback) permanentRedirect(`/${lang}${fallback}`);

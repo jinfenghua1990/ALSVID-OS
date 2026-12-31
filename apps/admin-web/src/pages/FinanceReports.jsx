@@ -39,16 +39,28 @@ export default function FinanceReports({ active = true }) {
       <div className="card"><div className="section-title" style={{ marginTop: 0 }}>月度现金流 <span className="hint">分币种</span></div>
         {data.cashflow?.length ? <table className="table"><thead><tr><th>月份</th><th>方向</th><th>金额</th><th>笔</th></tr></thead>
           <tbody>{data.cashflow.slice(0, 24).map((r, i) => <tr key={i}><td>{r.month}</td><td>{r.direction === 'INBOUND' ? '收款' : '付款'}</td><td>{money(r.amount, r.currency)}</td><td>{r.n}</td></tr>)}</tbody></table>
-          : <p className="hint">暂无收付款。</p>}</div>
+          : <p className="hint">{data.cashflow === null ? '现金流读取失败，请刷新重试。' : '暂无收付款。'}</p>}{data.cashflow?.length > 24 && <p className="hint">仅显示前 24 行（共 {data.cashflow.length} 行），全量见现金流 CSV。</p>}</div>
       <div className="card"><div className="section-title" style={{ marginTop: 0 }}>税务汇总 <span className="hint">已入账单据</span></div>
         {data.tax?.length ? <table className="table"><thead><tr><th>月份</th><th>不含税</th><th>税额</th><th>单</th></tr></thead>
           <tbody>{data.tax.slice(0, 24).map((r, i) => <tr key={i}><td>{r.month}</td><td>{money(r.net, r.currency)}</td><td>{money(r.tax, r.currency)}</td><td>{r.docs}</td></tr>)}</tbody></table>
-          : <p className="hint">暂无已入账单据。</p>}</div>
+          : <p className="hint">{data.tax === null ? '税务汇总读取失败，请刷新重试。' : '暂无已入账单据。'}</p>}{data.tax?.length > 24 && <p className="hint">仅显示前 24 行（共 {data.tax.length} 行）。</p>}</div>
     </div>
     {!!data.overdue?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>逾期未结</div>
       <table className="table"><thead><tr><th>单号</th><th>合作方</th><th>方向</th><th>未结</th><th>逾期天</th></tr></thead>
       <tbody>{data.overdue.map(r => <tr key={r.id}><td className="mono">{r.obligation_number}</td><td>{r.partner}</td><td>{r.direction === 'AR' ? '应收' : '应付'}</td>
         <td style={{ color: '#dc2626', fontWeight: 600 }}>{money(r.amount, r.currency)}</td><td style={{ color: '#dc2626' }}>{r.overdueDays}</td></tr>)}</tbody></table></div>}
+    {!!data.staleDrafts?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>草稿超 7 天未核验</div>
+      <table className="table"><thead><tr><th>单号</th><th>金额</th><th>创建</th></tr></thead>
+      <tbody>{data.staleDrafts.map(r => <tr key={r.id}><td className="mono">{r.document_number}</td><td>{money(r.amount, r.currency)}</td><td>{String(r.createdAt || '').slice(0, 10)}</td></tr>)}</tbody></table></div>}
+    {!!data.duplicates?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>外部流水号重复</div>
+      <table className="table"><thead><tr><th>流水号</th><th>金额</th><th>次数</th></tr></thead>
+      <tbody>{data.duplicates.map((r, i) => <tr key={i}><td className="mono">{r.ref}</td><td style={{ color: '#dc2626', fontWeight: 600 }}>{money(r.amount, r.currency)}</td><td>{r.n}</td></tr>)}</tbody></table></div>}
+    {!!data.solo?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>一人全程经办（提醒）</div>
+      <table className="table"><thead><tr><th>单号</th><th>金额</th></tr></thead>
+      <tbody>{data.solo.map(r => <tr key={r.id}><td className="mono">{r.document_number}</td><td>{money(r.amount, r.currency)}</td></tr>)}</tbody></table></div>}
+    {!!data.balances?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>合作方未结汇总</div>
+      <table className="table"><thead><tr><th>方向</th><th>未结</th><th>合作方数</th></tr></thead>
+      <tbody>{data.balances.map((r, i) => <tr key={i}><td>{r.direction === 'AR' ? '应收' : '应付'}</td><td>{money(r.outstanding, r.currency)}</td><td>{r.partners}</td></tr>)}</tbody></table></div>}
     {!!data.unallocated?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>未分配收付款</div>
       <table className="table"><thead><tr><th>编号</th><th>日期</th><th>合作方</th><th>未分配</th></tr></thead>
       <tbody>{data.unallocated.map(r => <tr key={r.id}><td className="mono">{r.payment_number}</td><td>{r.valueDate}</td><td>{r.partner || '—'}</td><td>{money(r.amount, r.currency)}</td></tr>)}</tbody></table></div>}

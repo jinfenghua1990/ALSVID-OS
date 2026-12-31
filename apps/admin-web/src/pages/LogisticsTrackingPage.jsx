@@ -115,14 +115,14 @@ export default function LogisticsTrackingPage({active=true,user}){
       <div>
         <div className="prod-head__eyebrow">LOGISTICS TRACKING</div>
         <h2>物流跟踪</h2>
-        <p className="hint">生产发运单与销售直发运单合并视图：谁发的、走哪家承运商、到哪一步、还有多久到港。</p>
+        <p className="hint">发运合并视图：承运商 · 节点 · 到港</p>
       </div>
       <div className="prod-head__actions">
         <label className="field" style={{maxWidth:160}}><select value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}>
           {[['','全部状态'],['在途','在途'],['已签收','已签收'],['已入库','已入库'],['待发运','待发运'],['已取消','已取消']].map(([value,label])=><option key={value} value={value}>{label}</option>)}
         </select></label>
         <label className="field" style={{maxWidth:260}}><input type="search" placeholder="运单号 / 发运单 / 订单号 / 承运商" value={query} onChange={event=>setQuery(event.target.value)}/></label>
-        <button className="btn" disabled={loading} onClick={load}>{loading?'刷新中…':'刷新'}</button>
+        <button type="button" className="btn" disabled={loading} onClick={load}>{loading?'刷新中…':'刷新'}</button>
       </div>
     </header>
 
@@ -134,7 +134,7 @@ export default function LogisticsTrackingPage({active=true,user}){
 
     <section className="card">
       <h3>发运单</h3>
-      <p className="hint">来自 production_deliveries 的全部发运记录：工厂发货与备货调拨。销售订单走工厂直发时，出运会自动生成一条发运单。切换上方状态可以看历史（已签收 / 已入库的发运单默认也在这里）。</p>
+      <p className="hint">全部发运记录；工厂直发出运自动生成发运单。</p>
       {loading?<p role="status">正在读取发运单…</p>:(factoryDeliveries.length?<div className="table-scroll"><table className="table">
         <thead><tr><th>发运单号</th><th>生产单</th><th>SKU</th><th>数量</th><th>发运仓</th><th>承运商 / 运单</th><th>包裹 / 事件</th><th>ETA</th><th>运费</th><th>签收 / 入库</th><th>清关</th><th>状态</th><th>VIN</th><th></th></tr></thead>
         <tbody>{factoryDeliveries.map(row=><tr key={row.id} className="order-openable" title="双击查看物流事件" onDoubleClick={event=>openOrderOnDoubleClick(event,()=>openPanel(row))}>
@@ -151,14 +151,14 @@ export default function LogisticsTrackingPage({active=true,user}){
           <td>{row.customsStatus||'—'}</td>
           <td><span className={'tag '+(row.status==='在途'?'on':row.status==='已取消'?'off':'plan')}>{row.status}</span></td>
           <td>{(row.vins||[]).join(', ')||'—'}</td>
-          <td className="nowrap"><button className="btn small" onClick={()=>openPanel(row)}>事件</button>{admin&&<button className="btn small" onClick={()=>openEvent(row)}>＋事件</button>}</td>
+          <td className="nowrap"><button type="button" className="btn small" onClick={()=>openPanel(row)}>事件</button>{admin&&<button type="button" className="btn small" onClick={()=>openEvent(row)}>＋事件</button>}</td>
         </tr>)}</tbody>
       </table></div>:<p className="hint">暂无发运单。</p>)}
     </section>
 
     <section className="card">
       <h3>已出运销售单</h3>
-      <p className="hint">按销售订单看物流：运单号优先取生产发运单上的，没有发运单的取订单自带的。点「事件」看这一单的完整轨迹。</p>
+      <p className="hint">运单号优先发运单；点「事件」看轨迹。</p>
       {loading?<p role="status">正在读取销售运单…</p>:(salesShipments.length?<div className="table-scroll"><table className="table">
         <thead><tr><th>销售订单</th><th>客户 / 目的国</th><th>SKU</th><th>数量</th><th>金额</th><th>承运商 / 运单</th><th>发运单</th><th>出运日</th><th>ETA</th><th>状态</th><th></th></tr></thead>
         <tbody>{salesShipments.map(row=><tr key={row.order_uuid} className="order-openable" title="双击查看物流事件" onDoubleClick={event=>openOrderOnDoubleClick(event,()=>openSalesEvents(row))}>
@@ -172,9 +172,9 @@ export default function LogisticsTrackingPage({active=true,user}){
           <td>{day(row.shipped_at)}</td>
           <td>{day(row.eta)}</td>
           <td><span className={'tag '+(['DELIVERED','COMPLETED'].includes(row.status)?'':'on')}>{sales?.statusLabels?.[row.status]||row.status}</span></td>
-          <td><button className="btn small" onClick={()=>openSalesEvents(row)}>事件</button></td>
+          <td><button type="button" className="btn small" onClick={()=>openSalesEvents(row)}>事件</button></td>
         </tr>)}</tbody>
-      </table></div>:<p className="hint">还没有出运过的销售单。订单完成生产、登记运单号后会出现在这里。</p>)}
+      </table></div>:<p className="hint">暂无已出运销售单。</p>)}
     </section>
 
     {panel&&<div className="modal-backdrop" role="presentation"><div className="card form-panel">
@@ -196,7 +196,7 @@ export default function LogisticsTrackingPage({active=true,user}){
           <td>{item.actor||'—'}</td>
           <td className="hint">{dayTime(item.received_at)}</td>
         </tr>)}</tbody>
-      </table></div>:<p className="hint">这条发运单还没有事件。出运时会自动写入「已揽收」，后续节点可手工登记。</p>}
+      </table></div>:<p className="hint">暂无事件；出运自动写入「已揽收」。</p>}
 
       {admin&&<form onSubmit={submitEvent} style={{marginTop:14}}>
         <div className="form-grid">

@@ -104,11 +104,11 @@ export default function OutboundOrders({user}){
     <div className="prod-head">
       <div>
         <h2>出库单</h2>
-        <p className="hint">确认出库后才扣减实际库存，按来源库位记账。误出库请用「出库退回」反向冲销，不直接改库存。</p>
+        <p className="hint">确认后扣库存；误出库用「出库退回」冲销。</p>
       </div>
       <div className="prod-head__actions">
-        <button className="btn" onClick={load} disabled={loading}>刷新</button>
-        {admin&&<button className="btn primary" onClick={()=>setShowForm(v=>!v)}>{showForm?'收起新建':'新建出库单'}</button>}
+        <button type="button" className="btn" onClick={load} disabled={loading}>刷新</button>
+        {admin&&<button type="button" className="btn primary" onClick={()=>setShowForm(v=>!v)}>{showForm?'收起新建':'新建出库单'}</button>}
       </div>
     </div>
     {error&&<p className="error-text">{error}</p>}
@@ -168,7 +168,7 @@ export default function OutboundOrders({user}){
 
     {ret&&admin&&<div className="card ob-form">
       <h3>出库退回 · {ret.order.outboundNo}</h3>
-      <p className="hint">按原单明细反向记账，退回数量不能超过可退数量；全部退回后单据状态变为「已退回」。</p>
+      <p className="hint">退回不超可退量；全退后标「已退回」。</p>
       <table className="table ob-items">
         <thead><tr><th>SKU</th><th>已出库</th><th>已退回</th><th>可退</th><th>本次退回</th></tr></thead>
         <tbody>{ret.items.map((item,index)=>{
@@ -188,8 +188,8 @@ export default function OutboundOrders({user}){
         </label>
       </div>
       <div className="ob-form__foot">
-        <button className="btn primary" disabled={busy} onClick={submitReturn}>{busy?'提交中…':'确认退回'}</button>
-        <button className="btn" disabled={busy} onClick={()=>setRet(null)}>取消</button>
+        <button type="button" className="btn primary" disabled={busy} onClick={submitReturn}>{busy?'提交中…':'确认退回'}</button>
+        <button type="button" className="btn" disabled={busy} onClick={()=>setRet(null)}>取消</button>
       </div>
     </div>}
 
@@ -207,10 +207,10 @@ export default function OutboundOrders({user}){
           <td>{o.confirmedAt?`${o.confirmedBy||''} ${new Date(o.confirmedAt).toLocaleString('zh-CN')}`:'—'}</td>
           <td>
             {admin&&o.status==='待出库'&&o.ledgerSource==='outbound_order'&&<>
-              <button className="btn small" disabled={busy} onClick={()=>confirmOrder(o.id)}>完成出库</button>
-              <button className="btn small" disabled={busy} onClick={()=>cancelOrder(o.id)}>取消</button>
+              <button type="button" className="btn small" disabled={busy} onClick={()=>confirmOrder(o.id)}>完成出库</button>
+              <button type="button" className="btn small" disabled={busy} onClick={()=>cancelOrder(o.id)}>取消</button>
             </>}
-            {admin&&returnable(o)&&<button className="btn small" disabled={busy} onClick={()=>openReturn(o)}>出库退回</button>}
+            {admin&&returnable(o)&&<button type="button" className="btn small" disabled={busy} onClick={()=>openReturn(o)}>出库退回</button>}
             {!admin&&o.status!=='待出库'&&<span className="hint">—</span>}
             {admin&&o.status!=='待出库'&&!returnable(o)&&<span className="hint">—</span>}
           </td>

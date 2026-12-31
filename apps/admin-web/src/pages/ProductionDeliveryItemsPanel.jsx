@@ -42,12 +42,12 @@ export default function ProductionDeliveryItemsPanel({ order, products = [], use
   };
   if (!order?.id || !deliveries.length) return null;
   return <section className="card pow-card pow-delivery-items">
-    <div className="pow-card__head"><h3>批次车型明细</h3><span className="pow-card__hint">发运数量按实际车型拆分，合计必须等于批次数量；多车型不会自动猜测分配</span></div>
+    <div className="pow-card__head"><h3>批次车型明细</h3><span className="pow-card__hint">按车型拆分，合计须等于批次数量。</span></div>
     {error && <p className="error-text" role="alert">{error}</p>}
     <div className="table-scroll"><table className="table"><thead><tr><th>发货批次</th><th>批次数量</th><th>车型 SKU</th><th>产品</th><th>车型发运数量</th><th>已入库</th><th>操作</th></tr></thead><tbody>{deliveries.map(delivery => {
       const current = drafts[delivery.id] || (allocations[delivery.id]?.length ? allocations[delivery.id] : defaultItems(delivery));
       const update = (sku, value) => setDrafts(state => ({ ...state, [delivery.id]: current.map(item => item.sku === sku ? { ...item, plannedQuantity: Number(value) || 0 } : item) }));
-      return current.length ? current.map((item, index) => <tr key={`${delivery.id}-${item.sku}`}><td>{index === 0 ? delivery.shipmentNo : ''}</td><td>{index === 0 ? `${delivery.plannedQuantity} 辆` : ''}</td><td>{item.sku}</td><td>{productNames[item.sku] || '—'}</td><td><input type="number" min="0" step="1" value={item.plannedQuantity} disabled={delivery.status !== '待发运' || user?.role !== 'admin'} onChange={e => update(item.sku, e.target.value)} /></td><td>{item.receivedQuantity || 0} 辆</td><td>{index === 0 && delivery.status === '待发运' && user?.role === 'admin' && <button className="btn small" disabled={saving === delivery.id} onClick={() => save(delivery)}>{saving === delivery.id ? '保存中…' : '保存明细'}</button>}</td></tr>) : <tr key={delivery.id}><td>{delivery.shipmentNo}</td><td>{delivery.plannedQuantity} 辆</td><td colSpan="4" className="hint">暂无可分配的车型明细</td><td /></tr>;
+      return current.length ? current.map((item, index) => <tr key={`${delivery.id}-${item.sku}`}><td>{index === 0 ? delivery.shipmentNo : ''}</td><td>{index === 0 ? `${delivery.plannedQuantity} 辆` : ''}</td><td>{item.sku}</td><td>{productNames[item.sku] || '—'}</td><td><input type="number" min="0" step="1" value={item.plannedQuantity} disabled={delivery.status !== '待发运' || user?.role !== 'admin'} onChange={e => update(item.sku, e.target.value)} /></td><td>{item.receivedQuantity || 0} 辆</td><td>{index === 0 && delivery.status === '待发运' && user?.role === 'admin' && <button type="button" className="btn small" disabled={saving === delivery.id} onClick={() => save(delivery)}>{saving === delivery.id ? '保存中…' : '保存明细'}</button>}</td></tr>) : <tr key={delivery.id}><td>{delivery.shipmentNo}</td><td>{delivery.plannedQuantity} 辆</td><td colSpan="4" className="hint">暂无可分配的车型明细</td><td /></tr>;
     })}</tbody></table></div>
   </section>;
 }

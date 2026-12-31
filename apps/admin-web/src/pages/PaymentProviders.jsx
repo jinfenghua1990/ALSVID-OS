@@ -59,16 +59,16 @@ export default function PaymentProviders({ active }) {
   return <div className="shop-work">
     <section className="card">
       <div className="card-title">线上支付 · 统一适配层
-        <span className="card-sub">6 种支付方式 · 业务代码只对接统一接口，服务商是适配器实现</span>
+        <span className="card-sub">6 种支付 · 统一接口 + 适配器</span>
       </div>
       <div className="src-banner">
         <span>已就绪 <strong>{readyCount}</strong> / {providers?.length || 6}</span>
-        <span className="hint">未接入适配器的方式显示「适配器未接入」，不会误报为已支持；上线前需达成 P0（信用卡 + PayPal）。</span>
+        <span className="hint">未接入标「适配器未接入」；上线须 P0 信用卡+PayPal。</span>
       </div>
       {error && <div className="form-error">{error}</div>}
       {!schemaReady && <div className="src-banner">
         <span className="warn-tag">表结构未就绪</span>
-        <span className="hint">迁移 180（payment_providers / payment_intents / payment_webhook_events）尚未应用，当前仅展示静态骨架；应用迁移后即可保存配置与测试连通性。</span>
+        <span className="hint">迁移 180 未应用，当前为静态骨架。</span>
       </div>}
 
       {!providers && !error && <div className="padmin-empty">加载中…</div>}
@@ -106,18 +106,17 @@ export default function PaymentProviders({ active }) {
       </div>}
 
       <p className="hint">
-        接入顺序：<strong>P0 信用卡（Visa/Mastercard）+ PayPal</strong> → P1 Apple Pay + Google Pay → P2 Klarna + SEPA。
-        适配器接入后，先在此填写服务端凭据并测试连通性，再启用；支付成功以服务商回调验签 + ALSVID 订单实际付清状态为准，与浏览器是否跳到成功页无关。
+        <strong>P0 信用卡+PayPal</strong> → P1 Apple/Google Pay → P2 Klarna/SEPA。填凭据→测连通→启用；以回调验签+付清为准。
       </p>
       <p className="hint">
-        订单与财务数据仍以 ALSVID 自有记录为准；回调按服务商事件 ID 幂等去重，重复通知不会重复入账。银行转账 / 现金的手动收款登记保持原流程不变。
+        以 ALSVID 记录为准；回调幂等去重。手动收款流程不变。
       </p>
     </section>
 
     {dialog && <div className="dialog-mask" onMouseDown={e => { if (e.target === e.currentTarget) setDialog(null); }}>
       <div className="dialog">
         <div className="card-title">填写支付配置<span className="card-sub">{dialog.provider}</span></div>
-        <p className="hint">密钥只写入服务端配置表，页面只保存末 4 位提示，不会回显完整凭据。</p>
+        <p className="hint">密钥仅存服务端，页面只显末 4 位。</p>
         {dialog.required.map(key => <label key={key} className="field">
           <span className="mono">{key}</span>
           <input type="password" value={dialog.form[key] || ''} autoComplete="off"

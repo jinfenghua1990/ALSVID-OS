@@ -67,7 +67,7 @@ export default function StocktakePage({ active = true, user }) {
 
   return <section className="card">
     <div className="shop-panel__head"><b>库存盘点</b><button type="button" className="btn small" disabled={loading || Boolean(busy)} onClick={load}>刷新</button></div>
-    <p className="hint">开批 → 按库位录入配件 SKU 实盘数量 → 结账按差异调整账本。非 SKU（零件/整车）预留与流水后端已备、前端未接，暂不在此页操作。</p>
+    <p className="hint">开批 → 录实盘 → 结账调账。非 SKU 暂不在此页。</p>
     {error && <p className="error-text" role="alert">{error} <button type="button" className="btn small" onClick={load}>重试</button></p>}
     {notice && <p className="hint" role="status">{notice}</p>}
     {admin && <div className="form-grid mt12">
@@ -89,6 +89,6 @@ export default function StocktakePage({ active = true, user }) {
     </div>}
     {data.counts.length > 0 && <div className="table-scroll mt12"><table className="table"><thead><tr><th>批次</th><th>库位</th><th>对象</th><th>实盘</th><th>时间</th></tr></thead>
       <tbody>{data.counts.slice(0, 100).map(c => <tr key={c.id}><td>{c.stocktake_number}</td><td>{c.location_code}</td><td>{c.sku || c.part_name || c.vehicle_vin || c.item_kind}</td><td>{c.counted_quantity} {c.unit}</td><td>{c.counted_at ? new Date(c.counted_at).toLocaleString('zh-CN') : '—'}</td></tr>)}</tbody></table>
-      {data.counts.length > 100 && <p className="hint">仅显示最近 100 条盘点记录（共 {data.counts.length} 条）。</p>}</div>}
+      {data.counts.length > 100 && <p className="hint">最近 100 条（共 {data.counts.length} 条）</p>}</div>}
   </section>;
 }

@@ -318,7 +318,7 @@ export default function ProductionOrderWorkspace({ user, order, products, factor
       </div>
 
       {current && <section className="pow-overview">
-        <div className="pow-card__head"><div><h3>采购与交付汇总</h3><span className="pow-card__hint">订单信息页展示采购结果；发货过程与凭证分别在对应 TAB 查看</span></div></div>
+        <div className="pow-card__head"><div><h3>采购与交付汇总</h3><span className="pow-card__hint">采购结果在此；发货/凭证见对应 TAB。</span></div></div>
         <div className="table-scroll">
           <table className="table pow-hierarchy">
             <thead><tr><th>商品 / 交付项目</th><th>订购 / 应交</th><th>已发</th><th>已收</th><th>待发</th><th>采购金额</th></tr></thead>
@@ -337,7 +337,7 @@ export default function ProductionOrderWorkspace({ user, order, products, factor
             <tfoot><tr><td><strong>采购合计</strong></td><td><strong>{current.plannedQuantity || 0} 辆</strong></td><td><strong>{deliveryStats.shipped} 辆</strong></td><td><strong>{deliveryStats.received} 辆</strong></td><td><strong>{Math.max(0, Number(current.plannedQuantity || 0) - deliveryStats.shipped)} 辆</strong></td><td><strong>{form.currency} {amount(originalTotal)}</strong></td></tr></tfoot>
           </table>
         </div>
-        <p className="pow-overview__note">车体与电池按包裹、VIN / 电池 SN 分别追踪；未登记包裹时不推算组件数量，避免把两类实物混算为整车。</p>
+        <p className="pow-overview__note">车体/电池按 VIN、SN 分别追踪；未登记不推算。</p>
 
         <div className="pow-summary-grid">
           <section className="pow-summary-card"><div className="pow-card__head"><h3>仓库与发货汇总</h3><span className="pow-card__hint">实际收货由库存中心确认</span></div><div className="table-scroll"><table className="table"><thead><tr><th>目的仓库</th><th>车体已发</th><th>电池已发</th><th>车体已收</th><th>电池已收</th><th>在途批次</th></tr></thead><tbody>{warehouseSummary.length ? warehouseSummary.map(row => <tr key={row.warehouse}><td>{row.warehouse}</td><td>{row.hasParcelData ? row.body.shipped : '—'}</td><td>{row.hasParcelData ? row.battery.shipped : '—'}</td><td>{row.hasParcelData ? row.body.received : '—'}</td><td>{row.hasParcelData ? row.battery.received : '—'}</td><td>{row.inTransit}</td></tr>) : <tr><td colSpan="6" className="hint">暂无发货批次</td></tr>}</tbody></table></div></section>

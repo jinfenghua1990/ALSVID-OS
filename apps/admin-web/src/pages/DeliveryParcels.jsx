@@ -77,7 +77,7 @@ export default function DeliveryParcels({orderId,deliveries=[],disabled=false}){
 
   return <div className="card dlv-parcels">
     <h3>交付包裹 · 车体与电池分件</h3>
-    <p className="hint">车体与电池独立包装、独立追踪；一个包裹可登记多个物流编号（货代运单、承运商运单等）。</p>
+    <p className="hint">车体/电池独立包装追踪；一包裹可多运单号。</p>
     {error&&<p className="error-text">{error}</p>}
 
     <label className="field inline parcels-batch">发货单
@@ -123,21 +123,21 @@ export default function DeliveryParcels({orderId,deliveries=[],disabled=false}){
                 {TRACKING_TYPES.map(t=><option key={t}>{t}</option>)}
               </select>
               <input value={trForm.trackingNo} maxLength={120} placeholder="物流编号" onChange={e=>setTrForm({...trForm,trackingNo:e.target.value})} />
-              <button className="btn small" disabled={busy||!trForm.trackingNo.trim()} onClick={submitTracking}>保存</button>
-              <button className="btn small" onClick={()=>setTrForm(emptyTrackingForm)}>取消</button>
+              <button type="button" className="btn small" disabled={busy||!trForm.trackingNo.trim()} onClick={submitTracking}>保存</button>
+              <button type="button" className="btn small" onClick={()=>setTrForm(emptyTrackingForm)}>取消</button>
             </div>
-            :<button className="btn small" disabled={busy} onClick={()=>setTrForm({...emptyTrackingForm,parcelId:p.id})}>+ 添加物流编号</button>)}
+            :<button type="button" className="btn small" disabled={busy} onClick={()=>setTrForm({...emptyTrackingForm,parcelId:p.id})}>+ 添加物流编号</button>)}
         </td>
         <td>{p.status}{p.hazmatUn&&!p.hazmatApproved?' · 危品未审核':''}</td>
         <td>
-          {p.status==='待发运'&&<button className="btn small" disabled={busy||disabled} onClick={()=>act(api.dispatchDeliveryParcel,p.id)}>确认发运</button>}
-          {['已交运','运输中','异常'].includes(p.status)&&<button className="btn small" disabled={busy||disabled} onClick={()=>act(api.receiveDeliveryParcel,p.id)}>登记签收</button>}
+          {p.status==='待发运'&&<button type="button" className="btn small" disabled={busy||disabled} onClick={()=>act(api.dispatchDeliveryParcel,p.id)}>确认发运</button>}
+          {['已交运','运输中','异常'].includes(p.status)&&<button type="button" className="btn small" disabled={busy||disabled} onClick={()=>act(api.receiveDeliveryParcel,p.id)}>登记签收</button>}
           {p.status==='已签收'&&<span className="hint" />}
         </td>
       </tr>})}</tbody>
     </table>}
 
-    {!deliveryId&&<p className="hint" />}
+    {!deliveryId&&null}
 
     <form className="parcels-form" onSubmit={submit}>
       <h4>新增一组整车包裹</h4>
@@ -149,7 +149,7 @@ export default function DeliveryParcels({orderId,deliveries=[],disabled=false}){
       <label className="field inline">电池运单号<input value={form.batteryTracking} disabled={disabled} onChange={e=>setForm({...form,batteryTracking:e.target.value})} /></label>
       <label className="field inline parcels-check"><input type="checkbox" checked={form.hazmatApproved} disabled={disabled} onChange={e=>setForm({...form,hazmatApproved:e.target.checked})} />危品合规已审核</label>
       <button className="btn" type="submit" disabled={busy||disabled||!deliveryId}>生成车体 + 电池包裹</button>
-      <p className="hint" />
+      
     </form>
   </div>;
 }

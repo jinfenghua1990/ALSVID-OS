@@ -117,7 +117,7 @@ function snapshotIconSvg(name: string): string {
 }
 export function replaceSnapshotCharIcons(html: string): string {
   let batterySeen = false;
-  return html.replace(/>([▣⌁◇＋≋◒◉▰])</g, (match, char: string) => {
+  return html.replace(/>([▣⌁◇＋≋◒◉▰])</g, (_match, char: string) => {
     if (char === '▣') {
       const name = batterySeen ? 'basket' : 'battery';
       batterySeen = true;

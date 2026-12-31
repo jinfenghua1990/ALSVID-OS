@@ -6,14 +6,14 @@ import { catalogPrice } from '@/lib/format';
 import { A1UltraShowcase } from './a1-ultra-showcase';
 import { StarRating } from './line-icon';
 
-function siteHref(href: string, locale: Locale) {
+function siteHref(href: string) {
   return href
     .replace(/^\/www\/(de|en|zh)\/products(?:\/|$)/, (_, lang: Locale) => `/${lang}/e-bikes/`)
     .replace(/^\/www\/(de|en|zh)(\/|$)/, (_, lang: Locale, sep: string) => `/${lang}${sep}`);
 }
 
 function CtaLink({ href, children, locale }: { href: string; children: React.ReactNode; locale: Locale }) {
-  const target = siteHref(href || `/${locale}`, locale);
+  const target = siteHref(href || `/${locale}`);
   if (/^https?:\/\//.test(target)) return <a href={target} rel="noreferrer">{children}</a>;
   return <Link href={target}>{children}</Link>;
 }

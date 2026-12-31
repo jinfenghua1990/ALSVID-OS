@@ -1,4 +1,3 @@
-import React from 'react';
 import type { Locale } from '../_lib/i18n';
 
 export function PublicSiteHeader({ locale, myUrl, active }: { locale: Locale; myUrl: string; active: string }) {

@@ -57,7 +57,6 @@ function BikeLogoIcon() {
 
 export function SiteHeader({
   locale,
-  catalogLayout,
   config = null,
 }: {
   locale: Locale;

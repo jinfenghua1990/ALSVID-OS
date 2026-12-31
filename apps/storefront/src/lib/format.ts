@@ -36,6 +36,15 @@ export function catalogPrice(value: string | number | null | undefined, currency
   }
 }
 
+// 商品/购物车页原内联口径：en 用 en-IE（与上方 en-GB 不同），保持显示不变。
+const INTL_LOCALE_IE: Record<Locale, string> = { de: 'de-DE', en: 'en-IE', zh: 'zh-CN' };
+export function currencyMajor(value: number, currency: string, locale: Locale): string {
+  return new Intl.NumberFormat(INTL_LOCALE_IE[locale], { style: 'currency', currency }).format(value);
+}
+export function currencyMinor(cents: number, currency: string, locale: Locale): string {
+  return currencyMajor(cents / 100, currency, locale);
+}
+
 export function formatDate(value: string | null | undefined, locale: Locale): string {
   if (!value) return '—';
   const date = new Date(value);

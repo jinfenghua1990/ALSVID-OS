@@ -34,7 +34,6 @@ function safeReturnTo(value: string | null): string | null {
 }
 
 export function AccountShell({ locale, children }: { locale: Locale; children: React.ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<AccountUser | null>(null);

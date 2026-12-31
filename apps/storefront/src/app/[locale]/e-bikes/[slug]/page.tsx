@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { ProductPurchaseSection } from '@/components/product-purchase-section';
 import { ModelComparison } from '@/components/model-comparison';
-import { catalogPrice } from '@/lib/format';
+import { catalogPrice, currencyMajor } from '@/lib/format';
 import { ProductFlatShowcase } from '@/components/product-flat-showcase';
 import { ProductPageNav } from '@/components/product-page-nav';
 import { StickyPurchaseBar } from '@/components/sticky-purchase-bar';
@@ -227,7 +227,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       {visible('P08')&&!!design?.faq?.length&&<section className="product-support-section" data-module-id="ALSVID-P08" data-module="faq"><h2>{faqTitle}</h2>{design.faq.map((item,i)=><details key={i}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>}
       {visible('P09')&&product.warranty&&<section className="product-support-section" data-module-id="ALSVID-P09" data-module="warranty"><h2>{UI.warranty[locale]}</h2><p>{product.warranty}</p></section>}
       {visible('P10')&&product.delivery&&<section className="product-support-section" data-module-id="ALSVID-P10" data-module="delivery"><h2>{UI.delivery[locale]}</h2><p>{product.delivery}</p></section>}
-      {templateBlocks.filter(block=>!['faq','manuals'].includes(block.componentKey)).map((block,index) => {
+      {templateBlocks.filter(block=>!['faq','manuals'].includes(block.componentKey)).map((block) => {
         const isVideo=block.componentKey==='video' && !!block.data?.videoUrl;
         const firstVideo=isVideo && !(visible('P04')&&detailBlocks.some(b=>b.type==='video')) && block.id===templateBlocks.find(item=>item.componentKey==='video' && !!item.data?.videoUrl)?.id;
         const anchor=firstVideo?'product-video':null;
@@ -240,7 +240,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
         {(reviews?.items || []).slice(0, reviewsConfig.limit).map(review => <article className="review" key={review.id}><strong><StarRating rating={review.rating} /></strong><p>{review.content}</p>{review.reply && <p className="review-reply">{UI.brandReply[locale]} {review.reply}</p>}</article>)}
       </section>}
       {copyModules.map(({key,id,row}) => <section className="product-business-module product-standard-module" key={key} data-module-id={id} data-module={key}><h2>{row.title || (key==='returns'?UI.returns[locale]:UI.other[locale])}</h2><p>{row.body}</p></section>)}
-      {!previewField && !listingReview && offers.length > 0 && <StickyPurchaseBar locale={locale} productId={product.productId} model={product.model || product.title} revealAfterId={showPurchase ? 'product-purchase' : undefined} initialPrice={new Intl.NumberFormat(locale === 'de' ? 'de-DE' : locale === 'zh' ? 'zh-CN' : 'en-IE', { style: 'currency', currency: offers[0].currency }).format(Number(offers[0].unitPrice))} disabled={availability?.available === false} />}
+      {!previewField && !listingReview && offers.length > 0 && <StickyPurchaseBar locale={locale} productId={product.productId} model={product.model || product.title} revealAfterId={showPurchase ? 'product-purchase' : undefined} initialPrice={currencyMajor(Number(offers[0].unitPrice), offers[0].currency, locale)} disabled={availability?.available === false} />}
       {reviewPreview && query?.parent && <ProductTemplateReviewConfirm {...reviewPreview} parentOrigin={query.parent}/>}
       {listingReview && query?.parent && <ProductTemplateReviewConfirm receipt={listingReview.receipt} session={listingReview.session} locale={listingReview.locale} device={listingReview.device} draft={listingReview.draft} parentOrigin={query.parent} messageType="alsvid:storefront-listing-review-confirm"/>}
     </main>

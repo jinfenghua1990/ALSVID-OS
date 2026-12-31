@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Locale, Offer } from '@/lib/alsvid-api';
 import { cartChangedEvent, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { displayColorCode, humanColor } from '@/lib/offer-presentation';
+import { currencyMinor } from '@/lib/format';
 
 export const openCartDrawerEvent = 'alsvid:open-cart-drawer';
 type Item = { productId:string; sku:string; currency:string; quantity:number };
@@ -146,7 +147,7 @@ export function CartDrawer({locale}:{locale:Locale}) {
   const totals=new Map<string,number>();
   const ready=rows.length>0&&rows.every(row=>Number(minor(row.unitPrice))>0&&row.quantity<=100)&&rows.length<=50;
   if(ready)for(const row of rows)totals.set(row.currency,(totals.get(row.currency)||0)+minor(row.unitPrice)!*row.quantity);
-  const money=(value:number,currency:string)=>new Intl.NumberFormat(locale==='de'?'de-DE':locale==='zh'?'zh-CN':'en-IE',{style:'currency',currency}).format(value/100);
+  const money=(value:number,currency:string)=>currencyMinor(value,currency,locale);
   return <dialog ref={dialog} className="alsvid-cart-drawer" aria-label={t.title} onClose={()=>setOpen(false)} onClick={event=>{if(event.target===event.currentTarget){const box=event.currentTarget.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)setOpen(false)}}}>
     <div className="alsvid-cart-drawer-inner">
       <header><h2>{t.title}</h2><button type="button" onClick={()=>setOpen(false)} aria-label={t.close} autoFocus>×</button></header>

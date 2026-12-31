@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { Locale } from '@/lib/alsvid-api';
-import { COMMON, pick } from '@/lib/account-text';
+import { COMMON } from '@/lib/account-text';
 import { apiJson } from './account-api';
 
 type Favorite = { productId: string; kind: 'vehicle' | 'part'; slug: string; title: string; createdAt: string };

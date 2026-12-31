@@ -10,6 +10,7 @@ import { defaultShippingAddress, deliveryFromSavedAddress, type SavedShippingAdd
 import { guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { openCartDrawerEvent } from './cart-drawer';
 import { uuidv7 } from '@/lib/uuid';
+import { currencyMajor, currencyMinor } from '@/lib/format';
 import { trackEcomEvent } from '@/lib/ecom-events';
 import { colorSwatch, humanColor, mapOfferColors, presentOffers } from '@/lib/offer-presentation';
 import { isValidEmail, quantityErrorKind } from '@/lib/form-validation.mjs';
@@ -80,7 +81,7 @@ const giftCopy = {
 
 function PurchaseGiftSummary({ locale, preview }: { locale: Locale; preview: PurchaseGiftPreview }) {
   const t = giftCopy[locale];
-  const format = (value: string) => new Intl.NumberFormat(locale === 'de' ? 'de-DE' : locale === 'zh' ? 'zh-CN' : 'en-IE', { style: 'currency', currency: preview.currency }).format(Number(value));
+  const format = (value: string) => currencyMajor(Number(value), preview.currency, locale);
   return <section data-purchase-feature="gift-preview" aria-label={t.title} aria-live="polite" style={{display:'grid',gap:8,background:'transparent'}}>
     <strong>{t.title}</strong>
     {preview.gifts.map(gift => <div key={gift.ruleId+'|'+gift.sku} style={{display:'flex',alignItems:'center',gap:12}}>
@@ -109,7 +110,7 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
   const selectedOffer = useMemo(() => offers.find(offer => `${offer.sku}|${offer.currency}` === selected), [offers, selected]);
   const stock=selectedOffer?availability?.items?.find(item=>item.sku===selectedOffer.sku)?.available??(availability?.items?.length?undefined:availability?.available):undefined;
   const blocked=!selectedOffer||stock!==true;
-  const money=(value:string,currency:string)=>new Intl.NumberFormat(locale==='de'?'de-DE':locale==='zh'?'zh-CN':'en-IE',{style:'currency',currency}).format(Number(value));
+  const money=(value:string,currency:string)=>currencyMajor(Number(value),currency,locale);
 
   const offersKey = offers.map(offer => `${offer.sku}|${offer.currency}`).join(',');
   useEffect(() => {
@@ -328,7 +329,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
   };
   useEffect(() => { if (formError && !Object.keys(fieldErrors).length) setFormError(''); }, [fieldErrors, formError]);
   const qtyMessage = (raw: string) => { const kind = quantityErrorKind(raw); return kind ? t[({empty:'qtyEmpty',integer:'qtyInteger',min:'qtyMin',max:'qtyMax'} as const)[kind]] : ''; };
-  const money=(cents:number,currency:string)=>new Intl.NumberFormat(locale==='de'?'de-DE':locale==='zh'?'zh-CN':'en-IE',{style:'currency',currency}).format(cents/100);
+  const money=(cents:number,currency:string)=>currencyMinor(cents,currency,locale);
 
   const load = async () => {
     if (visualOnly) return; // No account/cart reads or guest-to-owner merge in visual review.

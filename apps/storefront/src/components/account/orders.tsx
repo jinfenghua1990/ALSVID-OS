@@ -6,7 +6,7 @@ import type { Locale } from '@/lib/alsvid-api';
 import { formatDate, formatDateTime, money } from '@/lib/format';
 import { uuidv7 } from '@/lib/uuid';
 import { ApiError, apiList, postJson } from './account-api';
-import { COMMON, ORDERS, ORDER_STATUS, RETURN_STATUS, pick, pickStatus } from '@/lib/account-text';
+import { COMMON, ORDERS, ORDER_STATUS, RETURN_STATUS, pickStatus } from '@/lib/account-text';
 import { claimedReturnQuantities } from '@/lib/return-availability';
 
 type OrderLine = { id: string; sku: string; quantity: number };

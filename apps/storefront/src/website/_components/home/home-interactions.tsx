@@ -14,7 +14,6 @@ export function HomePosterHero({
   buyHref,
   productModelId,
   posterAlt,
-  modelHref,
   modelLabel,
   categories,
   scrollLabel,

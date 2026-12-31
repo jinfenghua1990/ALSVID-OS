@@ -49,22 +49,22 @@ export default async function SearchPageView({ params, searchParams }: { params:
   const productResult = productSearch.data;
   const pages = pageSearch.pages;
   const available = productSearch.available && pageSearch.available;
-  return <main className="container catalog site-search">
-    <p className="eyebrow">ALSVID / SEARCH</p>
+  return <main className="container catalog site-search flow-page">
+    <p className="eyebrow flow-eyebrow">ALSVID / SEARCH</p>
     <h1>{t.title}</h1>
-    <form action={`/${locale}/search`} method="get" className="collection-filters">
+    <form action={`/${locale}/search`} method="get" className="collection-filters search-bar" role="search">
       <input type="search" name="q" maxLength={120} defaultValue={query} placeholder={t.placeholder} aria-label={t.placeholder} autoComplete="off" enterKeyHint="search"/>
       <button type="submit">{t.submit}</button>
       {query ? <Link className="cart-view-link" href={`/${locale}/search`}>{t.clear}</Link> : null}
     </form>
-    {!query ? <section className="cart-notice"><p>{t.hint}</p><p><Link className="button" href={`/${locale}/e-bikes`}>{t.browseBikes}</Link>{' '}<Link className="cart-view-link" href={`/${locale}/accessories`}>{t.browseAccessories}</Link></p></section> : null}
-    {query && available && !productResult?.items.length && !pages.length ? <section className="cart-notice" role="status"><p><strong>{t.empty}</strong></p><p>{t.emptyHint}</p><p><Link className="button" href={`/${locale}/e-bikes`}>{t.browseBikes}</Link>{' '}<Link className="cart-view-link" href={`/${locale}/search`}>{t.clear}</Link></p></section> : null}
+    {!query ? <section className="cart-notice search-empty"><p>{t.hint}</p><p><Link className="button" href={`/${locale}/e-bikes`}>{t.browseBikes}</Link>{' '}<Link className="cart-view-link" href={`/${locale}/accessories`}>{t.browseAccessories}</Link></p></section> : null}
+    {query && available && !productResult?.items.length && !pages.length ? <section className="cart-notice search-empty" role="status"><p><strong>{t.empty}</strong></p><p>{t.emptyHint}</p><p><Link className="button" href={`/${locale}/e-bikes`}>{t.browseBikes}</Link>{' '}<Link className="cart-view-link" href={`/${locale}/search`}>{t.clear}</Link></p></section> : null}
     {query && (productResult?.items.length || pages.length || !available) ? <>
-      {productResult?.items.length ? <section aria-labelledby="search-products-heading">
+      {productResult?.items.length ? <section className="search-results" aria-labelledby="search-products-heading">
         <h2 id="search-products-heading">{t.products} ({productResult.items.length}{productResult.hasMore ? '+' : ''})</h2>
         <div className="collection-grid">{productResult.items.map(product => <SearchProduct key={product.productId} product={product} locale={locale} label={t.product}/>)}</div>
       </section> : null}
-      {pages.length ? <section aria-labelledby="search-pages-heading">
+      {pages.length ? <section className="search-results" aria-labelledby="search-pages-heading">
         <h2 id="search-pages-heading">{t.pages} ({pages.length})</h2>
         <ul className="site-search-pages">{pages.map(page => <li key={page.path}><h3><Link href={`/${locale}${page.path}`}>{page.title}</Link></h3><p>{page.excerpt}</p></li>)}</ul>
       </section> : null}
@@ -76,5 +76,5 @@ export default async function SearchPageView({ params, searchParams }: { params:
 function SearchProduct({ product, locale, label }: { product: CatalogProduct; locale: Locale; label: string }) {
   const href = `/${locale}${product.kind === 'part' ? '/products/' : '/e-bikes/'}${encodeURIComponent(product.slug)}`;
   const image = product.images[0]?.url;
-  return <article className="collection-card"><Link href={href}>{image ? <Image src={publicApiUrl(image)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 33vw"/> : null}<h3>{product.title}</h3></Link><p>{product.description.slice(0, 180)}</p><Link href={href}>{label} →</Link></article>;
+  return <article className="collection-card search-card"><Link href={href}>{image ? <Image src={publicApiUrl(image)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 33vw"/> : null}<h3>{product.title}</h3></Link><p>{product.description.slice(0, 180)}</p><Link className="search-card__cta" href={href}>{label} →</Link></article>;
 }

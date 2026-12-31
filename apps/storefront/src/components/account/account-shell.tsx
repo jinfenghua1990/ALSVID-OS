@@ -66,12 +66,12 @@ export function AccountShell({ locale, children }: { locale: Locale; children: R
   };
 
   if (status === 'loading') {
-    return <main className="container account-page"><p className="account-muted" role="status">{COMMON.loading[locale]}</p></main>;
+    return <main className="container account-page account-login"><div className="flow-skeleton" role="status" aria-busy="true"><p>{COMMON.loading[locale]}</p><span aria-hidden="true"/><span aria-hidden="true"/></div></main>;
   }
 
   if (status === 'error') {
-    return <main className="container account-page">
-      <p className="eyebrow">{LOGIN.eyebrow[locale]}</p>
+    return <main className="container account-page account-login">
+      <p className="eyebrow flow-eyebrow">{LOGIN.eyebrow[locale]}</p>
       <h1 className="account-title">{LOGIN.title[locale]}</h1>
       <section className="account-panel">
         <p className="account-error" role="alert">{COMMON.requestFailed[locale]}</p>
@@ -87,7 +87,7 @@ export function AccountShell({ locale, children }: { locale: Locale; children: R
   return <main className="container account-page">
     <header className="account-head">
       <div>
-        <p className="eyebrow">{NAV.overview[locale]}</p>
+        <p className="eyebrow flow-eyebrow">{NAV.overview[locale]}</p>
         <h1 className="account-title">{user?.username}</h1>
         <p className="account-muted">{ROLE[user?.role || 'owner']?.[locale] || user?.role}</p>
       </div>
@@ -170,8 +170,8 @@ function LoginGate({ locale, forbidden, username, onSignedIn, onLogout }: {
   };
 
   if (forbidden) {
-    return <main className="container account-page">
-      <p className="eyebrow">{LOGIN.eyebrow[locale]}</p>
+    return <main className="container account-page account-login">
+      <p className="eyebrow flow-eyebrow">{LOGIN.eyebrow[locale]}</p>
       <h1 className="account-title">{LOGIN.title[locale]}</h1>
       <section className="account-panel">
         <p role="alert">{LOGIN.notOwner[locale]}</p>
@@ -181,8 +181,8 @@ function LoginGate({ locale, forbidden, username, onSignedIn, onLogout }: {
     </main>;
   }
 
-  return <main className="container account-page">
-    <p className="eyebrow">{LOGIN.eyebrow[locale]}</p>
+  return <main className="container account-page account-login">
+    <p className="eyebrow flow-eyebrow">{LOGIN.eyebrow[locale]}</p>
     <h1 className="account-title">{LOGIN.title[locale]}</h1>
     <p className="lede">{LOGIN.lede[locale]}</p>
     {notice && <p className="account-success" role="status">{notice}</p>}

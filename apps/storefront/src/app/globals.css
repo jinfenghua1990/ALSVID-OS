@@ -2350,3 +2350,170 @@ body:has(.compare-dock){padding-bottom:132px}
   .brand-page .cms-features .product-copy,.svc-tile,.dealer-adv-tile,.dealer-store-tile,.tr-slot,.story-cta{transition:none}
   .brand-page .cms-features .product-copy:hover,.svc-tile:hover,.dealer-adv-tile:hover,.dealer-store-tile:hover,.tr-slot:hover,.story-cta:hover{transform:none}
 }
+
+/* ── Amflow 风格第五块：询价购物车/结算/账户/搜索页重构（2026-12-31）──
+   步骤指示、瓷砖卡、胶囊 CTA、表单体验、空态，与前四块同一语言
+   （行动绿 #7bc638 + 黑字）。只改呈现层：询价/访客找回/认领/登录/
+   注册/搜索逻辑与文案不变，不编造支付（仍为非约束性订购申请）。 */
+
+.flow-eyebrow{display:inline-block;padding:7px 14px;border-radius:999px;background:#111;color:#fff;font-size:12px;font-weight:650;letter-spacing:.14em;text-transform:uppercase}
+.flow-cta{background:var(--action)!important;color:var(--action-ink)!important;min-height:54px;padding-inline:36px;font-size:15px;font-weight:700;transition:background .18s ease,transform .18s ease}
+.flow-cta:hover:not(:disabled){background:#8fd44d!important;transform:translateY(-1px)}
+.flow-cta:disabled{opacity:.45;cursor:not-allowed}
+.flow-skeleton{display:grid;gap:14px;margin:28px 0}
+.flow-skeleton p{margin:0;color:#66716b}
+.flow-skeleton span{display:block;height:104px;border-radius:20px;background:linear-gradient(100deg,#f0f0ec 40%,#e6e6df 50%,#f0f0ec 60%);background-size:200% 100%;animation:alsvid-skeleton 1.2s ease-in-out infinite}
+
+/* 询价三步指示：编号圆 + 连接线，当前步墨底、已完成行动绿勾 */
+.transaction-steps{display:flex;align-items:center;gap:0;margin:26px 0 8px;padding:0;list-style:none}
+.transaction-steps li{display:flex;align-items:center;gap:10px;color:#8a938c;font-size:14px;font-weight:600;white-space:nowrap}
+.transaction-steps li:not(:last-child){flex:1}
+.transaction-steps li:not(:last-child)::after{content:"";flex:1;height:2px;margin:0 16px;border-radius:2px;background:#e2e2dc}
+.transaction-steps li.is-done:not(:last-child)::after{background:var(--action)}
+.transaction-step__num{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:50%;background:var(--tile);color:#8a938c;font-size:14px;font-weight:750;transition:background .18s ease,color .18s ease}
+.transaction-steps li.is-current{color:#0d0d0d}
+.transaction-steps li.is-current .transaction-step__num{background:var(--ink);color:#fff;box-shadow:0 0 0 4px rgb(123 198 56/.35)}
+.transaction-steps li.is-done{color:#3d4a44}
+.transaction-steps li.is-done .transaction-step__num{background:var(--action);color:var(--action-ink)}
+
+/* 询价袋：大标题 + 瓷砖行 + 小计瓷砖条 */
+.cart-page{width:min(100%,1280px);padding:clamp(40px,6vw,72px) clamp(16px,4vw,56px) clamp(64px,8vw,112px)}
+.cart-page h1{font-size:clamp(40px,5.6vw,72px);font-weight:700;letter-spacing:-.035em;line-height:1.02;color:#0d0d0d;margin:22px 0 14px}
+.cart-page .lede{font-size:16px}
+.cart-lines{display:grid;gap:clamp(12px,1.6vw,20px);margin-top:34px;border-top:0}
+.cart-line{background:var(--tile);border:0;border-radius:24px;padding:clamp(18px,2.4vw,28px);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.cart-line:hover{transform:translateY(-3px)}
+.cart-line img{border-radius:16px;background:#fff}
+.cart-line-main h2{font-size:20px;font-weight:700;letter-spacing:-.015em}
+.cart-line-main strong{font-size:19px;letter-spacing:-.01em}
+.cart-qty input{border:0!important;border-radius:999px!important;background:#fff!important;text-align:center;font-weight:700}
+.cart-qty input:focus{outline:2px solid var(--ink);outline-offset:1px}
+.cart-line-actions button,.cart-error button{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#fff;color:#111;font:inherit;font-size:13px;font-weight:650;cursor:pointer;transition:background .18s ease,color .18s ease}
+.cart-line-actions button:hover:not(:disabled),.cart-error button:hover{background:var(--ink);color:#fff}
+.cart-line-actions button:disabled{opacity:.45;cursor:not-allowed}
+.cart-subtotal{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:22px 0;padding:20px 26px;border-radius:20px;background:var(--tile);font-size:15px;color:#555}
+.cart-subtotal strong{font-size:clamp(26px,3vw,36px);font-weight:750;letter-spacing:-.03em;color:#0d0d0d}
+.cart-page .cart-view-link{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--tile);color:#111;font:inherit;font-size:14px;font-weight:650;text-decoration:none;cursor:pointer;transition:background .18s ease,color .18s ease}
+.cart-page .cart-view-link:hover:not(:disabled){background:var(--ink);color:#fff}
+.cart-shipping-note{display:inline-block;margin:18px 0 0;padding:10px 18px;border-radius:999px;background:var(--tile);color:#555;font-size:13px;font-weight:600}
+
+/* 结算：复核瓷砖 + 表单瓷砖面板（白底输入、16px 圆角、聚焦环） */
+.cart-review{margin-top:34px;background:var(--tile);border-radius:24px;padding:clamp(24px,3vw,36px)}
+.cart-review h2{margin:0 0 8px;font-size:clamp(22px,2.6vw,30px);font-weight:700;letter-spacing:-.02em}
+.cart-review__row{margin:0;padding:14px 0;border-bottom:1px solid #e4e4de;font-size:15px;line-height:1.6}
+.cart-review__row:last-child{border-bottom:0;padding-bottom:0}
+.cart-checkout{max-width:none;margin:22px 0 0;padding:clamp(24px,3.4vw,40px);border:0;border-radius:24px;background:var(--tile)}
+.cart-checkout h2{font-size:clamp(22px,2.6vw,30px);font-weight:700;letter-spacing:-.02em}
+.cart-checkout input,.cart-checkout select,.cart-checkout textarea{border:0!important;border-radius:16px!important;background:#fff!important;min-height:52px;padding-inline:16px!important;font:inherit}
+.cart-checkout textarea{padding-block:14px!important;resize:vertical;line-height:1.6}
+.cart-checkout input:focus,.cart-checkout select:focus,.cart-checkout textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
+.cart-checkout label{font-weight:600;color:#444}
+.cart-recovery{margin-top:22px}
+
+/* 空态/提示/结果：瓷砖居中 + 胶囊 CTA；成功深色带 */
+.cart-notice,.cart-error{border:0;border-radius:24px;background:var(--tile);padding:clamp(36px,5vw,56px) clamp(24px,4vw,48px)}
+.cart-empty,.search-empty{text-align:center}
+.cart-empty p,.search-empty p{font-size:18px;color:#444;max-width:36em;margin-inline:auto}
+.cart-notice .button{background:var(--action);color:var(--action-ink);font-weight:700;min-height:52px;padding-inline:32px}
+.cart-notice .button:hover{background:#8fd44d}
+.cart-notice .cart-view-link{margin-left:10px}
+.cart-error{background:#fdf0ee;color:#8b3832}
+.cart-success{border:0;border-radius:24px;background:#0d0f0c;color:#e8ece4;padding:clamp(32px,4.4vw,52px)}
+.cart-success h2{font-size:clamp(28px,3.6vw,44px);font-weight:700;letter-spacing:-.025em;color:#fff;margin:0 0 14px}
+.cart-success p{line-height:1.7}
+.cart-success .button{background:var(--action);color:var(--action-ink);font-weight:700;min-height:52px;padding-inline:32px;margin-right:12px}
+.cart-success .button:hover:not(:disabled){background:#8fd44d}
+
+/* 询价抽屉：主 CTA 行动绿、次级瓷砖胶囊、行瓷砖化 */
+.alsvid-cart-drawer-lines article{background:var(--tile);border-radius:18px;padding:14px}
+.alsvid-cart-drawer-lines article img,.alsvid-cart-drawer-thumb-empty{border-radius:12px}
+.alsvid-cart-drawer-qty button{border:0;border-radius:999px;background:#fff}
+.alsvid-cart-drawer-qty button:hover:not(:disabled){background:var(--ink);color:#fff}
+.alsvid-cart-drawer-bottom .button:not(.button--secondary){background:var(--action);color:var(--action-ink);font-weight:700;min-height:54px}
+.alsvid-cart-drawer-bottom .button:not(.button--secondary):hover{background:#8fd44d}
+.alsvid-cart-drawer-bottom .button--secondary{border:0!important;background:var(--tile)!important;color:#111!important}
+.alsvid-cart-drawer-bottom .button--secondary:hover{background:var(--ink)!important;color:#fff!important}
+
+/* 账户：大标题、胶囊导航（单行横滑）、瓷砖统计/链接/卡片、登录表单瓷砖 */
+.account-page{width:min(100%,1280px);padding:clamp(40px,6vw,72px) clamp(16px,4vw,56px) clamp(64px,8vw,112px)}
+.account-head{border-bottom:0;padding-bottom:6px}
+.account-title{font-size:clamp(36px,5vw,60px);font-weight:700;letter-spacing:-.035em;color:#0d0d0d}
+.account-login .lede{font-size:16px}
+.account-ghost{min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--tile);color:#111;font-weight:650;transition:background .18s ease,color .18s ease}
+.account-ghost:hover:not(:disabled){background:var(--ink);color:#fff;border-color:transparent}
+.account-login-method .account-ghost[aria-pressed="true"]{background:var(--ink);color:#fff}
+.account-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-block:6px;margin:22px 0 30px}
+.account-nav::-webkit-scrollbar{display:none}
+.account-nav a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--tile);color:#333;font-size:14px;font-weight:650;white-space:nowrap;transition:background .18s ease,color .18s ease}
+.account-nav a:hover{background:#e9e9e4;border:0;color:#111}
+.account-nav a.is-active{background:var(--ink);color:#fff}
+.account-form{max-width:560px;gap:16px;margin-top:24px;padding:clamp(24px,3.4vw,40px);border-radius:24px;background:var(--tile)}
+.account-form label{font-weight:600;color:#444}
+.account-form input,.account-form select,.account-form textarea{border:0;border-radius:16px;background:#fff;min-height:52px;padding-inline:16px}
+.account-form input:focus,.account-form select:focus,.account-form textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
+.account-form .button{background:var(--action);color:var(--action-ink);font-weight:700;min-height:54px;padding-inline:36px}
+.account-form .button:hover:not(:disabled){background:#8fd44d}
+.account-form .button:disabled{opacity:.45;cursor:not-allowed}
+.account-panel{border:0;border-radius:24px;background:var(--tile);padding:clamp(24px,3vw,36px)}
+.account-panel .account-form{background:#fff}
+.account-panel .account-form input,.account-panel .account-form select,.account-panel .account-form textarea{background:var(--tile)}
+.account-error{border:0;border-radius:16px;padding:14px 18px}
+.account-success{border:0;border-radius:16px;padding:14px 18px}
+.account-stats{gap:clamp(12px,1.6vw,20px)}
+.account-stat{border:0;border-radius:24px;background:var(--tile);padding:clamp(24px,2.8vw,34px);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.account-stat:hover{transform:translateY(-4px)}
+.account-stat strong{font-size:clamp(40px,4.4vw,56px);font-weight:750;letter-spacing:-.04em;color:#0d0d0d}
+.account-links{gap:clamp(12px,1.6vw,20px)}
+.account-link{border:0;border-radius:24px;background:var(--tile);padding:clamp(24px,2.8vw,34px);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.account-link:hover{transform:translateY(-4px);border:0}
+.account-link h2{font-size:20px;font-weight:700;letter-spacing:-.015em}
+.account-link span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;color:#111;font-weight:700}
+.account-card,.account-address{border:0;border-radius:24px;background:var(--tile);padding:clamp(22px,2.8vw,32px)}
+.account-badge{border:0;background:#fff;font-weight:650;padding:6px 14px}
+.account-section-head h2{font-size:clamp(26px,3.2vw,38px);font-weight:700;letter-spacing:-.025em;color:#0d0d0d}
+
+/* 搜索：大标题 + 56px 瓷砖胶囊搜索条 + 结果瓷砖 + 空态 */
+.site-search{width:min(100%,1280px);padding:clamp(40px,6vw,72px) clamp(16px,4vw,56px) clamp(64px,8vw,112px)}
+.site-search>h1{font-size:clamp(40px,5.6vw,72px);font-weight:700;letter-spacing:-.035em;line-height:1.02;color:#0d0d0d;margin:22px 0 26px}
+.search-bar{max-width:860px;margin:0 0 34px}
+.search-bar input[type="search"]{min-height:56px;border:0!important;border-radius:999px!important;background:var(--tile)!important;padding-inline:26px!important;font-size:15px}
+.search-bar input[type="search"]:focus{outline:2px solid var(--ink);outline-offset:1px}
+.search-bar button{min-height:56px;padding:0 34px;border:0;border-radius:999px;background:var(--action);color:var(--action-ink);font-size:15px;font-weight:700;transition:background .18s ease}
+.search-bar button:hover{background:#8fd44d}
+.search-bar .cart-view-link{display:inline-flex;align-items:center;min-height:56px;padding:0 24px;border-radius:999px;background:var(--tile);color:#111;font-size:14px;font-weight:650;text-decoration:none;transition:background .18s ease,color .18s ease}
+.search-bar .cart-view-link:hover{background:var(--ink);color:#fff}
+.search-results{margin-top:40px}
+.search-results>h2{font-size:clamp(26px,3.2vw,38px);font-weight:700;letter-spacing:-.025em;color:#0d0d0d;margin:0 0 22px}
+.search-card{transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .25s ease}
+.search-card:hover{transform:translateY(-4px)}
+.search-card img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:16px;background:#fff}
+.search-card h3{font-size:20px;font-weight:700;letter-spacing:-.015em;margin:16px 0 8px}
+.search-card p{color:#555;line-height:1.65}
+.search-card__cta{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;padding:0 22px;border-radius:999px;background:#111;color:#fff;font-size:14px;font-weight:650;transition:background .18s ease,color .18s ease}
+.search-card__cta:hover{background:var(--action);color:var(--action-ink)}
+.site-search-pages{gap:clamp(12px,1.6vw,20px)}
+.site-search-pages li{background:var(--tile);border-radius:24px;padding:clamp(22px,2.8vw,32px);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.site-search-pages li:hover{transform:translateY(-3px)}
+.site-search-pages h3{font-size:19px;font-weight:700;letter-spacing:-.015em}
+
+.flow-cta:focus-visible,.transaction-steps a:focus-visible,.cart-line-actions button:focus-visible,.account-nav a:focus-visible,.account-ghost:focus-visible,.search-bar button:focus-visible,.search-card__cta:focus-visible{outline:2px solid #4c7a1e;outline-offset:2px}
+
+@media(max-width:720px){
+  .transaction-step__label{display:none}
+  .transaction-steps li.is-current .transaction-step__label{display:inline}
+  .transaction-steps li:not(:last-child)::after{margin:0 10px}
+  .cart-line{grid-template-columns:76px minmax(0,1fr)}
+  .cart-subtotal{padding:16px 20px}
+  .cart-page .flow-cta{width:100%;justify-content:center}
+  .cart-checkout .flow-cta{width:100%}
+  .cart-notice .cart-view-link{margin:12px 0 0}
+  .account-form{padding:22px}
+  .account-form .button{width:100%;justify-content:center}
+  .search-bar input[type="search"]{flex:1 1 100%}
+  .search-bar button{flex:1}
+  .search-bar .cart-view-link{justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){
+  .flow-cta,.flow-skeleton span,.cart-line,.account-stat,.account-link,.search-card,.site-search-pages li{transition:none;animation:none}
+  .flow-cta:hover:not(:disabled),.cart-line:hover,.account-stat:hover,.account-link:hover,.search-card:hover,.site-search-pages li:hover{transform:none}
+}

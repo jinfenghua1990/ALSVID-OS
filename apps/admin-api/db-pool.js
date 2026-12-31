@@ -261,4 +261,21 @@ function createConfiguredPool(connectionString, options = {}) {
   return pool;
 }
 
-module.exports = { createPool, SCHEMA, assertSharedCloudDatabase, assertApplicationDatabase, assertMigrationDatabase };
+// 惰性连接池：模块加载时不连库，首个查询前按 DATABASE_URL 建池；
+// setPool 供测试注入。此前 payments/traffic 各复制一份。
+function createLazyPool(options = { max: 2, connectionTimeoutMillis: 10000 }) {
+  let pool = null;
+  return {
+    getPool() {
+      if (!pool) {
+        const url = process.env.DATABASE_URL;
+        if (!url) { const error = new Error('数据库未配置'); error.statusCode = 503; throw error; }
+        pool = createPool(url, options);
+      }
+      return pool;
+    },
+    setPool(customPool) { pool = customPool; },
+  };
+}
+
+module.exports = { createPool, createLazyPool, SCHEMA, assertSharedCloudDatabase, assertApplicationDatabase, assertMigrationDatabase };

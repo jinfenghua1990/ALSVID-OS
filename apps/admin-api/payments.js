@@ -13,21 +13,12 @@
 
 'use strict';
 
-const { createPool } = require('./db-pool.js');
+const { createLazyPool } = require('./db-pool.js');
 const { isUuidv7 } = require('./uuidv7.js');
 const { paymentAmount, settlementInput } = require('./payment-safety.js');
 const { registerPaymentAdapters } = require('./adapters/payments');
 
-let pool = null;
-function getPool() {
-  if (!pool) {
-    const url = process.env.DATABASE_URL;
-    if (!url) { const error = new Error('数据库未配置'); error.statusCode = 503; throw error; }
-    pool = createPool(url, { max: 2, connectionTimeoutMillis: 10000 });
-  }
-  return pool;
-}
-function setPool(customPool) { pool = customPool; }
+const { getPool, setPool } = createLazyPool();
 
 // 订单 store 由 index.js 创建后注入，避免循环依赖（storefront-orders 导出工厂而非实例）
 let orderStore = null;

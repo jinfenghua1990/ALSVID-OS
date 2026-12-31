@@ -4,16 +4,8 @@ const { createHash } = require('node:crypto');
 const { createPool } = require('./db-pool');
 const { currentActor } = require('./audit-context');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
+const { CONTENT_TYPES, checkUpload } = require('./media-types');
 
-const CONTENT_TYPES = {
-  'image/jpeg': { kind: 'image', max: 10 * 1024 * 1024 },
-  'image/png': { kind: 'image', max: 10 * 1024 * 1024 },
-  'image/webp': { kind: 'image', max: 10 * 1024 * 1024 },
-  'image/avif': { kind: 'image', max: 10 * 1024 * 1024 },
-  'video/mp4': { kind: 'video', max: 30 * 1024 * 1024 },
-  'video/webm': { kind: 'video', max: 30 * 1024 * 1024 },
-  'application/pdf': { kind: 'other', max: 10 * 1024 * 1024 },
-};
 const KINDS = ['image', 'video', 'other'];
 const CATEGORIES = ['product', 'page', 'other'];
 const USAGE_SOURCES = [
@@ -74,10 +66,7 @@ function createMediaAssetStore(url, objectStorage) {
     },
     async upload({ contentType, fileName, category, label, body }) {
       if (!objectStorage) fail('对象存储尚未配置', 503);
-      const type = CONTENT_TYPES[contentType];
-      if (!type) fail('不支持的文件类型，仅支持 JPG、PNG、WebP、AVIF、MP4、WebM 和 PDF');
-      if (!Buffer.isBuffer(body) || !body.length) fail('请选择有效的素材文件');
-      if (body.length > type.max) fail(`文件不能超过 ${Math.round(type.max / 1024 / 1024)} MB`);
+      const type = checkUpload(contentType, body);
       if (!CATEGORIES.includes(category || 'other')) fail('素材分类无效');
       const checksum = createHash('sha256').update(body).digest('hex');
       const existing = (await pool.query(`SELECT ${columns} FROM media_assets WHERE checksum=$1`, [checksum])).rows[0];

@@ -1,10 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-
-function adapterError(message, statusCode = 502) {
-  return Object.assign(new Error(message), { statusCode });
-}
+const { adapterError, requestJson } = require('../_http');
 
 function safeEqualHex(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || !a || a.length !== b.length) return false;
@@ -23,23 +20,6 @@ function encodeForm(fields) {
     params.append(key, String(value));
   }
   return params.toString();
-}
-
-async function requestJson(url, options = {}, fetchImpl = globalThis.fetch) {
-  if (typeof fetchImpl !== 'function') throw adapterError('当前运行环境不支持 fetch', 503);
-  const { method = 'GET', headers = {}, body, timeoutMs = 12000 } = options;
-  const response = await fetchImpl(url, {
-    method,
-    headers,
-    body,
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  const text = await response.text().catch(() => '');
-  let data = null;
-  if (text) {
-    try { data = JSON.parse(text); } catch (_) { data = null; }
-  }
-  return { ok: response.ok, status: response.status, data, text };
 }
 
 function resolveGatewayStripeConfig(config = {}) {

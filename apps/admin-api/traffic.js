@@ -8,21 +8,12 @@
 // 3. Plausible CE 的 API 能力有限（无漏斗、无收入归因），所以转化漏斗与销售额
 //    一律以 ALSVID 自己的订单/支付数据为准，Plausible 只提供访问量。
 // 4. 密钥只写不读：对外接口里的 config 永远剥掉 secret 字段。
-const { createPool } = require('./db-pool.js');
+const { createLazyPool } = require('./db-pool.js');
 const { productDisplayName } = require('./product-short-name');
 const { registerTrafficAdapters } = require('./adapters/traffic');
 
-// 连接池按 DATABASE_URL 惰性创建（与其他模块同模式：模块加载时不连库，首个查询前建池）
-let pool = null;
-function getPool() {
-  if (!pool) {
-    const url = process.env.DATABASE_URL;
-    if (!url) { const error = new Error('数据库未配置'); error.statusCode = 503; throw error; }
-    pool = createPool(url, { max: 2, connectionTimeoutMillis: 10000 });
-  }
-  return pool;
-}
-function setPool(customPool) { pool = customPool; }
+// 连接池按 DATABASE_URL 惰性创建（模块加载时不连库，首个查询前建池）
+const { getPool, setPool } = createLazyPool();
 
 const SOURCES = [
   { source: 'plausible', displayName: 'Plausible Analytics（网站访问统计）', required: ['baseUrl', 'siteId', 'apiToken'], docs: '自托管 Plausible 的站点访问数据，提供 UV/PV/来源/设备/落地页。' },

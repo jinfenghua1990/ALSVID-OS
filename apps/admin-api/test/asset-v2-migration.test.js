@@ -28,7 +28,7 @@ function withMockedPool(queryImpl, fn) {
     id: dbPoolPath,
     filename: dbPoolPath,
     loaded: true,
-    exports: { createPool: () => fakePool },
+    exports: { createPool: () => fakePool, createLazyPool: () => ({ getPool: () => fakePool, setPool() {} }) },
   };
   return Promise.resolve()
     .then(() => fn(calls))

@@ -7,6 +7,7 @@ const { createPool } = require('./db-pool');
 const { currentActor } = require('./audit-context');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
 const { findLegacyUsages } = require('./media-assets');
+const { CONTENT_TYPES, checkUpload } = require('./media-types');
 const { thumbnailKey, makeThumbnail } = require('./asset-thumbnail');
 const { buildZip } = require('./asset-zip');
 const { revalidateStorefront } = require('./storefront-revalidate');
@@ -20,15 +21,6 @@ const {
   PRODUCT_SHORT_NAME_SQL,
 } = require('./product-short-name');
 
-const CONTENT_TYPES = {
-  'image/jpeg': { kind: 'image', max: 10 * 1024 * 1024 },
-  'image/png': { kind: 'image', max: 10 * 1024 * 1024 },
-  'image/webp': { kind: 'image', max: 10 * 1024 * 1024 },
-  'image/avif': { kind: 'image', max: 10 * 1024 * 1024 },
-  'video/mp4': { kind: 'video', max: 30 * 1024 * 1024 },
-  'video/webm': { kind: 'video', max: 30 * 1024 * 1024 },
-  'application/pdf': { kind: 'other', max: 10 * 1024 * 1024 },
-};
 const CATEGORIES = ['product', 'marketing', 'page', 'other'];
 const VISIBILITIES = ['public', 'internal'];
 const STATUSES = ['draft', 'published', 'archived'];
@@ -720,10 +712,7 @@ function createAssetLibraryStore(url, objectStorage) {
 
     async upload({ contentType, fileName, meta, body, trustedHomeSvg = false }) {
       if (!objectStorage) fail('对象存储尚未配置', 503);
-      const type = CONTENT_TYPES[contentType] || (trustedHomeSvg && contentType === 'image/svg+xml' ? { kind: 'image', max: 1024 * 1024 } : null);
-      if (!type) fail('不支持的文件类型，仅支持 JPG、PNG、WebP、AVIF、MP4、WebM 和 PDF');
-      if (!Buffer.isBuffer(body) || !body.length) fail('请选择有效的素材文件');
-      if (body.length > type.max) fail(`文件不能超过 ${Math.round(type.max / 1024 / 1024)} MB`);
+      const type = checkUpload(contentType, body, { trustedHomeSvg });
       if (meta.category == null) fail('请选择素材分类');
       const category = oneOf(meta.category, CATEGORIES, '素材分类无效');
       const status = meta.status == null ? 'draft' : oneOf(meta.status, STATUSES, '素材状态无效');
@@ -768,10 +757,7 @@ function createAssetLibraryStore(url, objectStorage) {
 
     async replace(id, { contentType, fileName, note, meta, body }) {
       if (!objectStorage) fail('对象存储尚未配置', 503);
-      const type = CONTENT_TYPES[contentType];
-      if (!type) fail('不支持的文件类型，仅支持 JPG、PNG、WebP、AVIF、MP4、WebM 和 PDF');
-      if (!Buffer.isBuffer(body) || !body.length) fail('请选择有效的素材文件');
-      if (body.length > type.max) fail(`文件不能超过 ${Math.round(type.max / 1024 / 1024)} MB`);
+      const type = checkUpload(contentType, body);
       if (!isUuidv7(id)) fail('素材不存在', 404);
       const current = await load(id);
       await assertNotFrozen(pool,id,current.objectKey);

@@ -35,8 +35,17 @@ const I18N = {
     applyCardTitle: '申请合作',
     applyCardDesc: '欢迎拥有自行车、电动出行或高端户外生活方式经验的经营者加入 ALSVID 全球网络。',
     applyBtn: '申请合作 →',
+    applyBtnClose: '收起申请表 ↑',
     applyFormTitle: '提交商业合作申请',
     applySuccess: '申请已成功提交。',
+    partnershipType: '合作类型',
+    partnershipRetail: '零售',
+    partnershipDemo: '展示与试骑',
+    partnershipService: '服务',
+    partnershipMultiple: '多种合作',
+    consentLabel: '我同意 ALSVID 使用上述信息处理并回复本次合作申请，并已阅读',
+    privacyLink: '隐私政策（Datenschutz）',
+    consentSuffix: '。',
     portalCardTitle: '经销商业务中心',
     portalCardDesc: '已签约合作伙伴专用系统。支持在线批量订货、物流跟踪、车辆 VIN 管理与对账。',
     portalBtn: '经销商登录 →',
@@ -48,6 +57,10 @@ const I18N = {
     filterAT: '奥地利 (Österreich)',
     searchPlaceholder: '输入城市或地址搜索…',
     noStoreNotice: '没有找到符合条件的网点。',
+    resultsCount: (n: number) => `找到 ${n} 个网点`,
+    noResultFor: (q: string) => `没有找到与「${q}」匹配的网点，请检查拼写或清除筛选后重试。`,
+    clearFilters: '清除筛选',
+    clearSearch: '清除搜索',
     noLocationsNotice: '目前没有可公开查询的授权网点。欢迎通过合作申请与我们联系。',
     bookTestRide: '预约到店试骑',
     showMap: '查看地图',
@@ -78,8 +91,17 @@ const I18N = {
     applyCardTitle: 'Partnerschaft anfragen',
     applyCardDesc: 'Erweitern Sie Ihr Portfolio um leichte, smarte E-Bikes. Wir freuen uns auf Ihre Bewerbung.',
     applyBtn: 'Jetzt bewerben →',
+    applyBtnClose: 'Formular schließen ↑',
     applyFormTitle: 'Händleranfrage einreichen',
     applySuccess: 'Vielen Dank! Ihre Anfrage wurde übermittelt.',
+    partnershipType: 'Art der Partnerschaft',
+    partnershipRetail: 'Einzelhandel',
+    partnershipDemo: 'Präsentation und Probefahrten',
+    partnershipService: 'Service',
+    partnershipMultiple: 'Mehrere Arten',
+    consentLabel: 'Ich stimme zu, dass ALSVID diese Angaben zur Bearbeitung und Beantwortung dieser Bewerbung verwendet, und habe die',
+    privacyLink: 'Datenschutzerklärung',
+    consentSuffix: ' gelesen.',
     portalCardTitle: 'B2B Händler-Portal',
     portalCardDesc: 'Für autorisierte Händler: Schnelle Sammelbestellungen, VIN-Zuweisung, Tracking und Rechnungen.',
     portalBtn: 'Händler-Login →',
@@ -91,6 +113,10 @@ const I18N = {
     filterAT: 'Österreich',
     searchPlaceholder: 'Stadt oder Adresse eingeben…',
     noStoreNotice: 'Keine passenden Standorte gefunden.',
+    resultsCount: (n: number) => n === 1 ? '1 Standort gefunden' : `${n} Standorte gefunden`,
+    noResultFor: (q: string) => `Keine Standorte für „${q}“ gefunden. Bitte Schreibweise prüfen oder Filter zurücksetzen.`,
+    clearFilters: 'Filter zurücksetzen',
+    clearSearch: 'Suche löschen',
     noLocationsNotice: 'Derzeit sind keine autorisierten Standorte veröffentlicht. Kontaktieren Sie uns gern über die Partnerschaftsanfrage.',
     bookTestRide: 'Probefahrt anfragen',
     showMap: 'Karte anzeigen',
@@ -121,8 +147,17 @@ const I18N = {
     applyCardTitle: 'Apply for Partnership',
     applyCardDesc: 'Join our expanding network of premium bicycle dealers and mobility specialists across Europe.',
     applyBtn: 'Apply now →',
+    applyBtnClose: 'Hide application form ↑',
     applyFormTitle: 'Submit Partnership Application',
     applySuccess: 'Your application has been submitted.',
+    partnershipType: 'Partnership type',
+    partnershipRetail: 'Retail',
+    partnershipDemo: 'Display and test rides',
+    partnershipService: 'Service',
+    partnershipMultiple: 'Multiple types',
+    consentLabel: 'I agree that ALSVID may use these details to process and respond to this application, and I have read the',
+    privacyLink: 'privacy policy (Datenschutz)',
+    consentSuffix: '.',
     portalCardTitle: 'B2B Dealer Center',
     portalCardDesc: 'Direct portal for certified dealers: bulk orders, logistics tracking, VIN allocation, and billing.',
     portalBtn: 'Dealer sign in →',
@@ -134,6 +169,10 @@ const I18N = {
     filterAT: 'Austria',
     searchPlaceholder: 'Enter city or address…',
     noStoreNotice: 'No matching locations found.',
+    resultsCount: (n: number) => n === 1 ? '1 location found' : `${n} locations found`,
+    noResultFor: (q: string) => `No locations match “${q}”. Check the spelling or clear the filters and try again.`,
+    clearFilters: 'Clear filters',
+    clearSearch: 'Clear search',
     noLocationsNotice: 'No authorized locations are currently published. Contact us through the partnership application.',
     bookTestRide: 'Book Test Ride',
     showMap: 'Show map',
@@ -141,6 +180,18 @@ const I18N = {
     directions: 'Directions',
     storeStatus: 'Certified Store',
   },
+};
+
+// 后端公开网点目前只接受 DE/AT；其余为将来扩围时的显示名，未知代码原样显示。
+const COUNTRY_NAMES: Record<string, Record<Locale, string>> = {
+  CH: { zh: '瑞士', de: 'Schweiz', en: 'Switzerland' },
+  NL: { zh: '荷兰', de: 'Niederlande', en: 'Netherlands' },
+  FR: { zh: '法国', de: 'Frankreich', en: 'France' },
+  BE: { zh: '比利时', de: 'Belgien', en: 'Belgium' },
+  LU: { zh: '卢森堡', de: 'Luxemburg', en: 'Luxembourg' },
+  PL: { zh: '波兰', de: 'Polen', en: 'Poland' },
+  CZ: { zh: '捷克', de: 'Tschechien', en: 'Czechia' },
+  DK: { zh: '丹麦', de: 'Dänemark', en: 'Denmark' },
 };
 
 export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
@@ -172,7 +223,25 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
 
   // D04 申请合作表单展开与提交状态
   const [showApplyForm, setShowApplyForm] = useState(false);
+  const applyPanelRef = useRef<HTMLDivElement>(null);
+  // Datenschutz 同意默认未勾选，须申请人主动勾选后才能提交（合规，禁止预勾选）。
+  const [applyConsent, setApplyConsent] = useState(false);
+  const [partnershipType, setPartnershipType] = useState('retail');
   const [applyBusy, setApplyBusy] = useState(false);
+
+  // 表单展开后自动滚动到表单顶部；桌面端顺带聚焦第一个字段，移动端不弹键盘。
+  useEffect(() => {
+    if (!showApplyForm) return;
+    const panel = applyPanelRef.current;
+    if (!panel) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    const timer = window.setTimeout(() => {
+      panel.querySelector<HTMLInputElement>('input, select, textarea')?.focus({ preventScroll: true });
+    }, reduced ? 0 : 400);
+    return () => window.clearTimeout(timer);
+  }, [showApplyForm]);
   const applyRequest = useRef<{ id: string; payload: string } | null>(null);
   const [applySuccess, setApplySuccess] = useState(false);
   const [applyError, setApplyError] = useState('');
@@ -184,6 +253,20 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
     contactEmail: '',
     note: '',
   });
+
+  // 国家下拉只列实际有公开网点的国家，与页面宣称/真实网点一致，不预置无网点国家。
+  const countryOptions = useMemo(
+    () => [...new Set(locations.map((store) => store.country))].sort(),
+    [locations],
+  );
+  const countryLabel = (code: string) =>
+    code === 'DE' ? t.filterDE : code === 'AT' ? t.filterAT : (COUNTRY_NAMES[code]?.[locale] ?? code);
+
+  useEffect(() => {
+    if (locationsState === 'ready' && selectedCountry !== 'ALL' && !countryOptions.includes(selectedCountry)) {
+      setSelectedCountry('ALL');
+    }
+  }, [locationsState, countryOptions, selectedCountry]);
 
   const filteredStores = useMemo(() => {
     return locations.filter((store) => {
@@ -200,12 +283,12 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
 
   const handleApplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (applyBusy || applySuccess) return;
+    if (applyBusy || applySuccess || !applyConsent) return;
     setApplyBusy(true);
     setApplyError('');
     try {
       const trimmed = Object.fromEntries(Object.entries(applyForm).map(([k, v]) => [k, v.trim()])) as typeof applyForm;
-      const payload = JSON.stringify(trimmed);
+      const payload = JSON.stringify({ ...trimmed, partnershipType, locale });
       if (!applyRequest.current || applyRequest.current.payload !== payload) {
         applyRequest.current = { id: uuidv7(), payload };
       }
@@ -215,6 +298,8 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
         body: JSON.stringify({
           ...trimmed,
           id: applyRequest.current.id,
+          // 同意时间由服务端落库（consent_at），作为 Datenschutz 同意凭证。
+          formMetadata: { partnershipType, locale, consent: true },
         }),
         signal: AbortSignal.timeout(15_000),
       });
@@ -410,6 +495,8 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
               </div>
               <button
                 type="button"
+                aria-expanded={showApplyForm}
+                aria-controls="dealer-apply-panel"
                 onClick={() => setShowApplyForm((prev) => !prev)}
                 style={{
                   background: '#2e694e',
@@ -424,7 +511,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                   transition: 'background 0.2s',
                 }}
               >
-                {t.applyBtn}
+                {showApplyForm ? t.applyBtnClose : t.applyBtn}
               </button>
             </div>
 
@@ -472,6 +559,8 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
           {/* 在线申请合作表单展开区 */}
           {showApplyForm && (
             <div
+              id="dealer-apply-panel"
+              ref={applyPanelRef}
               className="dealer-apply-panel"
               style={{
                 background: 'rgba(255, 255, 255, 0.07)',
@@ -479,6 +568,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                 borderRadius: 20,
                 padding: '44px 36px',
                 animation: 'fadeIn 0.3s ease-in-out',
+                scrollMarginTop: '88px',
               }}
             >
               <h3 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 24px', textAlign: 'center' }}>
@@ -629,13 +719,54 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                     />
                   </div>
 
+                  <div>
+                    <label htmlFor="dealer-apply-partnershipType" style={{ display: 'block', fontSize: 13, marginBottom: 6, opacity: 0.85 }}>
+                      {t.partnershipType}
+                    </label>
+                    <select
+                      id="dealer-apply-partnershipType"
+                      value={partnershipType}
+                      onChange={(e) => setPartnershipType(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        background: 'rgba(0, 0, 0, 0.4)',
+                        border: '1px solid rgba(255, 255, 255, 0.25)',
+                        color: '#fff',
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      <option value="retail">{t.partnershipRetail}</option>
+                      <option value="demo">{t.partnershipDemo}</option>
+                      <option value="service">{t.partnershipService}</option>
+                      <option value="multiple">{t.partnershipMultiple}</option>
+                    </select>
+                  </div>
+
+                  <label className="dealer-apply-consent" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 14, lineHeight: 1.6, cursor: 'pointer' }}>
+                    <input
+                      required
+                      type="checkbox"
+                      checked={applyConsent}
+                      onChange={(e) => setApplyConsent(e.target.checked)}
+                    />
+                    <span>
+                      {t.consentLabel}{' '}
+                      <Link href={`/${locale}/legal/datenschutz`} target="_blank" rel="noreferrer" style={{ color: '#9edb44', textDecoration: 'underline' }}>
+                        {t.privacyLink}
+                      </Link>
+                      {t.consentSuffix}
+                    </span>
+                  </label>
+
                   {applyError && (
                     <p role="alert" style={{ color: '#fca5a5', fontSize: 14, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}><LineIcon name="warning" size={18} />{applyError}</p>
                   )}
 
                   <button
                     type="submit"
-                    disabled={applyBusy}
+                    disabled={applyBusy || !applyConsent}
                     style={{
                       background: '#2e694e',
                       color: '#ffffff',
@@ -693,6 +824,7 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
             }}
           >
             <select
+              aria-label={t.filterAllCountries}
               value={selectedCountry}
               onChange={(e) => setSelectedCountry(e.target.value)}
               style={{
@@ -707,26 +839,47 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
               }}
             >
               <option value="ALL">{t.filterAllCountries}</option>
-              <option value="DE">{t.filterDE}</option>
-              <option value="AT">{t.filterAT}</option>
-              
+              {countryOptions.map((code) => (
+                <option key={code} value={code}>{countryLabel(code)}</option>
+              ))}
+
             </select>
 
-            <input
-              type="text"
-              placeholder={t.searchPlaceholder}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                flex: '1 1 280px',
-                padding: '12px 18px',
-                borderRadius: 999,
-                border: '1px solid var(--color-border, #d1d5db)',
-                fontSize: 14,
-                boxSizing: 'border-box',
-              }}
-            />
+            <div className="dealer-search-input" style={{ position: 'relative', flex: '1 1 280px', display: 'flex' }}>
+              <input
+                type="search"
+                aria-label={t.searchPlaceholder}
+                placeholder={t.searchPlaceholder}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{
+                  flex: '1 1 auto',
+                  width: '100%',
+                  padding: '12px 48px 12px 18px',
+                  borderRadius: 999,
+                  border: '1px solid var(--color-border, #d1d5db)',
+                  fontSize: 14,
+                  boxSizing: 'border-box',
+                }}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="dealer-search-clear"
+                  aria-label={t.clearSearch}
+                  onClick={() => setSearchQuery('')}
+                >
+                  ×
+                </button>
+              )}
+            </div>
           </div>
+
+          {locationsState === 'ready' && locations.length > 0 && (
+            <p role="status" aria-live="polite" style={{ textAlign: 'center', fontSize: 14, color: 'var(--color-text-muted, #6b7280)', margin: '-28px 0 28px' }}>
+              {t.resultsCount(filteredStores.length)}
+            </p>
+          )}
 
           {/* 门店网点平铺列表 */}
           {locationsState !== 'ready' ? <p role="status">{locationsState === 'loading' ? (locale === 'zh' ? '正在加载网点…' : locale === 'de' ? 'Standorte werden geladen…' : 'Loading locations…') : (locale === 'zh' ? '暂时无法获取网点，请稍后重试。' : locale === 'de' ? 'Standorte sind vorübergehend nicht verfügbar.' : 'Locations are temporarily unavailable.')}</p> : locations.length === 0 ? (
@@ -743,7 +896,18 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
               <p style={{ fontSize: 16, color: 'var(--color-text-muted, #6b7280)', margin: '0 0 20px' }}>
                 {t.noLocationsNotice}
               </p>
-              <a href="#dealer-partner" style={{ display: 'inline-block', background: '#141a17', color: '#ffffff', padding: '12px 24px', borderRadius: 24, fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+              <a
+                href="#dealer-partner"
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (showApplyForm) {
+                    applyPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  } else {
+                    setShowApplyForm(true);
+                  }
+                }}
+                style={{ display: 'inline-block', background: '#141a17', color: '#ffffff', padding: '12px 24px', borderRadius: 24, fontSize: 14, fontWeight: 600, textDecoration: 'none' }}
+              >
                 {t.applyBtn}
               </a>
             </div>
@@ -785,13 +949,13 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                         {store.sales && store.service ? (locale === 'zh' ? '销售与服务' : locale === 'de' ? 'Verkauf & Service' : 'Sales & service') : store.sales ? (locale === 'zh' ? '销售' : locale === 'de' ? 'Verkauf' : 'Sales') : (locale === 'zh' ? '服务' : 'Service')}
                       </span>
                       <span style={{ fontSize: 13, color: 'var(--color-text-muted, #6b7280)' }}>
-                        {store.country === 'DE' ? t.filterDE : store.country === 'AT' ? t.filterAT : store.country}
+                        {countryLabel(store.country)}
                       </span>
                     </div>
 
                     <h3 style={{ fontSize: 18, fontWeight: 700, margin: '0 0 10px' }}>{store.name}</h3>
                     <p style={{ fontSize: 14, color: 'var(--color-text-muted, #4b5563)', lineHeight: 1.5, margin: '0 0 8px' }}>
-                      {store.city} · {store.country === 'DE' ? t.filterDE : store.country === 'AT' ? t.filterAT : store.country}
+                      {store.city} · {countryLabel(store.country)}
                     </p>
                     <p style={{ fontSize: 14, color: 'var(--color-text-muted, #4b5563)', lineHeight: 1.5, margin: '0 0 8px' }}>
                       <span style={{ display: 'inline-flex', verticalAlign: '-3px', marginRight: 6 }}><LineIcon name="pin" size={16} /></span>{store.address}
@@ -868,24 +1032,37 @@ export function DealersView({ locale, portalUrl = '' }: DealersViewProps) {
                 border: '1px dashed var(--color-border, #d1d5db)',
               }}
             >
-              <p style={{ fontSize: 16, color: 'var(--color-text-muted, #6b7280)', margin: '0 0 20px' }}>
-                {t.noStoreNotice}
+              <p role="status" style={{ fontSize: 16, color: 'var(--color-text-muted, #6b7280)', margin: '0 0 20px' }}>
+                {searchQuery.trim()
+                  ? t.noResultFor(searchQuery.trim())
+                  : selectedCountry !== 'ALL'
+                    ? `${t.noStoreNotice} (${countryLabel(selectedCountry)})`
+                    : t.noStoreNotice}
               </p>
-              <Link
-                href={`/${locale}/test-ride`}
-                style={{
-                  display: 'inline-block',
-                  background: '#141a17',
-                  color: '#ffffff',
-                  padding: '12px 24px',
-                  borderRadius: 24,
-                  fontSize: 14,
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                {t.bookTestRide}
-              </Link>
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className="dealer-clear-filters"
+                  onClick={() => { setSearchQuery(''); setSelectedCountry('ALL'); }}
+                >
+                  {t.clearFilters}
+                </button>
+                <Link
+                  href={`/${locale}/test-ride`}
+                  style={{
+                    display: 'inline-block',
+                    background: '#141a17',
+                    color: '#ffffff',
+                    padding: '12px 24px',
+                    borderRadius: 24,
+                    fontSize: 14,
+                    fontWeight: 600,
+                    textDecoration: 'none',
+                  }}
+                >
+                  {t.bookTestRide}
+                </Link>
+              </div>
             </div>
           )}
         </div>

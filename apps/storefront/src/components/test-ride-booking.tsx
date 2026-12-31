@@ -8,15 +8,15 @@ import { preferredTestRideSlot } from '@/lib/test-ride-slot';
 
 const COPY = {
   zh: {
-    eyebrow: '试骑预约', title: '选择可预约的门店与时段', lede: '时段按你的浏览器时区显示。预约提交后，门店授权经销商会收到你的联系资料以安排试骑。', empty: '目前没有开放的试骑时段。门店发布可预约时间后，这里会显示。', slotsUnavailable: '暂时无法确认可预约时段，请重试刷新。', slotsStale: '时段列表更新失败，以下信息可能已过期；提交时服务器会再次核验。', refreshSlots: '刷新可预约时段', refreshingSlots: '正在刷新时段…',
+    eyebrow: '试骑预约', title: '选择可预约的门店与时段', lede: '时段按你的浏览器时区显示。预约提交后，门店授权经销商会收到你的联系资料以安排试骑。', empty: '目前没有开放的试骑时段。门店发布可预约时间后，这里会显示。', slotsUnavailable: '暂时无法确认可预约时段，请重试刷新。', slotsStale: '时段列表更新失败，以下信息可能已过期；提交时服务器会再次核验。', refreshSlots: '刷新可预约时段', refreshingSlots: '正在刷新时段…', refreshDone: (n: number, time: string) => `已更新：共 ${n} 个可预约时段（${time}）`, refreshFailed: '刷新失败，时段可能已过期，请稍后再试。',
     remaining: '个名额', name: '姓名', email: '电子邮箱', model: '意向车型', anyModel: '尚未确定', consent: '我同意为本次试骑预约处理我的姓名和邮箱，并将这些资料分享给所选门店的授权经销商以联系我安排预约。', privacy: '查看隐私政策', submit: '提交试骑预约', submitting: '正在提交…', retryBooking: '使用同一预约信息重试', checkBooking: '查询预约状态', cancel: '取消预约', cancelling: '正在取消…', booked: '预约已提交，门店将联系你确认安排。', unknown: '暂未收到服务器确认。请查询预约状态，或使用同一预约信息安全重试。', storageWarning: '预约已提交，但此浏览器无法保存凭证；请立即抄下上方编号和凭证。', reference: '预约编号', tokenLabel: '预约凭证', saveCredential: '请保存预约编号和凭证；关闭当前浏览器会话后，需要这两项信息才能查询或取消预约。', findBooking: '查询已有预约', lookup: '查询预约', lookingUp: '正在查询…', lookupFailure: '没有找到预约，请核对编号和凭证。', lookupUnavailable: '暂时无法查询预约状态，请稍后重试。', cancelConfirm: '确定取消这项试骑预约吗？', cancelled: '预约已取消。', completed: '该预约已完成，无法取消。', failure: '预约暂时无法提交，请刷新时段后重试。', cancelFailure: '暂时无法取消预约，请稍后重试。',
   },
   en: {
-    eyebrow: 'TEST RIDE', title: 'Choose an available location and time', lede: 'Times are shown in your browser’s time zone. After you submit, the authorized dealer for the selected location will receive your contact details to arrange the test ride.', empty: 'There are no test-ride times available right now. New times will appear here when locations publish them.', slotsUnavailable: 'Available times could not be confirmed. Please refresh and try again.', slotsStale: 'The time list could not be refreshed and may be out of date. The server will recheck availability when you submit.', refreshSlots: 'Refresh available times', refreshingSlots: 'Refreshing times…',
+    eyebrow: 'TEST RIDE', title: 'Choose an available location and time', lede: 'Times are shown in your browser’s time zone. After you submit, the authorized dealer for the selected location will receive your contact details to arrange the test ride.', empty: 'There are no test-ride times available right now. New times will appear here when locations publish them.', slotsUnavailable: 'Available times could not be confirmed. Please refresh and try again.', slotsStale: 'The time list could not be refreshed and may be out of date. The server will recheck availability when you submit.', refreshSlots: 'Refresh available times', refreshingSlots: 'Refreshing times…', refreshDone: (n: number, time: string) => `Updated: ${n} available ${n === 1 ? 'time' : 'times'} · ${time}`, refreshFailed: 'Refresh failed. Times may be out of date; please try again shortly.',
     remaining: 'places left', name: 'Name', email: 'Email address', model: 'Model of interest', anyModel: 'Not sure yet', consent: 'I agree to the processing of my name and email for this test-ride request and to sharing them with the authorized dealer at the selected location so they can contact me to arrange it.', privacy: 'Read the privacy policy', submit: 'Request a test ride', submitting: 'Submitting…', retryBooking: 'Retry with the same request', checkBooking: 'Check request status', cancel: 'Cancel request', cancelling: 'Cancelling…', booked: 'Your request was submitted. The location will contact you to confirm the details.', unknown: 'The server has not confirmed the result. Check the request status or retry safely with the same request details.', storageWarning: 'Your request was submitted, but this browser could not save its credential. Copy the reference and credential above now.', reference: 'Booking reference', tokenLabel: 'Booking credential', saveCredential: 'Save both the booking reference and credential. You will need them to look up or cancel this request after the current browser session ends.', findBooking: 'Look up an existing request', lookup: 'Look up request', lookingUp: 'Looking up…', lookupFailure: 'No request was found. Check the reference and credential.', lookupUnavailable: 'The request status could not be checked. Please try again later.', cancelConfirm: 'Cancel this test-ride request?', cancelled: 'Your request has been cancelled.', completed: 'This request is complete and cannot be cancelled.', failure: 'The request could not be submitted. Refresh the available times and try again.', cancelFailure: 'The request could not be cancelled. Please try again later.',
   },
   de: {
-    eyebrow: 'PROBEFAHRT', title: 'Verfügbaren Standort und Termin auswählen', lede: 'Die Zeiten werden in Ihrer Browserzeitzone angezeigt. Nach dem Absenden erhält der autorisierte Händler des ausgewählten Standorts Ihre Kontaktdaten, um die Probefahrt zu vereinbaren.', empty: 'Zurzeit sind keine Probefahrttermine verfügbar. Neue Termine erscheinen hier, sobald Standorte sie veröffentlichen.', slotsUnavailable: 'Verfügbare Termine konnten nicht bestätigt werden. Bitte aktualisieren Sie die Liste und versuchen Sie es erneut.', slotsStale: 'Die Terminliste konnte nicht aktualisiert werden und ist möglicherweise veraltet. Beim Absenden prüft der Server die Verfügbarkeit erneut.', refreshSlots: 'Verfügbare Termine aktualisieren', refreshingSlots: 'Termine werden aktualisiert…',
+    eyebrow: 'PROBEFAHRT', title: 'Verfügbaren Standort und Termin auswählen', lede: 'Die Zeiten werden in Ihrer Browserzeitzone angezeigt. Nach dem Absenden erhält der autorisierte Händler des ausgewählten Standorts Ihre Kontaktdaten, um die Probefahrt zu vereinbaren.', empty: 'Zurzeit sind keine Probefahrttermine verfügbar. Neue Termine erscheinen hier, sobald Standorte sie veröffentlichen.', slotsUnavailable: 'Verfügbare Termine konnten nicht bestätigt werden. Bitte aktualisieren Sie die Liste und versuchen Sie es erneut.', slotsStale: 'Die Terminliste konnte nicht aktualisiert werden und ist möglicherweise veraltet. Beim Absenden prüft der Server die Verfügbarkeit erneut.', refreshSlots: 'Verfügbare Termine aktualisieren', refreshingSlots: 'Termine werden aktualisiert…', refreshDone: (n: number, time: string) => `Aktualisiert: ${n} ${n === 1 ? 'Termin' : 'Termine'} verfügbar · ${time}`, refreshFailed: 'Aktualisierung fehlgeschlagen. Die Termine sind möglicherweise veraltet; bitte später erneut versuchen.',
     remaining: 'Plätze frei', name: 'Name', email: 'E-Mail-Adresse', model: 'Wunschmodell', anyModel: 'Noch unentschieden', consent: 'Ich stimme der Verarbeitung meines Namens und meiner E-Mail-Adresse für diese Probefahrtanfrage sowie der Weitergabe an den autorisierten Händler des ausgewählten Standorts zu, damit dieser mich zur Terminvereinbarung kontaktieren kann.', privacy: 'Datenschutzhinweise ansehen', submit: 'Probefahrt anfragen', submitting: 'Wird gesendet…', retryBooking: 'Mit derselben Anfrage erneut senden', checkBooking: 'Anfragestatus prüfen', cancel: 'Anfrage stornieren', cancelling: 'Wird storniert…', booked: 'Ihre Anfrage wurde gesendet. Der Standort meldet sich zur Bestätigung.', unknown: 'Der Server hat das Ergebnis noch nicht bestätigt. Prüfen Sie den Status oder senden Sie dieselbe Anfrage sicher erneut.', storageWarning: 'Ihre Anfrage wurde gesendet, aber dieser Browser konnte den Nachweis nicht speichern. Bitte kopieren Sie jetzt Buchungsnummer und Nachweis oben.', reference: 'Buchungsnummer', tokenLabel: 'Buchungsnachweis', saveCredential: 'Bewahren Sie Buchungsnummer und Nachweis auf. Nach Ende der Browsersitzung benötigen Sie beide Angaben, um die Anfrage abzurufen oder zu stornieren.', findBooking: 'Bestehende Anfrage abrufen', lookup: 'Anfrage abrufen', lookingUp: 'Wird gesucht…', lookupFailure: 'Keine Anfrage gefunden. Bitte Nummer und Nachweis prüfen.', lookupUnavailable: 'Der Anfragestatus kann derzeit nicht geprüft werden. Bitte versuchen Sie es später erneut.', cancelConfirm: 'Diese Probefahrtanfrage stornieren?', cancelled: 'Ihre Anfrage wurde storniert.', completed: 'Diese Anfrage ist abgeschlossen und kann nicht storniert werden.', failure: 'Die Anfrage konnte nicht gesendet werden. Bitte aktualisieren Sie die Termine und versuchen Sie es erneut.', cancelFailure: 'Die Anfrage konnte nicht storniert werden. Bitte versuchen Sie es später erneut.',
   },
 } as const;
@@ -62,6 +62,7 @@ export function TestRideBooking({ locale, initialSlots, initialSlotsAvailable, i
   const [slots, setSlots] = useState(initialSlots);
   const [slotsAvailable, setSlotsAvailable] = useState(initialSlotsAvailable);
   const [refreshingSlots, setRefreshingSlots] = useState(false);
+  const [refreshFeedback, setRefreshFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [selectedSlot, setSelectedSlot] = useState(preferredTestRideSlot(initialSlots, initialLocationId));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -88,20 +89,31 @@ export function TestRideBooking({ locale, initialSlots, initialSlotsAvailable, i
   }, []);
 
   const dateTime = (value: string) => new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : locale === 'de' ? 'de-DE' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZoneName: 'short' }).format(new Date(value));
-  const refreshSlots = async () => {
+  // manual=true 为用户点刷新按钮：给出成功/失败反馈；预约/取消后的内部刷新不打扰既有提示。
+  const refreshSlots = async (manual = false) => {
+    if (refreshingSlots) return;
     setRefreshingSlots(true);
+    if (manual) setRefreshFeedback(null);
+    const fail = () => {
+      setSlotsAvailable(false);
+      if (manual) setRefreshFeedback({ ok: false, text: t.refreshFailed });
+    };
     try {
       const response = await fetch('/api/public/store-appointments/slots', { cache: 'no-store', signal: AbortSignal.timeout(12_000) });
-      if (!response.ok) { setSlotsAvailable(false); return; }
+      if (!response.ok) { fail(); return; }
       const result = await response.json() as { data?: PublicTestRideSlot[] };
       if (Array.isArray(result.data)) {
         setSlots(result.data);
         setSelectedSlot((current) => preferredTestRideSlot(result.data!, initialLocationId, current));
         setSlotsAvailable(true);
+        if (manual) {
+          const time = new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : locale === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+          setRefreshFeedback({ ok: true, text: t.refreshDone(result.data.length, time) });
+        }
       } else {
-        setSlotsAvailable(false);
+        fail();
       }
-    } catch { setSlotsAvailable(false); }
+    } catch { fail(); }
     finally { setRefreshingSlots(false); }
   };
 
@@ -242,7 +254,7 @@ export function TestRideBooking({ locale, initialSlots, initialSlotsAvailable, i
     {error && <p className="account-error" role="alert">{error}</p>}
     {notice && <p className="account-success" role="status">{notice}</p>}
     {!slotsAvailable && <p className="account-muted" role="status">{slots.length ? t.slotsStale : t.slotsUnavailable}</p>}
-    <p><button className="account-ghost tr-refresh" type="button" disabled={refreshingSlots || busy} onClick={() => void refreshSlots()}>{refreshingSlots ? t.refreshingSlots : t.refreshSlots}</button></p>
+    <p className="tr-refresh-row"><button className="account-ghost tr-refresh" type="button" disabled={refreshingSlots || busy} aria-busy={refreshingSlots} onClick={() => void refreshSlots(true)}>{refreshingSlots ? t.refreshingSlots : t.refreshSlots}</button>{refreshFeedback && <span className={`tr-refresh-feedback ${refreshFeedback.ok ? 'account-success' : 'account-error'}`} role="status" aria-live="polite">{refreshFeedback.text}</span>}</p>
     {booking && <section className="account-panel tr-panel" aria-live="polite">
       <h2>{t.reference}: {booking.id}</h2>
       {booking.locationName && booking.startsAt && <p>{booking.locationName} · {dateTime(booking.startsAt)}</p>}

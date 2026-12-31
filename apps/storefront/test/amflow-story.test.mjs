@@ -70,3 +70,46 @@ test('story pages: scroll narrative is progressive enhancement only', () => {
   assert.match(globals, /@keyframes story-rise/);
   assert.match(globals, /prefers-reduced-motion:reduce\)\{\n  \.brand-page \.cms-features \.product-copy/);
 });
+
+test('dealers retest: Datenschutz consent defaults unchecked and gates submit', () => {
+  // 默认未勾选，禁止预勾选
+  assert.match(dealers, /const \[applyConsent, setApplyConsent\] = useState\(false\)/);
+  assert.doesNotMatch(dealers, /setApplyConsent\] = useState\(true\)/);
+  assert.match(dealers, /type="checkbox"\s+checked=\{applyConsent\}/);
+  assert.match(dealers, /disabled=\{applyBusy \|\| !applyConsent\}/);
+  assert.match(dealers, /if \(applyBusy \|\| applySuccess \|\| !applyConsent\) return/);
+  // 同意随申请落库并链向 Datenschutz 页
+  assert.match(dealers, /formMetadata: \{ partnershipType, locale, consent: true \}/);
+  assert.match(dealers, /legal\/datenschutz/);
+});
+
+test('dealers retest: apply form auto-scrolls on expand and toggle label reflects state', () => {
+  assert.match(dealers, /aria-expanded=\{showApplyForm\}/);
+  assert.match(dealers, /aria-controls="dealer-apply-panel"/);
+  assert.match(dealers, /showApplyForm \? t\.applyBtnClose : t\.applyBtn/);
+  assert.match(dealers, /panel\.scrollIntoView\(\{ behavior: reduced \? 'auto' : 'smooth', block: 'start' \}\)/);
+  assert.match(dealers, /id="dealer-apply-panel"\s+ref=\{applyPanelRef\}/);
+});
+
+test('dealers retest: search feedback, clear filters, country options from real locations', () => {
+  // 结果计数与无结果回显搜索词
+  assert.match(dealers, /t\.resultsCount\(filteredStores\.length\)/);
+  assert.match(dealers, /t\.noResultFor\(searchQuery\.trim\(\)\)/);
+  assert.match(dealers, /dealer-clear-filters/);
+  assert.match(dealers, /setSearchQuery\(''\); setSelectedCountry\('ALL'\)/);
+  assert.match(dealers, /className="dealer-search-clear"/);
+  // 国家下拉按实际公开网点生成，不硬编码无网点国家
+  assert.match(dealers, /countryOptions\.map\(\(code\) =>/);
+  assert.doesNotMatch(dealers, /<option value="DE">/);
+  assert.doesNotMatch(dealers, /<option value="AT">/);
+});
+
+test('test ride retest: manual refresh reports success and failure', () => {
+  assert.match(ride, /onClick=\{\(\) => void refreshSlots\(true\)\}/);
+  assert.match(ride, /t\.refreshDone\(result\.data\.length, time\)/);
+  assert.match(ride, /setRefreshFeedback\(\{ ok: false, text: t\.refreshFailed \}\)/);
+  assert.match(ride, /tr-refresh-feedback/);
+  assert.match(ride, /aria-busy=\{refreshingSlots\}/);
+  // 预约/取消后的内部刷新不冒充手动反馈
+  assert.match(ride, /const refreshSlots = async \(manual = false\)/);
+});

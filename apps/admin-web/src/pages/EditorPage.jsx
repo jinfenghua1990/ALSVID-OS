@@ -73,8 +73,8 @@ export function EditorPage({ id, meta, onBack, canEdit = true, workspaceKey, onW
         <span className="toast__msg">{toast.msg}</span>
       </div>}
       <div className="editor-head">
-        <button className="btn small" onClick={onBack}>← 返回列表</button>
-        <h2 />
+        <button type="button" className="btn small" onClick={onBack}>← 返回列表</button>
+        
         <span className="tag sku" style={{ fontFamily: 'Consolas, monospace' }}>{p.ownership}-{p.productType}-…</span>
         <span className="tag">{isVehicle ? '整车产品' : '零配件'}</span>
         <span className="tag">{(meta.templates.find(t => t.code === p.productType) || {}).name}</span>
@@ -83,7 +83,7 @@ export function EditorPage({ id, meta, onBack, canEdit = true, workspaceKey, onW
       {err && <div className="error-text mb12" role="alert">{err} <button type="button" className="btn small" onClick={refresh}>重新加载</button></div>}
       <div className="tabs">
         {tabs.map(t => (
-          <button key={t} className={'tab' + (tab === t ? ' active' : '')} onClick={() => changeTab(t)}>{t}</button>
+          <button type="button" key={t} className={'tab' + (tab === t ? ' active' : '')} onClick={() => changeTab(t)}>{t}</button>
         ))}
       </div>
 
@@ -111,7 +111,7 @@ export function VersionTab({ p, notify, onDirtyChange, hasUnsaved }) {
   useEffect(()=>{load()},[load]);
   useEffect(()=>{onDirtyChange?.(Boolean(label.trim()))},[label,onDirtyChange]);
   const create=async()=>{setBusy(true);try{await api.createProductVersion(p.id,{label:label.trim(),version:p.version});setLabel('');await load();notify('产品版本已保存')}catch(e){notify(e.message,true)}finally{setBusy(false)}};
-  return <div className="card"><div className="row"><label>版本名称 <input maxLength={80} value={label} onChange={e=>setLabel(e.target.value)} placeholder="例如 V1.0" /></label><button type="button" className="btn primary" disabled={busy||hasUnsaved||!label.trim()} onClick={create}>保存当前产品版本</button></div><p className="hint" />{error&&<p className="error-text">{error}</p>}<table className="table mt16"><thead><tr><th>版本</th><th>创建时间</th><th>创建人</th><th>内容</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{row.label}</td><td>{new Date(row.createdAt).toLocaleString('zh-CN')}</td><td>{row.createdBy}</td><td><details><summary>查看快照</summary><pre style={{whiteSpace:'pre-wrap',maxHeight:360,overflow:'auto'}}>{JSON.stringify(row.snapshot,null,2)}</pre></details></td></tr>)}</tbody></table></div>;
+  return <div className="card"><div className="row"><label>版本名称 <input maxLength={80} value={label} onChange={e=>setLabel(e.target.value)} placeholder="例如 V1.0" /></label><button type="button" className="btn primary" disabled={busy||hasUnsaved||!label.trim()} onClick={create}>保存当前产品版本</button></div>{error&&<p className="error-text">{error}</p>}<table className="table mt16"><thead><tr><th>版本</th><th>创建时间</th><th>创建人</th><th>内容</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{row.label}</td><td>{new Date(row.createdAt).toLocaleString('zh-CN')}</td><td>{row.createdBy}</td><td><details><summary>查看快照</summary><pre style={{whiteSpace:'pre-wrap',maxHeight:360,overflow:'auto'}}>{JSON.stringify(row.snapshot,null,2)}</pre></details></td></tr>)}</tbody></table></div>;
 }
 
 function HistoryTab({ id }) {
@@ -125,14 +125,14 @@ function HistoryTab({ id }) {
   const labels={'product.create':'创建产品','product.update':'更新产品资料','product.media.add':'添加图片资料','sku.create':'生成 SKU','sku.attributes.update':'更新 SKU 参数','sku.delete':'删除 SKU','bom.version.create':'创建 BOM 草稿','bom.version.update':'更新 BOM 草稿','bom.version.publish':'发布 BOM','fitments.update':'更新适配关系'};
   return <div className="card">
     <div className="row mb12"><h3 style={{margin:0}}>产品变更记录</h3><button type="button" className="btn small" disabled={loading} onClick={()=>load(false)}>重新加载</button><span className="hint" /></div>
-    {loading&&!rows.length?<p className="hint" />:error?<p className="error-text" role="alert">读取变更记录失败：{error} <button type="button" className="btn small" disabled={loading} onClick={()=>load(rows.length>0)}>重新加载</button></p>:!rows.length?<p className="hint" />:<><div>{rows.map(row=><details key={row.id} className="card mt8">
+    {loading&&!rows.length?null:error?<p className="error-text" role="alert">读取变更记录失败：{error} <button type="button" className="btn small" disabled={loading} onClick={()=>load(rows.length>0)}>重新加载</button></p>:!rows.length?null:<><div>{rows.map(row=><details key={row.id} className="card mt8">
       <summary>{labels[row.action]||row.action} · {row.actor} · {new Date(row.at).toLocaleString('zh-CN')}</summary>
-      <p className="hint" />
+      
       <div className="form-grid" style={{gridTemplateColumns:'1fr 1fr'}}>
         <div><strong>变更前</strong><pre style={{maxHeight:320,overflow:'auto',whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.before==null?'（无）':JSON.stringify(row.before,null,2)}</pre></div>
         <div><strong>变更后</strong><pre style={{maxHeight:320,overflow:'auto',whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{row.after==null?'（无）':JSON.stringify(row.after,null,2)}</pre></div>
       </div>
-    </details>)}</div>{hasMore&&<button type="button" className="btn mt8" disabled={loading} onClick={()=>load(true)}>{loading?'正在加载…':'加载更多记录'}</button>}{loading&&<p className="hint" />}</>}
+    </details>)}</div>{hasMore&&<button type="button" className="btn mt8" disabled={loading} onClick={()=>load(true)}>{loading?'正在加载…':'加载更多记录'}</button>}{loading&&null}</>}
   </div>;
 }
 
@@ -189,8 +189,8 @@ function BasicTab({ p, meta, onSaved, notify, onDirtyChange }) {
             </div></div>
         )}
       </div>
-      {lockCode && <div className="warn mt8">该产品已生成 SKU 或建立业务关联，车型和归属编码不可直接修改。</div>}
-      <div className="row mt16"><button className="btn primary" onClick={save}>保存</button></div>
+      {lockCode && <div className="warn mt8">已生成 SKU/业务关联，车型与归属编码锁定。</div>}
+      <div className="row mt16"><button type="button" className="btn primary" onClick={save}>保存</button></div>
     </div>
   );
 }
@@ -241,7 +241,7 @@ function TechTab({ p, fields, onSaved, notify, onDirtyChange }) {
           <div className="form-grid">{others.map(renderField)}</div>
         </>
       )}
-      <div className="row mt16"><button className="btn primary" onClick={save}>保存技术参数</button></div>
+      <div className="row mt16"><button type="button" className="btn primary" onClick={save}>保存技术参数</button></div>
     </div>
   );
 }
@@ -323,7 +323,7 @@ function SkuTab({ p, meta, colors, fields, onChanged, notify, onDirtyChange }) {
         <div className="row mb12">
           <div className="section-title grow" style={{ margin: 0 }}>生成新 SKU</div>
           <span className="hint" />
-          <button className="btn" onClick={() => setShowColor(true)}>新增颜色</button>
+          <button type="button" className="btn" onClick={() => setShowColor(true)}>新增颜色</button>
         </div>
         <div className="hint mb12" />
         {isVehicle&&<div className="row mb12" style={{alignItems:'center',gap:8}}>
@@ -371,7 +371,7 @@ function SkuTab({ p, meta, colors, fields, onChanged, notify, onDirtyChange }) {
                 );
               })}
             </div>
-            <button className="btn accent mt8" onClick={generate} disabled={!Object.keys(sel).length}>生成所选 SKU</button>
+            <button type="button" className="btn accent mt8" onClick={generate} disabled={!Object.keys(sel).length}>生成所选 SKU</button>
           </div>
         </div>
       </div>
@@ -393,8 +393,8 @@ function SkuTab({ p, meta, colors, fields, onChanged, notify, onDirtyChange }) {
                   {!isVehicle&&<td>{s.price || '—'}</td>}
                   <td className="hint" />
                   {skuFields.map(field=>{const value=skuDrafts[s.sku]?.[field.code]??'';return <td key={field.code}>{field.type==='enum'?<select disabled={!!savingSku} value={value} onChange={e=>setSkuDrafts(current=>({...current,[s.sku]:{...(current[s.sku]||{}),[field.code]:e.target.value}}))}><option value="">—</option>{field.options.map(option=><option key={option} value={option}>{option}</option>)}</select>:<input disabled={!!savingSku} type={field.type==='number'?'number':'text'} value={value} onChange={e=>setSkuDrafts(current=>({...current,[s.sku]:{...(current[s.sku]||{}),[field.code]:e.target.value}}))}/>}</td>})}
-                  {skuFields.length>0&&<td><button className="btn small" disabled={!!savingSku} onClick={()=>saveSkuAttributes(s)}>{savingSku===s.sku?'保存中…':'保存参数'}</button></td>}
-                  <td><button className="btn small danger" onClick={() => removeSku(s.sku)}>删除</button></td>
+                  {skuFields.length>0&&<td><button type="button" className="btn small" disabled={!!savingSku} onClick={()=>saveSkuAttributes(s)}>{savingSku===s.sku?'保存中…':'保存参数'}</button></td>}
+                  <td><button type="button" className="btn small danger" onClick={() => removeSku(s.sku)}>删除</button></td>
                 </tr>
               ))}
             </tbody>
@@ -479,8 +479,8 @@ export function BomTab({ p, meta, onChanged, notify, onDirtyChange }) {
         </div>
         <span className="hint grow" style={{ alignSelf: 'flex-end' }} />
         {bom.draftRevision != null && <button type="button" className="btn" onClick={()=>{setBom({...bom,version:'',draftRevision:undefined});setSelectedVersion('');setSavedDraft('')}}>复制为新版本</button>}
-        <button className="btn" onClick={addItem}>添加物料行</button>
-        <button className="btn accent" onClick={save}>保存 BOM</button>
+        <button type="button" className="btn" onClick={addItem}>添加物料行</button>
+        <button type="button" className="btn accent" onClick={save}>保存 BOM</button>
       </div>
       {bom.items.length ? (
         <table className="table">
@@ -513,7 +513,7 @@ export function BomTab({ p, meta, onChanged, notify, onDirtyChange }) {
                   <td><input value={it.position} placeholder="如 座管内" style={{ width: 120, height: 28 }} onChange={e => upd(i, 'position', e.target.value)} /></td>
                   <td><input value={it.supplier||''} placeholder="供应商" style={{ width: 110, height: 28 }} onChange={e => upd(i, 'supplier', e.target.value)} /></td>
                   <td style={{ textAlign: 'center' }}><input type="checkbox" checked={Boolean(it.keyControl)} onChange={e => upd(i, 'keyControl', e.target.checked)} aria-label="关键管控件" /></td>
-                  <td><button className="btn small danger" onClick={() => del(i)}>删除</button></td>
+                  <td><button type="button" className="btn small danger" onClick={() => del(i)}>删除</button></td>
                 </tr>
               );
             })}
@@ -522,7 +522,7 @@ export function BomTab({ p, meta, onChanged, notify, onDirtyChange }) {
       ) : (
         <div className="hint" />
       )}
-      <div className="card mt16"><h3>图纸位置</h3><p className="hint" /><div className="row"><select value={drawingId} onChange={e=>setDrawingId(e.target.value)}><option value="">选择整车图纸</option>{(p.images||[]).map(x=><option key={x.id} value={x.id}>{x.label||'未命名图纸'}</option>)}</select>{selectedItem&&<button className="btn small" type="button" onClick={()=>setBom(b=>({...b,items:b.items.map(x=>String(x.id)===selectedItem?{...x,drawingMediaId:null,drawingX:null,drawingY:null}:x)}))}>清除所选物料标记</button>}</div>{drawingId&&<div style={{position:'relative',display:'inline-block',maxWidth:'100%',marginTop:12,lineHeight:0}} onClick={e=>{if(!selectedItem){notify('请先选择物料行',true);return}const box=e.currentTarget.getBoundingClientRect();const x=Math.max(0,Math.min(1,(e.clientX-box.left)/box.width)),y=Math.max(0,Math.min(1,(e.clientY-box.top)/box.height));setBom(b=>({...b,items:b.items.map(it=>String(it.id)===selectedItem?{...it,drawingMediaId:drawingId,drawingX:x,drawingY:y}:it)}))}}><CloudImage src={`/api/products/${encodeURIComponent(p.id)}/media/${encodeURIComponent(drawingId)}`} alt="整车工程图" height={600} />{bom.items.filter(x=>x.drawingMediaId===drawingId&&x.drawingX!=null&&x.drawingY!=null).map(x=><button type="button" key={x.id} title={x.sku||x.drawingNo} onClick={e=>{e.stopPropagation();setSelectedItem(String(x.id));document.getElementById('bom-row-'+x.id)?.scrollIntoView({block:'center',behavior:'smooth'})}} className={'bom-drawing-marker' + (String(x.id)===selectedItem?' is-selected':'')} style={{position:'absolute',left:`${Number(x.drawingX)*100}%`,top:`${Number(x.drawingY)*100}%`,transform:'translate(-50%,-50%)',minWidth:28,height:28,lineHeight:'20px',cursor:'pointer'}}>{x.drawingNo||'•'}</button>)}</div>}</div>
+      <div className="card mt16"><h3>图纸位置</h3><div className="row"><select value={drawingId} onChange={e=>setDrawingId(e.target.value)}><option value="">选择整车图纸</option>{(p.images||[]).map(x=><option key={x.id} value={x.id}>{x.label||'未命名图纸'}</option>)}</select>{selectedItem&&<button className="btn small" type="button" onClick={()=>setBom(b=>({...b,items:b.items.map(x=>String(x.id)===selectedItem?{...x,drawingMediaId:null,drawingX:null,drawingY:null}:x)}))}>清除所选物料标记</button>}</div>{drawingId&&<div style={{position:'relative',display:'inline-block',maxWidth:'100%',marginTop:12,lineHeight:0}} onClick={e=>{if(!selectedItem){notify('请先选择物料行',true);return}const box=e.currentTarget.getBoundingClientRect();const x=Math.max(0,Math.min(1,(e.clientX-box.left)/box.width)),y=Math.max(0,Math.min(1,(e.clientY-box.top)/box.height));setBom(b=>({...b,items:b.items.map(it=>String(it.id)===selectedItem?{...it,drawingMediaId:drawingId,drawingX:x,drawingY:y}:it)}))}}><CloudImage src={`/api/products/${encodeURIComponent(p.id)}/media/${encodeURIComponent(drawingId)}`} alt="整车工程图" height={600} />{bom.items.filter(x=>x.drawingMediaId===drawingId&&x.drawingX!=null&&x.drawingY!=null).map(x=><button type="button" key={x.id} title={x.sku||x.drawingNo} onClick={e=>{e.stopPropagation();setSelectedItem(String(x.id));document.getElementById('bom-row-'+x.id)?.scrollIntoView({block:'center',behavior:'smooth'})}} className={'bom-drawing-marker' + (String(x.id)===selectedItem?' is-selected':'')} style={{position:'absolute',left:`${Number(x.drawingX)*100}%`,top:`${Number(x.drawingY)*100}%`,transform:'translate(-50%,-50%)',minWidth:28,height:28,lineHeight:'20px',cursor:'pointer'}}>{x.drawingNo||'•'}</button>)}</div>}</div>
     </div>
   );
 }
@@ -545,13 +545,13 @@ function FitTab({ p, onChanged, notify, onDirtyChange }) {
     const error = fitmentError(fits, vehicles); if (error) { notify(error, true); return; }
     try { const updated = await api.updateProduct(p.id, { fitments: fitmentPayload(fits, vehicles) }, version); setVersion(updated.version); onChanged(); notify('适配关系已保存'); } catch (e) { notify(e.message, true); }
   };
-  return <div className="card" style={{ maxWidth: 760 }}><p className="hint" />
+  return <div className="card" style={{ maxWidth: 760 }}>
     {vehicles.length ? <table className="table"><thead><tr><th>适配</th><th>车型</th><th>整车产品</th><th>适配说明</th></tr></thead><tbody>{vehicles.map(v => {
       const index = fits.findIndex(f => f.vehicleId === v.id);
       return <tr key={v.id}><td><input type="checkbox" checked={has(v.id)} onChange={() => toggle(v)} /></td><td>{v.model}</td><td title={productFullName(v)}>{productShortName(v)}</td><td>{index >= 0 ? <input value={fits[index].note || ''} onChange={e => update(index, { note: e.target.value })} /> : '—'}</td></tr>;
     })}</tbody></table> : <div className="hint" />}
-    {fits.map((f, i) => !f.vehicleId && <div className="row mt16" key={i}><span>待确认：{f.vehicleModel || '未知车型'}</span><select value="" onChange={e => update(i, { vehicleId: e.target.value })}><option value="">选择实际整车</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.model} · {productShortName(v)}</option>)}</select><button className="btn small" onClick={() => setFits(fs => fs.filter((_, n) => n !== i))}>移除</button></div>)}
-    <div className="row mt16"><button className="btn primary" disabled={!loaded} onClick={save}>保存适配关系</button></div></div>;
+    {fits.map((f, i) => !f.vehicleId && <div className="row mt16" key={i}><span>待确认：{f.vehicleModel || '未知车型'}</span><select value="" onChange={e => update(i, { vehicleId: e.target.value })}><option value="">选择实际整车</option>{vehicles.map(v => <option key={v.id} value={v.id}>{v.model} · {productShortName(v)}</option>)}</select><button type="button" className="btn small" onClick={() => setFits(fs => fs.filter((_, n) => n !== i))}>移除</button></div>)}
+    <div className="row mt16"><button type="button" className="btn primary" disabled={!loaded} onClick={save}>保存适配关系</button></div></div>;
 }
 
 /* ---------------- 素材（统一素材库：产品 / 配件 ↔ 素材关联） ---------------- */
@@ -628,13 +628,13 @@ function AssetTab({ p, notify }) {
     <div className="row mb12" style={{ alignItems: 'center', gap: 8 }}>
       <div className="grow">
         <h3 style={{ margin: 0 }}>产品素材</h3>
-        <p className="hint" />
+        
       </div>
       <button type="button" className="btn primary" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? '上传中…' : '上传素材'}</button>
       <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,application/pdf" onChange={upload} />
     </div>
     {error && <p className="error-text" role="alert">{error}</p>}
-    {loading && !rows.length ? <p className="hint" /> : !rows.length ? <p className="hint" /> : <div className="shop-pickgrid">
+    {loading && !rows.length ? null : !rows.length ? null : <div className="shop-pickgrid">
       {rows.map(asset => {
         const skuLinks = (asset.links || []).filter(link => link.targetType === 'sku');
         return <div key={asset.id} className="shop-pickgrid__item" style={{ cursor: 'default' }}>

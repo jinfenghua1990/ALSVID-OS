@@ -468,3 +468,153 @@ html[data-accent="blue"] .app { --ds-on-acc: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .app *, .app *::before, .app *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* ---------- 二期：逐域统一（产品/市场/B2B/经销/工厂/库存/财务/车主/售后/系统） ----------
+   同一套语言覆盖各域自有类名：卡片圆角阴影、表格粘性表头、表单聚焦环、
+   空态虚线框、状态色点、危险红/成功绿。只做视觉层，不改 DOM。 */
+
+/* 页头：眉题芯片 + 大标题 + 右侧主操作，说明退为一行短注 */
+.app .prod-head { align-items: center; gap: 12px; flex-wrap: wrap; }
+.app .prod-head__eyebrow {
+  display: inline-flex; padding: 2px 9px; border-radius: 999px; margin-bottom: 6px;
+  background: var(--acc-soft); color: var(--acc-deep);
+  font-size: 10.5px; font-weight: 680; letter-spacing: .08em;
+}
+.app[data-mode="dark"] .prod-head__eyebrow { color: var(--acc-light); }
+.app .prod-head h2 { font-size: 20px; }
+.app .prod-head .hint { max-width: 560px; }
+.app .prod-head__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.app .card-title { font-size: 14px; font-weight: 680; letter-spacing: .01em; }
+.app .card-sub { color: var(--text-sub); font-size: 11.5px; font-weight: 500; }
+
+/* 面板族（经销 padmin / 工厂 pow / B2B so / 通用 form-panel） */
+.app .padmin-panel, .app .pow-overview, .app .pow-card, .app .so-detail-card,
+.app .form-panel, .app .prod-filters, .app .factory-card {
+  border-radius: var(--ds-radius); border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  box-shadow: var(--ds-shadow);
+}
+.app .padmin-panel__head, .app .pow-card__head {
+  padding: 12px 16px; border-bottom-color: color-mix(in srgb, var(--border) 68%, transparent);
+}
+.app .padmin-panel__head h3, .app .pow-card__head h3 { font-size: 13.5px; font-weight: 680; }
+.app .padmin-chip { border-radius: 999px; padding: 5px 12px; font-size: 12px; transition: all .15s var(--ds-ease); }
+.app .padmin-chip.is-active { background: var(--acc-strong); color: var(--ds-on-acc); font-weight: 680; }
+.app .padmin-stat__value, .app .prod-stat__value { font-size: 26px; font-weight: 720; letter-spacing: -.02em; }
+
+/* 指标族：大数字 + 小标签，hover 上浮（与商城指标同语言） */
+.app .metric-card { border-radius: var(--ds-radius); box-shadow: var(--ds-shadow); padding: 16px; }
+.app .metric-card strong { font-size: 30px; font-weight: 720; letter-spacing: -.02em; color: var(--text); }
+.app .metric-label { font-size: 11px; font-weight: 600; letter-spacing: .09em; color: var(--text-sub); }
+.app .stat { border-radius: var(--ds-radius); box-shadow: var(--ds-shadow); padding: 14px 16px; }
+.app .stat span { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--text-sub); }
+.app .stat strong { font-size: 24px; font-weight: 720; letter-spacing: -.02em; }
+.app .funnel__step { border-radius: var(--ds-radius); box-shadow: var(--ds-shadow); }
+
+/* 提示条：左色条 + 中性底，warn/error 语义色，不整块染色抢戏 */
+.app .notice {
+  padding: 10px 14px; border-radius: var(--ds-radius-sm); font-size: 12.5px; line-height: 1.55;
+  background: color-mix(in srgb, var(--acc-soft) 55%, var(--panel));
+  box-shadow: inset 3px 0 0 var(--acc-strong); color: var(--text);
+}
+.app .notice.warn { background: #fdf6e9; border: 0; box-shadow: inset 3px 0 0 #e0a100; color: #7c5510; }
+.app[data-mode="dark"] .notice.warn { background: rgb(217 119 6 / 14%); color: #e8b25e; }
+.app .error-text { color: var(--ds-danger); }
+.app .error-text .btn { margin-left: 8px; }
+
+/* 表格：滚动容器圆角 + 粘性表头 + 数字右对齐 + 行内操作胶囊 */
+.app .table-scroll, .app .padmin-panel__scroll {
+  border-radius: var(--ds-radius); overflow-x: auto;
+  scrollbar-width: thin;
+}
+.app .table-scroll .table, .app .padmin-panel__scroll .table { border-radius: 0; }
+.app .table thead th, .app .master-table thead th, .app .ck-table thead th {
+  position: sticky; top: 0; z-index: 2;
+}
+.app .table td.num, .app .table th.num, .app .master-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.app .table .nowrap { white-space: nowrap; }
+.app .table .block { display: block; color: var(--text-sub); font-size: 11.5px; margin-top: 2px; }
+.app .cell-stack .stack-sub, .app .stack-sub { color: var(--text-sub); }
+.app .link-action { padding: 3px 10px; border-radius: 999px; font-weight: 550; transition: all .14s var(--ds-ease); }
+.app .link-action:hover { background: rgb(var(--acc-rgb) / 10%); color: var(--acc-deep); }
+.app .link-action.danger { color: var(--ds-danger); }
+.app .link-action.danger:hover { background: var(--ds-danger-soft); color: var(--ds-danger); }
+.app .link-action + .link-action { margin-left: 4px; }
+.app .action-menu__trigger { border-radius: 999px; width: 28px; height: 26px; }
+
+/* 空态族：表格内空行、ck 空态、pc 空态同虚线框语言 */
+.app .ck-empty, .app .pc-empty-cell, .app td.hint, .app td.empty-cell {
+  padding: 36px 18px !important; text-align: center; color: var(--text-sub); font-size: 13px;
+}
+.app .ck-empty b { display: block; margin-bottom: 4px; color: var(--text); font-size: 14px; font-weight: 680; }
+.app .ck-empty::before, .app .pc-empty-cell::before {
+  content: ""; display: block; width: 34px; height: 34px; margin: 0 auto 10px;
+  border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--text-sub) 55%, transparent);
+  background: radial-gradient(circle, rgb(var(--acc-rgb) / 30%) 0 4px, transparent 5px);
+}
+.app td.empty-cell { border: 0; background: transparent; }
+.app .empty-cell strong { font-size: 14px; font-weight: 680; }
+
+/* 表单族：label 包裹式字段、禁用态、数字输入、只读 */
+.app .form-grid > label, .app .cms-fields > label {
+  display: flex; flex-direction: column; gap: 5px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .04em; color: var(--text-sub);
+}
+.app .form-grid > label > input, .app .form-grid > label > select, .app .form-grid > label > textarea,
+.app .field > input, .app .field > select, .app .field > textarea { width: 100%; box-sizing: border-box; }
+.app input:disabled, .app select:disabled, .app textarea:disabled {
+  opacity: .55; cursor: not-allowed; background: color-mix(in srgb, var(--border) 30%, var(--panel));
+}
+.app input[readonly] { background: color-mix(in srgb, var(--border) 26%, var(--panel)); color: var(--text-sub); }
+.app input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+.app input[type="date"], .app input[type="datetime-local"], .app input[type="month"] { font-variant-numeric: tabular-nums; }
+.app .field .hint, .app .form-grid .hint { margin-top: 2px; font-weight: 500; letter-spacing: 0; }
+.app fieldset { border-radius: var(--ds-radius-sm); border-color: color-mix(in srgb, var(--border) 80%, transparent); }
+.app details { border-radius: var(--ds-radius-sm); }
+.app details > summary { cursor: pointer; font-weight: 600; font-size: 12.5px; padding: 6px 2px; }
+.app details > summary:hover { color: var(--acc-deep); }
+
+/* 按键逻辑的视觉反馈：禁用不可点、忙碌等待、键盘焦点环 */
+.app .btn:disabled, .app .ck-btn:disabled, .app .link-action:disabled { cursor: not-allowed; }
+.app .btn[aria-busy="true"] { cursor: progress; }
+.app .btn:focus-visible, .app .ck-btn:focus-visible, .app .tab:focus-visible,
+.app .side__item:focus-visible, .app .alsvid-topbar__item:focus-visible {
+  outline: 2px solid rgb(var(--acc-rgb) / 75%); outline-offset: 2px;
+}
+.app .ck-btn { border-radius: 999px; transition: all .15s var(--ds-ease); }
+.app .ck-btn:active:not(:disabled) { transform: scale(.97); }
+.app .ck-btn.is-primary { background: linear-gradient(180deg, var(--acc-light), var(--acc-strong)); color: var(--ds-on-acc); font-weight: 680; }
+.app .ck-btn.is-danger { background: var(--ds-danger-soft); color: var(--ds-danger); border-color: var(--ds-danger-line); }
+.app .pc-btn-create {
+  border-radius: 999px; background: linear-gradient(180deg, var(--acc-light), var(--acc-strong));
+  color: var(--ds-on-acc); font-weight: 680; box-shadow: 0 5px 14px -5px rgb(var(--acc-rgb) / 65%);
+}
+.app .pc-view-toggle button.is-active { background: var(--acc-strong); color: var(--ds-on-acc); font-weight: 680; }
+.app .tabs .tab:disabled { opacity: .45; cursor: not-allowed; }
+.app .tabs__item { border-radius: 999px; padding: 7px 14px; }
+.app .tabs__item.is-active { background: var(--acc-strong); color: var(--ds-on-acc); border-bottom-color: transparent; font-weight: 680; }
+
+/* 状态族：色点 + 短词（成功绿/危险红/等待橙，不跟行动色混） */
+.app .status-badge i { width: 7px; height: 7px; }
+.app .status-badge.on i { background: var(--ds-ok); box-shadow: 0 0 0 3px var(--ds-ok-soft); }
+.app .tag.warn, .app .shop-badge.is-warn { background: #fdf3e3; color: #9a6412; }
+.app[data-mode="dark"] .tag.warn, .app[data-mode="dark"] .shop-badge.is-warn { background: rgb(217 119 6 / 18%); color: #e8b25e; }
+.app .muted { color: var(--text-sub); }
+
+/* 弹窗族统一（modal-backdrop / prod-modal / padmin-modal） */
+.app .modal-backdrop, .app .prod-modal { backdrop-filter: blur(3px); }
+.app .prod-modal__body, .app .padmin-modal, .app .b2b-customer-modal {
+  border-radius: 18px; box-shadow: 0 28px 64px -18px rgb(10 20 36 / 42%);
+}
+.app .prod-modal__head, .app .padmin-modal__head { padding: 16px 20px; }
+.app .padmin-modal__foot { padding: 14px 20px; gap: 8px; }
+
+@media (max-width: 900px) {
+  .app .metric-card strong { font-size: 24px; }
+  .app .prod-head h2 { font-size: 18px; }
+  .app .ck-empty, .app .pc-empty-cell, .app td.hint { padding: 26px 12px !important; }
+  .app .table td, .app .master-table tbody > tr > td { padding: 9px 10px; }
+}
+@media (max-width: 640px) {
+  .app .prod-head__actions, .app .prod-head__actions .btn { width: 100%; }
+  .app .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

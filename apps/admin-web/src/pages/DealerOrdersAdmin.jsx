@@ -113,7 +113,7 @@ export default function DealerOrdersAdmin({ user, active = true }) {
             <td className="ck-dim">{new Date(order.createdAt).toLocaleString('zh-CN')}</td>
             <td style={{textAlign:'right'}}><button type="button" className="ck-link" onClick={()=>{closeDrawer();setDetail(order)}}>处理</button></td>
           </tr>)}
-          {!orders.length&&<tr><td colSpan={8}><div className="ck-empty"><b>暂无订货申请</b>经销商在门户提交订货后会显示在这里，可依次完成报价、配货、发运与收款。</div></td></tr>}
+          {!orders.length&&<tr><td colSpan={8}><div className="ck-empty"><b>暂无订货申请</b>报价 → 配货 → 发运 → 收款</div></td></tr>}
         </tbody></table>
       </div>
     </div>

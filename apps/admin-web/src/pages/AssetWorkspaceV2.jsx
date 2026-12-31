@@ -1344,7 +1344,7 @@ export default function AssetWorkspaceV2({
             <div className="aw2-empty-state">
               <div className="aw2-empty-icon"><IconFolder /></div>
               <h3>当前筛选条件下暂无素材</h3>
-              <p>可切换左侧车型或顶部筛选条件，或点击右上角「上传新素材」直接入库。</p>
+              <p>换筛选，或点「上传新素材」。</p>
               {canEdit && (
                 <button type="button" className="aw2-btn aw2-btn--primary" onClick={openUploadWithContext}>
                   <IconUploadCloud />
@@ -1623,7 +1623,7 @@ export default function AssetWorkspaceV2({
                         </div>
                         <div className="aw2-form-group">
                           <label className="aw2-form-label">发布状态</label>
-                          <p className="hint">商品前台使用的素材需同时设为「公开」与「已发布」；只设置图片状态不会发布商品。</p>
+                          <p className="hint">前台素材须「公开」+「已发布」。</p>
                           <select className="aw2-select" value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))}>
                             {STATUS_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                           </select>
@@ -1733,7 +1733,7 @@ export default function AssetWorkspaceV2({
                 </>
               ) : (
                 <>
-                  {drawerDetail.frozenForDesign && <p className="hint">正式页面或装修历史已锁定此图。要换图，请上传为新素材并在装修中另存新版。</p>}
+                  {drawerDetail.frozenForDesign && <p className="hint">已被正式页/历史锁定；换图请上传新素材另存新版。</p>}
                   {canEdit && !drawerDetail.frozenForDesign && (
                     <div className="aw2-version-upload-box">
                       <label className="aw2-form-label">上传新版本文件（保留历史版本记录）</label>

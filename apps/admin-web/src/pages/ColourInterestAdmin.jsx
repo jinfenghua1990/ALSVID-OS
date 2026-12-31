@@ -16,7 +16,7 @@ export default function ColourInterestAdmin({ active, user }) {
   }, [active, user?.role, attempt]);
   if (user?.role !== 'admin') return <div className="card">仅管理员可查看颜色偏好。</div>;
   return <section className="card"><h2>A1 Ultra 颜色偏好</h2>
-    <p>仅统计主动保存的匿名浏览会话；这不是库存、订单或可售颜色统计。</p>
+    <p>匿名浏览统计，非库存/订单。</p>
     <button type="button" className="btn" onClick={() => setAttempt(value => value + 1)}>刷新</button>
     {error ? <p role="alert">读取失败：{error}</p> : !summary ? <p>正在加载…</p> : <>
       <p>偏好总数：{summary.total}</p>

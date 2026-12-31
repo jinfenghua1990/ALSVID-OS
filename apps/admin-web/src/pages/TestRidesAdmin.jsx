@@ -59,7 +59,7 @@ export default function TestRidesAdmin({ active = true, user }) {
   if (user?.role !== 'admin') return <div className="card">仅管理员可查看试骑意向。</div>;
   return <section className="card">
     <h2>试骑意向</h2>
-    <p>这里只记录客户意向，不代表试骑时间、地点、订单或付款已确认。列表显示最近 200 条。</p>
+    <p>仅意向记录，未确认时间/地点/付款。最近 200 条。</p>
     <TestRideLocationAuthorizations />
     <StoreAppointmentsAdmin />
     <button type="button" className="btn" disabled={busy} onClick={() => load().catch(() => {})}>刷新列表</button>

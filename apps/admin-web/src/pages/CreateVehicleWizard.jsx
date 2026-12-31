@@ -436,19 +436,19 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     {/* 返回列表 + 五个标签页 + 右侧操作按钮合并为同一行；
         标签页从原来独立的 .tabs 挪进 .editor-head，窄屏时标签区自己横向滚动，不换行。 */}
     <div className="editor-head">
-      <button className="btn small" onClick={onBack}>← 返回列表</button>
+      <button type="button" className="btn small" onClick={onBack}>← 返回列表</button>
       <div className="tabs" role="tablist" aria-label="产品详情分段">
         {[['basic','产品信息'],['assets','原始素材库'],['bom','工程 BOM 主档'],['compliance','认证与合规文件'],['factory','工厂官方网站信息']].map(([key,label])=>
           <button type="button" key={key} role="tab" aria-selected={tab===key} className={'tab'+(tab===key?' active':'')} onClick={()=>setTab(key)}>{label}</button>)}
       </div>
-      <h2 />
+      
       <span className="hint" />
       {editing&&draft.status==='停用'&&<div className="notice" title="该车型当前为「停用」状态，保存修改不会自动启用；恢复销售请在列表点「启用」。">已停用</div>}
       <div className="head-tools">
-        <button className="btn small" onClick={()=>setShowFields(true)}>字段标准库</button>
-        <button className="btn small" onClick={()=>setShowColors(true)}>颜色字典</button>
-        <button className="btn small" disabled={busy||editing} onClick={saveLocal}>暂存草稿</button>
-        <button className="btn small primary" disabled={busy} onClick={finish}>{busy?'正在保存…':(editing?'保存修改':'一键保存车型与物理物料')}</button>
+        <button type="button" className="btn small" onClick={()=>setShowFields(true)}>字段标准库</button>
+        <button type="button" className="btn small" onClick={()=>setShowColors(true)}>颜色字典</button>
+        <button type="button" className="btn small" disabled={busy||editing} onClick={saveLocal}>暂存草稿</button>
+        <button type="button" className="btn small primary" disabled={busy} onClick={finish}>{busy?'正在保存…':(editing?'保存修改':'一键保存车型与物理物料')}</button>
       </div>
     </div>
 
@@ -473,7 +473,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
 
         <div className="card">
           <div className="card-title">四段式 SKU 配置器</div>
-          <p className="hint" />
+          
           <div className="seg-grid">
             <div className={'seg-card'+(modelDone?' done':'')+(invalid.model?' invalid':'')}>
               <div className="seg-head"><span className="seg-index">1</span>车型代际
@@ -517,8 +517,8 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
                 <input placeholder="英文名" value={newColor.en} onChange={e=>setNewColor({...newColor,en:e.target.value})}/>
                 <input placeholder="RAL 色号（如 RAL 9005）" value={newColor.ral||''} onChange={e=>setNewColor({...newColor,ral:e.target.value})}/>
                 <input type="color" value={newColor.hex} onChange={e=>setNewColor({...newColor,hex:e.target.value})}/>
-                <button className="btn small" onClick={addColor}>新增</button>
-                <button className="btn small" onClick={()=>setNewColor(null)}>取消</button>
+                <button type="button" className="btn small" onClick={addColor}>新增</button>
+                <button type="button" className="btn small" onClick={()=>setNewColor(null)}>取消</button>
               </div>}
             </div>
 
@@ -543,7 +543,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
       <aside className="wizard-side">
         <div className="card side-card">
           <div className="card-title">SEO 商品 ID</div>
-          <div className="hint" style={{marginBottom:8}}>该 ID 就是商城商品地址（/de/e-bikes/…），也是前台唯一的商品入口；保存后自动同步到各渠道商品链接。</div>
+          <div className="hint" style={{marginBottom:8}}>即商城商品地址 /de/e-bikes/…，保存后同步各渠道。</div>
           <div className="table-scroll">
             <table className="table">
               <thead><tr><th>市场</th><th>SEO 商品 ID</th><th>操作</th></tr></thead>
@@ -557,9 +557,9 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
         </div>
         <div className="card side-card">
           <div className="card-title with-tag">物理物料明细 (Physical SKUs)<span className="tag">{draft.skus.length} 个有效物料</span></div>
-          <p className="hint" />
+          
           {draft.skus.length===0
-            ? <div className="sku-empty">等待组合生成：请在第 2、3、4 段选择配置版本、颜色与法规。</div>
+            ? <div className="sku-empty">选完配置、颜色、法规后自动生成。</div>
             : <div className="sku-plan">
                 <div className="sku-plan-head"><span>SKU</span><span>配置版本</span><span>外观颜色</span><span>法规</span></div>
                 {draft.skus.map(row=>{
@@ -578,9 +578,9 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
           <div className="card-title with-tag">停用 / 残留 SKU<span className="tag">{(sourceProduct.skus||[]).filter(s=>s.disabled).length} 个</span></div>
           {focusSku&&<div className="notice">已按全局搜索定位 SKU：<b className="mono">{focusSku}</b></div>}
           {(sourceProduct.skus||[]).filter(s=>s.disabled).length===0
-            ? <p className="hint">无停用残留。停用的颜色 SKU（如已隐藏的旧颜色）会出现在这里，前台不展示。</p>
+            ? <p className="hint">无停用残留。</p>
             : <>
-              <p className="hint">以下 SKU 已停用、前台不展示，属颜色/SKU 残留清理对象。重新启用前请核对颜色真相；彻底删除需先查订单/库存引用，待裁决后处理。</p>
+              <p className="hint">已停用 SKU，前台不展示。启用前核对颜色；删除须先查订单/库存引用。</p>
               {(sourceProduct.skus||[]).filter(s=>s.disabled).map(s=>{
                 const color=colorOf(s.color);
                 const zeroAttrs=Object.entries(s.attributes||{}).filter(([,v])=>String(v).trim()==='0');
@@ -611,7 +611,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
                 <div className="label-sku mono">{labelCode}</div>
                 <div className="hint" />
               </>
-            : <div className="barcode-empty">补全车型代际（2-3 位）、配置版本、颜色与法规（各 3 位）后自动生成外箱条码</div>}
+            : <div className="barcode-empty">补全代际、配置、颜色、法规后自动生成。</div>}
         </div>
       </aside>
     </div>
@@ -619,7 +619,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
       <div className="card">
         <div className="card-title">整车硬件工程参数 <span className="tag">按系统模块归类</span>
           <span className="tag">参数完整度 {completeness.filled}/{completeness.total}</span></div>
-        <p className="hint">深度补录框架：缺失参数标「待录入」，只提醒不阻断保存；数值须来自工厂/实测，不编造。字典未建的参数先落主档，待维护窗口建字典后对外展示。</p>
+        <p className="hint">缺失标「待录入」，不阻断保存；数值须来自工厂/实测。</p>
         {complianceIssues.length>0&&<div className="notice warn">⚠ 违规风险：{complianceIssues.join('；')}</div>}
         {missingHW.length>0&&<div className="notice">
           <b>待录入 {missingHW.length} 项</b>：{missingHW.map(x=>x.def.nameZh||x.def.code).join('、')}
@@ -655,7 +655,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     {tab==='compliance'&&<div className="hw-panel">
       <div className="card">
         <div className="card-title">合规与资质 <span className="tag">{COMPLIANCE_STANDARD}</span></div>
-        <p className="hint" />
+        
         {complianceIssues.length>0&&<div className="notice warn">⚠ 违规风险：{complianceIssues.join('；')}</div>}
         <div className="hw-fields">
           {COMPLIANCE_CODES.map(code=>fieldByCode.get(code)).filter(Boolean).map(renderField)}
@@ -663,7 +663,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
       </div>
       {sourceProduct&&<div className="card">
         <div className="card-title">认证资料归档 <span className="tag">CE / UN 38.3 / MSDS</span></div>
-        <p className="hint" />
+        
         <div className="row">
           <label className={'btn primary'+(certBusy?' disabled':'')}>{certBusy?'上传中…':'上传认证文件'}<input type="file" hidden disabled={certBusy} onChange={uploadCert}/></label>
           <span className="hint" />
@@ -678,7 +678,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
         <div className="factory-head">
           <div>
             <div className="card-title">工厂官方网站信息 <span className="tag">{externalLinks.length} 条</span></div>
-            <p className="hint" />
+            
           </div>
           {editing&&<button type="button" className="btn small primary" onClick={openLinks}>{externalLinks.length?'管理链接':'＋ 添加链接'}</button>}
         </div>
@@ -696,7 +696,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
               </tr>;
             })}</tbody>
           </table>
-          :<div className="notice mt12">还没有登记工厂官方网站信息。点击「＋ 添加链接」录入 1688 货源页、工厂官网产品页等第三方资料。</div>}
+          :<div className="notice mt12">暂无工厂链接，点「＋ 添加链接」录入。</div>}
         <div className="factory-foot hint" />
       </div>
     </div>}
@@ -842,7 +842,7 @@ function VehicleBomPanel({p,meta,onChanged,notify}){
           <td><button type="button" className="btn small danger" onClick={()=>del(i)}>删除</button></td>
         </tr>;
       })}</tbody>
-    </table>:<div className="bom-empty">BOM 为空。点击「+ 添加物料行」从零配件库引用 Part No，不重复建档。</div>}
+    </table>:<div className="bom-empty">BOM 为空，点「+ 添加物料行」引用零配件。</div>}
     <div className="bom-foot hint" />
   </div>;
 }

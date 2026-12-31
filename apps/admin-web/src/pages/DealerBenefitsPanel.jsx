@@ -41,7 +41,7 @@ export default function DealerBenefitsPanel({ orders = [] }) {
 
   return <section className="card" style={{ marginBottom: 20 }}>
     <h2 id="portal-dealer-benefits">返利与经销商权益</h2>
-    <p className="hint">返利按已签收 EUR 订单核算并由 ALSVID 审核；权益余额目前仅供查看，不能抵扣采购款。</p>
+    <p className="hint">按已签收 EUR 订单核算；余额暂不可抵扣。</p>
     {error && <p role="alert" className="error-text">{error}</p>}
     {!data ? <p>正在读取权益…</p> : <>
       <p>待审核 {money(data.summary.pending)} · 已批准余额 {money(data.summary.balance)}{data.summary.frozen ? ' · 有返利需要重新核对' : ''}</p>

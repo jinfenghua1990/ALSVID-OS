@@ -63,7 +63,7 @@ export default function PortalAdminPage({ user, active = true }) {
     <header className="padmin-head">
       <div>
         <h2>门户账号与车辆授权</h2>
-        <p className="hint">核实车主、经销商与供应商身份后开通门户账号，并处理车辆授权申请。经销企业、订货对账与退货已迁至「客户与渠道 → 渠道与经销」，门户服务申请迁至「售后服务 → 门户服务申请」。</p>
+        <p className="hint">开通门户账号 · 车辆授权审核</p>
       </div>
       <div className="padmin-head__tools">
         <a className="btn small" href="/my" target="_blank" rel="noreferrer">车主入口 ↗</a>
@@ -138,11 +138,11 @@ export default function PortalAdminPage({ user, active = true }) {
                   <td><div className="cell-stack"><span className="stack-main">{a.reviewedBy || '—'}</span><span className="stack-sub">{timeText(a.reviewedAt)}</span></div></td>
                   <td><span className={'tag ' + (a.enabled ? 'on' : 'off')}>{a.enabled ? '启用' : '停用'}</span></td>
                   <td><div className="padmin-ops">
-                    <button className="btn small" disabled={busy} onClick={() => {
+                    <button type="button" className="btn small" disabled={busy} onClick={() => {
                       if (a.enabled && !window.confirm(`停用后“${a.username}”将无法登录门户，确定停用？`)) return;
                       action(() => portalRequest(`/api/portal-management/accounts/${encodeURIComponent(a.id)}`, 'PATCH', { enabled: !a.enabled }), '账号状态已更新。');
                     }}>{a.enabled ? '停用' : '启用'}</button>
-                    <button className="btn small" disabled={busy} onClick={() => { setReset(a); setNewPassword(''); }}>重置密码</button>
+                    <button type="button" className="btn small" disabled={busy} onClick={() => { setReset(a); setNewPassword(''); }}>重置密码</button>
                   </div></td>
                 </tr>)}
                 {!accounts.length && <tr><td colSpan={6}><div className="padmin-empty"><strong>暂无门户账号</strong>在左侧核实身份后开通第一个门户账号。</div></td></tr>}
@@ -162,11 +162,11 @@ export default function PortalAdminPage({ user, active = true }) {
         <p className="padmin-review__quote">{review.note}</p>
         <div className="field"><label htmlFor="portal-decision">审核说明（批准或撤销都必须填写，将写入审计）</label><textarea id="portal-decision" rows={3} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></div>
         <div className="padmin-review__actions">
-          {(review.status === 'pending' ? [['approve', '核实并批准'], ['reject', '不予批准']] : [['revoke', '确认撤销授权']]).map(([decision, label]) => <button className={'btn ' + (decision === 'approve' ? 'accent' : 'primary')} key={decision} disabled={busy || !note.trim()} onClick={() => action(async () => {
+          {(review.status === 'pending' ? [['approve', '核实并批准'], ['reject', '不予批准']] : [['revoke', '确认撤销授权']]).map(([decision, label]) => <button type="button" className={'btn ' + (decision === 'approve' ? 'accent' : 'primary')} key={decision} disabled={busy || !note.trim()} onClick={() => action(async () => {
             await portalRequest(`/api/portal-management/vehicle-requests/${encodeURIComponent(review.id)}/review`, 'POST', { decision, note });
             setReview(null); setNote('');
           }, '审核结果已保存。')}>{label}</button>)}
-          <button className="btn" disabled={busy} onClick={() => setReview(null)}>取消</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => setReview(null)}>取消</button>
         </div>
       </section>}
 
@@ -190,7 +190,7 @@ export default function PortalAdminPage({ user, active = true }) {
                 <td><span className={'tag ' + (r.status === 'approved' ? 'on' : r.status === 'pending' ? 'plan' : 'off')}>{requestStatus[r.status] || r.status}</span></td>
                 <td><div className="padmin-note" title={r.decisionNote}>{r.decisionNote || '—'}</div></td>
                 <td><div className="padmin-ops">
-                  {['pending', 'approved'].includes(r.status) && <button className="btn small" disabled={busy} onClick={() => { setReview(r); setNote(''); }}>{r.status === 'pending' ? '审核' : '撤销授权'}</button>}
+                  {['pending', 'approved'].includes(r.status) && <button type="button" className="btn small" disabled={busy} onClick={() => { setReview(r); setNote(''); }}>{r.status === 'pending' ? '审核' : '撤销授权'}</button>}
                   {!['pending', 'approved'].includes(r.status) && <span className="muted">—</span>}
                 </div></td>
               </tr>)}

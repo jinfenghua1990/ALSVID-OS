@@ -36,7 +36,7 @@ export default function PublicLocationsAdmin({ active, user }) {
   };
   if (user?.role !== 'admin') return <section className="card">仅管理员可维护公开网点。</section>;
   return <section className="card"><h2>公开网点</h2>
-    <p>只有同时批准公开、授权有效且选择网点类型的记录才会出现在官网。请先核实地址及公开授权。</p>
+    <p>批准公开+授权有效+选网点类型才上官网。</p>
     <button type="button" className="btn" disabled={busy} onClick={() => { sourceVersion.current++; setSource(null); setSourceError(''); setForm(empty()); setError(''); setMessage(''); }}>新增</button>{' '}
     <button type="button" className="btn" disabled={busy} onClick={() => load().catch(() => {})}>刷新</button>
     {error && <p role="alert" className="error-text">{error}</p>}{message && <p role="status">{message}</p>}

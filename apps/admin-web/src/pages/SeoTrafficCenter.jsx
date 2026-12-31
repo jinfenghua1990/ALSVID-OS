@@ -261,7 +261,7 @@ function Conversion({ days }) {
           </div>
         ))}
       </div>
-      <p className="hint">支付成功以 ALSVID 订单实际付清状态为准（paid / shipped / delivered），与浏览器访问成功页无关。</p>
+      <p className="hint">以订单付清状态为准（paid/shipped/delivered）。</p>
     </section>
     <section className="card">
       <div className="card-title">核心指标</div>
@@ -281,7 +281,7 @@ function Conversion({ days }) {
     <section className="card">
       <div className="card-title">商品转化排行（按商品访问量）</div>
       {data.products.length === 0
-        ? <div className="padmin-empty"><strong>暂无商品事件数据</strong><p>商城前端已接入事件采集（ViewProduct / AddToCart / BeginCheckout），当前时间窗口内暂无访客事件记录。</p></div>
+        ? <div className="padmin-empty"><strong>暂无商品事件数据</strong><p>事件已接入；本时段暂无访客事件。</p></div>
         : <table className="grid">
           <thead><tr><th>商品</th><th>SKU</th><th>访问量</th><th>加购</th><th>结账</th><th>转化率</th></tr></thead>
           <tbody>{data.products.map(item => (
@@ -395,12 +395,12 @@ function ShopHead({ sources, onSaved }) {
   const configured = sources.filter(item => item.configured && item.enabled).length;
   return <section className="card">
     <div className="card-title">SEO 与流量中心<span className="card-sub">搜索引擎优化与网站访问分析</span></div>
-    <p className="hint">商城运营负责独立站内部的访问与成交分析；站外推广数据在「市场部」。全部数据源统一在这里连接和查看，运营人员无需分别登录外部后台。</p>
+    <p className="hint">站内分析在此；站外推广在「市场部」。</p>
     <div className="stat-row">
       <div className="stat"><span>已连接数据源</span><strong>{configured} / {sources.length || 7}</strong></div>
       <div className="stat"><span>数据来源</span><strong className="mono">Plausible · GSC · SerpBear · GoAccess · Cloudflare · Lighthouse · CrUX</strong></div>
     </div>
-    <p className="hint">未接入的数据源会显示「未接入」并给出接入步骤；不会用 0 填充，避免把「没接上」误读成「没流量」。</p>
+    <p className="hint">未接入显示「未接入」，不用 0 填充。</p>
     <button className="btn small" type="button" onClick={onSaved}>刷新数据源状态</button>
   </section>;
 }

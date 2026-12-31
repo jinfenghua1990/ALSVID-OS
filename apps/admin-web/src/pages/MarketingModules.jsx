@@ -129,7 +129,7 @@ function UtmBuilderCard() {
       <code style={{ flex: 1, padding: '8px 10px', background: '#f4f4f1', borderRadius: 6, wordBreak: 'break-all' }}>{builtUrl || '请输入完整 http(s) 落地页链接'}</code>
       <button type="button" className="btn primary small" disabled={!builtUrl} onClick={copy}>{copied ? '已复制 ✓' : '复制推广链接'}</button>
     </div>
-    {offDomain && builtUrl && <p className="error-text">提示：落地页域名不是 alsvidbike.com，UTM 归因可能无法回传商城，请确认是否 intentional 外链。</p>}
+    {offDomain && builtUrl && <p className="error-text">非 alsvidbike.com 域名，UTM 可能无法回传。</p>}
     {copyError && <p className="error-text" role="alert">{copyError}</p>}
   </section>;
 }

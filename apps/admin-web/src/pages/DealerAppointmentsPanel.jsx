@@ -60,7 +60,7 @@ export default function DealerAppointmentsPanel() {
 
   return <section className="card" style={{ marginBottom: 20 }}>
     <h2 id="portal-dealer-appointments">客户试骑预约</h2>
-    <p className="hint">仅显示客户同意向所选经销商分享联系方式的预约。时间按当前浏览器时区处理。</p>
+    <p className="hint">仅显示已同意分享联系方式的预约。</p>
     {error && <p role="alert" className="error-text">{error}</p>}
     {!data ? <p>正在读取预约…</p> : <>
       <h3>开放时段</h3>

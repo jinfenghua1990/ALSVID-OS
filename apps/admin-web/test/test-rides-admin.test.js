@@ -29,7 +29,7 @@ test('test-ride management renders only for administrators', async t => {
   const { default: TestRidesAdmin } = await vite.ssrLoadModule('/src/pages/TestRidesAdmin.jsx');
   const render = role => renderToStaticMarkup(React.createElement(TestRidesAdmin, { user: { role } }));
   assert.match(render('admin'), /试骑意向/);
-  assert.match(render('admin'), /不代表试骑时间、地点、订单或付款已确认/);
+  assert.match(render('admin'), /仅意向记录，未确认时间\/地点\/付款/);
   assert.match(render('viewer'), /仅管理员可查看试骑意向/);
   assert.doesNotMatch(render('viewer'), /刷新列表/);
 });

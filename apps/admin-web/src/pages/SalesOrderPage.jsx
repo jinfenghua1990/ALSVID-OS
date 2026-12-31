@@ -222,11 +222,11 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
 
   const actionFor=order=>{
     if(!admin||order.status==='CANCELLED'||order.status==='COMPLETED'||order.status==='DELIVERED')return null;
-    if(order.status==='WAIT_WAREHOUSE_PICK')return <button className="btn small" disabled={busy} onClick={()=>setReadyForm({order,vins:'',motorNo:'',factoryCost:''})}>拣货登记 VIN</button>;
-    if(order.status==='WAIT_PRODUCTION')return <button className="btn small" disabled={busy} onClick={()=>actStart(order)}>开工生产</button>;
-    if(order.status==='IN_PRODUCTION')return <button className="btn small" disabled={busy} onClick={()=>setReadyForm({order,vins:'',motorNo:'',factoryCost:''})}>完工交货</button>;
-    if(order.status==='READY_TO_SHIP')return <button className="btn small" disabled={busy} onClick={()=>setShipForm({order,carrier:'',trackingNo:'',etaDate:'',freightCost:''})}>登记出运</button>;
-    if(order.status==='IN_TRANSIT')return <button className="btn small" disabled={busy} onClick={()=>actDeliver(order)}>登记妥投</button>;
+    if(order.status==='WAIT_WAREHOUSE_PICK')return <button type="button" className="btn small" disabled={busy} onClick={()=>setReadyForm({order,vins:'',motorNo:'',factoryCost:''})}>拣货登记 VIN</button>;
+    if(order.status==='WAIT_PRODUCTION')return <button type="button" className="btn small" disabled={busy} onClick={()=>actStart(order)}>开工生产</button>;
+    if(order.status==='IN_PRODUCTION')return <button type="button" className="btn small" disabled={busy} onClick={()=>setReadyForm({order,vins:'',motorNo:'',factoryCost:''})}>完工交货</button>;
+    if(order.status==='READY_TO_SHIP')return <button type="button" className="btn small" disabled={busy} onClick={()=>setShipForm({order,carrier:'',trackingNo:'',etaDate:'',freightCost:''})}>登记出运</button>;
+    if(order.status==='IN_TRANSIT')return <button type="button" className="btn small" disabled={busy} onClick={()=>actDeliver(order)}>登记妥投</button>;
     return null;
   };
 
@@ -289,8 +289,8 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
         <p className="hint">{section==='overview'?'查看订单履约、交期预警、回款健康度与近期趋势。':'B2B 销售订单主账本：下单即路由履约——目标仓现货够就走仓库现货出库，不够就工厂直发并自动生成生产单。'}</p>
       </div>
       <div className="prod-head__actions">
-        <button className="btn" disabled={loading} onClick={()=>load()}>{loading?'刷新中…':'刷新'}</button>
-        {section==='orders'&&admin&&<button className="btn primary" onClick={openCreate}>＋ 新建 B2B 订单</button>}
+        <button type="button" className="btn" disabled={loading} onClick={()=>load()}>{loading?'刷新中…':'刷新'}</button>
+        {section==='orders'&&admin&&<button type="button" className="btn primary" onClick={openCreate}>＋ 新建 B2B 订单</button>}
       </div>
     </header>
 
@@ -310,16 +310,16 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
         {statusTabs.map(([key,label,count])=><button key={key||'all'} type="button" className={'btn small'+(status===key?' primary':'')} onClick={()=>setStatus(key)}>{label} {count}</button>)}
         <span style={{flex:1}}/>
         <label className="field" style={{maxWidth:280}}><input type="search" placeholder="单号 / 客户 / SKU / VIN / 运单号" value={query} onChange={event=>setQuery(event.target.value)}/></label>
-        <button className="btn small" onClick={exportOrders}>导出{picked.length?`选中 ${picked.length} 单`:'全部'}</button>
+        <button type="button" className="btn small" onClick={exportOrders}>导出{picked.length?`选中 ${picked.length} 单`:'全部'}</button>
       </div>
 
       {picked.length>0&&<div className="row" style={{flexWrap:'wrap',margin:'10px 0',padding:'8px 12px',border:'1px solid var(--accent)',borderRadius:'var(--radius)',background:'var(--accent-soft)'}}>
         <strong>已选 {picked.length} 单</strong>
-        {user?.role==='admin'&&<button className="btn small" disabled={busy} onClick={openBulkDue}>批量改交期</button>}
-        {user?.role==='admin'&&<button className="btn small" disabled={busy} onClick={openBulkShip}>批量出运</button>}
-        <button className="btn small" disabled={busy} onClick={exportOrders}>导出选中</button>
+        {user?.role==='admin'&&<button type="button" className="btn small" disabled={busy} onClick={openBulkDue}>批量改交期</button>}
+        {user?.role==='admin'&&<button type="button" className="btn small" disabled={busy} onClick={openBulkShip}>批量出运</button>}
+        <button type="button" className="btn small" disabled={busy} onClick={exportOrders}>导出选中</button>
         <span style={{flex:1}}/>
-        <button className="btn small" onClick={()=>setPicked([])}>清除选择</button>
+        <button type="button" className="btn small" onClick={()=>setPicked([])}>清除选择</button>
       </div>}
 
       {loading?<p role="status">正在读取订单…</p>:(rows.length?<div className="table-scroll"><table className="table">
@@ -338,7 +338,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
           <td><span className={'tag '+(STATUS_TONE[order.status]||'')}>{summary?.statusLabels?.[order.status]||order.status}</span></td>
           <td>{day(order.due_date)}{overdue(order)&&<small className="block" style={{color:'var(--danger)'}}>已逾期</small>}</td>
           <td>{order.tracking_no||'—'}<small className="block">{order.carrier||''}</small></td>
-          <td className="nowrap">{actionFor(order)} {admin&&!['DELIVERED','COMPLETED','CANCELLED'].includes(order.status)&&<button className="btn small" disabled={busy} onClick={()=>actCancel(order)}>取消</button>}</td>
+          <td className="nowrap">{actionFor(order)} {admin&&!['DELIVERED','COMPLETED','CANCELLED'].includes(order.status)&&<button type="button" className="btn small" disabled={busy} onClick={()=>actCancel(order)}>取消</button>}</td>
         </tr>)}</tbody>
       </table></div>:<p className="hint">还没有销售订单。点右上角「新建 B2B 订单」下第一单。</p>)}
     </section>
@@ -348,7 +348,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
         <h3>{detail.order.order_no} · {detail.order.customer_name||'未指定客户'}</h3>
         <span className={'tag '+(STATUS_TONE[detail.order.status]||'')}>{detail.statusLabel}</span>
         <span style={{flex:1}}/>
-        <button className="btn small" onClick={()=>setDetail(null)}>收起</button>
+        <button type="button" className="btn small" onClick={()=>setDetail(null)}>收起</button>
       </div>
       <div className="so-stage-grid">{detailStages.map((stage,index)=><article key={stage.title} className={`so-stage ${stage.done?'is-done':''} ${stage.active?'is-active':''}`}><small>STAGE {String(index+1).padStart(2,'0')}</small><strong>{stage.title}</strong><span>{stage.meta}</span></article>)}</div>
       <div className="form-grid" style={{marginTop:12}}>
@@ -381,11 +381,11 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
       </div>
 
       <aside className="so-detail-side">
-        <section className="so-detail-card"><h4>金额与成本结算</h4><div className="so-money-row"><span>销售金额</span><strong>{money(orderDetail.sale_amount,orderDetail.currency)}<small className="block">折人民币 {cny(costSummary.revenueCny)}</small></strong></div><div className="so-money-row"><span>工厂/采购成本{costSummary.estimated?' · 关联 PO 预估':''}</span><strong>{cny(costSummary.factoryCostCny)}</strong></div><div className="so-money-row"><span>国际运费</span><strong>{cny(costSummary.freightCostCny)}</strong></div><div className="so-money-row is-total"><span>综合成本{costSummary.estimated?'（预估）':''}</span><strong>{cny(costSummary.totalCostCny)}{hasCost?'':' · 待归集'}</strong></div><div className="so-money-row is-total"><span>毛利{costSummary.estimated?'（预估）':'（已归集成本）'}</span><strong className={hasCost?(costSummary.grossProfitCny>=0?'so-qty-in':'so-qty-out'):''}>{hasCost?`${cny(costSummary.grossProfitCny)} · ${costSummary.grossMargin}%`:'待归集成本后计算'}</strong></div><p className="hint">成本与折算收入统一按人民币展示；关联生产单成本尚未归集到销售订单时标为预估。</p></section>
+        <section className="so-detail-card"><h4>金额与成本结算</h4><div className="so-money-row"><span>销售金额</span><strong>{money(orderDetail.sale_amount,orderDetail.currency)}<small className="block">折人民币 {cny(costSummary.revenueCny)}</small></strong></div><div className="so-money-row"><span>工厂/采购成本{costSummary.estimated?' · 关联 PO 预估':''}</span><strong>{cny(costSummary.factoryCostCny)}</strong></div><div className="so-money-row"><span>国际运费</span><strong>{cny(costSummary.freightCostCny)}</strong></div><div className="so-money-row is-total"><span>综合成本{costSummary.estimated?'（预估）':''}</span><strong>{cny(costSummary.totalCostCny)}{hasCost?'':' · 待归集'}</strong></div><div className="so-money-row is-total"><span>毛利{costSummary.estimated?'（预估）':'（已归集成本）'}</span><strong className={hasCost?(costSummary.grossProfitCny>=0?'so-qty-in':'so-qty-out'):''}>{hasCost?`${cny(costSummary.grossProfitCny)} · ${costSummary.grossMargin}%`:'待归集成本后计算'}</strong></div><p className="hint">人民币口径；生产成本未归集时标预估。</p></section>
         <section className="so-detail-card"><h4>履约摘要</h4><p>{FULFILL_LABEL[orderDetail.fulfillment_type]||orderDetail.fulfillment_type||'—'}</p><p className="hint">{orderDetail.fulfillment_reason||'暂无履约说明'}</p>{orderDetail.note&&<p className="hint">备注：{orderDetail.note}</p>}</section>
         <section className="so-detail-card"><h4>整车资产</h4>{detail.asset?<dl><div><dt>VIN</dt><dd>{detail.asset.vin||orderDetail.vin}</dd></div><div><dt>资产归属</dt><dd>{({STOCK:'实体仓在库',VIRTUAL:'虚拟仓待出库',IN_TRANSIT:'国际在途',CUSTOMER:'买方持有'})[detail.asset.owner_state]||detail.asset.owner_state||'—'}</dd></div><div><dt>资产状态</dt><dd>{detail.asset.asset_status||'—'}</dd></div></dl>:<p className="hint">尚未登记 VIN 资产。</p>}</section>
       </aside></div>
-      <section className="so-detail-card so-tracking-card"><div className="row" style={{marginBottom:10}}><h4 style={{margin:0}}>物流事件</h4><span className="hint">{detail.asset?`资产归属：${({STOCK:'实体仓在库',VIRTUAL:'虚拟仓待出库',IN_TRANSIT:'国际在途',CUSTOMER:'买方持有'})[detail.asset.owner_state]||detail.asset.owner_state}`:'尚未登记 VIN 资产'}</span><span style={{flex:1}}/><button className="btn small" onClick={()=>openDetail(detail.order.id)}>刷新</button></div>
+      <section className="so-detail-card so-tracking-card"><div className="row" style={{marginBottom:10}}><h4 style={{margin:0}}>物流事件</h4><span className="hint">{detail.asset?`资产归属：${({STOCK:'实体仓在库',VIRTUAL:'虚拟仓待出库',IN_TRANSIT:'国际在途',CUSTOMER:'买方持有'})[detail.asset.owner_state]||detail.asset.owner_state}`:'尚未登记 VIN 资产'}</span><span style={{flex:1}}/><button type="button" className="btn small" onClick={()=>openDetail(detail.order.id)}>刷新</button></div>
       {(detail.tracking||[]).length?<div className="table-scroll"><table className="table">
         <thead><tr><th>业务时间</th><th>状态</th><th>位置</th><th>来源</th><th>备注</th><th>登记人</th></tr></thead>
         <tbody>{detail.tracking.map(item=><tr key={item.id}>
@@ -396,12 +396,12 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
           <td>{item.note||'—'}</td>
           <td>{item.actor||'—'}</td>
         </tr>)}</tbody>
-      </table></div>:<p className="hint">还没有物流事件。订单出运后会自动写入「已揽收」，后续可在「生产交付 › 物流跟踪」里逐条登记。</p>}</section>
+      </table></div>:<p className="hint">暂无物流事件，出运后自动写入「已揽收」。</p>}</section>
     </section>}
 
     {form&&<div className="modal-backdrop" role="presentation"><form className="card form-panel" onSubmit={submitCreate}>
       <div className="row"><h2>新建 B2B 销售订单</h2><span style={{flex:1}}/><button type="button" className="btn" onClick={()=>setForm(null)}>关闭</button></div>
-      <p className="hint">提交后系统自动判定履约路径：目标仓有现货即走仓库出库，否则按以销定产生成生产单。</p>
+      <p className="hint">有现货走出库，否则生成生产单。</p>
       <div className="form-grid">
         <label className="field">客户<select value={form.customerId} onChange={event=>pickCustomer(event.target.value)}><option value="">不关联客户（手工填写）</option>{customerOptions.map(customer=><option key={customer.id} value={customer.id}>{customer.code?`${customer.code} · `:''}{customer.name}</option>)}</select></label>
         <label className="field">客户名称<input maxLength="120" value={form.customerName} onChange={event=>setForm({...form,customerName:event.target.value})}/></label>
@@ -435,7 +435,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
 
     {shipForm&&<div className="modal-backdrop" role="presentation"><form className="card form-panel" onSubmit={submitShip}>
       <div className="row"><h2>{shipForm.order.order_no} · 登记出运</h2><span style={{flex:1}}/><button type="button" className="btn" onClick={()=>setShipForm(null)}>关闭</button></div>
-      <p className="hint">确认出运后会生成订单包裹和物流事件，可在订单详情及物流跟踪中查看。</p>
+      <p className="hint">出运后生成包裹与物流事件。</p>
       <div className="form-grid">
         <label className="field">承运商<input maxLength="60" value={shipForm.carrier} onChange={event=>setShipForm({...shipForm,carrier:event.target.value})} placeholder="DHL / DPD / 货代名称"/></label>
         <label className="field">运单号 *<input required maxLength="80" value={shipForm.trackingNo} onChange={event=>setShipForm({...shipForm,trackingNo:event.target.value})}/></label>
@@ -446,7 +446,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
     </form></div>}
     {bulkDue&&<div className="modal-backdrop" role="presentation"><form className="card form-panel" onSubmit={event=>{event.preventDefault();doBulk('due',{dueDate:bulkDue.dueDate})}}>
       <div className="row"><h2>批量调整交期 · {picked.length} 单</h2><span style={{flex:1}}/><button type="button" className="btn" onClick={()=>setBulkDue(null)}>关闭</button></div>
-      <p className="hint">已出运、已妥投、已取消的单会被逐单跳过，不影响其他单；生产单的计划完工日会同步更新。</p>
+      <p className="hint">已出运/妥投/取消自动跳过；完工日同步。</p>
       <div className="form-grid">
         <label className="field">新的交期 *<input type="date" required value={bulkDue.dueDate} onChange={event=>setBulkDue({...bulkDue,dueDate:event.target.value})}/></label>
         <div className="field"><label>快捷调整</label><div className="row">{[-7,0,7,14,30].map(offset=><button key={offset} type="button" className="btn small" onClick={()=>{const d=new Date();d.setDate(d.getDate()+offset);setBulkDue({...bulkDue,dueDate:d.toISOString().slice(0,10)})}}>{offset===0?'今天':offset>0?`+${offset} 天`:`${offset} 天`}</button>)}</div></div>
@@ -456,7 +456,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
 
     {bulkShip&&<div className="modal-backdrop" role="presentation"><form className="card form-panel" onSubmit={event=>{event.preventDefault();doBulk('ship',{carrier:bulkShip.carrier,etaDate:bulkShip.etaDate||null,shipments:bulkShip.rows})}}>
       <div className="row"><h2>批量出运 · {bulkShip.rows.length} 单</h2><span style={{flex:1}}/><button type="button" className="btn" onClick={()=>setBulkShip(null)}>关闭</button></div>
-      <p className="hint">每单必须单独填运单号；未填的会被跳过并逐条回传原因。已登记 VIN 的订单才能出运。</p>
+      <p className="hint">逐单填运单号；已登记 VIN 才可出运。</p>
       <div className="form-grid">
         <label className="field">统一承运商<input maxLength="60" value={bulkShip.carrier} onChange={event=>setBulkShip({...bulkShip,carrier:event.target.value})} placeholder="可留空，在下方逐单填写"/></label>
         <label className="field">统一预计到港<input type="date" value={bulkShip.etaDate} onChange={event=>setBulkShip({...bulkShip,etaDate:event.target.value})}/></label>

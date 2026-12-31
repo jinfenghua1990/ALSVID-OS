@@ -22,7 +22,7 @@ const SECTIONS = {
 
 export default function MarketingCenterPage({ section = 'overview', active = true, user }) {
   if (section === 'materials') return <div className="page">
-    <header className="prod-head"><div><div className="prod-head__eyebrow">MARKETING DEPT · 市场部</div><h2>营销素材</h2><p className="hint">与全站素材库 V2 共用统一资产池 · 分类、检索、版本及使用记录</p></div></header>
+    <header className="prod-head"><div><div className="prod-head__eyebrow">MARKETING DEPT · 市场部</div><h2>营销素材</h2><p className="hint">与素材库 V2 共用资产池</p></div></header>
     <AssetWorkspaceV2 active={active} user={user} embedded initialView="marketing" title="营销素材中心" subtitle="市场推广、主 KV、海报与多媒体宣传资产"/>
   </div>;
   // 市场部新增八个子模块由 MarketingModules 承载；优惠券/返利/触达保留原结构
@@ -43,7 +43,7 @@ export default function MarketingCenterPage({ section = 'overview', active = tru
     </header>
     <section className="card">
       <h3>模块规划</h3>
-      <p className="hint">当前仅建立功能结构，不执行发券、返利结算、邮件或推送。</p>
+      <p className="hint">框架页：暂不发券/结算/推送。</p>
       <div className="metric-grid">
         {item.items.map((label, index) => <article className="metric-card" key={label}>
           <span className="metric-label">功能 {String(index + 1).padStart(2, '0')}</span>

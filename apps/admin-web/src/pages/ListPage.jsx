@@ -362,8 +362,8 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
     <div>
       <div className="page-title">
         <div>
-          <h2 />
-          {!isVehicle && <p className="hint" />}
+          
+          {!isVehicle && null}
         </div>
       </div>
 
@@ -393,7 +393,7 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
             <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="2.5" width="13" height="2.6" rx="1" /><rect x="1.5" y="6.7" width="13" height="2.6" rx="1" /><rect x="1.5" y="10.9" width="13" height="2.6" rx="1" /></svg>
           </button>
         </span>}
-        {user.role === 'admin' && <button className="pc-btn-create" onClick={() => onCreate(kind)}>＋ 新建{isVehicle ? '车型' : '零配件'}</button>}
+        {user.role === 'admin' && <button type="button" className="pc-btn-create" onClick={() => onCreate(kind)}>＋ 新建{isVehicle ? '车型' : '零配件'}</button>}
       </div>
       {error&&<p className="error-text" role="alert">{error} <button type="button" className="btn small" disabled={loading} onClick={refresh}>重新加载</button></p>}
 
@@ -476,7 +476,7 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
               {isVehicle && <td>{complianceOf(p) ? <span className="pill">{complianceOf(p)}</span> : <span className="pending">—</span>}</td>}
               <td>{statusTag(p.status)}</td>
               <td className="col-actions">
-                <button className="btn small" onClick={() => onEdit(p.id)}>{user.role === 'admin' ? '管理详情' : '查看'}</button>
+                <button type="button" className="btn small" onClick={() => onEdit(p.id)}>{user.role === 'admin' ? '管理详情' : '查看'}</button>
                 {user.role === 'admin' && <ActionMenu items={[
                   { label: p.status === '停用' ? '启用车型' : '停用车型', disabled: patching === 'status:' + p.id, onClick: () => toggleStatus(p) },
                   { label: removing === p.id ? '删除中…' : '删除车型', danger: true, disabled: removing === p.id || p.status !== '停用', onClick: () => removeProduct(p) },
@@ -517,8 +517,8 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
                             ? <button type="button" className="bom-link mono-strong" onClick={() => onOpenBom?.(p.id)}>✓ {bomVersion}</button>
                             : <span className="pending">—</span>}</td>
                           <td className="col-actions">{user.role === 'admin' && <>
-                            <button className="link-action" onClick={() => onEdit(p.id)}>编辑物料</button>
-                            <button className="link-action" disabled={patching === 'sku:' + s.sku} onClick={() => toggleSku(p, s)}>{s.disabled ? '启用' : '停用'}</button>
+                            <button type="button" className="link-action" onClick={() => onEdit(p.id)}>编辑物料</button>
+                            <button type="button" className="link-action" disabled={patching === 'sku:' + s.sku} onClick={() => toggleSku(p, s)}>{s.disabled ? '启用' : '停用'}</button>
                           </>}</td>
                         </tr>)}</tbody>
                       </table>
@@ -569,7 +569,7 @@ export function CreateDrawer({ kind, meta, onClose, onCreated }) {
     <div className="mask" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal" style={{ width: 560 }}>
         <div className="modal-head"><h3>新建{isVehicle ? '整车产品' : '零配件'}</h3>
-          <button className="btn small" onClick={onClose}>关闭</button></div>
+          <button type="button" className="btn small" onClick={onClose}>关闭</button></div>
         <div className="modal-body">
           <div className="form-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <div className="field fg-span"><label>名称 <span className="req">*</span></label>
@@ -598,8 +598,8 @@ export function CreateDrawer({ kind, meta, onClose, onCreated }) {
           {err && <div className="error-text mt8">{err}</div>}
         </div>
         <div className="modal-foot">
-          <button className="btn" onClick={onClose}>取消</button>
-          <button className="btn primary" onClick={submit}>创建并进入编辑器</button>
+          <button type="button" className="btn" onClick={onClose}>取消</button>
+          <button type="button" className="btn primary" onClick={submit}>创建并进入编辑器</button>
         </div>
       </div>
     </div>

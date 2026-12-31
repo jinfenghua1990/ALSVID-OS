@@ -233,7 +233,7 @@ export default function ShopProductList({
   );
   if (counts.unpublished) tips.push(
     <span key="unpublished">
-      有 <b>{counts.unpublished}</b> 个商品填了价格但没勾「官网公开」，官网列表和商品详情页都不会显示金额。
+      有 <b>{counts.unpublished}</b> 个商品未勾「官网公开」，官网不显示金额。
       <button type="button" className="shop-tips__link" onClick={() => setTab('unpublished')}>查看未公开 →</button>
     </span>,
   );

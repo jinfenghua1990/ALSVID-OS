@@ -124,7 +124,7 @@ export default function ProductPriceDialog({ product, onClose, onChanged }) {
       <div className="modal-body">
         {error && <p className="shop-modal__error" role="alert">{error}</p>}
         {message && <p className="hint pub-message" role="status">{message}</p>}
-        <p className="hint">价格按 SKU + 币种维护。只有勾选「官网公开」的报价才会在官网列表、商品详情页和购物车生效。列表金额目前只汇总 EUR，CNY 报价会保存但不在列表价格列展示。</p>
+        <p className="hint">按 SKU+币种维护；勾「官网公开」才在官网生效。列表只汇总 EUR。</p>
         {loading ? <p className="hint">正在读取报价…</p> : rows.length ? (
           <table className="table price-table">
             <thead>

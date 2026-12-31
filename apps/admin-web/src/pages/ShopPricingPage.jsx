@@ -214,7 +214,7 @@ export default function ShopPricingPage() {
           <button type="button" className="btn primary small" disabled={!cloudDisplay.canSave} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>
         </div>
       </div>
-      <p className="hint">价格录入与前台展示统一使用欧元（EUR），毛利与利润按汇率折算成人民币（RMB）核算。汇率由财务口径维护，仅用于测算，不改变商品档案。</p>
+      <p className="hint">前台价 EUR；毛利按财务汇率折 RMB 测算。</p>
       {cloud.message && <div className="notice ok">{cloud.message}</div>}
       {cloud.error && <div className="notice warn" role="alert">{cloud.error}</div>}
       <div className="tabs">
@@ -225,7 +225,7 @@ export default function ShopPricingPage() {
 
     {tab === 'price' && <>
       <section className="card shop-grid">
-        <div className="shop-grid__head"><div><div className="card-title">商品价格</div><p className="hint">按商品查看官网价格；点击“设置价格”维护各 SKU 的 EUR / CNY 报价。</p></div><span className="tag">汇率 1 EUR = {rate == null ? '—' : rate} CNY</span></div>
+        <div className="shop-grid__head"><div><div className="card-title">商品价格</div><p className="hint">点「设置价格」维护各 SKU 报价。</p></div><span className="tag">汇率 1 EUR = {rate == null ? '—' : rate} CNY</span></div>
         {productsError && <div className="notice warn" role="alert">{productsError}</div>}
         <div className="table-scroll"><table className="table shop-price-list"><thead><tr><th>商品</th><th>车型 / 类型</th><th>SKU 数</th><th>官网价格</th><th>人民币参考</th><th>状态</th><th>操作</th></tr></thead><tbody>
           {productsLoading ? <tr><td colSpan="7" className="shop-empty">正在加载价格清单…</td></tr> : products.length === 0 ? <tr><td colSpan="7" className="shop-empty">暂无产品，请先在产品模块建立产品。</td></tr> : products.map(product => {
@@ -250,7 +250,7 @@ export default function ShopPricingPage() {
     {tab === 'coupons' && <>
       <section className="card">
         <div className="card-title with-tag">优惠券<span className="tag">{config.coupons.length} 张 · 面额 EUR</span></div>
-        <p className="hint">满减券按欧元金额直减；折扣券按折数计价（如 8.5 表示 8.5 折）。门槛留空表示无门槛。</p>
+        <p className="hint">满减按 EUR 直减；折扣填折数（如 8.5）。门槛空 = 无门槛。</p>
         <div className="form-grid">
           <div className="field"><label>优惠券名称</label><input value={couponDraft.name} placeholder="例如 预售早鸟券" onChange={e => setCouponDraft(d => ({ ...d, name: e.target.value }))}/></div>
           <div className="field"><label>券类型</label>
@@ -297,7 +297,7 @@ export default function ShopPricingPage() {
     {tab === 'newcomer' && <>
       <section className="card">
         <div className="card-title with-tag">新人有礼<span className="tag">{newcomer.enabled ? '已开启' : '已关闭'}</span></div>
-        <p className="hint">新用户注册后自动获得首单立减与赠券；金额按欧元录入，赠送时同步折算人民币展示。</p>
+        <p className="hint">注册自动发首单立减与赠券（EUR 录入）。</p>
         <div className="form-grid">
           <div className="field"><label>新人礼开关</label>
             <select value={newcomer.enabled ? 'on' : 'off'} onChange={e => setNewcomer('enabled', e.target.value === 'on')}>

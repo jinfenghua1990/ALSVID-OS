@@ -35,6 +35,19 @@ const STATUS_LABEL = {
   READY_TO_SHIP: '待出运', IN_TRANSIT: '在途', DELIVERED: '已交付', COMPLETED: '已完成', CANCELLED: '已取消',
 };
 
+// 待报价（submitted）从提交起就计入 AI 提醒：未超 3 天标黄提醒报价，超 3 天升级标红，
+// 两档按时间切分不重复计数（复测异常：新询价待报价时 AI 显示「无异常」）。
+const ANOMALY_CHECKS = [
+  ['sf-pending-quote', 'amber', 'storefront', '商城询价待报价', `SELECT count(*)::int AS n FROM storefront_orders WHERE status='submitted' AND created_at >= now() - interval '3 days'`, ['mall', 'orders']],
+  ['sf-stale-quote', 'red', 'storefront', '商城询价超 3 天未报价', `SELECT count(*)::int AS n FROM storefront_orders WHERE status='submitted' AND created_at < now() - interval '3 days'`, ['mall', 'orders']],
+  ['sf-stale-ship', 'amber', 'storefront', '商城已收款超 3 天未发货', `SELECT count(*)::int AS n FROM storefront_orders WHERE status='paid' AND created_at < now() - interval '3 days'`, ['mall', 'orders']],
+  ['sf-zero', 'red', 'storefront', '商城订单金额为 0', `SELECT count(*)::int AS n FROM storefront_orders WHERE subtotal_minor=0 AND status NOT IN ('declined','cancelled')`, ['mall', 'orders']],
+  ['dl-pending-quote', 'amber', 'dealer', '经销订货待报价', `SELECT count(*)::int AS n FROM dealer_orders WHERE status='submitted' AND created_at >= now() - interval '3 days'`, ['b2b', 'dealerOrders']],
+  ['dl-stale-quote', 'red', 'dealer', '经销订货超 3 天未报价', `SELECT count(*)::int AS n FROM dealer_orders WHERE status='submitted' AND created_at < now() - interval '3 days'`, ['b2b', 'dealerOrders']],
+  ['dl-stale-deliver', 'amber', 'dealer', '经销已发货超 14 天未签收', `SELECT count(*)::int AS n FROM dealer_orders WHERE status='shipped' AND created_at < now() - interval '14 days'`, ['b2b', 'dealerOrders']],
+  ['bs-stale', 'amber', 'sales', 'B2B 待生产/待拣货超 7 天', `SELECT count(*)::int AS n FROM sales_orders WHERE status IN ('WAIT_WAREHOUSE_PICK','WAIT_PRODUCTION') AND created_at < now() - interval '7 days'`, ['b2b-channels', 'sales']],
+];
+
 function bucketOf(chain, status) {
   const map = BUCKETS[chain] || {};
   for (const [bucket, statuses] of Object.entries(map)) if (statuses.includes(status)) return bucket;
@@ -108,14 +121,7 @@ function createOrderOverview(url) {
   // AI 辅助审核（规则引擎，一人拍板）：只标红/黄提醒，不锁单、不自动改状态。
   // 确认忽略写 audit_log，7 天内不再提醒同一异常键。
   async function anomalies() {
-    const checks = [
-      ['sf-stale-quote', 'red', 'storefront', '商城询价超 3 天未报价', `SELECT count(*)::int AS n FROM storefront_orders WHERE status='submitted' AND created_at < now() - interval '3 days'`, ['mall', 'orders']],
-      ['sf-stale-ship', 'amber', 'storefront', '商城已收款超 3 天未发货', `SELECT count(*)::int AS n FROM storefront_orders WHERE status='paid' AND created_at < now() - interval '3 days'`, ['mall', 'orders']],
-      ['sf-zero', 'red', 'storefront', '商城订单金额为 0', `SELECT count(*)::int AS n FROM storefront_orders WHERE subtotal_minor=0 AND status NOT IN ('declined','cancelled')`, ['mall', 'orders']],
-      ['dl-stale-quote', 'red', 'dealer', '经销订货超 3 天未报价', `SELECT count(*)::int AS n FROM dealer_orders WHERE status='submitted' AND created_at < now() - interval '3 days'`, ['b2b', 'dealerOrders']],
-      ['dl-stale-deliver', 'amber', 'dealer', '经销已发货超 14 天未签收', `SELECT count(*)::int AS n FROM dealer_orders WHERE status='shipped' AND created_at < now() - interval '14 days'`, ['b2b', 'dealerOrders']],
-      ['bs-stale', 'amber', 'sales', 'B2B 待生产/待拣货超 7 天', `SELECT count(*)::int AS n FROM sales_orders WHERE status IN ('WAIT_WAREHOUSE_PICK','WAIT_PRODUCTION') AND created_at < now() - interval '7 days'`, ['b2b-channels', 'sales']],
-    ];
+    const checks = ANOMALY_CHECKS;
     const acked = new Set();
     try {
       const rows = (await pool.query("SELECT target FROM audit_log WHERE action='ai.anomaly.ack' AND created_at > now() - interval '7 days'")).rows;
@@ -167,4 +173,4 @@ function registerOrderOverviewRoutes(app, store) {
   });
 }
 
-module.exports = { BUCKETS, STATUS_LABEL, bucketOf, summarizeChain, createOrderOverview, registerOrderOverviewRoutes };
+module.exports = { BUCKETS, STATUS_LABEL, ANOMALY_CHECKS, bucketOf, summarizeChain, createOrderOverview, registerOrderOverviewRoutes };

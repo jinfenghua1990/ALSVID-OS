@@ -20,6 +20,26 @@ function foldEntries(events) {
   return [...map.values()].sort((a, b) => String(a.model).localeCompare(String(b.model)) || String(a.title).localeCompare(String(b.title)));
 }
 
+// 保存校验（前后端同一口径）：说明书/下载必须有链接，FAQ/故障诊断必须有内容，
+// 不能只填标题就发布成一条点不开、没内容的空条目（复测异常）。
+function validateEntry(input) {
+  const entry = {
+    id: clean(input?.id, 64) || uuidv7(),
+    model: clean(input?.model, 40) || '通用',
+    kind: KINDS.includes(input?.kind) ? input.kind : fail('类型无效'),
+    title: clean(input?.title, 160),
+    url: clean(input?.url, 500),
+    body: clean(input?.body, 4000),
+    locale: ['zh', 'de', 'en'].includes(input?.locale) ? input.locale : 'zh',
+    status: input?.status === 'draft' ? 'draft' : 'published',
+  };
+  if (!entry.title) fail('标题必填');
+  if (entry.url && !/^https?:\/\/\S+$/.test(entry.url)) fail('链接须为 http(s) 地址');
+  if (['manual', 'download'].includes(entry.kind) && !entry.url) fail('说明书/下载必须填写链接');
+  if (['faq', 'diagnosis'].includes(entry.kind) && !entry.body) fail('FAQ/故障诊断必须填写内容');
+  return entry;
+}
+
 function createTechSupport(url) {
   const pool = createPool(url, { max: 4, connectionTimeoutMillis: 15000 });
   async function list() {
@@ -28,19 +48,7 @@ function createTechSupport(url) {
     return { entries: foldEntries(rows), kinds: KINDS };
   }
   async function save(actor, input) {
-    const entry = {
-      id: clean(input.id, 64) || uuidv7(),
-      model: clean(input.model, 40) || '通用',
-      kind: KINDS.includes(input.kind) ? input.kind : fail('类型无效'),
-      title: clean(input.title, 160),
-      url: clean(input.url, 500),
-      body: clean(input.body, 4000),
-      locale: ['zh', 'de', 'en'].includes(input.locale) ? input.locale : 'zh',
-      status: input.status === 'draft' ? 'draft' : 'published',
-    };
-    if (!entry.title) fail('标题必填');
-    if (entry.url && !/^https?:\/\//.test(entry.url)) fail('链接须为 http(s)');
-    if (!entry.url && !entry.body) fail('链接或内容至少填一项');
+    const entry = validateEntry(input || {});
     await pool.query('INSERT INTO audit_log(actor,action,target,after_json) VALUES($1,$2,$3,$4)',
       [actor, 'tech.entry.save', `tech-support/${entry.id}`, JSON.stringify(entry)]);
     return entry;
@@ -76,4 +84,4 @@ function registerTechSupportRoutes(app, store) {
   });
 }
 
-module.exports = { createTechSupport, registerTechSupportRoutes, foldEntries };
+module.exports = { createTechSupport, registerTechSupportRoutes, foldEntries, validateEntry };

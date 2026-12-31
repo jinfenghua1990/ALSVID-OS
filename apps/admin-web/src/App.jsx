@@ -136,7 +136,7 @@ function viewKey(domain, view) {
 function viewTitle(view) {
   if (view.type === 'list') return view.kind === 'part' ? '零配件' : '整车产品';
   if (view.type === 'create') return view.kind === 'part' ? '新建配件' : '新建整车';
-  if (view.type === 'editor') return '产品详情';
+  if (view.type === 'editor') return view.name ? `产品详情 · ${view.name}` : '产品详情';
   if (view.type === 'editor-advanced') return '产品资料与 BOM';
   if (view.type === 'service') return ({customers:'车主档案',vin:'车辆绑定与归属',repair:'维修工单',fit:'配件适配',substitute:'配件替代',centers:'服务网点'})[view.section] || '售后服务';
   if (view.type === 'owner-leads') return '试骑与线索';
@@ -159,17 +159,25 @@ function viewTitle(view) {
   return ({workbench:'经营总控',production:'工厂订单',procurement:'采购管理',inventory:'库存总览','inventory-ledger':'出入库流水','warehouse-settings':'仓库设置','shipping-rate-templates':'运费模板',factories:'合作工厂',deliveries:'交付单',materials:'生产物料',attachments:'生产附件',finance:'财务对账',catalog:'官网商城',accounts:'内部账号','portal-admin':'门户权限',audit:'操作审计',rules:'规则与接口','system-connections':'连接状态','backup-center':'数据安全中心','b2b-customers':'客户档案','consumer-management':'消费者管理'})[view.type] || '业务页面';
 }
 
-// 工作页同名去重：同一业务域内标题相同只留一个（保留最后打开的），
-// 避免「工厂订单 ×3 / 产品详情 ×2」这类分不清的标签堆叠。
+// 工作页去重：同一页签（key 相同）复用不重复开；同名标题只留一个，
+// 避免「工厂订单 ×3」这类分不清的标签堆叠。产品编辑页按产品 id 区分，
+// 不同产品可各开一个页签、同一产品复用原页签（复测异常：搜第二个产品顶掉第一个）。
 function dedupeWorkspaces(list, keepKey) {
-  const byTitle = new Map();
+  const byKey = new Map();
   for (const item of list) {
+    const prev = byKey.get(item.key);
+    if (!prev || item.key === keepKey) byKey.set(item.key, item);
+  }
+  const byTitle = new Map();
+  for (const item of byKey.values()) {
+    if (item.view?.type === 'editor' || item.view?.type === 'editor-advanced') continue;
     const slot = `${item.domain}:${item.title}`;
     const prev = byTitle.get(slot);
     if (!prev || item.key === keepKey) byTitle.set(slot, item);
   }
-  const kept = new Set([...byTitle.values()].map(item => item.key));
-  return list.filter(item => kept.has(item.key));
+  const keptTitles = new Set([...byTitle.values()].map(item => item.key));
+  return [...byKey.values()].filter(item =>
+    item.view?.type === 'editor' || item.view?.type === 'editor-advanced' || keptTitles.has(item.key));
 }
 
 function restoreWorkspaces(storageKey) {
@@ -225,6 +233,7 @@ export default function App({ user, onLogout }) {
   }, []);
   const [q, setQ] = useState(()=>{try{const saved=localStorage.getItem(searchStorageKey);if(saved!==null)return saved}catch{}try{return sessionStorage.getItem(searchStorageKey)||''}catch{return ''}});
   const [results, setResults] = useState(null);
+  const [searchError, setSearchError] = useState('');
   // 搜索下拉只在聚焦/输入时打开：残留关键词刷新后不自动弹出遮挡菜单，Esc/点外部关闭。
   const [searchOpen, setSearchOpen] = useState(false);
   const searchBoxRef = useRef(null);
@@ -263,9 +272,17 @@ export default function App({ user, onLogout }) {
     return () => { active = false; };
   }, [metaAttempt]);
   useEffect(() => {
-    setWorkspaces(current => current.some(item => item.key === activeViewKey)
-      ? dedupeWorkspaces(current, activeViewKey)
-      : dedupeWorkspaces([...current, {key:activeViewKey,domain,view,title:viewTitle(view)}], activeViewKey));
+    setWorkspaces(current => {
+      // 页签复用：已打开的页签直接激活，并把最新参数（如搜索定位的 focusSku）写回，
+      // 不新开重复页签、也不留旧参数。
+      const next = current.some(item => item.key === activeViewKey)
+        ? current.map(item => item.key === activeViewKey
+          ? { ...item, domain, view, title: viewTitle(view) }
+          : item)
+        : [...current, {key:activeViewKey,domain,view,title:viewTitle(view)}];
+      const deduped = dedupeWorkspaces(next, activeViewKey);
+      return JSON.stringify(deduped) === JSON.stringify(current) ? current : deduped;
+    });
   }, [activeViewKey, domain, view]);
   // 标签溢出时把当前页滚进可视区，不让它被挤出遮挡
   const tabsRef = useRef(null);
@@ -283,10 +300,11 @@ export default function App({ user, onLogout }) {
     const version=++searchVersion.current;
     clearTimeout(timer.current);
     setResults(null);
+    setSearchError('');
     if(!q.trim())return;
     timer.current=setTimeout(async()=>{
       try { const rows=await api.search(q); if(version===searchVersion.current)setResults(rows); }
-      catch { if(version===searchVersion.current)setResults([]); }
+      catch (e) { if(version===searchVersion.current){ setResults([]); setSearchError(e.message || '搜索失败，请重试'); } }
     },250);
     return()=>clearTimeout(timer.current);
   },[q]);
@@ -354,13 +372,13 @@ export default function App({ user, onLogout }) {
 
   const gotoResult = (r, sku) => {
     setResults(null); setQ(''); setSearchOpen(false); setDomain('product');
-    setView({ type: 'editor', id: r.id, fromKind: r.kind, focusSku: sku?.sku || '' });
+    setView({ type: 'editor', id: r.id, fromKind: r.kind, focusSku: sku?.sku || '', name: r.shortName || r.name || '' });
   };
 
   const chooseDomain = (key) => {
     setDomain(key);
     if (key === 'operations') setView({ type: 'workbench' });
-    else if (key === 'service') { const section = ['repair', 'fit', 'substitute'].includes(serviceSection) ? serviceSection : 'repair'; setServiceSection(section); setView({ type: 'service', section }); }
+    else if (key === 'service') setView({ type: 'tech-support' }); // 售后服务默认入口：技术支持（手册/FAQ/下载），维修工单在侧栏切换
     else if (key === 'customers') { if(user.role==='admin')setView({type:'consumer-management'});else {setServiceSection('customers');setView({type:'service',section:'customers'});} }
     else if (key === 'marketing') setView({ type: 'marketing-center', section: 'overview' });
     else if (key === 'b2b-channels') setView({ type: 'sales-orders-overview' });
@@ -478,9 +496,13 @@ export default function App({ user, onLogout }) {
         <div className="alsvid-topbar__tools">
           <div className="alsvid-topbar__search" ref={searchBoxRef}>
             <svg className="alsvid-topbar__searchicon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="M10.6 10.6 14 14" /></svg>
-            <input type="search" autoComplete="off" placeholder="全局搜索 SKU / 产品 / 颜色 / 字段" aria-label="全局搜索" value={q} onChange={e => onSearch(e.target.value)} onFocus={() => { if (q.trim()) setSearchOpen(true); }} onKeyDown={e => { if (e.key === 'Escape') { setSearchOpen(false); e.currentTarget.blur(); } }} />
-            {q && <button type="button" className="alsvid-topbar__searchclear" aria-label="清除搜索" onClick={() => { setQ(''); setResults(null); setSearchOpen(false); }}>×</button>}
-            {searchOpen && results !== null && q.trim() && <div className="search-results">{results.length ? results.map(r => <div key={r.id} className="sr-group">
+            <input type="search" autoComplete="off" placeholder="全局搜索 SKU / 产品 / 颜色 / 参数值" aria-label="全局搜索" value={q} onChange={e => onSearch(e.target.value)} onFocus={() => { if (q.trim()) setSearchOpen(true); }} onKeyDown={e => { if (e.key === 'Escape') { setSearchOpen(false); e.currentTarget.blur(); } }} />
+            {q && <button type="button" className="alsvid-topbar__searchclear" aria-label="清除搜索" onClick={() => { setQ(''); setResults(null); setSearchError(''); setSearchOpen(false); }}>×</button>}
+            {searchOpen && q.trim() && <div className="search-results" role="listbox" aria-label="搜索结果">{results === null
+              ? <div className="sr-empty" role="status">搜索中…</div>
+              : searchError
+              ? <div className="sr-empty" role="alert">搜索失败：{searchError}</div>
+              : results.length ? results.map(r => <div key={r.id} className="sr-group">
               <button type="button" className="sr-item" onClick={() => gotoResult(r)}><span className="tag">{r.kind === 'vehicle' ? '整车' : '配件'}</span><span className="link">{r.shortName || r.name}</span>{r.status && r.status !== '启用' && <span className="warn-tag">{r.status}</span>}<span className="hint" style={{ marginLeft: 'auto' }}>{r.matchedSkuCount ? `命中 ${r.matchedSkuCount} 个 SKU` : `${r.skuCount ?? 0} 个 SKU`}</span></button>
               {(r.matchedSkus || []).map(s => <button type="button" key={s.sku} className={'sr-item sr-sku' + (s.disabled ? ' is-disabled' : '')} onClick={() => gotoResult(r, s)}>
                 <span className="mono sr-sku__code">{s.sku}</span>
@@ -488,7 +510,7 @@ export default function App({ user, onLogout }) {
                 {s.exact && <span className="ok-tag">精确命中</span>}
                 {s.disabled && <span className="warn-tag">已停用</span>}
               </button>)}
-            </div>) : <div className="sr-empty">未找到匹配的产品、SKU、颜色或字段值</div>}</div>}
+            </div>) : <div className="sr-empty" role="status">未找到与「{q.trim()}」匹配的产品、SKU、颜色或参数值<div className="hint">换个关键词，或输入完整 SKU 编码再试</div></div>}</div>}
           </div>
           <StorageBadge />
           <details className="alsvid-topbar__more">
@@ -562,6 +584,7 @@ export default function App({ user, onLogout }) {
             <button className={'side__item' + (view.type === 'workbench' ? ' is-active' : '')} onClick={() => setView({ type: 'workbench' })}>{sideIcon('经营概览')}经营总控</button>
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'unified-orders' ? ' is-active' : '')} onClick={() => setView({ type: 'unified-orders' })}>{sideIcon('订单总览')}统一订单台</button>}
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'support-desk' ? ' is-active' : '')} onClick={() => setView({ type: 'support-desk' })}>{sideIcon('消息与触达')}客服台</button>}
+            <button className={'side__item' + (view.type === 'tech-support' ? ' is-active' : '')} onClick={() => { setDomain('service'); setView({ type: 'tech-support' }); }}>{sideIcon('服务申请')}技术支持</button>
           </>
         : domain === 'settings' ? <>
             {[['accounts','账号与权限'],['portal-admin','门户账号与车辆授权'],...(user.role==='admin'?[['audit','操作审计']]:[]),['system-connections','连接状态'],['backup-center','数据安全中心'],['rules','规则与接口']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label === '门户账号与车辆授权' ? '门户账号审核' : label)}{label}</button>)}

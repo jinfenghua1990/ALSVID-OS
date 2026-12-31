@@ -27,8 +27,8 @@ export function ChainCards({ chains, onOpen }) {
 }
 
 export function AnomalyList({ anomalies, onOpen, onAck }) {
-  if (!anomalies?.length) return <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>AI 辅助审核 <span className="tag on">无异常</span></div></div>;
-  return <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>AI 辅助审核
+  if (!anomalies?.length) return <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>AI 辅助审核<span aria-hidden="true"> · </span><span className="tag on">无异常</span></div></div>;
+  return <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>AI 辅助审核<span aria-hidden="true"> · </span>
     <span className="hint">只提醒标红，你拍板 · 不锁单</span></div>
     <table className="table"><thead><tr><th>风险</th><th>异常</th><th>数量</th><th></th></tr></thead>
     <tbody>{anomalies.map(a => <tr key={a.key}>
@@ -63,7 +63,7 @@ export default function UnifiedOrdersPage({ active = true, onOpen }) {
       const chain = data.chains?.[key];
       return <div key={key} className="card mb16">
         <div className="section-title" style={{ marginTop: 0 }}>{label}
-          <span className="hint">{chain?.statuses?.map(s => `${s.label} ${s.count}`).join(' · ') || ''}</span></div>
+          {chain?.statuses?.length ? <><span aria-hidden="true"> · </span><span className="hint">{chain.statuses.map(s => `${s.label} ${s.count}`).join(' · ')}</span></> : null}</div>
         {chain?.unknown ? <p className="error-text">该链读取失败，未显示假数据。</p>
           : chain?.recent?.length ? <table className="table"><thead><tr><th>单号</th><th>客户</th><th>状态</th><th>金额</th><th>日期</th></tr></thead>
             <tbody>{chain.recent.map(order => <tr key={order.id}>

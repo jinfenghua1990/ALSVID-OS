@@ -1187,7 +1187,12 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
   // 技术 SEO 巡检：本系统自爬 + robots/sitemap 校验，无需外部凭据
   // origin 统一走部署配置（ALSVID_STOREFRONT_PUBLIC_ORIGIN），不硬编码本地端口；未配置时明确报错而非偷偷指向 localhost
   route('GET', '/api/seo/tech-audit', async (req) => {
-    const origin = String(req.query?.origin || process.env.ALSVID_TECH_AUDIT_ORIGIN || process.env.ALSVID_STOREFRONT_PUBLIC_ORIGIN || '').trim();
+    if (req.user?.role !== 'admin') fail('仅管理员可运行技术 SEO 巡检', 403);
+    const configured = [process.env.ALSVID_TECH_AUDIT_ORIGIN, process.env.ALSVID_STOREFRONT_PUBLIC_ORIGIN].filter(Boolean).map(v => String(v).trim().replace(/\/+$/, ''));
+    const requested = String(req.query?.origin || '').trim().replace(/\/+$/, '');
+    // 只允许巡检已配置的自有站点，防止服务端被当作任意地址抓取器（SSRF）。
+    if (requested && !configured.includes(requested)) fail('巡检地址不在已配置的站点白名单内', 403);
+    const origin = requested || configured[0] || '';
     if (!origin || !/^https?:\/\//.test(origin)) {
       const error = new Error('未配置商城站点地址：请设置 ALSVID_STOREFRONT_PUBLIC_ORIGIN（正式域名或部署地址），不要在代码里写本地端口');
       error.statusCode = 503;

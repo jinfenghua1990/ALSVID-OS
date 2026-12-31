@@ -941,6 +941,10 @@ function createCmsStore(connectionString) {
         if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成跨页面预览发布',409);
         const snapshot = (await c.query('SELECT snapshot,seo,label FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [id, version])).rows[0];
         if (!snapshot) fail('历史版本不存在', 404);
+        const rollbackDocument = documentOf(snapshot.snapshot);
+        assertLegalReady(old.path, rollbackDocument, snapshot.seo);
+        assertShellDocument(old.path, old.pageType, rollbackDocument);
+        await validateAssets(c, rollbackDocument);
         const next = (await c.query('SELECT COALESCE(max(version),0)+1 AS version FROM site_page_versions WHERE page_id=$1', [id])).rows[0].version;
         await c.query('INSERT INTO site_page_versions(page_id,version,snapshot,seo,label,created_by) VALUES($1,$2,$3,$4,$5,$6)', [id, next, JSON.stringify(snapshot.snapshot), JSON.stringify(snapshot.seo || {}), snapshot.label || null, currentActor()]);
         const after = (await c.query(`UPDATE site_pages SET published=$1,published_seo=$2,published_revision=revision+1,published_version=$3,revision=revision+1,updated_by=$4,updated_at=now() WHERE id=$5 RETURNING ${columns}`, [JSON.stringify(snapshot.snapshot), JSON.stringify(snapshot.seo || {}), next, currentActor(), id])).rows[0];
@@ -1040,11 +1044,18 @@ function createCmsStore(connectionString) {
     },
     async setStatus(id, status) {
       if (!['active', 'disabled'].includes(status)) fail('页面状态无效');
-      const old = await row(id);
-      if(SITE_SHELL_PATHS.includes(old.path)&&status==='active')fail('公共模块重新启用须经发布审核',409);
-      if (old.pageType === 'home' && status === 'disabled') fail('官网首页不能停用');
-      const updated=(await pool.query('UPDATE site_pages SET status=$1,revision=revision+1,updated_by=$2,updated_at=now() WHERE id=$3 RETURNING id::text AS id,status', [status, currentActor(), id])).rows[0];
-      return {...updated,storefrontRevalidate:await refreshCms()};
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        const old = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+        if (!old) fail('页面不存在', 404);
+        if(SITE_SHELL_PATHS.includes(old.path)&&status==='active')fail('公共模块重新启用须经发布审核',409);
+        if (old.pageType === 'home' && status === 'disabled') fail('官网首页不能停用');
+        const updated=(await c.query('UPDATE site_pages SET status=$1,revision=revision+1,updated_by=$2,updated_at=now() WHERE id=$3 RETURNING id::text AS id,status', [status, currentActor(), id])).rows[0];
+        await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.status', `site-pages/${id}`, JSON.stringify({ status: old.status }), JSON.stringify({ status })]);
+        await c.query('COMMIT');
+        return {...updated,storefrontRevalidate:await refreshCms()};
+      } catch (error) { await c.query('ROLLBACK').catch(() => {}); throw error; } finally { c.release(); }
     },
     async remove(id) {
       const c = await pool.connect();
@@ -1057,7 +1068,7 @@ function createCmsStore(connectionString) {
         await c.query('DELETE FROM site_pages WHERE id=$1', [id]);
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.delete', `site-pages/${id}`, JSON.stringify({ name: old.name, path: old.path }), null]);
         await c.query('COMMIT');
-        return { ok: true };
+        return { ok: true, storefrontRevalidate: await refreshCms() };
       } catch (error) {
         await c.query('ROLLBACK').catch(() => {});
         throw error;

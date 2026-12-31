@@ -147,11 +147,10 @@ async function testSource(source) {
     else if (source === 'cloudflare') response = await fetch(`https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(config.zoneId)}`, { headers: { Authorization: `Bearer ${config.apiToken}` }, signal: controller.signal });
     else if (source === 'serpbear') response = await fetch(`${baseUrl}/api/keywords`, { headers: { Authorization: `Bearer ${config.apiKey}` }, signal: controller.signal });
     else if (source === 'goaccess') response = await fetch(config.reportUrl, { signal: controller.signal });
-    else if (source === 'gsc') response = await fetch('https://searchconsole.googleapis.com/', { signal: controller.signal });
-    else if (source === 'crux') response = await fetch('https://chromeuxreport.googleapis.com/', { signal: controller.signal });
-    else return { ok: true, reason: '暂无连通性测试方法' };
+    else if (source === 'gsc' || source === 'crux') return { ok: false, unverified: true, reason: '该数据源需 OAuth/API 密钥鉴权，根域可达不等于凭据有效；请保存凭据后以实际同步结果为准' };
+    else return { ok: false, unverified: true, reason: '暂无连通性测试方法，未验证' };
     const text = await response.text().catch(() => '');
-    return { ok: response.status >= 200 && response.status < 500, status: response.status, ms: Date.now() - startedAt, reason: response.ok ? '连接成功' : `返回 ${response.status}：${text.slice(0, 160)}` };
+    return { ok: response.status >= 200 && response.status < 300, status: response.status, ms: Date.now() - startedAt, reason: response.ok ? '连接成功' : `返回 ${response.status}（凭据或地址可能无效）：${text.slice(0, 160)}` };
   } catch (error) {
     return { ok: false, reason: error?.name === 'AbortError' ? '连接超时（>5s）' : `连接失败：${error?.message || error}` };
   } finally {

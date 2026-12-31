@@ -829,13 +829,16 @@ export default function AssetWorkspaceV2({
           visibility: uploadForm.visibility,
           status: uploadForm.status,
         });
+        let linkError = '';
         if (targetProductId && res?.asset?.id) {
-          await api.addAssetLink(res.asset.id, {
-            targetType: 'product', targetId: targetProductId,
-            role: uploadForm.linkRole, channel: uploadForm.linkChannel,
-          }).catch(() => null);
+          try {
+            await api.addAssetLink(res.asset.id, {
+              targetType: 'product', targetId: targetProductId,
+              role: uploadForm.linkRole, channel: uploadForm.linkChannel,
+            });
+          } catch (e) { linkError = '素材已上传，但关联产品失败：' + (e.message || '未知原因') + '，请在素材详情中重新关联'; }
         }
-        results.push({ fileName: file.name, ok: true, reused: Boolean(res?.reused) });
+        results.push({ fileName: file.name, ok: !linkError, reused: Boolean(res?.reused), error: linkError || undefined });
       } catch (error) {
         results.push({ fileName: file.name, ok: false, error: error.message || '上传失败' });
       }

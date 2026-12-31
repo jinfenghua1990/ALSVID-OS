@@ -9,6 +9,8 @@ const { isUuidv7, uuidv7 } = require('./uuidv7');
 const { findLegacyUsages } = require('./media-assets');
 const { thumbnailKey, makeThumbnail } = require('./asset-thumbnail');
 const { buildZip } = require('./asset-zip');
+const { revalidateStorefront } = require('./storefront-revalidate');
+const isPublicAsset = a => a && a.visibility === 'public' && a.status === 'published';
 const { readZipBody, createZipGate } = require('./asset-zip-guard');
 const {
   sanitizeShortNameSegment,
@@ -807,8 +809,10 @@ function createAssetLibraryStore(url, objectStorage) {
             updated.label = label;
           }
           await audit(client, 'asset.replace', `assets/${id}`, before, updated);
-          return { asset: updated, version: versionRow };
+          return { asset: updated, version: versionRow, wasPublic: isPublicAsset(before) };
         });
+        if (result.wasPublic || isPublicAsset(result.asset)) result.storefrontRevalidate = await revalidateStorefront(['storefront-products','storefront-layout']);
+        delete result.wasPublic;
         return result;
       } catch (error) {
         await objectStorage.remove(key).catch(() => {});
@@ -850,6 +854,7 @@ function createAssetLibraryStore(url, objectStorage) {
         await audit(client, 'asset.update', `assets/${id}`, before, row);
         return row;
       });
+      if (isPublicAsset(before) || isPublicAsset(after)) after.storefrontRevalidate = await revalidateStorefront(['storefront-products','storefront-layout']);
       return after;
     },
 
@@ -915,7 +920,7 @@ function createAssetLibraryStore(url, objectStorage) {
           await objectStorage.remove(thumbnailKey(key)).catch(() => {});
         }
       }
-      return { ok: true };
+      return { ok: true, ...(isPublicAsset(asset) ? { storefrontRevalidate: await revalidateStorefront(['storefront-products','storefront-layout']) } : {}) };
     },
 
     async dealerResources(user){

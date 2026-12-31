@@ -28,7 +28,7 @@ function cleanDecimal(value, maxDecimals = 2) {
 function cleanDate(value) {
   const str = String(value ?? '').trim();
   if (!str) return '';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) fail('日期格式须为 YYYY-MM-DD');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(str) || Number.isNaN(Date.parse(str + 'T00:00:00Z')) || new Date(str + 'T00:00:00Z').toISOString().slice(0, 10) !== str) fail('日期无效，须为真实日期 YYYY-MM-DD');
   return str;
 }
 
@@ -51,6 +51,7 @@ function normalizeConfig(input) {
     if (!name || !value || Number(value) <= 0) fail(`优惠券「${name || idx + 1}」名称或额度无效`);
     if (type === 'percent' && Number(value) >= 10) fail(`折扣券「${name}」折扣需在 0-9.9 之间`);
     if (start && end && start > end) fail(`优惠券「${name}」开始日期不能晚于结束日期`);
+    if (type === 'amount' && threshold && Number(value) > Number(threshold)) fail(`满减券「${name}」额度不能大于使用门槛`);
     return { id, name, type, value, threshold, start, end, enabled: row.enabled !== false };
   });
 
@@ -61,6 +62,7 @@ function normalizeConfig(input) {
   if (Number(discountRaw) <= 0 || Number(discountRaw) > 100) fail('预售折扣率必须在 0-100 之间');
 
   const couponIds = new Set(coupons.map(c => c.id));
+  if (couponIds.size !== coupons.length) fail('优惠券编号重复，请为每张券设置唯一编号');
   const newcomerCouponId = String(newcomerIn.couponId || '').trim();
 
   return {
@@ -74,9 +76,9 @@ function normalizeConfig(input) {
     coupons,
     newcomer: {
       enabled: newcomerIn.enabled !== false,
-      discountAmount: cleanDecimal(newcomerIn.discountAmount ?? '', 2),
+      discountAmount: (() => { const v = cleanDecimal(newcomerIn.discountAmount ?? '', 2); if (v && Number(v) > 100000) fail('新人立减金额超出合理上限'); return v; })(),
       couponId: couponIds.has(newcomerCouponId) ? newcomerCouponId : '',
-      validDays: String(newcomerIn.validDays ?? '30').replace(/[^\d]/g, '').slice(0, 3) || '30',
+      validDays: (() => { const days = Number(String(newcomerIn.validDays ?? '30').replace(/[^\d]/g, '').slice(0, 3) || '30'); if (!Number.isSafeInteger(days) || days < 1 || days > 365) fail('新人券有效天数须为 1–365'); return String(days); })(),
     },
   };
 }
@@ -111,7 +113,7 @@ function createShopPricingStore(url) {
       try {
         await client.query('BEGIN');
         const prior = (await client.query("SELECT config, revision FROM shop_pricing_settings WHERE id='default' FOR UPDATE")).rows[0];
-        if (expected !== undefined && expected !== null && (prior?.revision ?? 0) !== Number(expected)) {
+        if (!Number.isSafeInteger(Number(expected)) || expected === undefined || expected === null || (prior?.revision ?? 0) !== Number(expected)) {
           fail('价格设置已被其他账号更新，请刷新后重试', 409);
         }
         const nextRevision = (prior?.revision ?? 0) + 1;

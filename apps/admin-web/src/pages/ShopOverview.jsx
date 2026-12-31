@@ -27,40 +27,53 @@ export function productPriceRange(product, offers = null) {
 }
 
 export default function ShopOverview({ active = true, onNavigate }) {
-  const [data, setData] = useState({ products: [], assets: [], published: [], orders: [], pages: [], offers: null });
+  const [data, setData] = useState({ products: [], assetTotal: 0, published: [], orderCounts: null, pages: [], offers: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!active) return undefined;
     let alive = true;
-    const safe = (promise, fallback) => Promise.resolve(promise).catch(() => fallback);
-    const orders = adminFetch('/api/storefront/orders?page=1')
-      .then(r => r.ok ? r.json() : [])
-      .catch(() => []);
+    const failures = [];
+    const safe = (label, promise, fallback) => Promise.resolve(promise).catch(e => { failures.push(label + '：' + (e.message || '读取失败')); return fallback; });
+    const orders = adminFetch('/api/storefront/orders/counts')
+      .then(async r => { if (!r.ok) throw new Error('订单统计读取失败'); return r.json(); });
+    const publishedAll = (async () => {
+      const items = [];
+      for (let page = 1; page <= 20; page += 1) {
+        const result = await api.catalogProducts('zh', page);
+        items.push(...(result.items || []));
+        if (!result.hasMore) break;
+      }
+      return items;
+    })();
     Promise.all([
-      safe(api.products(undefined, { lite: true }), []),
-      safe(api.assets({}), { items: [] }),
-      safe(api.catalogProducts('zh'), { items: [] }),
-      safe(orders, []),
-      safe(api.cmsPages({}), []),
-      safe(api.storefrontOffers(), []),
-    ]).then(([products, assetData, published, orderRows, pages, offerRows]) => {
+      safe('商品', api.products(undefined, { lite: true }), []),
+      safe('素材', api.assets({ pageSize: 1 }), { items: [], total: 0 }),
+      safe('官网已发布', publishedAll, []),
+      safe('订单', orders, null),
+      safe('页面', api.cmsPages({}), []),
+      safe('公开价', api.storefrontOffers(), []),
+    ]).then(([products, assetData, published, orderCounts, pages, offerRows]) => {
       if (!alive) return;
       setData({
         products: Array.isArray(products) ? products : [],
-        assets: Array.isArray(assetData?.items) ? assetData.items : [],
-        published: Array.isArray(published?.items) ? published.items : [],
-        orders: Array.isArray(orderRows) ? orderRows : [],
+        assetTotal: Number(assetData?.total ?? assetData?.items?.length ?? 0),
+        published: Array.isArray(published) ? published : [],
+        orderCounts: orderCounts && typeof orderCounts === 'object' ? orderCounts : null,
         pages: Array.isArray(pages) ? pages : [],
         offers: Array.isArray(offerRows) ? indexOffers(offerRows) : null,
       });
+      if (failures.length) setError(failures.join('；') + '（失败项显示为 0，请勿据此判断）');
       setLoading(false);
-    }).catch(e => { if (alive) { setError(e.message); setLoading(false); } });
+    });
     return () => { alive = false; };
   }, [active]);
 
-  const { products, assets, published, orders, pages, offers } = data;
+  const { products, assetTotal, published, orderCounts, pages, offers } = data;
+  const orderTotal = Number(orderCounts?.total || 0);
+  const orderPending = Number(orderCounts?.pendingQuote || 0) + Number(orderCounts?.pendingConfirm || 0) + Number(orderCounts?.pendingAlloc || 0) + Number(orderCounts?.pendingPay || 0) + Number(orderCounts?.pendingShip || 0);
+  const draftPages = pages.filter(pg => pg.hasDraft && pg.revision !== pg.publishedRevision).length;
   const enabled = products.filter(p => p.status !== '停用');
   const publishedIds = new Set(published.map(p => String(p.id || p.productId || p.model || '')));
   const liveCount = products.filter(p => publishedIds.has(String(p.id)) || publishedIds.has(String(p.model))).length;
@@ -69,15 +82,15 @@ export default function ShopOverview({ active = true, onNavigate }) {
   const metrics = [
     { label: '商品总数', value: products.length, note: `在售档案 ${enabled.length} 个`, key: 'products' },
     { label: '官网已发布', value: liveCount, note: `待发布 ${pendingPublish} 个`, key: 'products' },
-    { label: '图片素材', value: assets.length, note: assets.length ? '可在素材库统一管理' : '尚未上传素材', key: 'media' },
-    { label: '订单申请', value: orders.length, note: orders.length ? '请及时处理' : '暂无待处理', key: 'orders' },
+    { label: '图片素材', value: assetTotal, note: assetTotal ? '可在素材库统一管理' : '尚未上传素材', key: 'media' },
+    { label: '订单申请', value: orderTotal, note: orderPending ? `待处理 ${orderPending} 单` : '暂无待处理', key: 'orders' },
   ];
 
   const todos = [
     { label: '待发布官网内容', value: pendingPublish, section: 'products', hint: '产品主档尚未同步到官网目录' },
-    { label: '商品主图待补充', value: assets.length ? 0 : products.length, section: 'media', hint: '在素材库上传后可被商品与页面引用' },
-    { label: '订单申请待处理', value: orders.length, section: 'orders', hint: '报价、分配与发货在订单模块完成' },
-    { label: '页面草稿', value: pages.length, section: 'pages', hint: '页面管理维护官网多语言内容' },
+    { label: '商品主图待补充', value: assetTotal ? 0 : products.length, section: 'media', hint: '在素材库上传后可被商品与页面引用' },
+    { label: '订单申请待处理', value: orderPending, section: 'orders', hint: '报价、分配与发货在订单模块完成' },
+    { label: '页面草稿', value: draftPages, section: 'pages', hint: '页面管理维护官网多语言内容' },
   ];
 
   const shortcuts = [

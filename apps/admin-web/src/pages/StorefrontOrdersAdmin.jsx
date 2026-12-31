@@ -136,7 +136,7 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
       .catch(e => setError(e.message));
     api.shippingRateTemplates()
       .then(list => setShippingTemplates((list || []).filter(t => t.enabled)))
-      .catch(() => setShippingTemplates([]));
+      .catch(e => { setShippingTemplates([]); setError('运费模板读取失败，自动测算不可用，可手动填写运费：' + e.message); });
   }, [active]);
 
   // 待回复评价：给交易页一个跳转到评价管理的入口
@@ -193,21 +193,33 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
         destination: { country, region: '', postalCode },
       });
       const currency = form.order.currency || 'EUR';
-      const minor = res?.totals?.[currency] ?? 0;
+      if (!res?.totals || !(currency in res.totals)) throw Error('运费模板未匹配到该币种/线路，未按零元处理，请手动填写运费或检查模板');
+      const minor = res.totals[currency];
       const reason = res?.groups?.[0]?.reason;
       const reasonText = reason === 'free_threshold' ? '满足包邮门槛' : reason === 'free_sku' ? '含包邮 SKU' : '按模板计费';
       setForm(prev => prev ? { ...prev, shipping: (minor / 100).toFixed(2), shippingEstimateNote: `已按模板测算：${money(currency, minor)}（${reasonText}）` } : prev);
     } catch (e) {
-      setError(e.message || '运费测算失败');
+      setError((e.message || '运费测算失败') + (/重量/.test(e.message || '') ? '（按重量计费的模板需要商品包装重量，订单行未带重量时无法自动测算，请手动填写运费）' : ''));
     } finally {
       setBusy(false);
     }
   };
 
   // ---- 各类业务动作 ----
-  const submitQuote = () => run(() => post(`/api/storefront/orders/${encodeURIComponent(form.orderId)}/quote`, {
-    id: form.id, expectedRevision: form.expectedRevision, shipping: form.shipping, tax: form.tax, note: form.note,
-  }, '报价'), '报价');
+  const submitQuote = () => {
+    const amount = v => /^\d{1,9}(?:\.\d{1,2})?$/.test(String(v ?? '').trim()) ? Number(v) : null;
+    const shipping = amount(form.shipping), tax = amount(form.tax);
+    if (shipping === null || tax === null) { setError('请填写运费与另加税费（可为 0，但不能为空、不能为负数，最多两位小数）'); return; }
+    const subtotal = Number(form.order?.subtotalMinor || 0) / 100;
+    const currency = form.order?.currency || 'EUR';
+    const total = subtotal + shipping + tax;
+    if (shipping === 0 && !window.confirm('运费为 0（包邮）。确认这是有意包邮，而不是漏填？')) return;
+    if (subtotal > 0 && shipping + tax > subtotal && !window.confirm(`运费+税费 ${currency} ${(shipping + tax).toFixed(2)} 已超过商品小计 ${currency} ${subtotal.toFixed(2)}，请核对是否多打了 0。仍要发送？`)) return;
+    if (!window.confirm(`发送报价给客户？\n商品小计 ${currency} ${subtotal.toFixed(2)} + 运费 ${currency} ${shipping.toFixed(2)} + 税费 ${currency} ${tax.toFixed(2)} = 合计 ${currency} ${total.toFixed(2)}`)) return;
+    return run(() => post(`/api/storefront/orders/${encodeURIComponent(form.orderId)}/quote`, {
+      id: form.id, expectedRevision: form.expectedRevision, shipping: shipping.toFixed(2), tax: tax.toFixed(2), note: form.note,
+    }, '报价'), '报价');
+  };
 
   const submitAllocation = () => run(() => post(`/api/storefront/orders/${encodeURIComponent(form.orderId)}/allocate`, {
     items: form.items.map(item => ({ itemId: item.itemId, warehouseId: item.warehouseId })),
@@ -477,8 +489,9 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
         </div>
         {form.shippingEstimateNote && <p className="hint" style={{ marginTop: 6 }}>{form.shippingEstimateNote}</p>}
       </div>}
-      <Row label="运费"><input type="number" min="0" step="0.01" value={form.shipping} onChange={e => patch({ shipping: e.target.value })} /></Row>
-      <Row label="另加税费"><input type="number" min="0" step="0.01" value={form.tax} onChange={e => patch({ tax: e.target.value })} /></Row>
+      <Row label="运费"><input type="number" min="0" step="0.01" required value={form.shipping} onChange={e => patch({ shipping: e.target.value })} placeholder="必填，可为 0（包邮）" /></Row>
+      <Row label="另加税费"><input type="number" min="0" step="0.01" required value={form.tax} onChange={e => patch({ tax: e.target.value })} placeholder="必填，可为 0" /></Row>
+      {(() => { const subtotal = Number(form.order?.subtotalMinor || 0) / 100; const shipping = Number(form.shipping); const tax = Number(form.tax); const valid = form.shipping !== '' && form.tax !== '' && Number.isFinite(shipping) && Number.isFinite(tax) && shipping >= 0 && tax >= 0; const currency = form.order?.currency || 'EUR'; return <p className="hint" role="status">商品小计 {currency} {subtotal.toFixed(2)}{valid ? ` + 运费 ${currency} ${shipping.toFixed(2)} + 税费 ${currency} ${tax.toFixed(2)} = 合计 ${currency} ${(subtotal + shipping + tax).toFixed(2)}` : '（填写运费与税费后显示合计）'}</p>; })()}
       <Row label="报价说明"><input maxLength={2000} value={form.note} onChange={e => patch({ note: e.target.value })} placeholder="交期、运费口径等" /></Row>
       <div className="shop-modal__foot">{ok('发送报价')}</div>
     </>;

@@ -103,3 +103,14 @@ test('geo: CMS/legal/explore pages carry WebPage graph, explore titles are trili
   assert.match(read('src/components/root-html.tsx'), /ROOT_DESCRIPTIONS/);
   assert.match(read('src/app/[locale]/layout.tsx'), /rootMetadata\(locale\)/);
 });
+
+test('geo: home ItemList and listing CMS FAQ are structured, review state suppressed', () => {
+  const org = buildOrganizationGraph(origin, 'de', 'd', [{ name: 'A1', url: `${origin}/de/e-bikes/a1` }]);
+  const list = org['@graph'].find((node) => node['@type'] === 'ItemList');
+  assert.equal(list.numberOfItems, 1);
+  assert.equal(list.itemListElement[0].url, `${origin}/de/e-bikes/a1`);
+  const listing = read('src/app/[locale]/e-bikes/page.tsx');
+  assert.match(listing, /buildFaqNode\(faqItems\)/);
+  assert.match(listing, /\{!reviewPreview && <script type="application\/ld\+json"/);
+  assert.match(read('src/app/[locale]/page.tsx'), /getProducts\(locale, undefined, 'vehicle'\)/);
+});

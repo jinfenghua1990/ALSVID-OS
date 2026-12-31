@@ -7,7 +7,7 @@ import { CmsBlocks } from '@/components/cms-blocks';
 import { absoluteApiUrl, getCmsPage, getCmsProductTemplate, getProductTemplateReviewPreview, getProducts, localeLabels, siteUrl, type Locale } from '@/lib/alsvid-api';
 import { UI } from '@/lib/ui-text';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
-import { buildCollectionPageGraph, buildSocialMetadata, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
+import { buildCollectionPageGraph, buildFaqNode, buildSocialMetadata, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 
 const CATALOG_META: Record<Locale, { title: string; description: string }> = {
   de: {
@@ -78,15 +78,23 @@ export default async function EbikeListing({ params, searchParams }: { params: P
     name: page?.seo.title ? pageTitle(page.seo.title, fallbackMeta.title) : fallbackMeta.title,
     description: page?.seo.description?.trim() || fallbackMeta.description,
     homeLabel: localeLabels[locale].home,
-    sectionLabel: 'E-Bikes',
+    sectionLabel: UI.catalogTitle[locale],
     items: products.map(item => ({
       name: item.title,
       url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(item.slug)}`,
       ...(item.images[0]?.url ? { image: absoluteApiUrl(item.images[0].url) } : {}),
     })),
   });
+  const faqItems = (page?.blocks || [])
+    .filter(block => block.componentKey === 'faq' && block.visible !== false)
+    .flatMap(block => ((block.props as { items?: { question?: string; answer?: string }[] } | undefined)?.items || []))
+    .map(item => ({ question: String(item.question || ''), answer: String(item.answer || '') }));
+  const faqNode = buildFaqNode(faqItems);
+  const structuredData = faqNode
+    ? { ...catalogJsonLd, '@graph': [...catalogJsonLd['@graph'], { ...faqNode, '@id': `${siteUrl}/${locale}/e-bikes#faq`, inLanguage: locale }] }
+    : catalogJsonLd;
   return <main className="container catalog">
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(catalogJsonLd) }} />
+    {!reviewPreview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />}
     <p className="eyebrow catalog-eyebrow">ALSVID / E-BIKES</p>
     <h1>{UI.catalogTitle[locale]}</h1>
     <CatalogCategoryNav locale={locale} categories={categories} activeCategory={active} accessories={accessories.length>0} services={services.length>0}/>

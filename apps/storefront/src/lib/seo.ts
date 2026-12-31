@@ -200,7 +200,7 @@ export function organizationStub(siteUrl: string) {
   return { '@type': 'Organization', '@id': `${siteUrl}/#organization`, name: 'ALSVID', url: siteUrl };
 }
 
-export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, description: string) {
+export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, description: string, models: { name: string; url: string }[] = []) {
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -232,6 +232,15 @@ export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, descr
           'query-input': 'required name=search_term_string',
         },
       },
+      ...(models.length ? [{
+        '@type': 'ItemList',
+        '@id': `${siteUrl}/${locale}#models`,
+        name: 'ALSVID',
+        numberOfItems: models.length,
+        itemListElement: models.map((model, index) => ({
+          '@type': 'ListItem', position: index + 1, name: model.name, url: model.url,
+        })),
+      }] : []),
     ],
   };
 }

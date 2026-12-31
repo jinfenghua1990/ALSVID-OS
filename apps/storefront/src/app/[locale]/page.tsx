@@ -2,7 +2,7 @@ import { isShellReviewVisualOnly } from '@/lib/shell-review-context';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cookies, draftMode } from 'next/headers';
-import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getProducts, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { dedupeSnapshotCss, prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { buildOrganizationGraph, buildSocialMetadata, homeSearchMetadata, localeAlternates, serializeJsonLd } from '@/lib/seo';
@@ -122,7 +122,10 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   // 草稿/审核预览不展示装修区，保留快照原样供运营核对发布内容。
   const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale, { hideDuplicateModelSection: !preview && !layoutReview }) : '';
 
-  const orgJsonLd = buildOrganizationGraph(siteUrl, locale, HOME_DESCRIPTION[locale]);
+  const homeModels = preview || layoutReview || cmsReview ? [] : (await getProducts(locale, undefined, 'vehicle'))
+    .filter((product) => product.slug)
+    .map((product) => ({ name: product.title, url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}` }));
+  const orgJsonLd = buildOrganizationGraph(siteUrl, locale, HOME_DESCRIPTION[locale], homeModels);
 
   // 优先尝试读取 CMS 统一页面系统配置的首页（支持与内容页统一的模块化编排）
   const cmsHome = cmsReview ? cmsReview.page : (layoutReview || preview ? null : await getCmsPage(locale, '/'));

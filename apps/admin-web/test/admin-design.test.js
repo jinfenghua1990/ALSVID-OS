@@ -30,3 +30,46 @@ test('decoration and orders keep short labels instead of explanatory sentences',
   assert.ok(builder.includes('>发布</button>'));
   assert.ok(orders.includes('待报价 <b>'));
 });
+
+test('workspace tabs: sticky solid bar, dedupe by title, breadcrumb', () => {
+  const app = read('../src/App.jsx');
+  assert.ok(css.includes('.app .workspace-tabs'));
+  assert.ok(css.includes('backdrop-filter: saturate(1.4) blur(10px)'));
+  assert.ok(!css.includes('.app .workspace-tabs { background: transparent'));
+  assert.ok(app.includes('dedupeWorkspaces'));
+  assert.ok(app.includes('page-crumb__title'));
+  assert.ok(app.includes('scrollIntoView'));
+  assert.ok(css.includes('.page-crumb__title'));
+});
+
+test('danger is red, success green is split from accent, gray text is darker', () => {
+  assert.ok(css.includes('--ds-danger: #c0392b'));
+  assert.ok(css.includes('--ds-ok: #0b7a55'));
+  assert.ok(css.includes('.app .btn.danger-solid'));
+  assert.ok(css.includes('.app .shop-badge.is-ok'));
+  assert.ok(css.includes('--text-sub: #4f5b6a'));
+  // 次按钮悬停不再变绿
+  assert.ok(!css.includes('.app .btn:hover:not(:disabled) { border-color: var(--acc-line)'));
+  assert.ok(builder.includes('className="btn danger" type="button" onClick={unpublishLayout}'));
+  assert.ok(orders.includes('shop-link is-danger'));
+  assert.ok(orders.includes("ok('确认取消', true)"));
+});
+
+test('builder: block previews, canvas selection, chinese short style labels', () => {
+  assert.ok(builder.includes('BLOCK_MEDIA'));
+  assert.ok(builder.includes('media: BLOCK_MEDIA.hero'));
+  assert.ok(builder.includes("display: '显示'"));
+  assert.ok(builder.includes("'flex-direction': '方向'"));
+  assert.ok(builder.includes('is-selected-chip'));
+  assert.ok(css.includes('.gjs-highlighter-sel'));
+  assert.ok(css.includes('.gjs-block-media'));
+  assert.ok(css.includes('position: sticky; top: 46px'));
+});
+
+test('orders: relative date, summary bar, column widths', () => {
+  assert.ok(orders.includes('stampShort'));
+  assert.ok(orders.includes('今天 ${time}'));
+  assert.ok(orders.includes('width: 168'));
+  assert.ok(css.includes('.app .shop-tips--error'));
+  assert.ok(!css.includes('background: #f2f8ff'));
+});

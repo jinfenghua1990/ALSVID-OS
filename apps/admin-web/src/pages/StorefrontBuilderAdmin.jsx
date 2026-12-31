@@ -110,13 +110,40 @@ const buildI18n = (grapesjsZh = {}) => ({
     blockManager: { labels: { text: '文本', image: '图片', link: '链接', video: '视频' }, categories: { Basic: '基础模块', Layout: '布局模块' } },
     domComponents: { ...grapesjsZh.domComponents, names: { ...grapesjsZh.domComponents?.names, '': '容器', wrapper: '页面' } },
     deviceManager: { ...grapesjsZh.deviceManager, devices: { ...grapesjsZh.deviceManager?.devices, mobileLandscape: '横屏手机', mobilePortrait: '竖屏手机' } },
-    styleManager: { ...grapesjsZh.styleManager, empty: '请选择一个元素，然后编辑样式。', sectors: { ...grapesjsZh.styleManager?.sectors, general: '常规', dimension: '尺寸', typography: '文字', decorations: '装饰', extra: '其他' } },
+    styleManager: { ...grapesjsZh.styleManager, empty: '先选元素', layer: '层', fileButton: '图', sectors: { ...grapesjsZh.styleManager?.sectors, general: '常规', layout: '布局', dimension: '尺寸', typography: '文字', decorations: '背景', extra: '其他', flex: '弹性' },
+      // 属性名中文化短标签（GrapesJS 中文包未覆盖 properties，原样显示英文）
+      properties: {
+        display: '显示', 'flex-direction': '方向', 'justify-content': '主轴', 'align-items': '交叉轴', gap: '间距',
+        width: '宽', height: '高', 'min-height': '最小高', 'max-width': '最大宽', margin: '外边距', padding: '内边距',
+        'margin-top': '上', 'margin-right': '右', 'margin-bottom': '下', 'margin-left': '左',
+        'padding-top': '上', 'padding-right': '右', 'padding-bottom': '下', 'padding-left': '左',
+        'font-family': '字体', 'font-size': '字号', 'font-weight': '字重', 'line-height': '行高',
+        'letter-spacing': '字距', 'text-align': '对齐', color: '颜色',
+        'background-color': '背景色', background: '背景', border: '边框', 'border-radius': '圆角', 'box-shadow': '阴影',
+        'border-width': '粗细', 'border-style': '线型', 'border-color': '边框色',
+        position: '定位', top: '上', right: '右', bottom: '下', left: '左',
+        opacity: '透明度', overflow: '溢出', float: '浮动', clear: '清除',
+      } },
     traitManager: { ...grapesjsZh.traitManager, traits: { ...grapesjsZh.traitManager?.traits, attributes: { ...grapesjsZh.traitManager?.traits?.attributes, href: { placeholder: '例如 https://example.com' } } } },
     layerManager: { empty: '暂无图层', label: '图层' },
     selectorManager: { ...grapesjsZh.selectorManager, label: '样式类', selected: '已选', emptyState: '状态', states: { hover: '悬停', active: '点击', 'nth-of-type(2n)': '奇数/偶数' } },
     assetManager: { ...grapesjsZh.assetManager, addButton: '添加图片', inputPlh: '输入图片地址', modalTitle: '选择图片', uploadTitle: '点击或拖拽图片上传' },
   } },
 });
+
+// 模块卡线框预览：拖之前先看清版式骨架（少文字、重 UI）
+const wire = inner => `<svg viewBox="0 0 96 48" fill="none" aria-hidden="true">${inner}</svg>`;
+const BLOCK_MEDIA = {
+  hero: wire('<rect x="6" y="8" width="38" height="7" rx="2" fill="currentColor" opacity=".75"/><rect x="6" y="19" width="30" height="4" rx="2" fill="currentColor" opacity=".35"/><rect x="6" y="29" width="18" height="7" rx="3.5" fill="currentColor"/><rect x="52" y="6" width="38" height="36" rx="4" fill="currentColor" opacity=".22"/>'),
+  grid: wire('<rect x="6" y="8" width="25" height="20" rx="3" fill="currentColor" opacity=".3"/><rect x="36" y="8" width="25" height="20" rx="3" fill="currentColor" opacity=".3"/><rect x="66" y="8" width="25" height="20" rx="3" fill="currentColor" opacity=".3"/><rect x="6" y="33" width="25" height="4" rx="2" fill="currentColor" opacity=".55"/><rect x="36" y="33" width="25" height="4" rx="2" fill="currentColor" opacity=".55"/><rect x="66" y="33" width="25" height="4" rx="2" fill="currentColor" opacity=".55"/>'),
+  imageText: wire('<rect x="6" y="7" width="40" height="34" rx="4" fill="currentColor" opacity=".28"/><rect x="54" y="11" width="34" height="6" rx="2" fill="currentColor" opacity=".75"/><rect x="54" y="22" width="30" height="4" rx="2" fill="currentColor" opacity=".35"/><rect x="54" y="29" width="26" height="4" rx="2" fill="currentColor" opacity=".35"/>'),
+  image: wire('<rect x="14" y="6" width="68" height="36" rx="4" fill="currentColor" opacity=".25"/><circle cx="34" cy="18" r="5" fill="currentColor" opacity=".6"/><path d="M18 38l18-14 12 9 10-7 20 12" stroke="currentColor" stroke-width="3" opacity=".6"/>'),
+  service: wire('<circle cx="20" cy="17" r="8" fill="currentColor" opacity=".35"/><circle cx="48" cy="17" r="8" fill="currentColor" opacity=".35"/><circle cx="76" cy="17" r="8" fill="currentColor" opacity=".35"/><rect x="9" y="31" width="22" height="4" rx="2" fill="currentColor" opacity=".55"/><rect x="37" y="31" width="22" height="4" rx="2" fill="currentColor" opacity=".55"/><rect x="65" y="31" width="22" height="4" rx="2" fill="currentColor" opacity=".55"/>'),
+  heading: wire('<rect x="18" y="10" width="60" height="8" rx="2" fill="currentColor" opacity=".8"/><rect x="26" y="24" width="44" height="4" rx="2" fill="currentColor" opacity=".35"/><rect x="32" y="32" width="32" height="4" rx="2" fill="currentColor" opacity=".35"/>'),
+  button: wire('<rect x="28" y="17" width="40" height="14" rx="7" fill="currentColor"/><rect x="38" y="22" width="20" height="4" rx="2" fill="#fff" opacity=".85"/>'),
+  spacer: wire('<rect x="10" y="8" width="76" height="4" rx="2" fill="currentColor" opacity=".3"/><path d="M48 16v16M42 21l6-5 6 5M42 27l6 5 6-5" stroke="currentColor" stroke-width="2.5" opacity=".7"/><rect x="10" y="36" width="76" height="4" rx="2" fill="currentColor" opacity=".3"/>'),
+  footer: wire('<rect x="6" y="30" width="84" height="12" rx="3" fill="currentColor" opacity=".3"/><rect x="12" y="34" width="24" height="4" rx="2" fill="currentColor" opacity=".7"/><rect x="52" y="34" width="32" height="4" rx="2" fill="currentColor" opacity=".45"/>'),
+};
 
 function downloadText(filename, content, type) {
   const link = document.createElement('a'), url = URL.createObjectURL(new Blob([content], { type }));
@@ -216,22 +243,22 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
           i18n: buildI18n(grapesjsZh),
           deviceManager: { devices: [{ name: '桌面端', width: '' }, { name: '平板端', width: '768px' }, { name: '手机端', width: '390px' }] },
           blockManager: { appendTo: blocksRef.current, blocks: [
-            { id: 'alsvid-hero', label: '主视觉横幅', category: '首页模块', content: '<section class="hero" data-alsvid-block="hero"><div class="hero-copy"><p class="eyebrow">ALSVID ELECTRIC MOBILITY</p><h1>编辑首页主标题</h1><p class="hero-subtitle">添加品牌介绍文字</p><a class="button" href="/www/zh/products">立即探索 →</a></div><div class="hero-visual"><div class="bike-placeholder">替换为整车主视觉图片</div></div></section>' },
-            { id: 'alsvid-product-grid', label: '商品展示区', category: '商品模块', content: '<section class="model-grid" data-alsvid-block="product-grid"><article class="model-card"><div class="product-image">商品图片</div><p class="eyebrow">MODEL SERIES</p><h3>车型名称</h3><p>使用已发布商品关联</p></article><article class="model-card"><div class="product-image">商品图片</div><p class="eyebrow">MODEL SERIES</p><h3>车型名称</h3><p>使用已发布商品关联</p></article></section>' },
-            { id: 'alsvid-image-text', label: '图文介绍', category: '内容模块', content: '<section class="editorial" data-alsvid-block="image-text"><div><p class="eyebrow">品牌故事</p><h2>编辑品牌故事</h2><p>在这里介绍产品设计、骑行体验或品牌理念。</p><a class="text-link" href="#">了解更多 →</a></div><div class="editorial-image">替换图片</div></section>' },
-            { id: 'alsvid-image', label: '单张图片', category: '内容模块', content: '<section class="editorial-image" data-alsvid-block="image">编辑元素属性以替换图片</section>' },
-            { id: 'alsvid-service', label: '服务保障', category: '内容模块', content: '<section class="service-row" data-alsvid-block="service"><div><strong>01</strong><h3>配送服务</h3><p>编辑配送说明。</p></div><div><strong>02</strong><h3>质保政策</h3><p>编辑质保信息。</p></div><div><strong>03</strong><h3>售后支持</h3><p>编辑售后支持。</p></div></section>' },
-            { id: 'alsvid-heading', label: '标题与正文', category: '基础模块', content: '<section style="padding:48px 8%;"><h2>在此输入标题</h2><p>双击文字即可编辑内容。</p></section>' },
-            { id: 'alsvid-button', label: '行动按钮', category: '基础模块', content: '<div style="padding:20px 8%;"><a class="button" href="#">编辑按钮文字与链接 →</a></div>' },
-            { id: 'alsvid-spacer', label: '留白间距', category: '基础模块', content: '<div style="height:64px;" data-alsvid-block="spacer"></div>' },
-            { id: 'alsvid-footer', label: '页脚信息', category: '页脚模块', content: '<footer class="storefront-footer" data-alsvid-block="footer"><a class="brand" href="/"><img src="/alsvid-logo.png" alt="ALSVID" style="display:block;width:140px;height:30px;object-fit:cover"></a><p>骑行自由，从这里开始。</p><span>帮助中心　配送政策　退货政策　联系我们</span></footer>' },
+            { id: 'alsvid-hero', label: '主视觉', media: BLOCK_MEDIA.hero, category: '首页', content: '<section class="hero" data-alsvid-block="hero"><div class="hero-copy"><p class="eyebrow">ALSVID ELECTRIC MOBILITY</p><h1>编辑首页主标题</h1><p class="hero-subtitle">添加品牌介绍文字</p><a class="button" href="/www/zh/products">立即探索 →</a></div><div class="hero-visual"><div class="bike-placeholder">替换为整车主视觉图片</div></div></section>' },
+            { id: 'alsvid-product-grid', label: '商品区', media: BLOCK_MEDIA.grid, category: '商品', content: '<section class="model-grid" data-alsvid-block="product-grid"><article class="model-card"><div class="product-image">商品图片</div><p class="eyebrow">MODEL SERIES</p><h3>车型名称</h3><p>使用已发布商品关联</p></article><article class="model-card"><div class="product-image">商品图片</div><p class="eyebrow">MODEL SERIES</p><h3>车型名称</h3><p>使用已发布商品关联</p></article></section>' },
+            { id: 'alsvid-image-text', label: '图文', media: BLOCK_MEDIA.imageText, category: '内容', content: '<section class="editorial" data-alsvid-block="image-text"><div><p class="eyebrow">品牌故事</p><h2>编辑品牌故事</h2><p>在这里介绍产品设计、骑行体验或品牌理念。</p><a class="text-link" href="#">了解更多 →</a></div><div class="editorial-image">替换图片</div></section>' },
+            { id: 'alsvid-image', label: '图片', media: BLOCK_MEDIA.image, category: '内容', content: '<section class="editorial-image" data-alsvid-block="image">编辑元素属性以替换图片</section>' },
+            { id: 'alsvid-service', label: '服务', media: BLOCK_MEDIA.service, category: '内容', content: '<section class="service-row" data-alsvid-block="service"><div><strong>01</strong><h3>配送服务</h3><p>编辑配送说明。</p></div><div><strong>02</strong><h3>质保政策</h3><p>编辑质保信息。</p></div><div><strong>03</strong><h3>售后支持</h3><p>编辑售后支持。</p></div></section>' },
+            { id: 'alsvid-heading', label: '标题', media: BLOCK_MEDIA.heading, category: '基础', content: '<section style="padding:48px 8%;"><h2>在此输入标题</h2><p>双击文字即可编辑内容。</p></section>' },
+            { id: 'alsvid-button', label: '按钮', media: BLOCK_MEDIA.button, category: '基础', content: '<div style="padding:20px 8%;"><a class="button" href="#">编辑按钮文字与链接 →</a></div>' },
+            { id: 'alsvid-spacer', label: '留白', media: BLOCK_MEDIA.spacer, category: '基础', content: '<div style="height:64px;" data-alsvid-block="spacer"></div>' },
+            { id: 'alsvid-footer', label: '页脚', media: BLOCK_MEDIA.footer, category: '页脚', content: '<footer class="storefront-footer" data-alsvid-block="footer"><a class="brand" href="/"><img src="/alsvid-logo.png" alt="ALSVID" style="display:block;width:140px;height:30px;object-fit:cover"></a><p>骑行自由，从这里开始。</p><span>帮助中心　配送政策　退货政策　联系我们</span></footer>' },
           ] },
           layerManager: { appendTo: layersRef.current },
           styleManager: { appendTo: stylesRef.current, sectors: [
             { name: '布局', open: true, buildProps: ['display', 'flex-direction', 'justify-content', 'align-items', 'gap'] },
-            { name: '尺寸与间距', open: true, buildProps: ['width', 'height', 'min-height', 'max-width', 'margin', 'padding'] },
-            { name: '文字样式', open: false, buildProps: ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'color'] },
-            { name: '背景与边框', open: false, buildProps: ['background-color', 'background', 'border', 'border-radius', 'box-shadow'] },
+            { name: '尺寸', open: true, buildProps: ['width', 'height', 'min-height', 'max-width', 'margin', 'padding'] },
+            { name: '文字', open: false, buildProps: ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'color'] },
+            { name: '背景', open: false, buildProps: ['background-color', 'background', 'border', 'border-radius', 'box-shadow'] },
             { name: '定位', open: false, buildProps: ['position', 'top', 'right', 'bottom', 'left'] },
           ] },
           selectorManager: { componentFirst: true }, components: INITIAL_HTML, style: INITIAL_CSS + '\n.alsvid-storefront{--alsvid-motion-library:1}\n' + MOTION_CSS,
@@ -845,32 +872,32 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     <header className="storefront-editor__header"><div><p className="storefront-editor__eyebrow">首页装修</p></div>
       <div className="storefront-editor__actions">
         <div className="storefront-editor__actiongroup">
-          <button className="btn" type="button" onClick={loadDraft} disabled={!ready || busy}>读取草稿</button>
-          <button className="btn" type="button" onClick={() => saveDraft()} disabled={!ready || busy || version === null}>{busy ? '保存中…' : '保存草稿'}</button>
-          <button className="btn" type="button" onClick={saveVersion} disabled={!ready || busy || version === null} title="留一份可回滚的快照，不影响线上版本">保存版本</button>
+          <button className="btn" type="button" onClick={loadDraft} disabled={!ready || busy}>读取</button>
+          <button className="btn" type="button" onClick={() => saveDraft()} disabled={!ready || busy || version === null}>{busy ? '保存中…' : '保存'}</button>
+          <button className="btn" type="button" onClick={saveVersion} disabled={!ready || busy || version === null} title="留一份可回滚的快照，不影响线上版本">快照</button>
         </div>
         <div className="storefront-editor__actiongroup">
           <button className="btn primary" type="button" onClick={publishLayout} disabled={!ready || busy || version === null}>发布</button>
-          <button className="btn" type="button" onClick={unpublishLayout} disabled={!ready || busy || !publishedVersion}>撤回</button>
-          <button className="btn" type="button" onClick={previewOnStorefront} disabled={busy} title="在新站 8091 以草稿态打开，看到的是真实商城渲染结果">新站预览</button>
+          <button className="btn danger" type="button" onClick={unpublishLayout} disabled={!ready || busy || !publishedVersion}>撤回</button>
+          <button className="btn" type="button" onClick={previewOnStorefront} disabled={busy} title="在新站 8091 以草稿态打开，看到的是真实商城渲染结果">预览 ↗</button>
           <button className="btn" type="button" onClick={() => setShowVersions((current) => !current)} aria-expanded={showVersions}>{showVersions ? '收起' : '版本'}</button>
         </div>
         <div className="storefront-editor__actiongroup">
           <details className="storefront-editor__menu">
-            <summary className="btn">导入 / 导出</summary>
+            <summary className="btn">更多</summary>
             <div className="storefront-editor__menuitems">
-              <button className="btn" type="button" onClick={() => fileRef.current?.click()} disabled={!ready}>导入方案</button>
+              <button className="btn" type="button" onClick={() => fileRef.current?.click()} disabled={!ready}>导入</button>
               <button className="btn" type="button" onClick={exportHtml} disabled={!ready}>导出 HTML</button>
-              <button className="btn" type="button" onClick={exportProject} disabled={!ready}>导出方案</button>
-              <button className="btn" type="button" onClick={resetExample} disabled={!ready}>恢复示例</button>
-              <button className="btn" type="button" onClick={retryProductionSync} disabled={busy || !publishedVersion}>重试同步线上</button>
-              <button className="btn" type="button" onClick={retryStorefrontRevalidate} disabled={busy || !publishedVersion} title="只刷新新站 8091 的缓存，不改变已发布版本">重试刷新新站</button>
+              <button className="btn" type="button" onClick={exportProject} disabled={!ready}>导出</button>
+              <button className="btn danger" type="button" onClick={resetExample} disabled={!ready}>恢复示例</button>
+              <button className="btn" type="button" onClick={retryProductionSync} disabled={busy || !publishedVersion}>同步线上</button>
+              <button className="btn" type="button" onClick={retryStorefrontRevalidate} disabled={busy || !publishedVersion} title="只刷新新站 8091 的缓存，不改变已发布版本">刷新缓存</button>
             </div>
           </details>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={importProject} />
         </div>
         {onClose && <div className="storefront-editor__actiongroup">
-          <button className="btn" type="button" onClick={exitWithoutSaving} disabled={busy} title="丢弃本次未保存修改并关闭窗口">退出不保存</button>
+          <button className="btn danger" type="button" onClick={exitWithoutSaving} disabled={busy} title="丢弃本次未保存修改并关闭窗口">放弃退出</button>
           <button className="btn primary" type="button" onClick={saveAndExit} disabled={!ready || busy || version === null} title="先保存草稿，成功后再关闭窗口">保存退出</button>
         </div>}
       </div>
@@ -889,14 +916,14 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     </div>}
     <div className="storefront-editor__toolbar"><div className="storefront-editor__toolgroup"><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:undo')} disabled={!ready}>撤销</button><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:redo')} disabled={!ready}>重做</button></div><div className="storefront-editor__toolgroup storefront-editor__langbar" role="group" aria-label="编辑语言">{[...LAYOUT_LANGS].map(([code, label]) => <button className={'btn' + (lang === code ? ' primary' : '')} type="button" key={code} disabled={!ready} onClick={() => switchLang(code)}>{label}</button>)}</div><div className="storefront-editor__toolgroup">{['桌面端', '平板端', '手机端'].map(name => <button className={'btn' + (device === name ? ' primary' : '')} type="button" key={name} disabled={!ready} onClick={() => { editorRef.current?.setDevice(name); setDevice(name);  }}>{name}</button>)}<button className="btn" type="button" onClick={openPreview} disabled={!ready}>预览</button></div></div>
     <div className="storefront-editor__layout">
-      <aside className="storefront-editor__left"><div className="storefront-editor__panelhead"><strong>模块</strong></div><div className="storefront-editor__tabs"><button className={leftTab === 'blocks' ? 'active' : ''} type="button" onClick={() => setLeftTab('blocks')}>模块库</button><button className={leftTab === 'layers' ? 'active' : ''} type="button" onClick={() => setLeftTab('layers')}>图层</button><button className={leftTab === 'motion' ? 'active' : ''} type="button" onClick={() => setLeftTab('motion')}>交互动效</button><button className={leftTab === 'i18n' ? 'active' : ''} type="button" onClick={() => setLeftTab('i18n')}>翻译</button></div>
+      <aside className="storefront-editor__left"><div className="storefront-editor__panelhead"><strong>模块</strong></div><div className="storefront-editor__tabs"><button className={leftTab === 'blocks' ? 'active' : ''} type="button" onClick={() => setLeftTab('blocks')}>模块库</button><button className={leftTab === 'layers' ? 'active' : ''} type="button" onClick={() => setLeftTab('layers')}>图层</button><button className={leftTab === 'motion' ? 'active' : ''} type="button" onClick={() => setLeftTab('motion')}>动效</button><button className={leftTab === 'i18n' ? 'active' : ''} type="button" onClick={() => setLeftTab('i18n')}>翻译</button></div>
         {leftTab === 'layers' && <div className="storefront-editor__layertool">
           <button className="btn" type="button" onClick={() => layerAction('rename')}>重命名</button>
           <button className="btn" type="button" onClick={() => layerAction('up')}>上移</button>
           <button className="btn" type="button" onClick={() => layerAction('down')}>下移</button>
           <button className="btn" type="button" onClick={() => layerAction('duplicate')}>复制</button>
           <button className="btn" type="button" onClick={() => layerAction('toggle')}>显隐</button>
-          <button className="btn" type="button" onClick={() => layerAction('remove')}>删除</button>
+          <button className="btn danger" type="button" onClick={() => layerAction('remove')}>删除</button>
         </div>}
         <div className="storefront-editor__blocks" ref={blocksRef} style={{ display: leftTab === 'blocks' ? 'block' : 'none' }} /><div className="storefront-editor__layers" ref={layersRef} style={{ display: leftTab === 'layers' ? 'block' : 'none' }} />
         {leftTab === 'motion' && <div className="storefront-editor__motions">
@@ -909,11 +936,11 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
             <span className="storefront-editor__cov">覆盖 {coverageOf(strings, translations[i18nLang])}%</span>
           </div>
           <div className="storefront-editor__i18nactions">
-            <button className="btn primary" type="button" onClick={autoTranslateMissing} disabled={!strings.length || busy}>自动翻译缺失</button>
-            <button className="btn" type="button" onClick={exportTranslationKit} disabled={!strings.length}>导出待翻译清单</button>
-            <button className="btn" type="button" onClick={() => i18nFileRef.current?.click()}>导入译文 JSON</button>
+            <button className="btn primary" type="button" onClick={autoTranslateMissing} disabled={!strings.length || busy}>自动翻译</button>
+            <button className="btn" type="button" onClick={exportTranslationKit} disabled={!strings.length}>导出清单</button>
+            <button className="btn" type="button" onClick={() => i18nFileRef.current?.click()}>导入译文</button>
             <input ref={i18nFileRef} type="file" accept=".json,application/json" hidden onChange={importTranslations} />
-            <button className="btn" type="button" onClick={clearLanguage}>清空本语言</button>
+            <button className="btn danger" type="button" onClick={clearLanguage}>清空</button>
           </div>
           <p className="storefront-editor__i18nhint">中文为原稿 · 自动翻译只补空缺与过期</p>
           <div className="storefront-editor__localepub">
@@ -930,7 +957,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
                 </div>
                 <div className="storefront-editor__localebtns">
                   <button className="btn" type="button" disabled={busy || !ready || (code !== 'zh' && cov === 0)} onClick={() => publishLocale(code)}>{live ? '重新发布' : '发布'}</button>
-                  {code !== 'zh' && live && <button className="btn" type="button" disabled={busy} onClick={() => unpublishLocale(code)}>下线</button>}
+                  {code !== 'zh' && live && <button className="btn danger" type="button" disabled={busy} onClick={() => unpublishLocale(code)}>下线</button>}
                 </div>
               </div>;
             })}
@@ -951,7 +978,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
           </ol>
         </div>}
       </aside>
-      <main className="storefront-editor__canvas-panel"><div className="storefront-editor__caption"><span>{lang === 'zh' ? '画布' : (lang === 'en' ? 'English' : 'Deutsch')}</span>{lang !== 'zh' && <span className="shop-badge is-mute">只读</span>}</div><div className="storefront-editor__canvas" data-loading={!ready} aria-busy={!ready} ref={canvasRef} style={{ pointerEvents: ready ? '' : 'none' }} />
+      <main className="storefront-editor__canvas-panel"><div className="storefront-editor__caption"><span>{lang === 'zh' ? '画布' : (lang === 'en' ? 'English' : 'Deutsch')}</span>{selectedInfo && lang === 'zh' ? <span className="is-selected-chip">已选 · {selectedInfo}</span> : lang !== 'zh' ? <span className="shop-badge is-mute">只读</span> : null}</div><div className="storefront-editor__canvas" data-loading={!ready} aria-busy={!ready} ref={canvasRef} style={{ pointerEvents: ready ? '' : 'none' }} />
         {lang !== 'zh' && <div className="storefront-editor__langframe"><iframe title={lang + ' 语言预览'} srcDoc={langDoc} /></div>}
       </main>
       <aside className="storefront-editor__right"><div className="storefront-editor__panelhead"><strong>样式</strong></div><div className="storefront-editor__styles" ref={stylesRef} /></aside>

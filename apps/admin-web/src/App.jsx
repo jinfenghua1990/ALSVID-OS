@@ -150,7 +150,20 @@ function viewTitle(view) {
   if (view.type === 'production-overview') return '生产总览';
   if (view.type === 'logistics') return '物流跟踪';
   if (view.type === 'assets') return '整车台账';
-  return ({workbench:'经营概览',production:'工厂订单',procurement:'采购管理',inventory:'库存总览','inventory-ledger':'出入库流水','warehouse-settings':'仓库设置','shipping-rate-templates':'运费模板',factories:'合作工厂',deliveries:'工厂订单',materials:'工厂订单',attachments:'生产附件',finance:'财务对账',catalog:'官网商城',accounts:'内部账号','portal-admin':'门户权限',audit:'操作审计',rules:'规则与接口','system-connections':'连接状态','backup-center':'数据安全中心','b2b-customers':'客户档案','consumer-management':'消费者管理'})[view.type] || '业务页面';
+  return ({workbench:'经营概览',production:'工厂订单',procurement:'采购管理',inventory:'库存总览','inventory-ledger':'出入库流水','warehouse-settings':'仓库设置','shipping-rate-templates':'运费模板',factories:'合作工厂',deliveries:'交付单',materials:'生产物料',attachments:'生产附件',finance:'财务对账',catalog:'官网商城',accounts:'内部账号','portal-admin':'门户权限',audit:'操作审计',rules:'规则与接口','system-connections':'连接状态','backup-center':'数据安全中心','b2b-customers':'客户档案','consumer-management':'消费者管理'})[view.type] || '业务页面';
+}
+
+// 工作页同名去重：同一业务域内标题相同只留一个（保留最后打开的），
+// 避免「工厂订单 ×3 / 产品详情 ×2」这类分不清的标签堆叠。
+function dedupeWorkspaces(list, keepKey) {
+  const byTitle = new Map();
+  for (const item of list) {
+    const slot = `${item.domain}:${item.title}`;
+    const prev = byTitle.get(slot);
+    if (!prev || item.key === keepKey) byTitle.set(slot, item);
+  }
+  const kept = new Set([...byTitle.values()].map(item => item.key));
+  return list.filter(item => kept.has(item.key));
 }
 
 function restoreWorkspaces(storageKey) {
@@ -159,7 +172,7 @@ function restoreWorkspaces(storageKey) {
       const saved=JSON.parse(read()||'null');
       if(!Array.isArray(saved?.workspaces))continue;
       const workspaces=saved.workspaces.filter(item=>item&&DOMAINS.some(domain=>domain.key===normalizeDomain(item.domain))&&item.view&&typeof item.view.type==='string').map(item=>({key:viewKey(normalizeDomain(item.domain),item.view),domain:normalizeDomain(item.domain),view:item.view,title:viewTitle(item.view)}));
-      const unique=[...new Map(workspaces.map(item=>[item.key,item])).values()];
+      const unique=dedupeWorkspaces([...new Map(workspaces.map(item=>[item.key,item])).values()], saved.activeKey);
       if(!unique.length)continue;
       const active=unique.find(item=>item.key===saved.activeKey)||unique[0];
       return {workspaces:unique,domain:active.domain,view:active.view};
@@ -241,8 +254,15 @@ export default function App({ user, onLogout }) {
     return () => { active = false; };
   }, [metaAttempt]);
   useEffect(() => {
-    setWorkspaces(current => current.some(item => item.key === activeViewKey) ? current : [...current, {key:activeViewKey,domain,view,title:viewTitle(view)}]);
+    setWorkspaces(current => current.some(item => item.key === activeViewKey)
+      ? dedupeWorkspaces(current, activeViewKey)
+      : dedupeWorkspaces([...current, {key:activeViewKey,domain,view,title:viewTitle(view)}], activeViewKey));
   }, [activeViewKey, domain, view]);
+  // 标签溢出时把当前页滚进可视区，不让它被挤出遮挡
+  const tabsRef = useRef(null);
+  useEffect(() => {
+    tabsRef.current?.querySelector('.workspace-tab.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeViewKey, workspaces.length]);
   useEffect(()=>{
     if (hideOuterShell) return;
     const saved=JSON.stringify({workspaces,activeKey:activeViewKey});
@@ -525,9 +545,15 @@ export default function App({ user, onLogout }) {
       </aside>}
 
       <main className="work">
-        {!hideOuterShell && <div className="tabs workspace-tabs" role="tablist" aria-label="打开的工作页">
-          {workspaces.map(item=><span key={item.key} role="presentation" className="workspace-tab"><button type="button" role="tab" aria-selected={item.key===activeViewKey} className={'tab'+(item.key===activeViewKey?' active':'')} onClick={()=>activateWorkspace(item)}>{item.title}</button>{workspaces.length>1&&<button type="button" className="workspace-tab__close" aria-label={`关闭${item.title}`} onClick={()=>closeWorkspace(item.key)}>×</button>}</span>)}
+        {!hideOuterShell && <div className="tabs workspace-tabs" role="tablist" aria-label="打开的工作页" ref={tabsRef}>
+          {workspaces.map(item=><span key={item.key} role="presentation" className={'workspace-tab'+(item.key===activeViewKey?' is-active':'')} title={item.title}><button type="button" role="tab" aria-selected={item.key===activeViewKey} className={'tab'+(item.key===activeViewKey?' active':'')} onClick={()=>activateWorkspace(item)}>{dirtyWorkspaces[item.key]&&<i className="workspace-tab__dot" aria-label="未保存" />}{item.title}</button>{workspaces.length>1&&<button type="button" className="workspace-tab__close" aria-label={`关闭${item.title}`} onClick={()=>closeWorkspace(item.key)}>×</button>}</span>)}
         </div>}
+        {!hideOuterShell && <nav className="page-crumb" aria-label="当前位置">
+          <span className="page-crumb__domain">{domainLabel}</span>
+          <span className="page-crumb__sep" aria-hidden="true">›</span>
+          <h1 className="page-crumb__title">{viewTitle(view)}</h1>
+          {dirtyWorkspaces[activeViewKey] && <span className="page-crumb__dirty">未保存</span>}
+        </nav>}
         <div className="view">
           {workspaces.map(item=>{const page=item.view,pageDomain=item.domain;return <section className="workspace-panel" key={item.key} hidden={item.key!==activeViewKey} aria-hidden={item.key!==activeViewKey}>
             <ErrorBoundary key={'eb-'+item.key} title={viewTitle(page)}>

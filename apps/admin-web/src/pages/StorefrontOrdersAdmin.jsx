@@ -63,6 +63,23 @@ function stamp(value) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// 列表日期：相对日 + 时刻扫读最快（今天 09:41 / 昨天 18:02 / 12-28 11:20），
+// 跨年才带年份；完整时间放 title 悬停。
+function stampShort(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const pad = n => String(n).padStart(2, '0');
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((day(new Date()) - day(date)) / 86400000);
+  if (diffDays === 0) return `今天 ${time}`;
+  if (diffDays === 1) return `昨天 ${time}`;
+  if (diffDays > 1 && diffDays < 7) return `${diffDays}天前 ${time}`;
+  const md = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return date.getFullYear() === new Date().getFullYear() ? `${md} ${time}` : `${date.getFullYear()}-${md} ${time}`;
+}
+
 function Badge({ status }) {
   const [label, tone] = STATUS[status] || [status || '—', 'mute'];
   return <span className={'shop-badge is-' + tone}>{label}</span>;
@@ -339,11 +356,11 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
         <div className="shop-grid__scroll">
           <table className="shop-grid__table shop-trade__table">
             <colgroup>
-              <col style={{ width: 'auto', minWidth: 360 }} />
-              <col style={{ width: 172 }} />
-              <col style={{ width: 158 }} />
-              <col style={{ width: 104 }} />
-              <col style={{ width: 132 }} />
+              <col style={{ width: 'auto', minWidth: 380 }} />
+              <col style={{ width: 168 }} />
+              <col style={{ width: 176 }} />
+              <col style={{ width: 116 }} />
+              <col style={{ width: 168 }} />
             </colgroup>
             <thead>
               <tr>
@@ -368,7 +385,7 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
                           <button type="button" className="shop-trade__code" onClick={() => setExpanded(open ? '' : order.id)} title={order.id}>
                             {shortId(order.id)}<span className={'shop-grid__caret is-active'}>{open ? '▾' : '▸'}</span>
                           </button>
-                          <span className="shop-grid__time">{stamp(order.createdAt)}</span>
+                          <span className="shop-grid__time" title={stamp(order.createdAt)}>{stampShort(order.createdAt)}</span>
                           {pendingReturns > 0 && <span className="shop-badge is-danger">有退货待审</span>}
                         </div>
                         <div className="shop-trade__lines">
@@ -401,7 +418,7 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
                           {primaryAction(order)}
                           <button type="button" className="shop-link" onClick={() => setExpanded(open ? '' : order.id)}>{open ? '收起详情' : '订单详情'}</button>
                           {['submitted', 'quoted', 'accepted', 'allocated', 'partially_paid', 'paid', 'declined'].includes(order.status) && (
-                            <button type="button" className="shop-link" disabled={busy} onClick={() => setForm({ type: 'cancel', orderId: order.id, reason: '', hasPayment: num(order.paidMinor) > 0 })}>取消订单</button>
+                            <button type="button" className="shop-link is-danger" disabled={busy} onClick={() => setForm({ type: 'cancel', orderId: order.id, reason: '', hasPayment: num(order.paidMinor) > 0 })}>取消订单</button>
                           )}
                         </div>
                       </td>
@@ -471,7 +488,7 @@ function Row({ label, children }) {
 
 function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimateShipping, busy, actions }) {
   const patch = next => setForm({ ...form, ...next });
-  const ok = (label) => <button type="button" className="btn primary" disabled={busy} onClick={actions[FORM_ACTIONS[form.type]]}>{label}</button>;
+  const ok = (label, danger) => <button type="button" className={'btn ' + (danger ? 'danger-solid' : 'primary')} disabled={busy} onClick={actions[FORM_ACTIONS[form.type]]}>{label}</button>;
 
   if (form.type === 'quote') {
     const methods = [...new Set(shippingTemplates.filter(t => !form.warehouseId || t.warehouseId === form.warehouseId).map(t => t.method))];
@@ -539,7 +556,7 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   if (form.type === 'cancel') return <>
     {form.hasPayment && <p className="hint">已收款 · 取消后登记「取消退款」</p>}
     <Row label="取消原因"><input maxLength={2000} value={form.reason} onChange={e => patch({ reason: e.target.value })} /></Row>
-    <div className="shop-modal__foot">{ok('确认取消')}</div>
+    <div className="shop-modal__foot">{ok('确认取消', true)}</div>
   </>;
 
   if (form.type === 'returnReview') return <>

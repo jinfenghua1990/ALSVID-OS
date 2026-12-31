@@ -32,6 +32,8 @@ const client = {
       const row = { id: uuidv7(), direction: values[0], partner_id: values[1], currency: values[2], amount: values[3], value_date: values[4], provider: values[5], account_reference: values[6], external_reference: values[7], idempotency_key: values[8], note: values[9] };
       payments.set(row.idempotency_key, row); return { rows: [row], rowCount: 1 };
     }
+    if (sql.includes('FROM finance_v_payments WHERE id=$1')) return { rows: [{ id: values[0], direction: 'OUTBOUND', partner_id: null, currency: 'EUR', allocation_status: 'OPEN' }], rowCount: 1 };
+    if (sql.includes('FROM finance_v_obligations WHERE id=$1')) return { rows: [{ id: values[0], direction: 'AP', partner_id: 'partner-1', currency: 'EUR', outstanding_amount: '100', settlement_status: 'OPEN' }], rowCount: 1 };
     if (sql.includes('INSERT INTO finance_allocations')) {
       const row = { id: uuidv7(), payment_id: values[0], obligation_id: values[1], payment_amount: values[2], obligation_amount: values[3], fx_rate_id: values[4], note: values[5] };
       allocations.set(row.id, row); return { rows: [row], rowCount: 1 };

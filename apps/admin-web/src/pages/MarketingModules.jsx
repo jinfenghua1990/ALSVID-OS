@@ -85,10 +85,12 @@ function UtmBuilderCard() {
   const [campaign, setCampaign] = useState('de_spring_launch');
   const [content, setContent] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
 
   const builtUrl = (() => {
     try {
       const u = new URL(baseUrl);
+      if (!['http:', 'https:'].includes(u.protocol)) return '';
       const s = cleanUtmToken(source);
       const m = cleanUtmToken(medium);
       const c = cleanUtmToken(campaign);
@@ -103,9 +105,15 @@ function UtmBuilderCard() {
     }
   })();
 
-  const copy = () => {
-    if (!builtUrl || !navigator.clipboard) return;
-    navigator.clipboard.writeText(builtUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => {});
+  const offDomain = (() => { try { return !/(^|\.)alsvidbike\.com$/i.test(new URL(baseUrl).hostname); } catch { return false; } })();
+  const copy = async () => {
+    setCopyError('');
+    if (!builtUrl) return;
+    try {
+      if (!navigator.clipboard) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(builtUrl);
+      setCopied(true); setTimeout(() => setCopied(false), 1800);
+    } catch { setCopyError('复制失败，请手动选中上方链接复制。'); }
   };
 
   return <section className="card">
@@ -121,19 +129,23 @@ function UtmBuilderCard() {
       <code style={{ flex: 1, padding: '8px 10px', background: '#f4f4f1', borderRadius: 6, wordBreak: 'break-all' }}>{builtUrl || '请输入完整 http(s) 落地页链接'}</code>
       <button type="button" className="btn primary small" disabled={!builtUrl} onClick={copy}>{copied ? '已复制 ✓' : '复制推广链接'}</button>
     </div>
+    {offDomain && builtUrl && <p className="error-text">提示：落地页域名不是 alsvidbike.com，UTM 归因可能无法回传商城，请确认是否 intentional 外链。</p>}
+    {copyError && <p className="error-text" role="alert">{copyError}</p>}
   </section>;
 }
 
-function MarketingCopyStudio() {
+function MarketingCopyStudio({ user }) {
   const [status, setStatus] = useState(null);
   const [inputText, setInputText] = useState('超轻折叠碳纤维电助力自行车，适合城市通勤与周末郊游。');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [translations, setTranslations] = useState(null);
+  const [statusError, setStatusError] = useState('');
 
   useEffect(() => {
-    api.layoutTranslateStatus().then(res => setStatus(res.data || res)).catch(() => {});
-  }, []);
+    if (user?.role !== 'admin') return;
+    api.layoutTranslateStatus().then(res => setStatus(res.data || res)).catch(e => setStatusError(e.message || '翻译引擎状态读取失败'));
+  }, [user?.role]);
 
   const translate = async () => {
     const lines = inputText.split('\n').map(s => s.trim()).filter(Boolean);
@@ -141,7 +153,7 @@ function MarketingCopyStudio() {
     setBusy(true); setError('');
     try {
       const res = await api.autoTranslateLayout({ strings: lines, targets: ['en', 'de'], existing: {} });
-      setTranslations(res.data || res);
+      setTranslations({ ...(res.data || res), sourceLines: lines });
     } catch (e) {
       setError(e.message || '文案生成失败');
     } finally {
@@ -149,8 +161,10 @@ function MarketingCopyStudio() {
     }
   };
 
+  if (user?.role !== 'admin') return <section className="card"><div className="card-title">三语营销文案生成</div><p className="hint">AI 文案生成仅管理员可操作（只读账号无生成权限）。</p></section>;
   return <section className="card">
-    <div className="card-title">三语营销文案生成与术语校验<span className="card-sub">引擎：{status?.provider || 'mock'}{status?.placeholder ? '（占位模式，需配 DEEPL/OPENAI 密钥）' : ''}</span></div>
+    <div className="card-title">三语营销文案生成与术语校验<span className="card-sub">引擎：{status ? status.provider : '状态未知'}{status?.placeholder ? '（占位模式，需配 DEEPL/OPENAI 密钥）' : ''}</span></div>
+    {statusError && <p className="error-text" role="alert">翻译引擎状态读取失败：{statusError}（不代表占位模式）</p>}
     <label className="field">
       <span>输入中文营销文案（每行一条）</span>
       <textarea rows={3} value={inputText} onChange={e => setInputText(e.target.value)} />
@@ -161,7 +175,7 @@ function MarketingCopyStudio() {
     {error && <p className="error-text mt16">{error}</p>}
     {translations?.translations && <table className="table mt16">
       <thead><tr><th>中文原文</th><th>英文（EN-US）</th><th>德文（DE）</th></tr></thead>
-      <tbody>{inputText.split('\n').map(s => s.trim()).filter(Boolean).map(line => <tr key={line}>
+      <tbody>{(translations.sourceLines || []).map(line => <tr key={line}>
         <td>{line}</td>
         <td>{translations.translations.en?.[line] || '—'}</td>
         <td>{translations.translations.de?.[line] || '—'}</td>
@@ -170,7 +184,7 @@ function MarketingCopyStudio() {
   </section>;
 }
 
-export default function MarketingModule({ section }) {
+export default function MarketingModule({ section, user }) {
   const meta = MODULES[section];
   if (!meta) return null;
   return <div className="shop-work">
@@ -185,6 +199,6 @@ export default function MarketingModule({ section }) {
       <p className="hint">{meta.note}</p>
     </section>
     {section === 'channels' && <UtmBuilderCard />}
-    {section === 'ai' && <MarketingCopyStudio />}
+    {section === 'ai' && <MarketingCopyStudio user={user} />}
   </div>;
 }

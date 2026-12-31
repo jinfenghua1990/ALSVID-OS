@@ -19,10 +19,10 @@ export default function PortalAdminPage({ user, active = true }) {
     const [a, r, p] = await Promise.all([
       portalRequest('/api/portal-management/accounts'),
       portalRequest('/api/portal-management/vehicle-requests'),
-      portalRequest('/api/procurement').catch(() => ({ data: { partners: [] } })),
+      portalRequest('/api/procurement').then(data=>({data,error:''})).catch(e=>({data:{partners:[]},error:e.message||'供应商列表读取失败'})),
     ]);
     if (version !== loadVersion.current) return;
-    setAccounts(a); setRequests(r); setPartners(p.data?.partners || []);
+    setAccounts(a); setRequests(r); setPartners(p.data?.data?.partners || p.data?.partners || []); if(p.error)setReloadError('供应商列表读取失败：'+p.error+'（新建供应商账号前请重试）');
   };
   useEffect(() => {
     if (user.role !== 'admin' || !active) return;

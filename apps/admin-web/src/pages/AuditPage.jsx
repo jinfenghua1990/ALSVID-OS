@@ -83,14 +83,15 @@ export default function AuditPage({ active = true }) {
   const toggleExpand = async row => {
     if (expanded === row.id) { setExpanded(null); setDetail(null); return; }
     setExpanded(row.id); setDetail(null); setDetailLoading(true);
-    try { const d = await api.auditDetail(row.id); setDetail(d || { before: null, after: null }); }
-    catch (e) { setDetail({ error: e.message || '详情读取失败' }); }
-    finally { setDetailLoading(false); }
+    const version = ++requestVersion.current;
+    try { const d = await api.auditDetail(row.id); if (version === requestVersion.current) setDetail(d || { before: null, after: null }); }
+    catch (e) { if (version === requestVersion.current) setDetail({ error: e.message || '详情读取失败' }); }
+    finally { if (version === requestVersion.current) setDetailLoading(false); }
   };
 
   return <div className="card">
     <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-      <div><h2 /><p className="hint" /></div>
+      <div><h2>操作审计</h2><p className="hint">仅显示最近 2000 条审计记录{rows.length>=2000?'（已达上限，更早记录不在此页）':''}；筛选只在已加载窗口内进行。</p></div>
       <button type="button" className="btn" disabled={loading} onClick={reload}>{loading ? '正在刷新…' : '刷新'}</button>
     </div>
     <div className="row mb12">
@@ -98,13 +99,13 @@ export default function AuditPage({ active = true }) {
         {['', '订单', '生产', '物流', '财务', '库存', '其他'].map(key => <button key={key || 'all'} type="button" className={'btn small' + (cat === key ? ' primary' : '')} onClick={() => { setCat(key); setPage(1); }}>{key || '全部'} {catCounts[key] || 0}</button>)}
       </div>
       <input type="search" value={filter} onChange={event => { setFilter(event.target.value); setPage(1); }} placeholder="按操作人、操作类型或对象筛选" aria-label="筛选操作审计" />
-      <span className="hint" />
+      <span className="hint">已加载 {rows.length} 条，筛选后 {filtered.length} 条</span>
     </div>
     {error && <p className="error-text" role="alert">审计记录读取失败：{error} <button type="button" className="btn small" disabled={loading} onClick={reload}>重试</button></p>}
     <div style={{ overflowX: 'auto' }}>
       <table className="table"><thead><tr><th>时间</th><th>操作人</th><th>操作类型</th><th>操作对象</th><th>变更详情</th></tr></thead>
-        <tbody>{loading && !rows.length ? <tr><td colSpan={5} className="hint" /></tr>
-          : !error && !visible.length ? <tr><td colSpan={5} className="hint" /></tr>
+        <tbody>{loading && !rows.length ? <tr><td colSpan={5} className="hint">正在读取审计记录…</td></tr>
+          : !error && !visible.length ? <tr><td colSpan={5} className="hint">没有匹配的审计记录。</td></tr>
             : visible.map(row => <React.Fragment key={row.id}>
               <tr><td>{formatTime(row.at)}</td><td>{row.actor || '系统'}</td><td title={row.action || ''}>{actionLabel(row.action)}</td><td style={{ overflowWrap: 'anywhere' }}>{row.target || '—'}</td><td><button type="button" className="btn small" aria-expanded={expanded === row.id} onClick={() => toggleExpand(row)}>{expanded === row.id ? '收起' : (row.hasBefore || row.hasAfter ? '查看' : '详情')}</button></td></tr>
               {expanded === row.id && <tr><td colSpan={5}><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 12 }}>

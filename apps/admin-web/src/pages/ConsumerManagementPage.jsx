@@ -14,7 +14,7 @@ const methodNames={password:'密码',email_code:'邮箱验证码'};
 const time=value=>value?new Date(value).toLocaleString('zh-CN'):'—';
 const display=value=>value===null||value===undefined||value===''?'—':value;
 const status=value=>statusNames[value]||display(value);
-const currency=(minor,code)=>new Intl.NumberFormat('zh-CN',{style:'currency',currency:code==='CNY'?'CNY':'EUR'}).format(Number(minor)/100);
+const currency=(minor,code)=>{try{return new Intl.NumberFormat('zh-CN',{style:'currency',currency:/^[A-Z]{3}$/.test(code||'')?code:'EUR'}).format(Number(minor)/100)}catch{return `${code||''} ${(Number(minor)/100).toFixed(2)}`}};
 const rowTag=enabled=><span className={'tag '+(enabled?'on':'off')}>{enabled?'启用':'停用'}</span>;
 
 function DetailTable({rows,columns,empty='暂无关联记录',limit}){
@@ -85,7 +85,7 @@ export default function ConsumerManagementPage({user,active=true}){
       <div className="prod-head"><div><h2>{account?.email||'消费者详情'}</h2><p className="hint">客户详情／{detailTabs.find(([id])=>id===tab)?.[1]}</p></div><button className="btn" disabled={busy} onClick={close}>关闭详情</button></div>
       {detailError&&<p className="error-text" role="alert">{detailError}</p>}{message&&<p className="hint" role="status">{message}</p>}
       {detailLoading?<p role="status">正在读取客户详情…</p>:account&&<>
-        <div className="row">{rowTag(account.enabled)}<span className="tag on">邮箱已验证</span>
+        <div className="row">{rowTag(account.enabled)}{account.emailVerifiedAt?<span className="tag on">邮箱已验证</span>:<span className="tag off">邮箱未验证</span>}
           <button className="btn small" disabled={busy} onClick={()=>{if(account.enabled&&!window.confirm('停用后该客户将无法登录，是否继续？'))return;change(()=>portalRequest('/api/portal-management/accounts/'+encodeURIComponent(account.id),'PATCH',{enabled:!account.enabled}),'账号状态已更新')}}>{account.enabled?'停用账号':'启用账号'}</button>
           <button className="btn small" disabled={busy} onClick={()=>{setReset(!reset);setPassword('')}}>重置密码</button>
         </div>

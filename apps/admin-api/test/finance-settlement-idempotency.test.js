@@ -18,8 +18,8 @@ const client = {
       const row = allocationRows.get(`${values[0]}:${values[1]}`); return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
     }
     if (sql.includes('INSERT INTO finance_payments')) {
-      const row = { id: uuidv7(), idempotency_key: values[5], amount: values[3], value_date: values[4] };
-      paymentRows.set(values[5], row); return { rows: [row], rowCount: 1 };
+      const row = { id: uuidv7(), idempotency_key: values[7], amount: values[3], value_date: values[4], provider: values[5], external_reference: values[6] };
+      paymentRows.set(values[7], row); return { rows: [row], rowCount: 1 };
     }
     if (sql.includes('INSERT INTO finance_allocations')) {
       const row = { id: uuidv7(), payment_id: values[0], obligation_id: values[1] };
@@ -45,8 +45,10 @@ const store = createFinanceStore('unused');
 
 test('settlement retry replays after the obligation has already been settled', async () => {
   const idempotencyKey = uuidv7();
-  const first = await store.settleObligation(obligationId, { idempotencyKey });
-  const retry = await store.settleObligation(obligationId, { idempotencyKey });
+  await assert.rejects(store.settleObligation(obligationId, { idempotencyKey: uuidv7() }), /YYYY-MM-DD/);
+  const evidence = { idempotencyKey, valueDate: '2026-12-31', provider: '银行转账', externalReference: 'TXN-1' };
+  const first = await store.settleObligation(obligationId, evidence);
+  const retry = await store.settleObligation(obligationId, evidence);
   assert.equal(retry.replayed, true);
   assert.equal(first.payment.id, retry.payment.id);
   assert.equal(allocationRows.size, 1);

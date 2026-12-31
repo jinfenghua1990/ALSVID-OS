@@ -44,6 +44,16 @@ function formatBytes(value) {
   return `${size.toFixed(index ? 1 : 0)} ${units[index]}`;
 }
 
+function freshness(data) {
+  const at = data?.completedAt || data?.backupAt;
+  const t = at ? Date.parse(String(at).replace(' ', 'T')) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const hours = (Date.now() - t) / 3600000;
+  if (hours < 0) return { label: '时间在未来，请核查', stale: true };
+  if (hours <= 2) return { label: `新鲜（${Math.max(1, Math.round(hours * 60))} 分钟前）`, stale: false };
+  if (hours <= 26) return { label: `${hours.toFixed(1)} 小时前`, stale: false };
+  return { label: `已过期 ${(hours / 24).toFixed(1)} 天未更新`, stale: true };
+}
 function StatusTag({ status }) {
   const [label, tone] = STATUS[status] || STATUS.unknown;
   return <span className={`tag ${tone}`}>{label}</span>;
@@ -72,6 +82,7 @@ function BackupNode({ node, data }) {
       <div><dt>数据容量</dt><dd>{formatBytes(data?.bytes)}</dd></div>
       <div><dt>文件 / 记录</dt><dd>{data?.items != null && Number.isFinite(Number(data.items)) ? Number(data.items).toLocaleString('zh-CN') : '—'}</dd></div>
       <div><dt>完整性校验</dt><dd>{data?.verified === true ? '通过' : data?.verified === false ? '未通过' : '待验证'}</dd></div>
+      <div><dt>新鲜度</dt><dd>{freshness(data) ? <span className={freshness(data).stale ? 'error-text' : ''}>{freshness(data).label}</span> : '无完成时间，无法判定'}</dd></div>
     </dl>
     {data?.message && <p className="backup-node__message">{data.message}</p>}
   </article>;

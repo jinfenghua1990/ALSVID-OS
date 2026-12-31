@@ -30,11 +30,11 @@ const APIS = [
   ['POST', '/api/sales-orders/:id/deliver', '包裹妥投签收，全部签收后订单自动结案'],
   ['GET', '/api/sales-orders/assets', '整车资产归属四态台账（在库/虚拟/在途/买方）'],
   ['GET', '/api/production-deliveries', '生产发运单（GRN/GDO、清关、签收）'],
-  ['POST', '/api/production-deliveries/:id/receipts', '签收入库：生成 GRN，按 VIN 登记，账实一致校验'],
+  ['POST', '/api/production-deliveries/:id/receive', '签收入库：按 VIN 登记到货，账实一致校验'],
   ['GET', '/api/production-orders/overview-extras', '供应链生产总览补充（现货在库、应付未结）'],
   ['GET', '/api/finance', '财务台账汇总：单据、应收应付、收付款、核销、汇率'],
   ['GET', '/api/finance/aging', '账龄分析：六档分桶，支持 asOf 基准日推演'],
-  ['POST', '/api/finance/obligations/:id/settle', '应收应付一步核销（生成收付款 + 核销记录）'],
+  ['POST', '/api/finance/obligations/:id/settle', '应收应付一步核销（须填实际日期、渠道与流水号后生成收付款 + 核销记录）'],
   ['GET', '/api/stock', '实时库存（按仓库 / SKU）'],
   ['GET', '/api/stock/valuation', '库存货值：最近采购单价优先，主档成本回退'],
   ['GET', '/api/stock/ledger', '出入库流水（来源单据可回溯）'],
@@ -44,7 +44,7 @@ const APIS = [
   ['GET', '/api/module-ledger', '模块台账真实状态（实时探测表/配置/数据量）'],
   ['GET', '/api/search', '全局搜索（到 SKU 级，命中带回编码/颜色/停用状态）'],
   ['GET', '/api/vins', 'VIN 档案与归属状态'],
-  ['GET', '/api/audit', '审计留痕：全部业务动作自动记录，不可手工删除'],
+  ['GET', '/api/audit', '审计留痕：业务动作自动记录，页面仅显示最近 2000 条'],
 ];
 
 export default function RulesApiPage() {
@@ -55,7 +55,7 @@ export default function RulesApiPage() {
       <div>
         <div className="prod-head__eyebrow">RULES &amp; API</div>
         <h2>规则与接口</h2>
-        <p className="hint">状态机、履约路由与开放接口。所有业务动作都由同一套领域规则驱动，前端只负责发起。</p>
+        <p className="hint">状态机、履约路由与核心接口清单（静态说明，以服务端实际路由为准；未列出的接口不代表不存在）。</p>
       </div>
       <div className="prod-head__actions"><span className="tag on">ALSVID V2 · {host}</span></div>
     </header>

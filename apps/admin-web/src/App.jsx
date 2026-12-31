@@ -445,7 +445,7 @@ export default function App({ user, onLogout }) {
             {user.role === 'admin' && <button className={'side__item' + (view.type === 'public-locations' ? ' is-active' : '')} onClick={() => setView({ type: 'public-locations' })}>{sideIcon('公开网点')}公开网点</button>}
           </>
         : domain === 'marketing' ? <>
-            {MARKETING_SECTIONS.map(([section, label]) => <button key={section} className={'side__item' + (view.type === 'marketing-center' && view.section === section ? ' is-active' : '')} onClick={() => setView({ type: 'marketing-center', section })}>{sideIcon(label)}{label}</button>)}
+            {MARKETING_SECTIONS.map(([section, label]) => <button key={section} className={'side__item' + (view.type === 'marketing-center' && view.section === section ? ' is-active' : '')} onClick={() => setView({ type: 'marketing-center', section })}>{sideIcon(label)}{label}{section!=='materials'&&<span className="tag plan" style={{marginLeft:6}}>框架</span>}</button>)}
           </>
         : domain === 'b2b-channels' ? <>
             <button className={'side__item' + (view.type === 'b2b-customers' ? ' is-active' : '')} onClick={() => setView({ type: 'b2b-customers' })}>{sideIcon('客户档案')}客户档案</button>
@@ -457,7 +457,7 @@ export default function App({ user, onLogout }) {
           </>
         : domain === 'operations' ? <div className="side__item is-active">{sideIcon('经营概览')}经营概览</div>
         : domain === 'settings' ? <>
-            {[['accounts','账号与权限'],['portal-admin','门户账号与车辆授权'],['audit','操作审计'],['system-connections','连接状态'],['backup-center','数据安全中心'],['rules','规则与接口']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label === '门户账号与车辆授权' ? '门户账号审核' : label)}{label}</button>)}
+            {[['accounts','账号与权限'],['portal-admin','门户账号与车辆授权'],...(user.role==='admin'?[['audit','操作审计']]:[]),['system-connections','连接状态'],['backup-center','数据安全中心'],['rules','规则与接口']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label === '门户账号与车辆授权' ? '门户账号审核' : label)}{label}</button>)}
           </>
         : <div className="side__item is-active">{sideIcon('当前阶段预留')}当前阶段预留</div>}
       </aside>}

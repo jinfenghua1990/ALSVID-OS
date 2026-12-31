@@ -32,7 +32,7 @@ export default function MarketingCenterPage({ section = 'overview', active = tru
         <div><div className="prod-head__eyebrow">MARKETING DEPT · 市场部</div><h2>{({ overview: '市场概览', ads: '站外推广', materials: '营销素材', ai: 'AI 内容生成', channels: '推广渠道管理', social: '社交媒体管理', publishing: '内容发布管理', brand: '品牌推广' })[section]}</h2></div>
         <span className="tag plan">框架阶段</span>
       </header>
-      <MarketingModule section={section} />
+      <MarketingModule section={section} user={user} />
     </div>;
   }
   const item = SECTIONS[section] || SECTIONS.coupons;

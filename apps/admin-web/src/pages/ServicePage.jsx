@@ -9,7 +9,7 @@ import { api } from '../api.js';
 import { productFullName, productShortName } from '../product-name.js';
 
 const blankVin = { vin: '', model: '', sku: '', orderNo: '', factory: '', batch: '', bomVersion: '', installed: '', serials: '', producedAt: '', status: '在用' };
-const blankRepair = { vin: '', type: '质保维修', fault: '', sku: '', qty: 1, store: '', serviceCenterId: '', status: '待收货', oldPart: '' };
+const blankRepair = () => ({ id: uuidv7(), vin: '', type: '质保维修', fault: '', sku: '', qty: 1, store: '', serviceCenterId: '', status: '待收货', oldPart: '' });
 const blankSub = { originalSku: '', replacementSku: '', reason: '', effectiveAt: '', status: '启用', note: '' };
 
 export function ServicePage({ active = true, section = 'vin', onSectionChange, user }) {
@@ -57,7 +57,7 @@ export function ServicePage({ active = true, section = 'vin', onSectionChange, u
     try {
       try {
         if (section === 'vin') await (form.id ? api.updateVin(form.id, form) : api.createVin(form));
-        if (section === 'repair') await (form.id ? api.updateRepair(form.id, form) : api.createRepair(form));
+        if (section === 'repair') await (form.no ? api.updateRepair(form.id, form) : api.createRepair(form));
         if (section === 'substitute') await api.createSubstitute(form);
       } catch (e) { setErr(e.message);try{await reload()}catch(refreshError){setErr(`${e.message}；列表读取失败：${refreshError.message}`)}return; }
       setForm(null);
@@ -84,10 +84,10 @@ export function ServicePage({ active = true, section = 'vin', onSectionChange, u
   const reconcileRepair=async(id,writeError)=>{try{const current=await reload();const row=current?.repairs.find(item=>item.id===id);if(row)setForm(row);setErr(writeError)}catch(e){setErr(`${writeError}；维修工单读取失败：${e.message}`)}};
   const title = { vin: 'VIN 车辆档案', repair: '维修工单', fit: '配件适配', substitute: '配件替代' }[section];
   return <div className="service-page">
-    <div className="page-title"><div><h2 /><span className="hint" /></div>{admin && section !== 'fit' && <button className="btn accent" disabled={!listsReady} onClick={() => setForm(section === 'vin' ? { ...blankVin } : section === 'repair' ? { ...blankRepair } : { ...blankSub })}>新增{section === 'vin' ? '车辆档案' : section === 'repair' ? '维修工单' : '替代关系'}</button>}</div>
-    {!listsReady&&!err&&<p className="hint" />}<div className="tabs service-tabs">{[['vin','VIN 车辆档案'],['repair','维修工单'],['fit','配件适配'],['substitute','配件替代'],['centers','服务网点']].map(([k, label]) => <button key={k} className={'tab' + (section === k ? ' active' : '')} onClick={() => onSectionChange(k)}>{label}</button>)}</div>
+    <div className="page-title"><div><h2>{title}</h2><span className="hint">{admin?'可新增与编辑':'只读查看'}</span></div>{admin && section !== 'fit' && <button className="btn accent" disabled={!listsReady} onClick={() => setForm(section === 'vin' ? { ...blankVin } : section === 'repair' ? blankRepair() : { ...blankSub })}>新增{section === 'vin' ? '车辆档案' : section === 'repair' ? '维修工单' : '替代关系'}</button>}</div>
+    {!listsReady&&!err&&<p className="hint" role="status">正在读取售后资料…</p>}<div className="tabs service-tabs">{[['vin','VIN 车辆档案'],['repair','维修工单'],['fit','配件适配'],['substitute','配件替代'],['centers','服务网点']].map(([k, label]) => <button key={k} className={'tab' + (section === k ? ' active' : '')} onClick={() => onSectionChange(k)}>{label}</button>)}</div>
     {admin && form && <FormPanel section={section} form={form} setForm={setForm} products={products} vins={vins} skuOptions={skuOptions} serviceCenters={serviceCenters} ready={listsReady} onReload={retryReload} onSubmit={submit} onClose={() => setForm(null)} error={err} />}
-    {section === 'vin' && form?.id && <div className="card form-panel"><div className="section-title">关联维修记录</div>{repairs.filter(r => r.vin === form.vin).length ? <ul>{repairs.filter(r => r.vin === form.vin).map(r => <li key={r.id}>{r.no} · {r.fault} · {r.status} · {new Date(r.createdAt).toLocaleString('zh-CN')}</li>)}</ul> : <span className="hint" />}</div>}
+    {section === 'vin' && form?.id && <div className="card form-panel"><div className="section-title">关联维修记录</div>{repairs.filter(r => r.vin === form.vin).length ? <ul>{repairs.filter(r => r.vin === form.vin).map(r => <li key={r.id}>{r.no} · {r.fault} · {r.status} · {new Date(r.createdAt).toLocaleString('zh-CN')}</li>)}</ul>  : <span className="hint">该车辆暂无关联维修记录。</span>}</div>}
     {listsReady && section === 'vin' && form?.id && <WarrantyPanel key={'warranty-'+form.id} vinId={form.id} canEdit={admin} />}
     {listsReady && admin && section === 'vin' && form?.id && <InstalledParts key={form.id} vinId={form.id} skuOptions={skuOptions} />}
     {section === 'vin' && form?.id && <ReplacementHistory key={'history-'+form.id} vinId={form.id} />}
@@ -96,13 +96,13 @@ export function ServicePage({ active = true, section = 'vin', onSectionChange, u
     {listsReady && admin && section === 'repair' && form?.id && <RepairFinance key={'finance-'+form.id} repair={form} />}
     {listsReady && admin && section === 'repair' && form?.id && form.status==='维修中' && (form.sku ? <CompleteRepair key={'complete-'+form.id} repair={form} vin={vins.find(v=>v.vin===form.vin)} onDone={finishRepair} onReconcile={e=>reconcileRepair(form.id,e)} /> : <CompleteService key={'complete-service-'+form.id} repair={form} onDone={finishRepair} onReconcile={e=>reconcileRepair(form.id,e)} />)}
     {listsReady && admin && section === 'repair' && form?.id && form.sku && ['已完成','已关闭'].includes(form.status) && <OldPartRecovery key={'old-'+form.id} repairId={form.id} />}
-    {!form && section !== 'fit' && <div className="toolbar"><input type="text" placeholder={section==='vin'?'搜索 VIN / 配件 SKU / 批次 / 序列号…':'搜索 VIN / 工单 / SKU / 状态…'} value={q} onChange={e => setQ(e.target.value)} style={{ width: 300 }} /><span className="hint" /></div>}
+    {!form && section !== 'fit' && <div className="toolbar"><input type="text" placeholder={section==='vin'?'搜索 VIN / 配件 SKU / 批次 / 序列号…':'搜索 VIN / 工单 / SKU / 状态…'} value={q} onChange={e => setQ(e.target.value)} style={{ width: 300 }} /><span className="hint">共 {visible.length} 条</span></div>}
     {section==='vin'&&vinSearchError&&<p className="error-text">VIN 搜索失败：{vinSearchError} <button type="button" className="btn small" onClick={()=>setVinSearchAttempt(value=>value+1)}>重试搜索</button></p>}
     {section === 'vin' && <VinTable rows={visible} canEdit={admin&&listsReady} onEdit={row => { setErr(''); setForm({ ...row }); }} onUpdate={(id, status) => updateStatus('vin', id, status)} />}
     {section === 'repair' && <RepairTable rows={visible} canEdit={admin&&listsReady} onEdit={row => { setErr(''); setForm({ ...row }); }} onUpdate={(id, status) => updateStatus('repair', id, status)} />}
     {!form && err && <p className="error-text">{err} <button type="button" className="btn small" onClick={retryReload}>重新读取售后资料</button></p>}
     {section === 'substitute' && <SubTable rows={visible} canEdit={admin&&listsReady} onUpdate={(id, status) => updateStatus('substitute', id, status)} />}
-    {section === 'fit' && (admin && listsReady ? <FitManager parts={parts} vehicles={vehicles} onSaved={refreshFitments} onReconcile={reconcileFitments} /> : <p className="hint" />)}
+    {section === 'fit' && (admin && listsReady ? <FitManager parts={parts} vehicles={vehicles} onSaved={refreshFitments} onReconcile={reconcileFitments} /> : <p className="hint">{admin?'正在读取适配资料…':'配件适配关系仅管理员可维护；只读账号暂无只读视图。'}</p>)}
   </div>;
 }
 

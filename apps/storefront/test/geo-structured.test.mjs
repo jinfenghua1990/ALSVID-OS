@@ -87,3 +87,19 @@ test('geo: product pages publish FAQ/specs/seller and suppress draft JSON-LD', (
   assert.match(part, /specPropertyNodes\(product\.specifications\)/);
   assert.match(part, /\{!listingReview && <script type="application\/ld\+json"/);
 });
+
+test('geo: CMS/legal/explore pages carry WebPage graph, explore titles are trilingual', () => {
+  assert.match(read('src/app/[locale]/[...slug]/page.tsx'), /buildWebPageGraph/);
+  assert.match(read('src/app/[locale]/legal/[slug]/page.tsx'), /buildWebPageGraph/);
+  const explore = read('src/app/[locale]/explore/[model]/page.tsx');
+  assert.match(explore, /FC1 Faltrad im Detail/);
+  assert.match(explore, /FC1 折叠车详解/);
+  assert.match(explore, /jsonLdScript/);
+  // A1 Ultra 静态 FAQ 不再宣称已认证，与 fc1 口径一致
+  const a1 = read('src/lib/a1-ultra-product-data.ts');
+  assert.doesNotMatch(a1, /完全合规|Fully compliant|entspricht voll/);
+  assert.match(a1, /仍在核对中/);
+  // 根描述三语
+  assert.match(read('src/components/root-html.tsx'), /ROOT_DESCRIPTIONS/);
+  assert.match(read('src/app/[locale]/layout.tsx'), /rootMetadata\(locale\)/);
+});

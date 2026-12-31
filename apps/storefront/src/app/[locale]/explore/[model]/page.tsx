@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Locale } from '@/website/_lib/i18n';
 import { CmsBlocks } from '@/components/cms-blocks';
-import { getCmsPage, siteUrl } from '@/lib/alsvid-api';
-import { buildSocialMetadata, localeAlternates, pageTitle } from '@/lib/seo';
+import { getCmsPage, localeLabels, siteUrl } from '@/lib/alsvid-api';
+import { buildSocialMetadata, buildWebPageGraph, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 import { exploreFallback } from '@/lib/legacy-explore';
 import { Fc1StoryPage } from '@/website/_components/product/fc1-story-v4';
 import { Fc2ProductPage } from '@/website/_components/product/fc2-product';
@@ -21,7 +21,7 @@ type Model = (typeof MODELS)[number];
 // 标题不带站点后缀：layout 已配置 template '%s · ALSVID'
 const META: Record<Model, { title: Record<Locale, string>; description: Record<Locale, string> }> = {
   fc1: {
-    title: { de: 'FC1', en: 'FC1', zh: 'FC1' },
+    title: { de: 'FC1 Faltrad im Detail', en: 'FC1 Folding Bike in Detail', zh: 'FC1 折叠车详解' },
     description: {
       de: 'Das ALSVID FC1 Faltrad im Detail: Rahmen, Antrieb, Faltmechanik und Abmessungen.',
       en: 'The ALSVID FC1 folding bike in detail: frame, drive, folding mechanism and dimensions.',
@@ -29,7 +29,7 @@ const META: Record<Model, { title: Record<Locale, string>; description: Record<L
     },
   },
   fc2: {
-    title: { de: 'FC2', en: 'FC2', zh: 'FC2' },
+    title: { de: 'FC2 Carbon-Faltrad im Detail', en: 'FC2 Carbon Folding Bike in Detail', zh: 'FC2 碳纤维折叠车详解' },
     description: {
       de: 'Das ALSVID FC2 im Detail: Carbonrahmen, Antrieb, Federung und Abmessungen.',
       en: 'The ALSVID FC2 in detail: carbon frame, drive, suspension and dimensions.',
@@ -37,7 +37,7 @@ const META: Record<Model, { title: Record<Locale, string>; description: Record<L
     },
   },
   l7: {
-    title: { de: 'L7', en: 'L7', zh: 'L7' },
+    title: { de: 'L7 Faltrad im Detail', en: 'L7 Folding Bike in Detail', zh: 'L7 折叠车详解' },
     description: {
       de: 'Das ALSVID L7 im Detail: Ausstattung, Abmessungen und Einsatzbereich.',
       en: 'The ALSVID L7 in detail: equipment, dimensions and intended use.',
@@ -45,7 +45,7 @@ const META: Record<Model, { title: Record<Locale, string>; description: Record<L
     },
   },
   l8: {
-    title: { de: 'L8', en: 'L8', zh: 'L8' },
+    title: { de: 'L8 Faltrad im Detail', en: 'L8 Folding Bike in Detail', zh: 'L8 折叠车详解' },
     description: {
       de: 'Das ALSVID L8 im Detail: Ausstattung, Abmessungen und Einsatzbereich.',
       en: 'The ALSVID L8 in detail: equipment, dimensions and intended use.',
@@ -53,7 +53,7 @@ const META: Record<Model, { title: Record<Locale, string>; description: Record<L
     },
   },
   'cup-holder': {
-    title: { de: 'Flaschenhalter', en: 'Cup holder', zh: '水壶架' },
+    title: { de: 'Flaschenhalter: Montage & Kompatibilität', en: 'Cup Holder: Mounting & Compatibility', zh: '水壶架：安装与适配' },
     description: {
       de: 'ALSVID Flaschenhalter: Montage, Material und Kompatibilität.',
       en: 'ALSVID cup holder: mounting, material and compatibility.',
@@ -110,20 +110,26 @@ export default async function ExplorePage({ params }: Props) {
   const key = asModel(model);
 
   if (key) {
+    const jsonLd = buildWebPageGraph({
+      siteUrl, locale: lang, path: `/explore/${key}`,
+      name: META[key].title[lang], description: META[key].description[lang],
+      homeLabel: localeLabels[lang].home, pageLabel: META[key].title[lang],
+    });
+    const jsonLdScript = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />;
     // 车主中心暂由 8089 提供，站点自有账户中心上线后改为站内路径。
     const myUrl = `/${lang}/account`;
     const dealerUrl = `/${lang}/dealers`;
     switch (key) {
       case 'fc1':
-        return <Fc1StoryPage locale={lang} myUrl={myUrl} />;
+        return <>{jsonLdScript}<Fc1StoryPage locale={lang} myUrl={myUrl} /></>;
       case 'fc2':
-        return <Fc2ProductPage locale={lang} dealerUrl={dealerUrl} myUrl={myUrl} />;
+        return <>{jsonLdScript}<Fc2ProductPage locale={lang} dealerUrl={dealerUrl} myUrl={myUrl} /></>;
       case 'l7':
-        return <L7ProductPage locale={lang} myUrl={myUrl} />;
+        return <>{jsonLdScript}<L7ProductPage locale={lang} myUrl={myUrl} /></>;
       case 'l8':
-        return <L8ProductPage locale={lang} myUrl={myUrl} />;
+        return <>{jsonLdScript}<L8ProductPage locale={lang} myUrl={myUrl} /></>;
       case 'cup-holder':
-        return <CupHolderProductPage locale={lang} />;
+        return <>{jsonLdScript}<CupHolderProductPage locale={lang} /></>;
     }
   }
 

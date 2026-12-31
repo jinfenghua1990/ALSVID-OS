@@ -117,7 +117,7 @@ export function getA1UltraStaticProduct(locale: Locale): {
       faq: [
         {
           question: isZh ? 'A1 Ultra 是否符合欧洲及德国道路交通法规？' : isDe ? 'Ist das A1 Ultra für den deutschen Straßenverkehr (StVZO) zugelassen?' : 'Does the A1 Ultra comply with European e-bike regulations?',
-          answer: isZh ? '完全合规。本车专为欧洲市场打造，限速 25 km/h，电机功率 250W，无油门把手，出厂符合欧盟 EN15194 与德国 StVZO 道路标准。' : isDe ? 'Ja. Das Rad entspricht voll der EN15194 und StVZO (250W Nenndauerleistung, Unterstützung bis 25 km/h, kein reiner Gasgriff).' : 'Yes. Fully compliant with EU EN15194 and German StVZO (250W motor, pedal-assist up to 25 km/h, no throttle).',
+          answer: isZh ? '本车按欧洲电助力自行车规格设计（250W、助力至 25 km/h、无油门把手）。EN 15194 与 StVZO 相关文件仍在核对中，正式文件发布后将在服务页公布；在此之前请勿以本页作为认证承诺依据。' : isDe ? 'Das Rad ist auf die europäische Pedelec-Spezifikation ausgelegt (250 W, Unterstützung bis 25 km/h, kein Gasgriff). Die Unterlagen zu EN 15194 und StVZO werden derzeit geprüft und nach Veröffentlichung auf der Serviceseite bereitgestellt; bis dahin ist dies keine Zertifizierungszusage.' : 'The bike is designed to the European pedelec specification (250W, pedal-assist up to 25 km/h, no throttle). EN 15194 and StVZO documents are still being verified and will be published on the service page; until then this is not a certification claim.',
         },
         {
           question: isZh ? '座管电池如何防盗与充电？' : isDe ? 'Wie wird der Sattelstützen-Akku geladen und vor Diebstahl geschützt?' : 'How is the seatpost battery charged and secured against theft?',

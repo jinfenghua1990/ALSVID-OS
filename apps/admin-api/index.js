@@ -126,6 +126,8 @@ const networkPolicy = createNetworkPolicy({ port: PORT, bindHost: process.env.AL
 app.addHook('onRequest', async (req, reply) => {
   // /api/public/* 是对官网开放的只读商品数据，允许任意来源跨域读取。
   if (req.url.startsWith('/api/public/')) return;
+  // 客服访客咨询（限流）与飞书回调（token 校验）由外部发起，无浏览器 Origin
+  if (req.method==='POST'&&(req.url.startsWith('/api/support/visitor')||req.url.startsWith('/api/support/feishu/callback'))) return;
   if (!networkPolicy.allows(req.headers.host, req.headers.origin, req.method)) return reply.code(403).send({ error: '请求来源不受信任' });
 });
 const cookieSecurity = req => networkPolicy.isPublicHost(req.headers.host) ? '; Secure' : '';

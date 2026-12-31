@@ -9,16 +9,16 @@ type Props = {
 
 const SEO_COPY: Record<Locale, { title: string; description: string }> = {
   zh: {
-    title: '全球经销商与服务中心 · 商业合作',
-    description: '查找附近的 ALSVID 官方授权体验店与服务中心，或了解如何在您的区域成为官方合作伙伴。',
+    title: '全球经销商合作 · 伙伴申请',
+    description: '了解 ALSVID 全球经销商合作与区域伙伴申请；当前官网暂无可公开查询的授权网点。',
   },
   de: {
-    title: 'Händlernetzwerk & Showrooms · Partnerschaft',
-    description: 'Finden Sie einen autorisierten ALSVID Showroom in Ihrer Nähe oder werden Sie exklusiver Partner in Ihrer Region.',
+    title: 'Händlerpartnerschaft · Bewerbung',
+    description: 'Informationen zur ALSVID Händlerpartnerschaft und Bewerbung als regionaler Partner; derzeit sind keine öffentlichen Standorte gelistet.',
   },
   en: {
-    title: 'Global Dealer Network & Showrooms · Partnership',
-    description: 'Find an authorized ALSVID showroom and service partner near you, or explore opportunities to partner with us.',
+    title: 'Dealer Partnership · Apply',
+    description: 'Learn about ALSVID dealer partnerships and how to apply as a regional partner; no public locations are currently listed.',
   },
 };
 
@@ -39,7 +39,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function DealersPage({ params }: Props) {
   const { locale } = await params;
-  const seo = SEO_COPY[locale] || SEO_COPY.de;
+  const fallback = SEO_COPY[locale] || SEO_COPY.de;
+  const cmsPage = await getCmsPage(locale, '/dealers');
+  const seo = {
+    title: cmsPage?.seo.title ? pageTitle(cmsPage.seo.title, fallback.title) : pageTitle(fallback.title),
+    description: cmsPage?.seo.description?.trim() || fallback.description,
+  };
   const configured = process.env.ALSVID_DEALER_PORTAL_URL?.trim() || '';
   let portalUrl = '';
   try {

@@ -16,7 +16,7 @@ import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
 import { cleanProductText, cleanSpecText, specValueHasUnit } from '@/lib/product-text';
-import { buildBreadcrumbNode, buildSocialMetadata, humanizeColorCode, serializeJsonLd, vehicleSearchDescription, vehicleSearchLanguages, vehicleSearchTitle } from '@/lib/seo';
+import { brandNode, buildBreadcrumbNode, buildFaqNode, buildSocialMetadata, humanizeColorCode, organizationStub, serializeJsonLd, specPropertyNodes, vehicleSearchDescription, vehicleSearchLanguages, vehicleSearchTitle } from '@/lib/seo';
 import { optimizedImageProps } from '@/lib/image-src';
 import { presentOffers } from '@/lib/offer-presentation';
 
@@ -137,34 +137,6 @@ export default async function ProductPage({ params, searchParams }: Props) {
       </p>}
     </main>;
   }
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'ProductGroup', '@id': `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}#group`, productGroupID: product.slug,
-        name: product.title, description: product.description, productGroupName: product.title, variesBy: ['https://schema.org/color', 'https://schema.org/additionalProperty'],
-        brand: { '@type': 'Brand', name: 'ALSVID' }, model: product.model,
-        image: product.images.map(item => absoluteApiUrl(item.url)),
-        url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`,
-        hasVariant: offers.map(offer => {
-          const colorLabel = humanizeColorCode(offer.color, locale);
-          return {
-            '@type': 'Product', name: `${product.title} ${offer.spec} ${colorLabel}`.trim(), sku: offer.sku, color: colorLabel, model: product.model,
-            description: product.description,
-            image: (offer.images?.length ? offer.images : product.images).filter(item => item.url?.trim()).map(item => absoluteApiUrl(item.url)),
-            isVariantOf: { '@id': `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}#group` },
-            offers: { '@type': 'Offer', sku: offer.sku, priceCurrency: offer.currency, price: offer.unitPrice, itemCondition: 'https://schema.org/NewCondition', url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`, ...(availability?.items?.find(item => item.sku === offer.sku) ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/PreOrder' : 'https://schema.org/OutOfStock' } : availability?.available === null || availability === null ? {} : { availability: availability.available ? 'https://schema.org/PreOrder' : 'https://schema.org/OutOfStock' }) },
-          };
-        }),
-        ...(reviews?.counts.total ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: reviews.counts.average, reviewCount: reviews.counts.total } } : {}),
-      },
-      buildBreadcrumbNode([
-        { name: UI.home[locale], item: `${siteUrl}/${locale}` },
-        { name: 'E-Bikes', item: `${siteUrl}/${locale}/e-bikes` },
-        { name: product.title, item: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}` },
-      ]),
-    ],
-  };
   const productContentKeys = new Set(['hero', 'twoColumn', 'image', 'carousel', 'divider', 'spacer', 'video', 'features', 'faq', 'cta', 'promoBanner', 'comparison', 'reviews', 'accessories', 'manuals']);
   const templateBlocks = template?.blocks.filter(block => block.visible !== false && productContentKeys.has(block.componentKey)) || [];
   const specsModule = template?.blocks.find(block => block.componentKey === 'specs' && block.visible !== false);
@@ -180,6 +152,48 @@ export default async function ProductPage({ params, searchParams }: Props) {
   });
   // P05 分组只决定展示，不修改主档字段或数值。
   const specGroups=groupSpecifications(specifications,locale);
+  const productUrl = `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}`;
+  const faqNode = visible('P08') && design?.faq?.length ? buildFaqNode(design.faq) : null;
+  const specNodes = specPropertyNodes(specifications);
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      organizationStub(siteUrl),
+      brandNode(siteUrl),
+      {
+        '@type': 'ProductGroup', '@id': `${productUrl}#group`, productGroupID: product.slug,
+        name: product.title, ...(product.description?.trim() ? { description: vehicleSearchDescription(product.title, product.description) } : {}), productGroupName: product.title, variesBy: ['https://schema.org/color'],
+        brand: { '@id': `${siteUrl}/#brand` }, model: product.model,
+        ...(specNodes.length ? { additionalProperty: specNodes } : {}),
+        image: product.images.map(item => absoluteApiUrl(item.url)),
+        url: productUrl,
+        inLanguage: locale,
+        hasVariant: offers.map(offer => {
+          const colorLabel = humanizeColorCode(offer.color, locale);
+          return {
+            '@type': 'Product', name: `${product.title} ${offer.spec} ${colorLabel}`.trim(), sku: offer.sku, ...(colorLabel ? { color: colorLabel } : {}), model: product.model,
+            brand: { '@id': `${siteUrl}/#brand` },
+            ...(product.description?.trim() ? { description: vehicleSearchDescription(product.title, product.description) } : {}),
+            image: (offer.images?.length ? offer.images : product.images).filter(item => item.url?.trim()).map(item => absoluteApiUrl(item.url)),
+            isVariantOf: { '@id': `${productUrl}#group` },
+            // 询价模式（无在线支付）：seller 指向品牌实体，availability 保持真实库存口径，
+            // 不补未公布的运费/退货/含税字段。
+            offers: { '@type': 'Offer', sku: offer.sku, priceCurrency: offer.currency, price: offer.unitPrice, itemCondition: 'https://schema.org/NewCondition', url: productUrl, seller: { '@id': `${siteUrl}/#organization` }, ...(availability?.items?.find(item => item.sku === offer.sku) ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/PreOrder' : 'https://schema.org/OutOfStock' } : availability?.available === null || availability === null ? {} : { availability: availability.available ? 'https://schema.org/PreOrder' : 'https://schema.org/OutOfStock' }) },
+          };
+        }),
+        ...(reviews?.counts.total ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: reviews.counts.average, reviewCount: reviews.counts.total } } : {}),
+      },
+      {
+        ...buildBreadcrumbNode([
+          { name: UI.home[locale], item: `${siteUrl}/${locale}` },
+          { name: UI.catalogTitle[locale], item: `${siteUrl}/${locale}/e-bikes` },
+          { name: product.title, item: productUrl },
+        ]),
+        '@id': `${productUrl}#breadcrumb`,
+      },
+      ...(faqNode ? [{ ...faqNode, '@id': `${productUrl}#faq`, inLanguage: locale }] : []),
+    ],
+  };
 
   // 四项参数只使用 CMS 从公开商品主档读取的值；缺失字段保持隐藏，不填造默认值。
   // CMS 未配置四项时，从同一已发布参数主档（P05）按优先序挑至多四项短数值
@@ -198,7 +212,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const bannerHref = (href: string) => href.replace(/^\/www\/(de|en|zh)\/products(?:\/|$)/, (_, lang: string) => `/${lang}/e-bikes/`);
   return (
     <main className="container product-page product-page--with-nav" data-product-id={product.productId} data-product-slug={product.slug}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}></script>
+      {!previewField && !query?.reviewToken && !listingReview && !shellVisualOnly && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }}></script>}
       <ProductPageNav locale={locale} model={product.model||product.title} hasSpecs={visible('P05')&&specifications.length>0} hasVideo={(visible('P04')&&detailBlocks.some(b=>b.type==='video'))||templateBlocks.some(block=>block.componentKey==='video' && !!block.data?.videoUrl)} purchaseHref={purchaseHref} overviewHref={visible('P02')?'#product-overview':showPurchase||coreContent?'#product-configurator':'#product-details'} hasDownloads={visible('P07')&&!!template?.downloads?.length} />
       {heroFirst && <section id="product-overview" className="product-kv-first" data-module-id="ALSVID-P02" data-module="marketing" aria-label={product.title} style={{backgroundColor:visual?.backgroundColor}}>
         {/* Native source preserves the selected PNG and never crops the full bike. */}

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { ServicesView } from './services-view';
 import { getCmsPage, getCmsProductTemplate, localeLabels, siteUrl, type Locale } from '@/lib/alsvid-api';
 import { SERVICE_MODELS } from './services-models';
+import { SERVICE_FAQS } from './services-faq';
 import { buildSocialMetadata, buildWebPageGraph, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
 
 const TITLES: Record<Locale, string> = {
@@ -49,6 +50,7 @@ export default async function ServicesPage({ params }: { params: Promise<{ local
     description: DESCRIPTIONS[currentLocale],
     homeLabel: localeLabels[currentLocale].home,
     pageLabel: TITLES[currentLocale],
+    faqItems: SERVICE_FAQS[currentLocale].map((item) => ({ question: item.q, answer: item.a })),
   });
   return (
     <>

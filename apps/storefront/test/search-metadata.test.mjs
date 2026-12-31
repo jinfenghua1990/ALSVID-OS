@@ -29,7 +29,8 @@ test('German homepage replaces the old slogan title without overriding custom CM
   assert.deepEqual(metadata('Pendler-E-Bikes | ALSVID', 'Individueller Text'), {
     title: 'Pendler-E-Bikes', description: 'Individueller Text',
   });
-  assert.equal(homeSearchMetadata('en', undefined, undefined, 'Engineered for freedom', '').title, 'Engineered for freedom');
+  assert.equal(homeSearchMetadata('en', undefined, undefined, 'Engineered for freedom', '').title, 'Carbon Folding E-Bikes');
+  assert.equal(homeSearchMetadata('zh', undefined, undefined, '为自由而生', '').title, '碳纤维折叠电动自行车');
 });
 
 test('vehicle hreflang excludes unavailable languages and only defaults to German when available', () => {
@@ -88,7 +89,8 @@ test('social metadata, color humanization, JSON-LD builders and analytics env va
 
   const org = buildOrganizationGraph(origin, 'de', 'Desc');
   assert.equal(org['@graph'][0]['@type'], 'Organization');
-  assert.equal(org['@graph'][1]['@type'], 'WebSite');
+  assert.equal(org['@graph'].find((node) => node['@type'] === 'Brand')['@id'], `${origin}/#brand`);
+  assert.equal(org['@graph'].find((node) => node['@type'] === 'WebSite')['@id'], `${origin}/#website`);
   const col = buildCollectionPageGraph({
     siteUrl: origin,
     locale: 'de',
@@ -99,7 +101,7 @@ test('social metadata, color humanization, JSON-LD builders and analytics env va
     items: [{ name: 'A1', url: `${origin}/de/e-bikes/a1` }],
   });
   assert.equal(col['@graph'].some(node => node['@type'] === 'ItemList'), true);
-  assert.equal(buildWebPageGraph({ siteUrl: origin, locale: 'de', path: '/brand', name: 'Brand', description: 'D', homeLabel: 'Home', pageLabel: 'Brand', type: 'AboutPage' })['@graph'][0]['@type'], 'AboutPage');
+  assert.equal(buildWebPageGraph({ siteUrl: origin, locale: 'de', path: '/brand', name: 'Brand', description: 'D', homeLabel: 'Home', pageLabel: 'Brand', type: 'AboutPage' })['@graph'].some(node => node['@type'] === 'AboutPage'), true);
   assert.equal(serializeJsonLd({ html: '</script>' }).includes('</script>'), false);
 
   assert.deepEqual(analyticsConfigFromEnv({

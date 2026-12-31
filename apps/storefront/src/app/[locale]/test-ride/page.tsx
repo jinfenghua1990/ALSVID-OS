@@ -6,16 +6,16 @@ import { buildSocialMetadata, buildWebPageGraph, localeAlternates, serializeJson
 
 const TEST_RIDE_COPY: Record<Locale, { title: string; description: string }> = {
   zh: {
-    title: '预约试骑 · ALSVID 线下体验点',
-    description: '在线预约附近的 ALSVID 碳纤维折叠电动自行车试骑时段，亲身体验轻量化折叠与电助力表现。',
+    title: '预约试骑 · 线下体验',
+    description: '查看 ALSVID 碳纤维折叠电动自行车当前可预约的试骑场次；暂无场次时可先浏览车型与参数。',
   },
   de: {
     title: 'Probefahrt buchen · Standorte & Termine',
-    description: 'Buchen Sie online eine Probefahrt mit einem faltbaren ALSVID Carbon-E-Bike an einem verfügbaren Standort in Ihrer Nähe.',
+    description: 'Sehen Sie sich aktuell buchbare Probefahrten für faltbare ALSVID Carbon-E-Bikes an; ohne Termine finden Sie hier Modelle und technische Daten.',
   },
   en: {
     title: 'Book a Test Ride · Locations & Slots',
-    description: 'Schedule an online test ride for ALSVID lightweight carbon folding e-bikes at an authorized showroom or partner location.',
+    description: 'See currently bookable test rides for ALSVID lightweight carbon folding e-bikes; when no slots are published, browse models and specifications instead.',
   },
 };
 

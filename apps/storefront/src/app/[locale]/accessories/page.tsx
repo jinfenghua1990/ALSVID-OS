@@ -14,7 +14,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
   const { locale } = await params;
   const text = copy[locale];
   return {
-    title: pageTitle(text.title),
+    // 标题模板会补 · ALSVID，前缀再写 ALSVID 会重复品牌
+    title: pageTitle(text.title.replace(/^ALSVID\s+/i, '')),
     description: text.description,
     alternates: localeAlternates(siteUrl, locale, '/accessories'),
     ...buildSocialMetadata({ siteUrl, locale, path: '/accessories', title: text.title, description: text.description }),

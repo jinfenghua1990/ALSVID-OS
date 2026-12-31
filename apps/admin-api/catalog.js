@@ -516,7 +516,7 @@ function createCatalogStore(connectionString) {
       const css=layoutText(input.css,'页面样式',2*1024*1024)||unpackText(old.css);
       if(!html||!String(html).trim())fail('当前草稿没有可发布的页面内容');
       const locales=cleanLocaleSnapshots(input.locales);
-      storefrontLayoutReview.approve({revision:old.version,actor:reviewActor,scope:'all',candidate:{html,css:cleanPageCss(css||''),locales},session:input.reviewSession,receipts:input.reviewReceipts});
+      storefrontLayoutReview.approve({revision:old.version,actor:reviewActor,scope:'all',candidate:{html,css:cleanPageCss(css||''),locales},session:input.reviewSession,receipts:input.reviewReceipts,directPublish:input.directPublish===true});
       await assertVisualHomeIsVisible(c,['zh','de','en']);
       // 快照与正文都按需压缩存储，读取端 unpackText 透明还原
       const packedLocales={};
@@ -583,7 +583,7 @@ function createCatalogStore(connectionString) {
       if(!old)fail('云端还没有装修草稿，请先保存草稿再发布');
       if(old.version!==input.expectedVersion)fail('云端装修草稿已更新，请重新读取后再发布',409);
       const candidate=normalizedLayoutReviewCandidate({html:rawHtml,css:rawCss},locale);
-      storefrontLayoutReview.approve({revision:old.version,actor:reviewActor,scope:locale,candidate,session:input.reviewSession,receipts:input.reviewReceipts});
+      storefrontLayoutReview.approve({revision:old.version,actor:reviewActor,scope:locale,candidate,session:input.reviewSession,receipts:input.reviewReceipts,directPublish:input.directPublish===true});
       await assertVisualHomeIsVisible(c,[locale]);
       const snapshot=localeSnapshotOf(old.published);
       // 中文是源语言：它没发布过就先发中文，否则 /zh 会拿到空页面

@@ -988,10 +988,13 @@ function createCmsStore(connectionString) {
         const old = (await c.query(`SELECT ${await columns(c)},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面已更新，请重新加载', 409);
-        if (old.pageType === 'home' && old.path === '/') fail('首页历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
-        if (old.pageType === 'custom') fail('自定义页面历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
-        if (old.pageType === 'product_template') fail('商品模板历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
-        if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成跨页面预览发布',409);
+        // 一人公司放宽：管理员可直接回滚发布历史版本（仍生成新版本快照+审计，不覆盖历史）。
+        if (input.directPublish !== true) {
+          if (old.pageType === 'home' && old.path === '/') fail('首页历史版本须先恢复为草稿预览发布，或确认直接回滚', 409);
+          if (old.pageType === 'custom') fail('自定义页面历史版本须先恢复为草稿预览发布，或确认直接回滚', 409);
+          if (old.pageType === 'product_template') fail('商品模板历史版本须先恢复为草稿预览发布，或确认直接回滚', 409);
+          if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿预览发布，或确认直接回滚',409);
+        }
         const snapshot = (await c.query(`SELECT snapshot,seo,${await versionLabelColumn(c)} FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted(c)}`, [id, version])).rows[0];
         if (!snapshot) fail('历史版本不存在', 404);
         const rollbackDocument = documentOf(snapshot.snapshot);

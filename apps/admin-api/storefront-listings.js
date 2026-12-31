@@ -183,7 +183,7 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{},objectSto
     try{
       await c.query('BEGIN');const before=await load(c,id,true);
       if(before.revision!==input.revision)fail('商品已更新，请重新加载',409);
-      if(before.channel==='website')listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision);
+      if(before.channel==='website')listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision,input.directPublish===true);
       const source=(await c.query("SELECT document,channel,slug,action,label FROM storefront_listing_versions WHERE listing_id=$1 AND revision=$2",[id,input.targetRevision])).rows[0];
       if(!source||source.action==='unpublish')fail('请选择可恢复的内容版本',404);
       if(source.channel!==before.channel||source.slug!==before.slug)fail('渠道或 URL 已变化，禁止回滚',409);
@@ -213,7 +213,7 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{},objectSto
         publishDocument=await validateRollbackDocument(c,before,source.document);sourceLabel=source.label;
       }
       if(publish&&before.channel==='website'){
-        listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision??null);
+        listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision??null,input.directPublish===true);
         await assertWebsiteListingMedia(c,before.productId,publishDocument,objectStorage,{requireGallery:before.productKind==='vehicle'});
       }
       if(publish){const p=(await c.query('SELECT status FROM products WHERE entity_uuid=$1 FOR SHARE',[before.productUuid])).rows[0];if(p.status!=='启用')fail('请先启用产品');documentOf(publishDocument);if(!before.skus.length)fail('请选择至少一个可销售 SKU');if(!before.skus.some(sku=>(sku.prices||[]).some(price=>price.published&&Number(price.unitPrice)>0)))fail('请先为至少一个 SKU 设置已公开且大于 0 的价格，正常商品不得零元或无价发布');}

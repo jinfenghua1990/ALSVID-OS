@@ -31,11 +31,12 @@ function rendered(ticket,page){
  return sign({...ticket,type:'rendered'});
 }
 function requireReviewedRelease(page,actor,input={}){
- if(['/site-shell/announcement','/site-shell/header','/site-shell/footer'].includes(page.path)&&!actor)fail('公共模块必须完成首页、商品详情与购物车预览，不能直接发布');
- return actor?approve(page,actor,input.session,input.receipts):null;
+ if(['/site-shell/announcement','/site-shell/header','/site-shell/footer'].includes(page.path)&&!actor)fail('公共模块须由管理员发布');
+ return actor?approve(page,actor,input.session,input.receipts,input.directPublish===true):null;
 }
-function approve(page,actor,session,receipts){
+function approve(page,actor,session,receipts,direct=false){
  const target=scope(page,actor);
+ if(direct)return{direct:true,slots:[]};
  if(typeof session!=='string'||!Array.isArray(receipts)||receipts.length!==slots.length)fail('必须确认首页、商品详情与购物车的全部十八项预览');
  const seen=new Set();
  for(const token of receipts){const t=verify(token,'rendered');

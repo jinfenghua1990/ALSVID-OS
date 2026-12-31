@@ -29,7 +29,7 @@ function scope(page, actor, context = {}) {
   if (!page || page.pageType !== 'product_template' || page.path !== '/products' || !locales.includes(page.locale) || !page.draft || !Number.isSafeInteger(page.revision) || !actor) fail('该商品模板没有可发布的草稿');
   const previewScope = context.previewScope;
   const productId = context.productId == null ? '' : String(context.productId);
-  if (!['listing', 'product'].includes(previewScope) || (previewScope === 'product' && (!productId || productId.length > 160))) fail('商品模板预览范围无效');
+  if (!context.directPublish && (!['listing', 'product'].includes(previewScope) || (previewScope === 'product' && (!productId || productId.length > 160)))) fail('商品模板预览范围无效');
   return { id: String(page.id), path: page.path, revision: page.revision, sourceLocale: page.locale, actor: String(actor), previewScope, productId };
 }
 function same(a, b) { return ['id', 'path', 'revision', 'sourceLocale', 'actor', 'previewScope', 'productId'].every(key => a[key] === b[key]); }
@@ -51,6 +51,7 @@ function rendered(ticket, page) {
 }
 function approve(page, actor, session, receipts, context) {
   const target = scope(page, actor, context);
+  if (context?.directPublish) return { direct: true, slots: [] };
   if (typeof session !== 'string' || !Array.isArray(receipts) || receipts.length !== 6) fail('必须确认全部六项预览');
   const seen = new Set();
   for (const token of receipts) {
@@ -63,8 +64,8 @@ function approve(page, actor, session, receipts, context) {
 }
 function requireReviewedRelease(page, actor, input = {}) {
   if (page.pageType !== 'product_template' || page.path !== '/products') return null;
-  if (!actor) fail('商品模板必须通过六项发布预览，不能使用旧版直接发布');
-  return approve(page, actor, input.session, input.receipts, { previewScope: input.previewScope, productId: input.productId });
+  if (!actor) fail('商品模板须由管理员发布');
+  return approve(page, actor, input.session, input.receipts, { previewScope: input.previewScope, productId: input.productId, directPublish: input.directPublish === true });
 }
 
 module.exports = { start, read, rendered, approve, requireReviewedRelease };

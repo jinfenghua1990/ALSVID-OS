@@ -139,7 +139,6 @@ function createGovernanceStore(url) {
   async function setPeriodLock(actor, period, lock, reason) {
     if (!validPeriod(period)) fail('期间格式须为 YYYY-MM');
     const note = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
-    if (!lock && !note) fail('解锁已结期间须填写原因');
     const current = await lockedPeriods();
     const isLocked = current.some(item => item.period === period);
     if (lock && isLocked) fail(`期间 ${period} 已锁定`, 409);
@@ -157,21 +156,12 @@ function createGovernanceStore(url) {
     if (!period) return null;
     const locked = await lockedPeriods(client).catch(() => []);
     return locked.some(item => item.period === period)
-      ? `${label}所在期间 ${period} 已软锁结账，本次登记已保存但请复核；如属更正请先解锁并填写原因`
+      ? `${label}所在期间 ${period} 已标记结账，本次登记已保存，请复核是否属更正`
       : null;
   }
 
-  /** 财务写入前校验：业务日期所在期间已锁则拒绝。client 为事务连接，保证与写入同事务读锁状态。 */
-  async function assertPeriodOpen(client, dateText, label = '业务日期') {
-    const period = periodOf(dateText);
-    if (!period) return;
-    const locked = await lockedPeriods(client);
-    if (locked.some(item => item.period === period)) {
-      fail(`${label}所在期间 ${period} 已结账锁定，不能再登记或修改；如需更正请先解锁并填写原因`, 409, 'PERIOD_LOCKED');
-    }
-  }
 
-  return { getScopes, listScopes, setScopes, lockedPeriods, setPeriodLock, assertPeriodOpen, periodWarning };
+  return { getScopes, listScopes, setScopes, lockedPeriods, setPeriodLock, periodWarning };
 }
 
 module.exports = { DOMAINS, DOMAIN_KEYS, domainForPath, viewerMayRead, foldLockedPeriods, validPeriod, periodOf, createGovernanceStore };

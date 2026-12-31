@@ -247,7 +247,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     finally { setBusy(false); }
   };
   const rollback = async version => {
-    if (!window.confirm('将历史版本恢复为草稿？正式网站保持不变，保存后仍需完成六项预览审核才能发布。')) return;
+    if (!window.confirm('将历史版本恢复为草稿？正式网站保持不变，保存后可直接发布（预览可选）。')) return;
     setBusy(true);
     try { await api.restoreCmsVersionDraft(record.id, version, record.revision); await openEditor({ id: record.id }); notify('历史版本已恢复为草稿；正式页面未改变。'); }
     catch (e) { notify(e.message, true); }

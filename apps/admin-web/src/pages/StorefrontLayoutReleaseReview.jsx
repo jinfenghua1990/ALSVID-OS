@@ -37,12 +37,13 @@ export default function StorefrontLayoutReleaseReview({request,onPublished,onClo
   }catch(e){if(alive.current)setError(e.message||'发布失败')}
   finally{if(alive.current)setBusy(false)}
  };
+ const publishDirect=async()=>{if(busy)return;if(!window.confirm('跳过六项预览，直接发布首页装修到正式网站？'))return;setBusy(true);setError('');try{const payload={...request.body,directPublish:true};const result=request.scope==='all'?await api.publishStorefrontLayout(payload):await api.publishStorefrontLocale({...payload,locale:request.scope,reviewScope:request.scope});onPublished(result.data||result)}catch(e){if(alive.current)setError(e.message||'发布失败')}finally{if(alive.current)setBusy(false)}};
  const src=slot&&origin?`${origin}/${slot.locale}?reviewToken=${encodeURIComponent(slot.token)}&parent=${encodeURIComponent(window.location.origin)}&device=${slot.device}`:'';
  const completed=Object.keys(receipts).length;
  return <div style={{position:'fixed',inset:0,zIndex:3000,background:'#1119',display:'grid',placeItems:'center',padding:20}}>
   <section style={{background:'#fff',width:'min(1400px,98vw)',maxHeight:'96vh',overflow:'auto',padding:18,borderRadius:12,boxShadow:'0 16px 56px #0004'}}>
-   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><h3 style={{margin:'4px 0'}}>首页发布前真实预览 · {completed}/6</h3><div style={{display:'flex',gap:8}}><button type="button" className="btn" disabled={busy} onClick={onClose}>关闭</button><button type="button" className="btn" disabled={busy} onClick={start}>重新开始</button><button type="button" className="btn primary" disabled={busy||completed!==6} onClick={publish}>确认发布</button></div></div>
-   <p className="hint">六项逐一确认；草稿更新须重审。</p>
+   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><h3 style={{margin:'4px 0'}}>首页发布前真实预览 · {completed}/6</h3><div style={{display:'flex',gap:8}}><button type="button" className="btn" disabled={busy} onClick={onClose}>关闭</button><button type="button" className="btn" disabled={busy} onClick={start}>重新开始</button><button type="button" className="btn" disabled={busy} onClick={publishDirect}>直接发布（跳过预览）</button><button type="button" className="btn primary" disabled={busy||completed!==6} onClick={publish}>确认发布</button></div></div>
+   <p className="hint">预览可选：逐项确认后发布，或直接发布。</p>
    {error&&<p role="alert" className="error-text">{error}</p>}
    {session&&<><div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'12px 0'}}>{session.slots.map((s,i)=><button type="button" key={s.locale+':'+s.device} className={'btn small'+(i===active?' primary':'')} onClick={()=>setActive(i)}>{lang[s.locale]} {s.device==='desktop'?'PC':'移动端'} · {receipts[s.locale+':'+s.device]?'已确认':'待确认'}</button>)}</div>
     <div style={{height:'70vh',overflow:'auto',background:'#eee'}}><iframe key={key+':'+reload} ref={frame} title={lang[slot.locale]+' '+slot.device+' 首页审核预览'} src={src} referrerPolicy="no-referrer" style={{width:slot.device==='mobile'?390:1200,minWidth:slot.device==='mobile'?390:1200,height:'100%',display:'block',margin:'auto',border:0,background:'#fff'}}/></div>

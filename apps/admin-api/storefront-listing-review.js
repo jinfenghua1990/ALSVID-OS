@@ -51,8 +51,9 @@ function rendered(ticket, listing) {
   if (!same(ticket, { ...target(listing, ticket.actor, ticket.targetRevision), locale: ticket.locale, device: ticket.device })) fail('商品草稿已修改，请重新开始预览');
   return sign({ ...ticket, type: 'rendered' });
 }
-function approve(listing, actor, session, receipts, targetRevision = null) {
+function approve(listing, actor, session, receipts, targetRevision = null, direct = false) {
   const current = target(listing, actor, targetRevision);
+  if (direct) return { direct: true, slots: [] };
   if (typeof session !== 'string' || !Array.isArray(receipts) || receipts.length !== 6) fail('必须确认全部六项预览');
   const seen = new Set();
   for (const token of receipts) {

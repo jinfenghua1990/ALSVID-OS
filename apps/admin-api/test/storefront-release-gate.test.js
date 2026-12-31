@@ -20,7 +20,7 @@ test('eighteen surface-scoped signed preview receipts are required; stale, fake,
  assert.throws(()=>approve(page,'admin-a',session.session,withDuplicatedContext),/独立确认/);
  assert.throws(()=>rendered({...first,context:'invalid'},page),/草稿已修改/);
  assert.equal(requireReviewedRelease(page,'admin-a',input).slots.length,18);
- assert.throws(()=>requireReviewedRelease(page,null,{...input,approved:true}),/必须完成/);
+ assert.throws(()=>requireReviewedRelease(page,null,{...input,approved:true}),/须由管理员发布/);
  assert.throws(()=>approve(page,'admin-b',session.session,receipts),/不匹配/);
  assert.throws(()=>approve({...page,revision:8},'admin-a',session.session,receipts),/不匹配/);
  assert.throws(()=>approve(page,'admin-a',session.session,receipts.slice(0,17)),/十八项/);

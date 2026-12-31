@@ -22,7 +22,7 @@ test('product template release requires all six scope-bound preview receipts', (
     previewScope: 'listing',
     productId: '',
   }).slots.length, 6);
-  assert.throws(() => review.requireReviewedRelease(current, null, {}), /不能使用旧版直接发布/);
+  assert.throws(() => review.requireReviewedRelease(current, null, {}), /须由管理员发布/);
   assert.throws(() => review.requireReviewedRelease(current, 'admin-1', {
     session: session.session,
     receipts: receipts.slice(0, 5),

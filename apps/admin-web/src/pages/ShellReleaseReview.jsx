@@ -42,10 +42,11 @@ export default function ShellReleaseReview({page,onPublished,onClose}){
    catch(e){if(alive.current)setError(e.message||'发布失败')}
    finally{if(alive.current)setBusy(false)}
  };
+ const publishDirect=async()=>{if(busy)return;if(!window.confirm('跳过跨页面预览，直接将本语言草稿发布到正式网站？'))return;setBusy(true);setError('');try{onPublished(await api.publishReviewedShell(page.id,{revision:page.revision,directPublish:true}))}catch(e){if(alive.current)setError(e.message||'发布失败')}finally{if(alive.current)setBusy(false)}};
  const src=slot&&origin?origin+'/design-preview?token='+encodeURIComponent(slot.token)+'&parent='+encodeURIComponent(window.location.origin):'';
  const completed=Object.keys(receipts).length;
  return <section className="udw-review">
-   <div className="udw-top"><h3>公共区域发布前预览 · {completed}/{requiredKeys.size}</h3><div className="udw-tabs"><button type="button" className="btn" disabled={busy} onClick={onClose}>关闭</button><button type="button" className="btn" disabled={busy} onClick={start}>{session?'重新开始':'加载跨页面预览'}</button><button type="button" className="btn primary" disabled={busy||completed!==requiredKeys.size} onClick={publish}>确认发布</button></div></div>
+   <div className="udw-top"><h3>公共区域发布前预览 · {completed}/{requiredKeys.size}</h3><div className="udw-tabs"><button type="button" className="btn" disabled={busy} onClick={onClose}>关闭</button><button type="button" className="btn" disabled={busy} onClick={start}>{session?'重新开始':'加载跨页面预览'}</button><button type="button" className="btn" disabled={busy} onClick={publishDirect}>直接发布（跳过预览）</button><button type="button" className="btn primary" disabled={busy||completed!==requiredKeys.size} onClick={publish}>确认发布</button></div></div>
    <p className="hint">本次仅发布 {lang[page.locale]} 草稿，其他语言展示当前正式内容。首页、商品详情、空购物车按语言和设备分别确认；预览只读，不读取个人购物车、不提交订单。请在 30 分钟内完成，草稿修改后重新审核。</p>
    {error&&<p role="alert" className="error-text">{error}</p>}
    {session&&<>{Object.entries(pages).map(([context,title])=><div className="udw-tabs" role="group" aria-label={title} key={context}>

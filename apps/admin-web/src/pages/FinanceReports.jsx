@@ -17,8 +17,8 @@ export default function FinanceReports({ active = true }) {
   const locked = (data.lockedPeriods || []).map(p => p.period);
   const toggleLock = async () => {
     const isLocked = locked.includes(period);
-    const reason = isLocked ? window.prompt(`解锁 ${period} 原因（必填，留痕）`) : window.prompt(`软锁 ${period} 备注（只提醒，不硬拦登记）`) || '';
-    if (isLocked && !reason) return;
+    const reason = window.prompt(isLocked ? `解锁 ${period} 备注（可选）` : `标记 ${period} 已结账，备注（可选，只提醒不拦截登记）`);
+    if (reason === null) return;
     try { await api.financePeriodLock(period, isLocked ? 'unlock' : 'lock', reason); load(); }
     catch (e) { setError(e.message); }
   };

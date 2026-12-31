@@ -67,6 +67,15 @@ export default function ProductTemplateReleaseReview({ page, previewScope, produ
     }
   };
 
+  const publishDirect = async () => {
+    if (busy) return;
+    if (!window.confirm('跳过六项预览，直接将这份商品模板发布到正式商城？')) return;
+    setBusy(true); setError('');
+    try { onPublished?.(await api.publishReviewedCmsPage(page.id, { revision: page.revision, directPublish: true })); }
+    catch (e) { if (alive.current) setError(e.message || '发布失败'); }
+    finally { if (alive.current) setBusy(false); }
+  };
+
   let src = '';
   if (slot && origin) {
     const path = previewScope === 'listing' ? `/www/${slot.locale}/e-bikes` : `/www/${slot.locale}/e-bikes/${encodeURIComponent(productId)}`;
@@ -84,7 +93,7 @@ export default function ProductTemplateReleaseReview({ page, previewScope, produ
       <div className="udw-tabs">
         <button type="button" className="btn" disabled={busy} onClick={onClose}>关闭</button>
         <button type="button" className="btn" disabled={busy} onClick={start}>{session ? '重新开始' : '加载六项预览'}</button>
-        <button type="button" className="btn primary" disabled={busy || completed !== 6} onClick={publish}>确认发布</button>
+        <button type="button" className="btn" disabled={busy} onClick={publishDirect}>直接发布（跳过预览）</button><button type="button" className="btn primary" disabled={busy || completed !== 6} onClick={publish}>确认发布</button>
       </div>
     </div>
     <p className="hint">审核范围：{previewScope === 'listing' ? '商品列表模板' : `商品详情公共模板 · ${productId}`}。本次草稿按中文、英文、德文及 PC、移动端各核对一次；草稿修改后必须重新审核。</p>

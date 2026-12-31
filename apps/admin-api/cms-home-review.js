@@ -49,8 +49,10 @@ function rendered(ticket, page) {
   if (!same(ticket, { ...target(page, ticket.actor), locale: ticket.locale, device: ticket.device })) fail('草稿已修改，请重新开始预览');
   return sign({ ...ticket, type: 'rendered' });
 }
-function approve(page, actor, session, receipts) {
+function approve(page, actor, session, receipts, direct = false) {
   const current = target(page, actor);
+  // 一人公司放宽：管理员可直接发布，六项预览变可选（草稿/版本快照/审计仍保留）。
+  if (direct) return { direct: true, slots: [] };
   if (typeof session !== 'string' || !Array.isArray(receipts) || receipts.length !== 6) fail('必须确认全部六项预览');
   const seen = new Set();
   for (const token of receipts) {
@@ -63,8 +65,8 @@ function approve(page, actor, session, receipts) {
 }
 function requireReviewedRelease(page, actor, input = {}) {
   if (!(page.pageType === 'home' && page.path === '/') && page.pageType !== 'custom') return null;
-  if (!actor) fail('页面草稿必须通过六项真实预览审核后发布');
-  return approve(page, actor, input.session, input.receipts);
+  if (!actor) fail('页面草稿须由管理员发布');
+  return approve(page, actor, input.session, input.receipts, input.directPublish === true);
 }
 
 module.exports = { start, read, rendered, approve, requireReviewedRelease };

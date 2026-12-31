@@ -4,6 +4,7 @@ type PublishedHomepageProduct = { id: string; productId: string; slug: string; k
 import { translator, type Locale } from "../../_lib/i18n";
 import cupStyles from "../product/cup-holder-product.module.css";
 import styles from "./original-home.module.css";
+import { optimizedImageProps } from "@/lib/image-src";
 import type React from "react";
 const HOME_ICON_PATHS: Record<string, React.ReactNode> = {
   battery: <><rect x="2" y="8" width="17" height="9" rx="2"/><path d="M22 11v3M6 11v3M10 11v3M14 11v3"/></>,
@@ -107,7 +108,7 @@ export function HomePage({
             ]).map(product => (
               <article className={styles["home-product-card"]} key={product.code} data-product-model-id={product.modelId}>
                 <a href={product.href} className={styles["home-product-image"]} aria-label={product.name}>
-                  {product.image && <img src={product.image} alt={product.alt} width="1536" height="1024" loading="lazy" />}
+                  {product.image && <img {...optimizedImageProps(product.image, [640, 828], "(max-width:900px) 92vw, 640px")} alt={product.alt} width="1536" height="1024" loading="lazy" />}
                 </a>
                 <div className={styles["home-product-info"]}>
                   <div className={styles["home-product-meta"]}>
@@ -179,7 +180,7 @@ export function HomePage({
           </div>
           <div className={styles["tech-grid"]}>
             <article className={styles["tech-card"]}>
-              <div className={styles.motionDetail}><img src="/api/public/home-media/01a1dd2a-607f-7aac-81ce-276933d2f44a" alt="" width="156" height="88" loading="lazy" /></div>
+              <div className={styles.motionDetail}><img {...optimizedImageProps("/api/public/home-media/01a1dd2a-607f-7aac-81ce-276933d2f44a", [384], "156px")} alt="" width="156" height="88" loading="lazy" /></div>
               <h3>{t("technology.assist.title")}</h3>
               <p>{t("technology.assist.body")}</p>
               <a
@@ -260,7 +261,7 @@ export function HomePage({
           </div>
           <div id="accessory-categories" className={styles["accessory-grid"]}>
             <article className={styles["accessory"]}>
-              <div className={styles["visual"]}><img className={cupStyles.thumbnail} src="/api/public/home-media/01a1dd2a-555e-7218-94fc-dea0b60d6c92" width={800} height={800} alt={t("cup.black.alt")} loading="lazy" /></div>
+              <div className={styles["visual"]}><img className={cupStyles.thumbnail} {...optimizedImageProps("/api/public/home-media/01a1dd2a-555e-7218-94fc-dea0b60d6c92", [640, 828], "(max-width:900px) 92vw, 640px")} width={800} height={800} alt={t("cup.black.alt")} loading="lazy" /></div>
               <h3>{t("cup.name")}</h3><p>{t("cup.home.body")}</p>
               <a className={styles.cardLink} href={detail("accessory-cup-holder")} aria-label={t("cup.explore")}>{t("common.learn_more")}</a>
             </article>
@@ -331,7 +332,7 @@ export function HomePage({
         <div className={styles["inner"] + " " + styles["service-grid"]}>
           <img
             className={styles["service-image"]}
-            src="/api/public/home-media/01a1dd2a-0370-7021-a8c3-24dd9028a8a4"
+            {...optimizedImageProps("/api/public/home-media/01a1dd2a-0370-7021-a8c3-24dd9028a8a4", [828, 1200], "(max-width:900px) 100vw, 828px")}
             alt={t("images.city")}
             width="1536"
             height="1024"
@@ -475,7 +476,7 @@ export function HomePage({
       <section id="dealer" className={styles["dealer"]}>
         <img
           className={styles["dealer-bg"]}
-          src="/api/public/home-media/01a1dd2a-19f7-7e51-86c8-6cef96e056d2"
+          {...optimizedImageProps("/api/public/home-media/01a1dd2a-19f7-7e51-86c8-6cef96e056d2", [828, 1200, 1920], "100vw")}
           alt={t("images.touring")}
           width="1536"
           height="1024"

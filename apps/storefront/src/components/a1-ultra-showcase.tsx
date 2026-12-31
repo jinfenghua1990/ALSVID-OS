@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { Locale } from '@/lib/alsvid-api';
 import { publicAssetUrl } from '@/lib/alsvid-api';
+import { optimizedImageProps } from "@/lib/image-src";
 
 type ViewMode = 'tech-beam' | 'interactive' | 'studio' | 'europe-street';
 type BikeState = 'unfolded' | 'folded';
@@ -394,7 +395,7 @@ export function A1UltraShowcase({
         {mode === 'interactive' && (
           <div style={{ position: 'relative', width: '100%', maxWidth: 680, margin: '0 auto', aspectRatio: bikeState === 'unfolded' ? '980 / 768' : '925 / 862', maxHeight: '62vh' }}>
             <img
-              src={getAssetSrc(bikeState === 'unfolded' ? ASSET_IDS.sideTransparent : ASSET_IDS.foldedTransparent)}
+              {...optimizedImageProps(getAssetSrc(bikeState === 'unfolded' ? ASSET_IDS.sideTransparent : ASSET_IDS.foldedTransparent), [640, 828], '(max-width:900px) 92vw, 680px')}
               alt={`A1 Ultra ${bikeState}`}
               style={{
                 width: '100%',

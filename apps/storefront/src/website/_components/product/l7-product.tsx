@@ -1,4 +1,5 @@
 import { PublicSiteHeader } from "../public-site-header";
+import { optimizedImageProps } from "@/lib/image-src";
 import { translator, type Locale } from "../../_lib/i18n";
 import { l7Reference as data } from "../../_lib/products/l7";
 import { L7Gallery } from "./l7-gallery";
@@ -15,7 +16,7 @@ export function L7LaunchCard({ locale }: { locale: Locale }) {
       <a className={styles.button} href={`/${locale}/explore/l7`}>{t("l7.explore")}</a>
     </div>
     <a className={styles.launchVisual} href={`/${locale}/explore/l7`} aria-label={t("l7.explore")}>
-            <img src="/products/l7/reference-side.jpg" width={1024} height={1024} alt={t("l7.gallery.side.alt")} loading="lazy" />
+            <img {...optimizedImageProps("/products/l7/reference-side.jpg", [640, 828], "(max-width:900px) 92vw, 1024px")}  width={1024} height={1024} alt={t("l7.gallery.side.alt")} loading="lazy" />
     </a>
   </section>;
 }
@@ -72,7 +73,7 @@ export function L7ProductPage({ locale, myUrl, catalogProduct }: { locale: Local
         <article className={styles.carbon}>
           <span className={styles.featureNumber} aria-hidden="true">01</span>
           <h3>{t("l7.carbon.title")}</h3><p>{t("l7.carbon.body")}</p>
-          <img src="/products/l7/reference-side.jpg" width={1024} height={1024} alt={t("l7.gallery.side.alt")} loading="lazy" />
+          <img {...optimizedImageProps("/products/l7/reference-side.jpg", [640, 828], "(max-width:900px) 92vw, 1024px")}  width={1024} height={1024} alt={t("l7.gallery.side.alt")} loading="lazy" />
         </article>
         <article className={styles.assist}>
           <span className={styles.featureNumber} aria-hidden="true">02</span>
@@ -82,12 +83,12 @@ export function L7ProductPage({ locale, myUrl, catalogProduct }: { locale: Local
         <article className={styles.suspension}>
           <span className={styles.featureNumber} aria-hidden="true">03</span>
           <h3>{t("l7.carry.title")}</h3><p>{t("l7.carry.body")}</p>
-          <img className={theme.carryImage} src="/products/l7/reference-carry.jpg" width={1024} height={1024} alt={t("l7.gallery.carry.alt")} loading="lazy" />
+          <img className={theme.carryImage} {...optimizedImageProps("/products/l7/reference-carry.jpg", [640, 828], "(max-width:900px) 92vw, 1024px")}  width={1024} height={1024} alt={t("l7.gallery.carry.alt")} loading="lazy" />
         </article>
       </div>
     </section>
     <section className={styles.fold} id="folding">
-      <div className={styles.foldVisual}><img src="/products/l7/reference-folded.jpg" width={1024} height={1024} alt={t("l7.gallery.folded.alt")} loading="lazy" /></div>
+      <div className={styles.foldVisual}><img {...optimizedImageProps("/products/l7/reference-folded.jpg", [640, 828], "(max-width:900px) 92vw, 1024px")}  width={1024} height={1024} alt={t("l7.gallery.folded.alt")} loading="lazy" /></div>
       <div className={styles.foldCopy}><p className={styles.eyebrow}>{t("l7.fold.kicker")}</p><h2>{t("l7.fold.title")}</h2><p>{t("l7.fold.body")}</p></div>
     </section>
     <section className={styles.section} id="specifications">

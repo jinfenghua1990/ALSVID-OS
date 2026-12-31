@@ -770,7 +770,7 @@ function createCmsStore(connectionString) {
           FROM asset_links al JOIN media_assets ma ON ma.id=al.asset_id
           WHERE (al.target_id=$1 OR al.target_id=(SELECT entity_uuid::text FROM products WHERE (id::text=$1 OR entity_uuid::text=$1) LIMIT 1))
             AND al.target_type IN ('product','part') AND al.role IN ('certificate','drawing','detail','package')
-            AND ma.status='启用'
+            AND ma.visibility='public' AND ma.status='published' AND ma.content_type='application/pdf'
           ORDER BY al.sort_order,ma.created_at DESC LIMIT 20`, [pid])).rows;
         manualsMap.set(pid, docRows.map(m => ({
           id: m.id,
@@ -778,7 +778,7 @@ function createCmsStore(connectionString) {
           fileName: m.fileName || '',
           sizeBytes: Number(m.sizeBytes) || 0,
           format: m.contentType?.includes('pdf') ? 'PDF' : m.fileName?.split('.').pop()?.toUpperCase() || 'DOC',
-          downloadUrl: `/api/assets/${encodeURIComponent(m.id)}/file?download=1`,
+          downloadUrl: `/api/public/cms-media/${encodeURIComponent(m.id)}`,
         })));
       } catch (_) {
         manualsMap.set(pid, []);

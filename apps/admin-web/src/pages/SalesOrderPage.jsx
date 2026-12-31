@@ -3,6 +3,7 @@ import {api} from '../api.js';
 import {createRequestIds} from '../request-ids.js';
 import SalesOrderOverview from '../components/SalesOrderOverview.jsx';
 import {openOrderOnDoubleClick} from '../orderInteractions.js';
+import { fullCny as cny, dayLocale as day, dayTimeLocale as dayTime } from '../format.js';
 
 /*
  * B2B渠道 · 销售订单
@@ -29,9 +30,6 @@ const TIMELINE_LABEL={
 const FULFILL_LABEL={WAREHOUSE_PICK:'仓库现货出库',FACTORY_DROPSHIP:'工厂直发'};
 
 const money=(value,currency)=>{const n=Number(value||0);const symbol={CNY:'¥',EUR:'€',USD:'$',GBP:'£'}[currency]||'';return `${symbol}${n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`};
-const cny=value=>`¥${Number(value||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
-const day=value=>value?new Date(value).toLocaleDateString('zh-CN'):'—';
-const dayTime=value=>value?new Date(value).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
 const overdue=order=>order.due_date&&!['DELIVERED','COMPLETED','CANCELLED'].includes(order.status)&&String(order.due_date).slice(0,10)<new Date().toISOString().slice(0,10);
 
 const blankForm=()=>({customerId:'',customerName:'',skuCode:'',quantity:1,unitPrice:'',currency:'EUR',dueDate:'',consigneeCountry:'',consigneeAddress:'',factory:'',note:''});

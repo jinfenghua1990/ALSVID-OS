@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useMemo,useState} from 'react';
 import {api} from '../api.js';
 import {openOrderOnDoubleClick} from '../orderInteractions.js';
+import { dayLocale as day, dayTimeLocale as dayTime, moneySymbol as money } from '../format.js';
 
 /*
  * 生产交付 · 物流跟踪
@@ -10,9 +11,6 @@ import {openOrderOnDoubleClick} from '../orderInteractions.js';
  * 两边按「销售订单号 + 运单号」去重，避免同一票在两条流里重复出现。
  */
 
-const day=value=>value?new Date(value).toLocaleDateString('zh-CN'):'—';
-const dayTime=value=>value?new Date(value).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
-const money=(value,currency)=>{const n=Number(value||0);const symbol={CNY:'¥',EUR:'€',USD:'$'}[currency]||'';return `${symbol}${n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`};
 
 export default function LogisticsTrackingPage({active=true,user}){
   const admin=user?.role==='admin';

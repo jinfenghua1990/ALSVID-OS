@@ -6,11 +6,11 @@ import DeliveryPage from './DeliveryPage.jsx';
 import ProductionDeliveryItemsPanel from './ProductionDeliveryItemsPanel.jsx';
 import ProductionFinanceForms from './ProductionFinanceForms.jsx';
 import { productFullName, productShortName } from '../product-name.js';
+import { todayIso as today } from '../format.js';
 
 const tabs = ['订单信息', '发运管理', '到货入库', '附件'];
 const DISPATCHED_DELIVERY_STATUSES = new Set(['已交运', '在途', '运输中', '已签收', '已入库', '异常']);
 const IN_TRANSIT_DELIVERY_STATUSES = new Set(['在途', '运输中']);
-const today = () => new Date().toISOString().slice(0, 10);
 const blankItem = () => ({ sku: '', plannedQuantity: 1, unitPrice: '' });
 const initial = { factoryId: '', currency: 'CNY', exchangeRate: '1', orderDate: today(), expectedDeliveryDate: '', note: '', items: [blankItem()] };
 const amount = value => Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

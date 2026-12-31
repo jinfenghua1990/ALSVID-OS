@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {uuidv7} from '../uuidv7.js';
 import {api} from '../api.js';
-const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+import { todayLocal as today } from '../format.js';
 const statuses={pending:'未开始',active:'期限内',expired:'已过期',revoked:'已撤销'};
 export default function WarrantyPanel({vinId,canEdit=false}){
  const [asOf,setAsOf]=useState(today),[rows,setRows]=useState([]),[coverage,setCoverage]=useState(''),[startsOn,setStartsOn]=useState(''),[endsOn,setEndsOn]=useState(''),[note,setNote]=useState(''),[requestId,setRequestId]=useState(uuidv7),[error,setError]=useState(''),[loadError,setLoadError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[refreshKey,setRefreshKey]=useState(0);

@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {api} from '../api.js';
 import {uuidv7} from '../uuidv7.js';
+import { todayLocal as today } from '../format.js';
 
-const today=()=>{const date=new Date();date.setMinutes(date.getMinutes()-date.getTimezoneOffset());return date.toISOString().slice(0,10)};
 const money=(minor,currency)=>{const amount=BigInt(minor||0),magnitude=amount<0n?-amount:amount;return `${currency} ${amount<0n?'-':''}${magnitude/100n}.${String(magnitude%100n).padStart(2,'0')}`};
 export default function RepairFinance({repair}){
  const [quotes,setQuotes]=useState([]),[form,setForm]=useState({currency:'EUR',labor:'',parts:'',other:'0',note:''}),[quoteRequestId,setQuoteRequestId]=useState(uuidv7),[payment,setPayment]=useState(null),[error,setError]=useState(''),[loadError,setLoadError]=useState(''),[loading,setLoading]=useState(true),[loadAttempt,setLoadAttempt]=useState(0),[busy,setBusy]=useState(false);

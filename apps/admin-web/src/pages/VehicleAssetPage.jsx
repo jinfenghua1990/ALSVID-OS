@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useState} from 'react';
 import {api} from '../api.js';
+import { dayLocale as day, moneySymbol as money } from '../format.js';
 
 /*
  * 库存中心 · 整车资产台账
@@ -15,8 +16,6 @@ const OWNERS=[
   {key:'CUSTOMER',label:'买方持有',tone:'',note:'客户已签收、订单结案'},
 ];
 const OWNER_MAP=Object.fromEntries(OWNERS.map(row=>[row.key,row]));
-const day=value=>value?new Date(value).toLocaleDateString('zh-CN'):'—';
-const money=(value,currency)=>{const n=Number(value||0);const symbol={CNY:'¥',EUR:'€',USD:'$'}[currency]||'';return `${symbol}${n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`};
 
 export default function VehicleAssetPage({active=true}){
   const [data,setData]=useState(null);

@@ -4,9 +4,9 @@ import {api} from '../api.js';
 import {uuidv7} from '../uuidv7.js';
 import {productFullName,productShortName} from '../product-name.js';
 import OutboundOrders from './OutboundOrders.jsx';
+import { cnyWan as cny } from '../format.js';
 
 const qty=value=>Number(value||0).toLocaleString('zh-CN');
-const cny=value=>{const n=Number(value||0);return Math.abs(n)>=10000?`¥${(n/10000).toFixed(1)}万`:`¥${n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`};
 const money2=value=>value==null||value===''?'—':`¥${Number(value).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const sourceName={stock_movement:'仓储操作',manual_adjustment:'手工库存调整',production_delivery:'生产交付',sales_order:'B2C 订单',dealer_order_item:'经销商订单',storefront_order_item:'商城订单',storefront_return_receipt_item:'商城退货收货',storefront_return_restock:'商城退货入库',stocktake_correction:'库存修正',repair_stock_event:'售后领退料',opening_balance:'期初库存',outbound_order:'出库单'};
 const blankWarehouse={code:'',name:'',countryCode:'CN',province:'',city:'',address:'',zipCode:'',businessTypes:['B2B'],inventoryStrategy:'SHARED',priority:100,contactName:'',contactPhone:'',note:'',status:'启用'};

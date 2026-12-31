@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { api } from '../api.js';
 import { uuidv7 } from '../uuidv7.js';
+import { todayIso as today } from '../format.js';
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 // 生产订单付款/发票登记：复用既有接口与幂等 id，累计超额由后端拦截。
 export default function ProductionFinanceForms({ orderId, finance, user, onChanged }) {

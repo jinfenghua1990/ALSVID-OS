@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {api} from '../api.js';
 import {uuidv7} from '../uuidv7.js';
-const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+import { todayLocal as today } from '../format.js';
 const labels={covered:'保修范围内',not_covered:'不在保修范围',review:'待进一步核实'};
 const statuses={pending:'未开始',active:'期限内',expired:'已过期',revoked:'已撤销'};
 export default function WarrantyAssessment({repairId,vinId,canEdit=false}){

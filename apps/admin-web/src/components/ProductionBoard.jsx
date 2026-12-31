@@ -1,6 +1,7 @@
 import React from 'react';
 import {openOrderOnDoubleClick} from '../orderInteractions.js';
 import {productShortName} from '../product-name.js';
+import { fullCny as money } from '../format.js';
 
 /*
  * 生产看板（对齐 8090 PRODUCTION & DELIVERY · 生产看板）
@@ -11,7 +12,6 @@ import {productShortName} from '../product-name.js';
  * 卡片行序照 8090：PO 号 → 去向徽标 + 目标客户/仓库 → 商品 × 数量 → 工厂 + 金额
  *   → 来源订单 / 备货采购 + 交期 → 动作按钮（动作统一进订单工作台，8089 的交货/入库流程在工作台内）。
  */
-const money = v => `¥${Number(v || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const columnOf = o => {
   if (o.status === '已完成') return 'done';

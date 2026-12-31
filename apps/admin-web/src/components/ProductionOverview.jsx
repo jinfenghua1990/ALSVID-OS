@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import {openOrderOnDoubleClick} from '../orderInteractions.js';
+import { num, compactCny, fullCny, daySlice, daysTo } from '../format.js';
 
 /*
  * 生产交付 · 供应链生产总览（驾驶舱）
@@ -16,26 +17,7 @@ const CLOSED = ['交货完成', '已取消'];
  */
 const isDirect = (order) => !!(order?.servesSalesOrder || order?.b2bCustomerId);
 
-const num = (value) => Number(value || 0);
-const compactCny = (value) => {
-  const n = num(value);
-  const abs = Math.abs(n);
-  if (abs >= 100000000) return `¥${(n / 100000000).toFixed(2)}亿`;
-  if (abs >= 10000) return `¥${(n / 10000).toFixed(1)}万`;
-  return `¥${n.toLocaleString('zh-CN', { maximumFractionDigits: 0 })}`;
-};
-const fullCny = (value) => `¥${num(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const day = (value) => (value ? String(value).slice(0, 10) : '');
-/** 距计划完工天数：正数 = 还有几天，负数 = 已逾期几天 */
-const daysTo = (value) => {
-  if (!value) return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
-  if (!m) return null;
-  const target = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const now = new Date();
-  const base = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((target - base) / 86400000);
-};
+const day = daySlice('');
 
 function PlanBadge({ value }) {
   const left = daysTo(value);

@@ -1,9 +1,9 @@
 import React,{useEffect,useMemo,useRef,useState}from'react';
 import{api}from'../api.js';
 import{uuidv7}from'../uuidv7.js';
+import { todayIso as today } from '../format.js';
 
 const blankLine=()=>({skuUuid:'',quantity:'1',unit:'件',unitPrice:'0',lineKind:'PURCHASE',description:'',supplierItemReference:'',requestedDate:''});
-const today=()=>new Date().toISOString().slice(0,10);
 const money=(amount,currency)=>`${currency} ${Number(amount||0).toFixed(2)}`;
 const statusLabel={DRAFT:'草稿',RECEIVED:'已收到报价',ACCEPTED:'已接受',REJECTED:'已拒绝',EXPIRED:'已过期',ISSUED:'已下发',CONFIRMED:'已确认',PARTIALLY_FULFILLED:'部分到货',FULFILLED:'已完成',CANCELLED:'已取消'};
 

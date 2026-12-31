@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import {openOrderOnDoubleClick} from '../orderInteractions.js';
+import { num, compactCny, fullCny, daySlice, daysTo } from '../format.js';
 
 /*
  * B2B渠道 · 销售履约总览（驾驶舱）
@@ -16,28 +17,8 @@ const CLOSED = ['COMPLETED', 'CANCELLED'];
 const SHIPPED = ['IN_TRANSIT', 'DELIVERED', 'COMPLETED'];
 const TONE_COLOR = { ok: 'var(--success)', info: '#2f7fd1', warn: '#d08a1e', danger: 'var(--danger)' };
 
-const num = (value) => Number(value || 0);
-/** KPI 主数字用紧凑写法：¥13.6万 比 ¥135,726.50 在卡片里好认 */
-const compactCny = (value) => {
-  const n = num(value);
-  const abs = Math.abs(n);
-  if (abs >= 100000000) return `¥${(n / 100000000).toFixed(2)}亿`;
-  if (abs >= 10000) return `¥${(n / 10000).toFixed(1)}万`;
-  return `¥${n.toLocaleString('zh-CN', { maximumFractionDigits: 0 })}`;
-};
-const fullCny = (value) => `¥${num(value).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const day = (value) => (value ? String(value).slice(0, 10) : '—');
+const day = daySlice('—');
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-/** 距交期天数：正数 = 距到期还有几天，负数 = 已逾期几天 */
-const daysTo = (value) => {
-  if (!value) return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
-  if (!m) return null;
-  const target = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const now = new Date();
-  const base = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((target - base) / 86400000);
-};
 
 function DueBadge({ value }) {
   const left = daysTo(value);

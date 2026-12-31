@@ -3,11 +3,10 @@ import {api} from '../api.js';
 import {uuidv7} from '../uuidv7.js';
 import {createRequestIds} from '../request-ids.js';
 import FinanceReports from './FinanceReports.jsx';
+import { todayIso as today, cnyWan as cny } from '../format.js';
 
-const today=()=>new Date().toISOString().slice(0,10);
   const fmt=(value,currency)=>{const [whole,fraction='']=String(value??'0').split('.');const grouped=BigInt(whole||0).toLocaleString('zh-CN');const decimals=fraction.replace(/0+$/,'');return `${currency||''} ${grouped}${decimals?`.${decimals}`:''}`};
 /** 账龄接口已经把各币种折成 CNY，这里统一用 ¥ 显示；超过万元用紧凑写法，KPI 卡里好读 */
-const cny=(value)=>{const n=Number(value||0);if(Math.abs(n)>=10000)return `¥${(n/10000).toFixed(1)}万`;return `¥${n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`};
 const stamp=value=>{if(!value)return'—';const d=new Date(value);if(Number.isNaN(d.getTime()))return String(value).slice(0,16);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 /** 纯日期字段防御：接口若仍返回 date 对象，UTC slice 会少一天；这里按字面日期优先、Date 本地取年月日 */
 const day=value=>{if(!value)return'—';if(value instanceof Date){const p=n=>String(n).padStart(2,'0');return `${value.getFullYear()}-${p(value.getMonth()+1)}-${p(value.getDate())}`}const m=/^(\d{4}-\d{2}-\d{2})/.exec(String(value));return m?m[1]:String(value).slice(0,10)};

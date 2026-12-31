@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { daySlice } from '../format.js';
 
 export const CHAIN_META = [
   ['storefront', '商城询价 B2C', '询价小计', ['mall', 'orders']],
@@ -8,7 +9,7 @@ export const CHAIN_META = [
 ];
 const BUCKET_LABEL = [['pending', '待处理'], ['fulfilling', '履约中'], ['done', '已完成'], ['closed', '已关闭']];
 export const money = (amount, currency) => `${currency || ''} ${Number(amount || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const day = value => (value ? String(value).slice(0, 10) : '—');
+const day = daySlice('—');
 const STATUS_CN = { submitted: '待报价', quoted: '待确认', accepted: '待配货', allocated: '待收款', partially_paid: '部分收款', paid: '待发货', partially_shipped: '部分发货', shipped: '已发货', delivered: '已签收', declined: '已拒绝', rejected: '已驳回', cancelled: '已取消', WAIT_WAREHOUSE_PICK: '待拣货', WAIT_PRODUCTION: '待生产', IN_PRODUCTION: '生产中', READY_TO_SHIP: '待出运', IN_TRANSIT: '在途', DELIVERED: '已交付', COMPLETED: '已完成', CANCELLED: '已取消' };
 
 export function ChainCards({ chains, onOpen }) {

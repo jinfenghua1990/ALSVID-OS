@@ -76,7 +76,7 @@ function registerDealerExtraRoutes(app, store) {
     if (rows === null) return reply.code(500).send({ error: '对账单读取失败' });
     reply.header('Content-Type', 'text/csv; charset=utf-8');
     reply.header('Content-Disposition', 'attachment; filename="alsvid-dealer-statement.csv"');
-    return toCsv(rows.map(r => ({ ...r, createdAt: String(r.createdAt).slice(0, 10) })),
+    return '\uFEFF' + toCsv(rows.map(r => ({ ...r, createdAt: String(r.createdAt).slice(0, 10) })),
       [['orderId', '订单'], ['status', '状态'], ['currency', '币种'], ['amount', '报价金额'], ['paid', '已收款'], ['invoice', '发票号'], ['createdAt', '日期']]);
   });
   app.get('/api/dealer/reorder-draft/:companyId', async (req, reply) => {

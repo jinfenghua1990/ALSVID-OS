@@ -7,7 +7,8 @@
 const { createPool } = require('./db-pool');
 
 function toCsv(rows, columns) {
-  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  // 公式注入防护：以 = + - @ 开头的文本在 Excel 里会被当公式执行，前置单引号中和。
+  const esc = v => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
   return [columns.map(c => esc(c[1])).join(','), ...rows.map(r => columns.map(c => esc(r[c[0]])).join(','))].join('\n');
 }
 
@@ -71,7 +72,13 @@ function createFinanceReports(url, governance) {
     return rows;
   }
 
-  return { report, statement };
+  async function cashflowFull() {
+    // CSV 专用：按月聚合无 LIMIT（行数天然有界），失败返回 null 让路由报错，绝不静默导出空表。
+    return q(`SELECT to_char(value_date,'YYYY-MM') AS month, currency, direction, sum(amount)::text AS amount, count(*)::int AS n
+       FROM finance_v_payments WHERE allocation_status<>'REVERSED' GROUP BY 1,2,3 ORDER BY 1 DESC,2,3`);
+  }
+
+  return { report, statement, cashflowFull };
 }
 
 function registerFinanceReportRoutes(app, store, governance) {
@@ -87,10 +94,11 @@ function registerFinanceReportRoutes(app, store, governance) {
   });
   app.get('/api/finance/reports/cashflow.csv', async (req, reply) => {
     if (!guard(req, reply)) return;
-    const data = await store.report();
+    const rows = await store.cashflowFull();
+    if (rows === null) return reply.code(500).send({ error: '现金流读取失败，未导出' });
     reply.header('Content-Type', 'text/csv; charset=utf-8');
     reply.header('Content-Disposition', 'attachment; filename="alsvid-cashflow.csv"');
-    return toCsv(data.cashflow || [], [['month', '月份'], ['currency', '币种'], ['direction', '方向'], ['amount', '金额'], ['n', '笔数']]);
+    return '\uFEFF' + toCsv(rows, [['month', '月份'], ['currency', '币种'], ['direction', '方向'], ['amount', '金额'], ['n', '笔数']]);
   });
   app.get('/api/finance/statement/:partnerId', async (req, reply) => {
     if (!guard(req, reply)) return;

@@ -139,3 +139,6 @@ export default async function ExplorePage({ params }: Props) {
   if (fallback) permanentRedirect(`/${lang}${fallback}`);
   notFound();
 }
+
+// 按需 ISR：首访生成后缓存（构建期无后端，不预渲染）。
+export function generateStaticParams() { return []; }

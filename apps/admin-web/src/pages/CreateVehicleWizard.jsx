@@ -712,7 +712,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     </div>}
 
     {error&&<p className="error-text mt8">{error}</p>}
-    {message&&<p className="hint mt8" />}
+    {message&&<p className="hint mt8" role="status">{message}</p>}
 
     {trimPrompt&&<div className="confirm-mask">
       <div className="confirm-box">

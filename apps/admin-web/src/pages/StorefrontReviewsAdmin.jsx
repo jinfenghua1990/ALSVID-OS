@@ -199,7 +199,7 @@ export default function StorefrontReviewsAdmin({ active = true, canWrite = true,
           </table>
         </div>
       ) : (
-        <div className="shop-empty">{loading ? '正在读取评价…' : num(counts.total) ? '当前筛选条件下没有评价，试试切换状态标签。' : '还没有买家评价。买家在订单签收后可在官网「我的订单」里评价，评价会显示在这里。'}</div>
+        loadError?null:<div className="shop-empty">{loading ? '正在读取评价…' : (keyword||tab!=='all'||num(counts.total)) ? '当前筛选条件下没有评价，试试切换状态标签或清除搜索。' : '还没有买家评价。买家在订单签收后可在官网「我的订单」里评价，评价会显示在这里。'}</div>
       )}
 
       <div className="shop-grid__foot">

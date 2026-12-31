@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { headers } from 'next/headers';
+import { locale as rootLocale } from 'next/root-params';
 
 type Locale = 'de' | 'en' | 'zh';
 const LOCALES = new Set<Locale>(['de', 'en', 'zh']);
@@ -26,8 +26,10 @@ const COPY: Record<Locale, { heading: string; lead: string; home: string; bikes:
 };
 
 export default async function LocaleNotFound() {
-  const headerLocale = (await headers()).get('x-alsvid-locale') as Locale | null;
-  const locale: Locale = headerLocale && LOCALES.has(headerLocale) ? headerLocale : 'de';
+  // 用 root-params 取语言段：headers() 会让整个 [locale] 段被迫动态渲染、全站无法静态化。
+  // global-not-found 无语言段时回退德语（与旧 middleware 对未知前缀的回退一致）。
+  const param = await rootLocale().catch(() => null);
+  const locale: Locale = param && LOCALES.has(param as Locale) ? (param as Locale) : 'de';
   const copy = COPY[locale];
   return (
     <main className="container content-page" style={{ minHeight: '60vh', padding: '72px 20px' }}>

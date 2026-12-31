@@ -541,7 +541,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
           {row.pageType !== 'home' && !row.publishedVersion && <button type="button" className="btn small" onClick={() => remove(row)}>删除</button>}
         </td>
       </tr>)}
-      {!rows.length && !loading && <tr><td colSpan={9} className="hint" /></tr>}
+      {!rows.length && !loading && !error && <tr><td colSpan={9} className="hint empty-cell">{(filters.q.trim()||filters.type||filters.locale)?'没有匹配当前搜索/筛选的页面，试试清除筛选。':'暂无页面，点击上方新建页面。'}</td></tr>}
     </tbody></table>
   </section>;
 }

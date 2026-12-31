@@ -54,3 +54,6 @@ export default async function TestRidePage({ params, searchParams }: { params: P
     </main>
   );
 }
+
+// 依赖 searchParams（预览令牌/筛选/查询），保持动态渲染；数据层 fetch 仍走缓存。
+export const dynamic = 'force-dynamic';

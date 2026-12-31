@@ -151,6 +151,16 @@ function createGovernanceStore(url) {
     return { period, locked: lock };
   }
 
+  /** 软锁提醒（不硬拦）：业务日期所在期间已锁则返回提醒文案，否则 null。一人+AI 框架下登记不拦截、只标红提醒。 */
+  async function periodWarning(client, dateText, label = '业务日期') {
+    const period = periodOf(dateText);
+    if (!period) return null;
+    const locked = await lockedPeriods(client).catch(() => []);
+    return locked.some(item => item.period === period)
+      ? `${label}所在期间 ${period} 已软锁结账，本次登记已保存但请复核；如属更正请先解锁并填写原因`
+      : null;
+  }
+
   /** 财务写入前校验：业务日期所在期间已锁则拒绝。client 为事务连接，保证与写入同事务读锁状态。 */
   async function assertPeriodOpen(client, dateText, label = '业务日期') {
     const period = periodOf(dateText);
@@ -161,7 +171,7 @@ function createGovernanceStore(url) {
     }
   }
 
-  return { getScopes, listScopes, setScopes, lockedPeriods, setPeriodLock, assertPeriodOpen };
+  return { getScopes, listScopes, setScopes, lockedPeriods, setPeriodLock, assertPeriodOpen, periodWarning };
 }
 
 module.exports = { DOMAINS, DOMAIN_KEYS, domainForPath, viewerMayRead, foldLockedPeriods, validPeriod, periodOf, createGovernanceStore };

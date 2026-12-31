@@ -28,5 +28,5 @@ test('seo: sitemap explore, og product/alternateLocale/twitter alt, themeColor',
   assert.match(seo,/alternateLocale:/);assert.match(seo,/type\?: 'website' \| 'product'/);
   assert.match(seo,/images: \[\{ url: resolvedImage, alt:/);
   assert.match(read('src/app/[locale]/e-bikes/[slug]/page.tsx'),/type: 'product'/);
-  assert.match(read('src/app/layout.tsx'),/themeColor: '#111111'/);
+  assert.match(read('src/components/root-html.tsx'),/themeColor: '#111111'/);
 });

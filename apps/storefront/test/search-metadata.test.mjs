@@ -144,7 +144,7 @@ test('critical technical SEO fixes remain wired across storefront routes', () =>
   assert.doesNotMatch(localeLayout, /robots\s*:\s*\{\s*index\s*:\s*true/);
 
   assert.equal(fs.existsSync(path.join(process.cwd(), 'src/app/favicon.ico')), true);
-  assert.equal(fs.existsSync(path.join(process.cwd(), 'src/app/not-found.tsx')), true);
+  assert.equal(fs.existsSync(path.join(process.cwd(), 'src/app/global-not-found.tsx')), true);
   assert.equal(fs.existsSync(path.join(process.cwd(), 'public/a1-ultra-preview.html')), false);
   assert.equal(fs.existsSync(path.join(process.cwd(), 'public/l1-pro-preview.html')), false);
   assert.equal(fs.existsSync(path.join(process.cwd(), 'public/admin-rounding.css')), false);

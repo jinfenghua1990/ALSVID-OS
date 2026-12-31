@@ -27,3 +27,6 @@ export default async function CartRoute({ params, searchParams }: { params: Prom
   const orderId=typeof order==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(order)?order.toLowerCase():undefined;
   return <CartPage key={orderId||'cart'} locale={locale as Locale} visualOnly={isShellReviewVisualOnly()} initialStep={step==='checkout'?2:1} initialOrderId={orderId} />;
 }
+
+// 依赖 searchParams（预览令牌/筛选/查询），保持动态渲染；数据层 fetch 仍走缓存。
+export const dynamic = 'force-dynamic';

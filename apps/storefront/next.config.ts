@@ -40,6 +40,7 @@ const LEGACY_MODEL_TO_CATALOG = ['l1'];
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  experimental: { globalNotFound: true },
   compress: false,
   poweredByHeader: false,
   async headers() {

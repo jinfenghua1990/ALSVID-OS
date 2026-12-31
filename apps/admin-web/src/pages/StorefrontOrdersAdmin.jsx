@@ -438,7 +438,7 @@ export default function StorefrontOrdersAdmin({ active = true, canWrite = true, 
           </table>
         </div>
       ) : (
-        <div className="shop-empty">{loading ? '读取中…' : totalCount ? '无匹配订单' : '暂无订单'}</div>
+        loadError?null:<div className="shop-empty">{loading ? '读取中…' : (keyword||tab!=='all'||range.from||range.to||totalCount) ? '无匹配订单，试试清除搜索/筛选。' : '暂无订单'}</div>
       )}
 
       <div className="shop-grid__foot">

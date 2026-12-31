@@ -1,23 +1,24 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
-import { getCmsContentReviewPreview, getCmsPage, type Locale, siteUrl } from '@/lib/alsvid-api';
-import { buildSocialMetadata, pageTitle } from '@/lib/seo';
+import { getCmsContentReviewPreview, getCmsPage, getCmsSitemap, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { buildSocialMetadata, localeAlternates, pageTitle } from '@/lib/seo';
 import { CmsHomeReviewConfirm } from '@/components/cms-home-review-confirm';
 
 type Props = { params: Promise<{ locale: Locale; slug: string[] }>; searchParams: Promise<{ cmsReviewToken?: string; parent?: string; device?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const page = await getCmsPage(locale, `/${slug.join('/')}`);
+  const pagePath = `/${slug.join('/')}`;
+  const [page, sitemapPages] = await Promise.all([getCmsPage(locale, pagePath), getCmsSitemap()]);
   if (!page) return { title: locale === 'de' ? 'Seite nicht gefunden' : locale === 'zh' ? '页面不存在' : 'Page not found', robots: { index: false, follow: false } };
   const suffix = `/${slug.map(encodeURIComponent).join('/')}`;
-  const path = `/${locale}${suffix}`;
   const title = pageTitle(page.seo.title, page.name);
   return {
     title,
     description: page.seo.description,
-    alternates: { canonical: `${siteUrl}${path}` },
+    // hreflang 与 sitemap 同口径：仅包含该路径实际已发布的语言，避免指向 404 的 alternate。
+    alternates: localeAlternates(siteUrl, locale, suffix, [locale, ...sitemapPages.filter((item) => item.path === pagePath).map((item) => item.locale)]),
     ...buildSocialMetadata({ siteUrl, locale, path: suffix, title, description: page.seo.description }),
   };
 }
@@ -31,3 +32,6 @@ export default async function CmsPage({ params, searchParams }: Props) {
   if (!page) notFound();
   return <main><CmsBlocks blocks={page.blocks} locale={locale} priorityFirst/>{review&&<CmsHomeReviewConfirm receipt={review.receipt} session={review.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={review.draft} parentOrigin={query.parent||''}/>}</main>;
 }
+
+// 依赖 searchParams（预览令牌/筛选/查询），保持动态渲染；数据层 fetch 仍走缓存。
+export const dynamic = 'force-dynamic';

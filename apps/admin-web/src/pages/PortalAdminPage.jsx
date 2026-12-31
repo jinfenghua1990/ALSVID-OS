@@ -145,7 +145,7 @@ export default function PortalAdminPage({ user, active = true }) {
                     <button type="button" className="btn small" disabled={busy} onClick={() => { setReset(a); setNewPassword(''); }}>重置密码</button>
                   </div></td>
                 </tr>)}
-                {!accounts.length && <tr><td colSpan={6}><div className="padmin-empty"><strong>暂无门户账号</strong>在左侧核实身份后开通第一个门户账号。</div></td></tr>}
+                {!accounts.length && !reloadError && <tr><td colSpan={6}><div className="padmin-empty"><strong>暂无门户账号</strong>在左侧核实身份后开通第一个门户账号。</div></td></tr>}
               </tbody>
             </table>
           </div>
@@ -194,7 +194,7 @@ export default function PortalAdminPage({ user, active = true }) {
                   {!['pending', 'approved'].includes(r.status) && <span className="muted">—</span>}
                 </div></td>
               </tr>)}
-              {!visibleRequests.length && <tr><td colSpan={8}><div className="padmin-empty"><strong>{requests.length ? '当前筛选下没有申请' : '暂无车辆授权申请'}</strong>{requests.length ? '切换上方状态筛选查看其它记录。' : '车主或经销商在门户提交车辆授权后会显示在这里。'}</div></td></tr>}
+              {!visibleRequests.length && !reloadError && <tr><td colSpan={8}><div className="padmin-empty"><strong>{requests.length ? '当前筛选下没有申请' : '暂无车辆授权申请'}</strong>{requests.length ? '切换上方状态筛选查看其它记录。' : '车主或经销商在门户提交车辆授权后会显示在这里。'}</div></td></tr>}
             </tbody>
           </table>
         </div>

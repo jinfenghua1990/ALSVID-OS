@@ -16,6 +16,7 @@ export default function OutboundOrders({user}){
   const [warehouses,setWarehouses]=useState([]);
   const [products,setProducts]=useState([]);
   const [locations,setLocations]=useState([]);
+  const [locationError,setLocationError]=useState('');
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(true);
@@ -36,10 +37,11 @@ export default function OutboundOrders({user}){
 
   useEffect(()=>{
     let active=true;
-    if(!form.warehouseId){setLocations([]);return}
+    if(!form.warehouseId){setLocations([]);setLocationError('');return}
+    setLocationError('');
     api.warehouseLocations(form.warehouseId)
       .then(rows=>{if(active)setLocations((rows||[]).filter(l=>l.status==='启用'))})
-      .catch(()=>{if(active)setLocations([])});
+      .catch(e=>{if(active){setLocations([]);setLocationError(e.message)}});
     return()=>{active=false};
   },[form.warehouseId]);
 
@@ -139,6 +141,7 @@ export default function OutboundOrders({user}){
             <option value="">仓库主库位</option>
             {locations.map(l=><option key={l.id} value={l.id}>{l.code} · {l.name}</option>)}
           </select>
+          {locationError&&<span className="error-text" role="alert">库位读取失败：{locationError}，当前只能选仓库主库位；切换仓库可重试。</span>}
         </label>
         <label>来源单据
           <input value={form.sourceRef} maxLength={120} placeholder="销售订单号 / 维修工单号 / 业务编号" onChange={e=>setForm({...form,sourceRef:e.target.value})}/>
@@ -214,7 +217,7 @@ export default function OutboundOrders({user}){
             {!admin&&o.status!=='待出库'&&<span className="hint">—</span>}
             {admin&&o.status!=='待出库'&&!returnable(o)&&<span className="hint">—</span>}
           </td>
-        </tr>)}{!rows.length&&<tr><td className="empty-cell" colSpan="9">暂无出库单</td></tr>}</tbody>
+        </tr>)}{!rows.length&&<tr><td className="empty-cell" colSpan="9">{loading?'正在读取出库单…':error?'出库单读取失败，暂无可显示记录。':(query.trim()||statusFilter)?'没有匹配当前搜索/筛选的出库单，试试清除筛选。':'暂无出库单'}</td></tr>}</tbody>
       </table>
     </div>
   </div>;

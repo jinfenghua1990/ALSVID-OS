@@ -1,5 +1,4 @@
 import type { MetadataRoute } from 'next';
-export const dynamic = 'force-dynamic';
 import { siteUrl } from '@/lib/alsvid-api';
 
 // 放行对外展示的商品/素材媒体路由（JSON-LD / OG / 详情图需被搜索引擎抓取），

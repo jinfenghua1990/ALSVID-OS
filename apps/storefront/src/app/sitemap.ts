@@ -3,7 +3,6 @@ import { getCmsSitemap, getProducts, type Locale, siteUrl } from '@/lib/alsvid-a
 import { localeSearchLanguages, vehicleSearchLanguages } from '@/lib/seo';
 import { isPrivateSitemapPath } from '@/lib/sitemap-path-policy.mjs';
 
-export const dynamic = 'force-dynamic';
 
 const LOCALES: Locale[] = ['de', 'en', 'zh'];
 const STATIC_PUBLIC_PATHS = ['/e-bikes', '/accessories', '/brand', '/dealers', '/services', '/test-ride', '/explore/fc1', '/explore/fc2', '/explore/l7', '/explore/l8', '/explore/cup-holder'] as const;

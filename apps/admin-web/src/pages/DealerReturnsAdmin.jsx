@@ -81,7 +81,7 @@ export default function DealerReturnsAdmin({ active = true }) {
           <td className="ck-dim">{new Date(row.createdAt).toLocaleString('zh-CN')}</td>
           <td style={{ textAlign: 'right' }}><button type="button" className="ck-link" onClick={() => { setReceiving(null); setRefund(null); setDetail(row); }}>处理</button></td>
         </tr>)}
-        {!rows.length && <tr><td colSpan={8}><div className="ck-empty"><b>暂无退货申请</b>经销商在门户提交退货后会显示在这里，可审核、登记收货与退款。</div></td></tr>}
+        {!rows.length && !reloadError && !(message&&isErr) && <tr><td colSpan={8}><div className="ck-empty"><b>暂无退货申请</b>经销商在门户提交退货后会显示在这里，可审核、登记收货与退款。</div></td></tr>}
       </tbody></table>
     </div></div>
 

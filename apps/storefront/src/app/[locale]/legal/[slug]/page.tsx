@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
-import { getCmsPage, type Locale, siteUrl } from '@/lib/alsvid-api';
-import { buildSocialMetadata, pageTitle } from '@/lib/seo';
+import { getCmsPage, getCmsSitemap, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { buildSocialMetadata, localeAlternates, pageTitle } from '@/lib/seo';
 
 // 德国站法定页面：Impressum / Datenschutz / AGB / Widerrufsbelehrung / Versand / Zahlung。
 //
@@ -52,7 +52,7 @@ function toc(blocks: { componentKey: string; props?: Record<string, unknown> }[]
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const page = await getCmsPage(locale, `/legal/${slug}`);
+  const [page, sitemapPages] = await Promise.all([getCmsPage(locale, `/legal/${slug}`), getCmsSitemap()]);
   // 法定页不做 SEO 竞争，但必须可被抓取（Impressum 是德国站点信任信号）；
   // 未发布时明确 noindex，避免搜索引擎记录一个 404 页面。
   if (!page || /\{\{TODO_[A-Z_]+\}\}/i.test(JSON.stringify(page))) return { title: LEGAL_LABELS[locale].missing, robots: { index: false, follow: false } };
@@ -60,7 +60,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description: page.seo.description,
-    alternates: { canonical: `${siteUrl}/${locale}/legal/${encodeURIComponent(slug)}` },
+    alternates: localeAlternates(siteUrl, locale, `/legal/${encodeURIComponent(slug)}`, [locale, ...sitemapPages.filter((item) => item.path === `/legal/${slug}`).map((item) => item.locale)]),
     ...buildSocialMetadata({ siteUrl, locale, path: `/legal/${encodeURIComponent(slug)}`, title, description: page.seo.description }),
   };
 }
@@ -80,3 +80,6 @@ export default async function LegalPage({ params }: Props) {
     </main>
   );
 }
+
+// 按需 ISR：首访生成后缓存（构建期无后端，不预渲染）。
+export function generateStaticParams() { return []; }

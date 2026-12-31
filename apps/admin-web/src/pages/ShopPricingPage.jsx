@@ -228,7 +228,7 @@ export default function ShopPricingPage() {
         <div className="shop-grid__head"><div><div className="card-title">商品价格</div><p className="hint">点「设置价格」维护各 SKU 报价。</p></div><span className="tag">汇率 1 EUR = {rate == null ? '—' : rate} CNY</span></div>
         {productsError && <div className="notice warn" role="alert">{productsError}</div>}
         <div className="table-scroll"><table className="table shop-price-list"><thead><tr><th>商品</th><th>车型 / 类型</th><th>SKU 数</th><th>官网价格</th><th>人民币参考</th><th>状态</th><th>操作</th></tr></thead><tbody>
-          {productsLoading ? <tr><td colSpan="7" className="shop-empty">正在加载价格清单…</td></tr> : products.length === 0 ? <tr><td colSpan="7" className="shop-empty">暂无产品，请先在产品模块建立产品。</td></tr> : products.map(product => {
+          {productsLoading ? <tr><td colSpan="7" className="shop-empty">正在加载价格清单…</td></tr> : products.length === 0 ? (productsError ? null : <tr><td colSpan="7" className="shop-empty">暂无产品，请先在产品模块建立产品。</td></tr>) : products.map(product => {
             const skus = (product.skus || []).filter(sku => !sku.disabled);
             const values = skus.map(sku => Number(sku.price)).filter(value => Number.isFinite(value) && value > 0);
             const min = values.length ? Math.min(...values) : null;

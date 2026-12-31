@@ -11,13 +11,16 @@ const TABS = [['overview', '经销总览'], ['companies', '经销商管理与价
 export default function DealerChannelPage({ user, active = true, section = 'companies' }) {
   const [tab, setTab] = useState(section);
   const [accounts, setAccounts] = useState([]);
+  const [accountsError, setAccountsError] = useState('');
+  const [accountsAttempt, setAccountsAttempt] = useState(0);
   useEffect(() => { setTab(section); }, [section]);
   useEffect(() => {
     if (user.role !== 'admin' || !active) return;
     let alive = true;
-    portalRequest('/api/portal-management/accounts').then(rows => { if (alive) setAccounts(rows); }).catch(() => {});
+    setAccountsError('');
+    portalRequest('/api/portal-management/accounts').then(rows => { if (alive) setAccounts(rows); }).catch(e => { if (alive) setAccountsError(e.message); });
     return () => { alive = false; };
-  }, [user.role, active]);
+  }, [user.role, active, accountsAttempt]);
   if (user.role !== 'admin') return <div className="card">仅管理员可管理经销商渠道。</div>;
   return <div className="ckpit">
     <div className="ck-toolbar">
@@ -31,6 +34,7 @@ export default function DealerChannelPage({ user, active = true, section = 'comp
     <nav className="ck-seg" aria-label="渠道与经销分区">
       {TABS.map(([key, label]) => <button type="button" key={key} className={tab === key ? 'is-on' : ''} onClick={() => setTab(key)}>{label}</button>)}
     </nav>
+    {accountsError && <p className="error-text" role="alert">经销商账号列表读取失败：{accountsError}（账号与企业关联暂不可用） <button type="button" className="btn small" onClick={() => setAccountsAttempt(v => v + 1)}>重试读取</button></p>}
     {tab === 'overview' && <div className="ck-scroll"><DealerExtras active={active} onOpenTab={setTab} /></div>}
     {tab === 'companies' && <div className="ck-scroll"><DealerCompaniesAdmin active={active} accounts={accounts} /></div>}
     {tab === 'orders' && <DealerOrdersAdmin active={active} user={user} />}

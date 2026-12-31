@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const read = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
 
 test('shell visual review uses the real three page renderers and returns no confirmation on a rendering error', () => {
-  const preview = read('app/design-preview/page.tsx');
+  const preview = read('app/(misc)/design-preview/page.tsx');
   assert.match(preview, /return Home\(\{ params \}\)/);
   assert.match(preview, /return ProductPage\(\{ params/);
   assert.match(preview, /return CartRoute\(\{ params/);

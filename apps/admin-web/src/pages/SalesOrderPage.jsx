@@ -109,7 +109,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
   const submitCreate=async event=>{
     event.preventDefault();
     if(!form.skuCode)return setError('请选择车型 SKU');
-    if(!(Number(form.quantity)>0))return setError('数量须为正整数');
+    if(!Number.isInteger(Number(form.quantity))||Number(form.quantity)<=0)return setError('数量须为正整数');
     if(busy)return;
     setBusy(true);setError('');setFlash('');
     try{
@@ -175,7 +175,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
   }]:[];
   const costSummary=detail?.costSummary||{};
   const hasCost=Boolean(costSummary.hasCost);
-  const refreshDetail=async id=>{try{setDetail(await api.salesOrder(id))}catch(_){}};
+  const refreshDetail=async id=>{try{setDetail(await api.salesOrder(id))}catch(e){setError(`订单详情刷新失败，当前显示可能不是最新状态：${e.message||e}`)}};
 
   const actStart=order=>run(async()=>{
     await api.startSalesOrder(order.id);
@@ -272,7 +272,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
       order.due_date?String(order.due_date).slice(0,10):'',
       order.vin,order.carrier,order.tracking_no,order.created_at?dayTime(order.created_at):'',
     ]);
-    const csv=[head,...body].map(row=>row.map(cell=>`"${String(cell??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const csv=[head,...body].map(row=>row.map(cell=>{const t=String(cell??'');return `"${(/^[=+\-@]/.test(t)?"'"+t:t).replace(/"/g,'""')}"`}).join(',')).join('\r\n');
     const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');
@@ -340,7 +340,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
           <td>{order.tracking_no||'—'}<small className="block">{order.carrier||''}</small></td>
           <td className="nowrap">{actionFor(order)} {admin&&!['DELIVERED','COMPLETED','CANCELLED'].includes(order.status)&&<button type="button" className="btn small" disabled={busy} onClick={()=>actCancel(order)}>取消</button>}</td>
         </tr>)}</tbody>
-      </table></div>:<p className="hint">还没有销售订单。点右上角「新建 B2B 订单」下第一单。</p>)}
+      </table></div>:error?<p className="hint">订单读取失败，暂无可显示记录。</p>:(query.trim()||status)?<p className="hint">没有匹配当前搜索/筛选的销售订单，试试清除筛选。</p>:<p className="hint">还没有销售订单。点右上角「新建 B2B 订单」下第一单。</p>)}
     </section>
 
     {detail&&<section className="card so-detail-shell">

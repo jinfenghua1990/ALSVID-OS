@@ -75,3 +75,6 @@ function SearchProduct({ product, locale, label }: { product: CatalogProduct; lo
   const image = product.images[0]?.url;
   return <article className="collection-card search-card"><Link href={href}>{image ? <Image src={publicApiUrl(image)} alt={product.title} width={900} height={760} sizes="(max-width:720px) 90vw, 33vw"/> : null}<h3>{product.title}</h3></Link><p>{product.description.slice(0, 180)}</p><Link className="search-card__cta" href={href}>{label} →</Link></article>;
 }
+
+// 依赖 searchParams（预览令牌/筛选/查询），保持动态渲染；数据层 fetch 仍走缓存。
+export const dynamic = 'force-dynamic';

@@ -41,6 +41,8 @@ const LEGACY_MODEL_TO_CATALOG = ['l1'];
 const nextConfig: NextConfig = {
   output: 'standalone',
   experimental: { globalNotFound: true },
+  // 压缩由 CX23 网关 nginx 统一做（gzip，见 infra/gateway/nginx.cx23.conf），
+  // Next 自带压缩关闭，避免双重压缩；Cloudflare 边缘再转 br/zstd 给访客。
   compress: false,
   poweredByHeader: false,
   async headers() {
@@ -60,9 +62,22 @@ const nextConfig: NextConfig = {
           { key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${[...adminOrigins].join(' ')}` },
         ],
       },
+      // public/ 静态素材文件名不带内容哈希，不能 immutable；给一周强缓存 +
+      // 一个月 stale-while-revalidate：回访零下载，后台换图一周内自动刷新，
+      // 不再吃 Cloudflare 默认的 4 小时浏览器缓存反复回源。
+      ...['/images/:path*', '/products/:path*', '/home/:path*', '/alsvid-icon.png', '/alsvid-logo.png'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
+        ],
+      })),
     ];
   },
   images: {
+    // AVIF 优先（同画质比 WebP 再小约两成），不支持的浏览器自动回落 WebP；
+    // 优化结果缓存 30 天（默认 4 小时），避免优化器反复回源拉原图重算。
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 2592000,
     // Allow internal API media routes (including draft review tokens in query strings)
     // alongside static files in public/ without query strings.
     localPatterns: [

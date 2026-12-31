@@ -1166,12 +1166,21 @@ function publicRangeHeader(req) {
   if (match[1] && match[2] && Number(match[2]) < Number(match[1])) return undefined;
   return value;
 }
-function sendPublicObject(reply, result, csp) {
+function sendPublicObject(req, reply, result, csp) {
   const object = result.object || {};
+  // 素材可同 id 替换（replace），不能 immutable；1 天强缓存 + 7 天 SWR，
+  // 过期后带 ETag 条件请求，未变更只回 304 不再整段重下（视频尤其）。
+  const etag = object.ETag ? String(object.ETag) : '';
   reply.header('X-Content-Type-Options', 'nosniff')
     .header('Content-Security-Policy', csp)
-    .header('Cache-Control', 'public, max-age=3600')
+    .header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800')
     .header('Accept-Ranges', 'bytes');
+  if (etag) reply.header('ETag', etag);
+  const ifNoneMatch = String(req?.headers?.['if-none-match'] || '').trim();
+  if (etag && ifNoneMatch && !object.ContentRange
+    && ifNoneMatch.split(',').map(value => value.trim().replace(/^W\//, '')).includes(etag.replace(/^W\//, ''))) {
+    return reply.code(304).send();
+  }
   if (object.ContentRange) reply.code(206).header('Content-Range', object.ContentRange);
   if (Number.isFinite(Number(object.ContentLength))) reply.header('Content-Length', String(object.ContentLength));
   return reply.type(result.asset.contentType).send(object.Body);
@@ -1190,19 +1199,19 @@ function registerAssetLibraryRoutes(app, store) {
     if (!store) return reply.code(503).send({error:'素材库服务暂不可用'});
     try {
       const result = await store.publicHomeFile(req.params.id, publicRangeHeader(req));
-      return sendPublicObject(reply, result, "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      return sendPublicObject(req, reply, result, "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     } catch (error) { return publicObjectError(reply, error, 'HOME_MEDIA_READ_FAILED'); }
   });
   app.get('/api/public/sku-media/:id', {config:{publicCatalog:true}}, async (req,reply)=>{
     if(!store)return reply.code(503).send({error:'素材库服务暂不可用'});
-    try{const result=await store.publicSkuFile(req.params.id,publicRangeHeader(req));return sendPublicObject(reply,result,"default-src 'none'; sandbox")}
+    try{const result=await store.publicSkuFile(req.params.id,publicRangeHeader(req));return sendPublicObject(req,reply,result,"default-src 'none'; sandbox")}
     catch(error){return publicObjectError(reply,error)}
   });
   app.get('/api/public/cms-media/:id', {config:{publicCatalog:true}}, async (req, reply) => {
     if (!store) return reply.code(503).send({error:'素材库服务暂不可用'});
     try {
       const result = await store.publicCmsFile(req.params.id, publicRangeHeader(req));
-      return sendPublicObject(reply, result, "default-src 'none'; sandbox");
+      return sendPublicObject(req, reply, result, "default-src 'none'; sandbox");
     } catch (error) { return publicObjectError(reply, error); }
   });
   function route(method, url, handler) {

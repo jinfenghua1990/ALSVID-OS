@@ -214,6 +214,10 @@ async function proxy(request: NextRequest, segments: string[]) {
   // 后端无法校验版本一致性时返回完整内容更安全。
   const range = request.headers.get('range');
   if (range && !request.headers.get('if-range')) headers.set('range', range);
+  // 条件请求透传：公开素材/商品图过期后带 ETag 回源，未变更后端回 304，
+  // 不再经代理整段重下原图/视频。
+  const ifNoneMatch = request.headers.get('if-none-match');
+  if (ifNoneMatch && (method === 'GET' || method === 'HEAD')) headers.set('if-none-match', ifNoneMatch);
   // 来源已校验，这里改写为后端源以通过 8089 公开表单接口的同源校验；
   // 客户端原始 Origin 不向下游透传。
   headers.set('origin', API_ORIGIN);

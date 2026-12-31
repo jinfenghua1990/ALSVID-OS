@@ -1032,7 +1032,22 @@ function registerCatalogRoutes(app, { catalog, objectStorage }) {
     const media = await catalog.image(req.params.id, req.params.mediaId, String(req.query.reviewToken||''));
     if (!media) return reply.code(404).send({ error: '图片未发布或不存在' });
     if (!objectStorage) return reply.code(503).send({ error: '图片服务暂时不可用' });
-    try { const obj = await objectStorage.get(media.key); return reply.header('X-Content-Type-Options', 'nosniff').type(media.contentType).send(obj.Body); }
+    try {
+      const obj = await objectStorage.get(media.key);
+      // 已发布商品图可公开缓存（此前被路由包装的 no-store 覆盖，原图每次整段重下）；
+      // 带审核令牌的草稿图保持 no-store。素材可替换，故 1 天 + SWR + ETag 条件请求。
+      if (!req.query.reviewToken) {
+        reply.header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+        if (obj.ETag) reply.header('ETag', String(obj.ETag));
+        const ifNoneMatch = String(req.headers['if-none-match'] || '').trim();
+        if (obj.ETag && ifNoneMatch
+          && ifNoneMatch.split(',').map(value => value.trim().replace(/^W\//, '')).includes(String(obj.ETag).replace(/^W\//, ''))) {
+          return reply.code(304).send();
+        }
+        if (Number.isFinite(Number(obj.ContentLength))) reply.header('Content-Length', String(obj.ContentLength));
+      }
+      return reply.header('X-Content-Type-Options', 'nosniff').type(media.contentType).send(obj.Body);
+    }
     catch (_) { return reply.code(502).send({ error: '图片暂时不可用' }); }
   }, true);
   route('GET', '/api/storefront/offers', req => {if(req.user?.role!=='admin')fail('仅管理员可维护公开价格',403);return catalog.adminOffers()});

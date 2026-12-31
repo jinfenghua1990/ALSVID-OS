@@ -43,3 +43,24 @@ test('public home-media returns 206 with Content-Range when store serves a range
   assert.equal(invalid.statusCode, 416);
   assert.deepEqual(calls.map(c => c[1]), ['bytes=0-9', undefined, 'bytes=999999-']);
 });
+
+test('public home-media sends long cache + ETag and answers 304 to If-None-Match', async t => {
+  const app = Fastify(); t.after(() => app.close());
+  registerAssetLibraryRoutes(app, {
+    publicHomeFile: async () => ({
+      asset: { contentType: 'image/jpeg' },
+      object: { Body: Buffer.from('jpeg-bytes'), ContentLength: 10, ETag: '"abc123"' },
+    }),
+  });
+  const id = '0190f000-0000-7000-8000-000000000001';
+  const first = await app.inject(`/api/public/home-media/${id}`);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.headers['cache-control'], 'public, max-age=86400, stale-while-revalidate=604800');
+  assert.equal(first.headers.etag, '"abc123"');
+  const revalidated = await app.inject({ url: `/api/public/home-media/${id}`, headers: { 'if-none-match': '"abc123"' } });
+  assert.equal(revalidated.statusCode, 304);
+  assert.equal(revalidated.body, '');
+  const changed = await app.inject({ url: `/api/public/home-media/${id}`, headers: { 'if-none-match': '"other"' } });
+  assert.equal(changed.statusCode, 200);
+  assert.equal(changed.body, 'jpeg-bytes');
+});

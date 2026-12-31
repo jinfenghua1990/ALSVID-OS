@@ -495,6 +495,13 @@ app.register(fastifyStatic, {
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     } else if (path.basename(filePath) === 'index.html') {
       res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    } else if (filePath.endsWith('.woff2')) {
+      // 字体子集文件名固定、内容不变，长缓存避免每天重下 MiSans/Inter 子集。
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (/\.(?:css|png|jpe?g|webp|avif|svg|mp4|webm)$/i.test(filePath)) {
+      // 无哈希的静态素材（字体 CSS、产品图、图标）：一周强缓存 + SWR，
+      // 不再吃 Cloudflare 默认 4 小时反复回源；换图一周内自动刷新。
+      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=2592000');
     }
   },
 });

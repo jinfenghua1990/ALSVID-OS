@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { translator, type Locale } from "../../_lib/i18n";
 import styles from "./l8-product.module.css";
+import { optimizedImageProps } from "@/lib/image-src";
 
 export function L8Gallery({ locale, catalogImages, productTitle }: { locale: Locale; catalogImages?: { url: string }[]; productTitle?: string }) {
   const [photo, setPhoto] = useState<"side" | "folded">("side");
@@ -11,7 +12,7 @@ export function L8Gallery({ locale, catalogImages, productTitle }: { locale: Loc
   return <div className={styles.gallery} data-l8-gallery>
     <div className={styles.stage} id="l8-photo" aria-live="polite">
       <span className={styles.backdrop} aria-hidden="true">L8</span>
-      <img key={photo} src={photo === "side" ? catalogImages?.[0]?.url || `/products/l8/retouched-${photo}.webp` : catalogImages?.[1]?.url || `/products/l8/retouched-${photo}.webp`} width={1024} height={1024}
+      <img key={photo} {...optimizedImageProps(photo === "side" ? catalogImages?.[0]?.url || `/products/l8/retouched-${photo}.webp` : catalogImages?.[1]?.url || `/products/l8/retouched-${photo}.webp`, [640, 828, 1200], "(max-width:900px) 92vw, 1024px")} width={1024} height={1024}
         alt={productTitle || t(`l8.gallery.${photo}.alt`)} fetchPriority="high" data-l8-photo={photo} />
     </div>
     <div className={styles.galleryControls} role="group" aria-label={t("l8.gallery.label")}>

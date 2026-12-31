@@ -3,6 +3,7 @@ import { translator, type Locale, type TranslationKey } from "../../_lib/i18n";
 import { fc2Reference as data } from "../../_lib/products/fc2";
 import { Fc2Gallery } from "./fc2-gallery";
 import styles from "./fc2-product.module.css";
+import { optimizedImageProps } from "@/lib/image-src";
 
 export function Fc2LaunchCard({locale,productModelId}:{locale:Locale;productModelId?:string|null}) {
   const t=translator(locale);
@@ -43,9 +44,9 @@ export function Fc2ProductPage({locale,dealerUrl,myUrl,catalogProduct}:{locale:L
     <section id="design" className={styles.section}>
       <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>{t("fc2.story.kicker")}</p><h2>{t("fc2.story.title")}</h2></div><p>{t("fc2.story.body")}</p></div>
       <div className={styles.featureGrid}>
-        <article className={styles.featureMain}><div className={styles.detailPhoto}><img src="/products/fc2/side-original-1000.webp" width={1000} height={1000} alt={t("fc2.gallery.alt.original")} loading="lazy" /></div><div><span className={styles.featureNumber} aria-hidden="true">01</span><h3>{t("fc2.carbon.title")}</h3><p>{t("fc2.carbon.body")}</p></div></article>
+        <article className={styles.featureMain}><div className={styles.detailPhoto}><img {...optimizedImageProps("/products/fc2/side-original-1000.webp", [640, 828], "(max-width:900px) 92vw, 1000px")}  width={1000} height={1000} alt={t("fc2.gallery.alt.original")} loading="lazy" /></div><div><span className={styles.featureNumber} aria-hidden="true">01</span><h3>{t("fc2.carbon.title")}</h3><p>{t("fc2.carbon.body")}</p></div></article>
         <article className={styles.featureDrive}><span className={styles.featureNumber} aria-hidden="true">02</span><strong>{number(data.maxTorqueNm)}<small> Nm</small></strong><h3>{t("fc2.drive.title")}</h3><p>{t("fc2.drive.body")}</p></article>
-        <article className={styles.featureRear}><span className={styles.featureNumber} aria-hidden="true">03</span><h3>{t("fc2.suspension.title")}</h3><p>{t("fc2.suspension.body")}</p><div className={styles.rearDetail}><img src="/products/fc2/side-original-1000.webp" width={1000} height={1000} alt={t("fc2.gallery.alt.original")} loading="lazy" /></div></article>
+        <article className={styles.featureRear}><span className={styles.featureNumber} aria-hidden="true">03</span><h3>{t("fc2.suspension.title")}</h3><p>{t("fc2.suspension.body")}</p><div className={styles.rearDetail}><img {...optimizedImageProps("/products/fc2/side-original-1000.webp", [640, 828], "(max-width:900px) 92vw, 1000px")}  width={1000} height={1000} alt={t("fc2.gallery.alt.original")} loading="lazy" /></div></article>
       </div>
     </section>
     <section className={styles.foldSection} id="folding"><div className={styles.foldVisual}><img src="/products/fc2/folded-studio-1536.webp" srcSet="/products/fc2/folded-studio-768.webp 768w, /products/fc2/folded-studio-1536.webp 1536w" sizes="(max-width:760px) 100vw, 60vw" width={1536} height={1024} alt={t("fc2.gallery.alt.folded")} loading="lazy" /></div><div className={styles.foldCopy}><p className={styles.eyebrow}>{t("fc2.fold.kicker")}</p><h2>{t("fc2.fold.title")}</h2><p>{t("fc2.fold.body")}</p><dl className={styles.dimensions}><div><dt>{t("fc2.fold.folded")}</dt><dd>{dimensions(data.foldedMm)}</dd></div><div><dt>{t("fc2.fold.unfolded")}</dt><dd>{dimensions(data.unfoldedMm)}</dd></div></dl></div></section>

@@ -3,6 +3,7 @@ import { translator, type Locale } from "../../_lib/i18n";
 import { l8Reference as data } from "../../_lib/products/l8";
 import { L8Gallery } from "./l8-gallery";
 import styles from "./l8-product.module.css";
+import { optimizedImageProps } from "@/lib/image-src";
 
 export function L8LaunchCard({ locale }: { locale: Locale }) {
   const t = translator(locale);
@@ -15,7 +16,7 @@ export function L8LaunchCard({ locale }: { locale: Locale }) {
     </div>
     <a className={styles.launchVisual} href={`/${locale}/explore/l1`} aria-label={t("l8.explore")}>
       <span className={styles.backdrop} aria-hidden="true">L1</span>
-      <img src="/products/l8/retouched-side.webp" width={1024} height={1024} alt={t("l8.gallery.side.alt")} loading="lazy" />
+      <img {...optimizedImageProps("/products/l8/retouched-side.webp", [640, 828], "(max-width:900px) 92vw, 1024px")}  width={1024} height={1024} alt={t("l8.gallery.side.alt")} loading="lazy" />
     </a>
   </section>;
 }
@@ -68,7 +69,7 @@ export function L8ProductPage({ locale, myUrl, catalogProduct }: { locale: Local
         <article className={styles.carbon}>
           <span className={styles.featureNumber} aria-hidden="true">01</span>
           <h3>{t("l8.carbon.title")}</h3><p>{t("l8.carbon.body")}</p>
-          <img src="/products/l8/retouched-side.webp" width={1024} height={1024} alt={t("l8.gallery.side.alt")} loading="lazy" />
+          <img {...optimizedImageProps("/products/l8/retouched-side.webp", [640, 828], "(max-width:900px) 92vw, 1024px")}  width={1024} height={1024} alt={t("l8.gallery.side.alt")} loading="lazy" />
         </article>
         <article className={styles.assist}>
           <span className={styles.featureNumber} aria-hidden="true">02</span>
@@ -82,7 +83,7 @@ export function L8ProductPage({ locale, myUrl, catalogProduct }: { locale: Local
       </div>
     </section>
     <section className={styles.fold} id="folding">
-      <div className={styles.foldVisual}><img src="/products/l8/retouched-folded.webp" width={2560} height={2560} alt={t("l8.gallery.folded.alt")} loading="lazy" /></div>
+      <div className={styles.foldVisual}><img {...optimizedImageProps("/products/l8/retouched-folded.webp", [640, 828, 1200], "(max-width:900px) 92vw, 1200px")}  width={2560} height={2560} alt={t("l8.gallery.folded.alt")} loading="lazy" /></div>
       <div className={styles.foldCopy}><p className={styles.eyebrow}>{t("l8.fold.kicker")}</p><h2>{t("l8.fold.title")}</h2><p>{t("l8.fold.body")}</p></div>
     </section>
     <section className={styles.section} id="specifications">

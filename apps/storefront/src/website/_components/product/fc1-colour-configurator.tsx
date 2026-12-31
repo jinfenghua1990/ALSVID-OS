@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { translator, type Locale } from "../../_lib/i18n";
 import { fc1Photos } from "./fc1-photos";
+import { optimizedImageProps } from "@/lib/image-src";
 import styles from "./fc1-product.module.css";
 import { Fc1ThreeDViewer } from "./fc1-three-d-viewer";
 import { Fc1TestRide } from "./fc1-test-ride";
@@ -170,7 +171,7 @@ function ColourBike({ locale, colour, modelUrl, productImage, onModelFailure }: 
   }, [colour, ready]);
 
   return <div className={styles.interestBikeStage} data-3d-active={Boolean(modelUrl)}>
-    <img {...fc1Photos.side} src={productImage || fc1Photos.side.src} className={styles.interestOriginalBike} alt={translator(locale)("fc1.photo.alt")} fetchPriority="high" />
+    <img {...(productImage ? { ...optimizedImageProps(productImage, [640, 828, 1200], "(max-width:900px) 92vw, 940px"), width: fc1Photos.side.width, height: fc1Photos.side.height } : fc1Photos.side)} className={styles.interestOriginalBike} alt={translator(locale)("fc1.photo.alt")} fetchPriority="high" />
     <canvas ref={canvasRef} className={styles.interestColourCanvas} data-visible={colour !== "sample" && drawn === colour} aria-hidden="true" />
     {modelUrl ? <Fc1ThreeDViewer
       url={modelUrl}

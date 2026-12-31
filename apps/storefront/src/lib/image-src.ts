@@ -3,7 +3,8 @@
 // 优化器只按宽度缩放、不裁切（object-fit 仍由 CSS 决定），且按 Accept 返回
 // WebP/AVIF。仅处理站内相对路径；外部绝对地址与带查询串的预览地址原样返回，
 // 避免绕过 localPatterns 或把审核 token 拼进优化器 URL。
-const ALLOWED_WIDTHS = [640, 750, 828, 1080, 1200, 1920, 2048, 3840];
+// 256/384 是 Next 默认 imageSizes 里的缩略图档位，优化器同样接受。
+const ALLOWED_WIDTHS = [256, 384, 640, 750, 828, 1080, 1200, 1920, 2048, 3840];
 
 export function optimizedImageProps(
   url: string,

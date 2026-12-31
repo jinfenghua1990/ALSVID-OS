@@ -2,6 +2,7 @@ import { PublicSiteHeader } from "../public-site-header";
 import { translator, type Locale } from "../../_lib/i18n";
 import { CupHolderGallery } from "./cup-holder-gallery";
 import styles from "./cup-holder-product.module.css";
+import { optimizedImageProps } from "@/lib/image-src";
 
 export function CupHolderProductPage({ locale }: { locale: Locale }) {
   const t = translator(locale);
@@ -26,7 +27,7 @@ export function CupHolderProductPage({ locale }: { locale: Locale }) {
       <section className={styles.videoSection} id="product-video" data-cup-video-section aria-labelledby="cup-video-title">
         <div><h2 id="cup-video-title">{t("cup.video.title")}</h2><p id="cup-video-description">{t("cup.video.description")}</p></div>
         <figure>
-          <video data-cup-video controls playsInline preload="metadata" width={720} height={960}
+          <video data-cup-video controls playsInline preload="none" width={720} height={960}
             poster="/products/accessories/cup-holder/video-poster.jpg"
             aria-label={t("cup.video.title")} aria-describedby="cup-video-description">
             <source src="/products/accessories/cup-holder/product-demo.mp4" type="video/mp4" />
@@ -40,7 +41,7 @@ export function CupHolderProductPage({ locale }: { locale: Locale }) {
         {details.map(([id, height], index) => {
           return <figure key={id} data-cup-detail={id}>
             <a href={`/products/accessories/cup-holder/detail-${id}.jpg`} target="_blank" rel="noreferrer" aria-label={t("cup.full.open", { number: index + 1 })}>
-              <img src={`/products/accessories/cup-holder/detail-${id}.jpg`} width={790} height={height} loading="lazy" alt={t(`cup.detail.${id}`)} />
+              <img {...optimizedImageProps(`/products/accessories/cup-holder/detail-${id}.jpg`, [640, 828], "(max-width:900px) 92vw, 790px")} width={790} height={height} loading="lazy" alt={t(`cup.detail.${id}`)} />
             </a>
             <figcaption><span>{id}</span>{t(`cup.detail.${id}`)}</figcaption>
           </figure>;

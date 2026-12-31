@@ -1,5 +1,18 @@
 import type { Locale } from './alsvid-api';
 
+// 与 lib/image-src.ts 的 optimizedImageProps 同口径的优化器 URL 拼法；
+// 本文件被 node 单测直接以 strip-types 导入，相对导入带扩展名会与
+// tsconfig 冲突，故在此内联这几行而不是跨文件导入。
+function snapshotImageProps(src: string): { src: string; srcSet: string; sizes: string } {
+  const widths = [640, 828, 1200, 1920];
+  const variant = (w: number) => `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75`;
+  return {
+    src: variant(widths[widths.length - 1]),
+    srcSet: widths.map((w) => `${variant(w)} ${w}w`).join(', '),
+    sizes: '100vw',
+  };
+}
+
 // 首页装修快照是「整页 HTML」：从旧站原样迁移过来，自带 <header> 与 <footer>。
 // 布局层（app/[locale]/layout.tsx）已经统一提供头部和页脚，若把快照原样注入，
 // 页面会出现两条导航栏、两个页脚，而且快照头部是 position:absolute 的覆盖层，
@@ -182,6 +195,16 @@ export function demoteSnapshotMedia(html: string): string {
         ? next.replace(/\bloading\s*=\s*(?:"[^"]*"|'[^']*')/i, 'loading="lazy"')
         : next.replace(/<img\b/i, '<img loading="lazy"');
       if (!/\bdecoding\s*=/.test(next)) next = next.replace(/<img\b/i, '<img decoding="async"');
+      // 快照图是原图直出（单张最高近 400KB，且与装修区同图重复下载）：
+      // 站内光栅图改走图片优化器响应式档位；已有 srcset、SVG、外部地址不动。
+      if (!/\bsrcset\s*=/i.test(next)) {
+        const srcMatch = /\bsrc\s*=\s*(["'])(\/[^"']+)\1/i.exec(next);
+        const src = srcMatch?.[2] || '';
+        if (src && !src.startsWith('//') && !src.includes('?') && /\.(?:jpe?g|png|webp|avif)$/i.test(src)) {
+          const props = snapshotImageProps(src);
+          next = next.replace(srcMatch![0], `src="${props.src}" srcset="${props.srcSet}" sizes="${props.sizes}"`);
+        }
+      }
       return next;
     })
     .replace(/<video\b[^>]*>/gi, (tag) => {
@@ -212,9 +235,12 @@ export function replaceSnapshotSceneImages(html: string): string {
 // 注入前的唯一入口：剥外壳 + 链接本地化 + 字符图标替换。
 export function prepareLayoutSnapshot(html: string, locale: Locale, options?: { hideDuplicateModelSection?: boolean }): string {
   if (!html) return '';
-  const deduped = options?.hideDuplicateModelSection ? stripDuplicateModelSection(html) : html;
+  // 场景图替换必须在 demoteSnapshotMedia 之前：降级会把 src 改写成优化器
+  // URL（原路径被编码），之后就匹配不到旧场景图路径了。
+  const sceneFixed = replaceSnapshotSceneImages(html);
+  const deduped = options?.hideDuplicateModelSection ? stripDuplicateModelSection(sceneFixed) : sceneFixed;
   const prepared = options?.hideDuplicateModelSection ? demoteSnapshotMedia(deduped) : deduped;
-  return replaceSnapshotSceneImages(replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(prepared), locale)), locale))
+  return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(prepared), locale)), locale)
     .replace(/<section\b(?=[^>]*\bdata-home-carousel="true")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H01'))
     .replace(/<section\b(?=[^>]*\bid="folding")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-G03-02'))
     .replace(/<section\b(?=[^>]*\bid="platforms")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H02'))

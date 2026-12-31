@@ -50,7 +50,9 @@ test('demoteSnapshotMedia lazies snapshot images and drops fetchpriority', () =>
     + '<video src="/v2.mp4" autoplay muted></video>';
   const out = demoteSnapshotMedia(html);
   assert.ok(!out.includes('fetchpriority'));
-  assert.match(out, /<img[^>]*loading="lazy"[^>]*src="\/images\/kv\.jpg"/);
+  // 站内光栅图改走优化器响应式档位，不再原图直出
+  assert.match(out, /<img[^>]*loading="lazy"[^>]*src="\/_next\/image\?url=%2Fimages%2Fkv\.jpg&w=1920&q=75" srcset="[^"]*w=640&q=75 640w/);
+  assert.ok(!out.includes('src="/images/kv.jpg"'));
   assert.ok(!out.includes('loading="eager"'));
   assert.match(out, /<video src="\/v\.mp4" preload="none">/);
   assert.match(out, /<video src="\/v2\.mp4" autoplay muted>/);

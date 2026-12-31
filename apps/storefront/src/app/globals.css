@@ -2537,3 +2537,46 @@ body:has(.compare-dock){padding-bottom:132px}
   .search-bar__field{flex:1 1 100%}
   .search-bar button[type="submit"]{flex:1}
 }
+
+/* ── 客服咨询入口：悬浮胶囊 + 面板（少文字、单一行动色） ── */
+.support-consult__fab{position:fixed;right:clamp(14px,3vw,28px);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:70;display:inline-flex;align-items:center;gap:9px;min-height:52px;padding:0 22px 0 18px;border:0;border-radius:999px;background:#111;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 16px 40px rgb(0 0 0/.28);transition:transform .25s cubic-bezier(.22,1,.36,1),background .18s ease;animation:support-fab-in .45s cubic-bezier(.22,1,.36,1)}
+.support-consult__fab:hover{background:#1d2419;transform:translateY(-2px)}
+.support-consult__fab:focus-visible{outline:3px solid var(--action);outline-offset:2px}
+.support-consult__dot{width:9px;height:9px;border-radius:50%;background:var(--action);box-shadow:0 0 0 0 rgb(123 198 56/.55);animation:support-dot 2.4s ease-out infinite}
+@keyframes support-fab-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes support-dot{0%{box-shadow:0 0 0 0 rgb(123 198 56/.55)}70%{box-shadow:0 0 0 9px rgb(123 198 56/0)}100%{box-shadow:0 0 0 0 rgb(123 198 56/0)}}
+/* 详情粘性购买栏 / 对比 dock 浮出时，胶囊上移避让，不遮 CTA */
+body:has(.sticky-purchase-bar.is-visible) .support-consult__fab,
+body:has(.compare-dock) .support-consult__fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.support-consult__panel{position:fixed;right:clamp(12px,3vw,28px);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:80;width:min(380px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 36px));overflow:auto;border-radius:24px;background:#fff;color:var(--ink);box-shadow:0 28px 72px rgb(0 0 0/.30);animation:support-panel-in .32s cubic-bezier(.22,1,.36,1)}
+@keyframes support-panel-in{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+.support-consult__head{display:flex;align-items:center;gap:12px;padding:18px 20px 14px}
+.support-consult__head strong{font-size:18px;font-weight:750;letter-spacing:-.01em}
+.support-consult__avatar{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#111;color:var(--action);flex:none}
+.support-consult__close{margin-left:auto;width:40px;height:40px;border:0;border-radius:50%;background:var(--tile);color:#333;font-size:22px;line-height:1;cursor:pointer;transition:background .15s ease}
+.support-consult__close:hover{background:#e7e7e1}
+.support-consult__form{display:flex;flex-direction:column;gap:10px;padding:2px 20px 20px}
+.support-consult__form input,.support-consult__form textarea{width:100%;box-sizing:border-box;padding:14px 16px;border:1.5px solid transparent;border-radius:14px;background:var(--tile);color:inherit;font:inherit;font-size:15px;resize:vertical;transition:border-color .15s ease,background .15s ease}
+.support-consult__form input:focus,.support-consult__form textarea:focus{outline:none;border-color:var(--action);background:#fff}
+.support-consult__form [aria-invalid="true"]{border-color:#b3261e;background:#fdf5f4}
+.support-consult__error{margin:0;color:#b3261e;font-size:13.5px;font-weight:600;line-height:1.45}
+.support-consult__send{min-height:50px;padding:0 28px;border:0;border-radius:999px;background:var(--action);color:var(--action-ink);font:inherit;font-size:15px;font-weight:750;cursor:pointer;transition:background .18s ease,transform .18s ease}
+.support-consult__send:hover:not(:disabled){background:#8fd44d;transform:translateY(-1px)}
+.support-consult__send:disabled{opacity:.55;cursor:wait}
+.support-consult__send--full{width:100%}
+.support-consult__ghost{min-height:50px;padding:0 22px;border:1.5px solid var(--line);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:15px;font-weight:650;cursor:pointer}
+.support-consult__ghost:hover{border-color:#111}
+.support-consult__notice{text-align:center;color:var(--muted);font-size:12px}
+.support-consult__success{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 24px 24px;text-align:center}
+.support-consult__check{color:var(--action);animation:support-check .4s cubic-bezier(.22,1,.36,1)}
+@keyframes support-check{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.support-consult__success strong{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.support-consult__success p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.55}
+.support-consult__actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+@media(max-width:560px){
+  .support-consult__panel{left:12px;right:12px;width:auto;border-radius:22px}
+  .support-consult__fab{min-height:50px;padding:0 19px 0 16px;font-size:14.5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .support-consult__fab,.support-consult__panel,.support-consult__check,.support-consult__dot{animation:none;transition:none}
+}

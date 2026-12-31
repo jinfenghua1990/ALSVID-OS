@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { DesignPreviewFocus } from '@/components/design-preview-focus';
 import { CartDrawer } from '@/components/cart-drawer';
+import { SupportConsult } from '@/components/support-consult';
 import { SiteHeader } from '@/components/site-header';
 import {
   getCmsProductTemplate,
@@ -313,6 +314,7 @@ export async function SiteShellFrame({
 
       {/* 购物车抽屉与设计预览焦点 */}
       <CartDrawer locale={lang} />
+      <SupportConsult locale={lang} />
       <DesignPreviewFocus />
 
       {/* 底部深黑高定页脚 */}

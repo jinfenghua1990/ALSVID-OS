@@ -178,7 +178,10 @@ function registerSupportRoutes(app, store) {
   app.post('/api/support/visitor', { config: { publicSupport: true } }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     if (!store) return reply.code(503).send({ error: '客服暂不可用' });
-    const ip = req.ip || 'unknown';
+    // 经独立站代理时 req.ip 是代理地址，全站访客会共用一个限流桶；
+    // 代理传客户端 IP 哈希作分桶键（格式校验后才采信），直连仍按 req.ip。
+    const visitorKey = String(req.headers['x-alsvid-visitor-key'] || '');
+    const ip = /^[a-f0-9]{64}$/.test(visitorKey) ? visitorKey : (req.ip || 'unknown');
     const now = Date.now();
     const hits = (visitorHits.get(ip) || []).filter(t => now - t < 3600_000);
     if (hits.length >= 10) return reply.code(429).send({ error: '咨询过于频繁，请稍后再试' });

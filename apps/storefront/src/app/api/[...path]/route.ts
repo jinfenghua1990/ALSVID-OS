@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiOrigin, siteIsHttps, siteOrigins } from '@/lib/origins';
 import { supportsApiProxyMethod } from '@/lib/api-proxy-methods.mjs';
@@ -62,6 +63,8 @@ const PUBLIC_RULES: Rule[] = [
   { method: 'POST', pattern: /^\/api\/public\/fc1-reservation$/ },
   { method: 'POST', pattern: /^\/api\/public\/fc1-colour-interest$/ },
   { method: 'POST', pattern: /^\/api\/public\/ecom-event$/ },
+  // 客服访客咨询：8089 侧 publicSupport + 限流；只放行 visitor，不放行客服台管理接口
+  { method: 'POST', pattern: /^\/api\/support\/visitor$/ },
   { method: 'GET', pattern: /^\/api\/public\/payment\/methods$/ },
 ];
 
@@ -215,6 +218,16 @@ async function proxy(request: NextRequest, segments: string[]) {
   // 客户端原始 Origin 不向下游透传。
   headers.set('origin', API_ORIGIN);
   headers.set('x-alsvid-via', 'storefront');
+  // 客服咨询限流按访客分桶：经代理后 8089 只看到代理 IP，不分桶会全站共用
+  // 10 次/小时。只传客户端 IP 的哈希，不传原始 IP；仅此接口。
+  if (method === 'POST' && pathname === '/api/support/visitor') {
+    const clientIp = (request.headers.get('cf-connecting-ip')
+      || (request.headers.get('x-forwarded-for') || '').split(',')[0]
+      || '').trim();
+    if (clientIp) {
+      headers.set('x-alsvid-visitor-key', createHash('sha256').update(clientIp).digest('hex'));
+    }
+  }
   // 告知后端本站实际协议；来源为显式配置，不接受客户端自带的值。
   headers.set('x-forwarded-proto', SITE_IS_HTTPS ? 'https' : 'http');
 

@@ -618,3 +618,8 @@ html[data-accent="blue"] .app { --ds-on-acc: #fff; }
   .app .prod-head__actions, .app .prod-head__actions .btn { width: 100%; }
   .app .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 逐键复测：搜索清除键 + 结果行按钮化（键盘可达） */
+.app .alsvid-topbar__searchclear{flex:none;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:var(--ds-muted,#888);font-size:15px;line-height:1;cursor:pointer}
+.app .alsvid-topbar__searchclear:hover{background:var(--ds-surface-muted,#eee);color:inherit}
+.app .search-results .sr-item{width:100%;border:0;background:transparent;font:inherit;text-align:left;color:inherit}

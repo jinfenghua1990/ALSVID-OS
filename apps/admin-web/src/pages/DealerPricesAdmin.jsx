@@ -7,7 +7,7 @@ const blank = { companyId: '', sku: '', currency: 'EUR', unitPrice: '', enabled:
 function PriceDialog({ value, companies, skus, busy, error, onClose, onSave, onChange }) {
   return <div className="padmin-modal" role="dialog" aria-modal="true" aria-label={value.id ? '编辑经销商价格' : '新增经销商价格'} onClick={onClose}>
     <form className="padmin-modal__body padmin-modal__body--compact" onSubmit={onSave} onClick={event => event.stopPropagation()}>
-      <header className="padmin-modal__head"><div><span>B2B 分销</span><h3>{value.id ? '编辑专属价格' : '新增专属价格'}</h3></div><button type="button" className="padmin-modal__close" onClick={onClose}>×</button></header>
+      <header className="padmin-modal__head"><div><span>B2B 分销</span><h3>{value.id ? '编辑专属价格' : '新增专属价格'}</h3></div><button type="button" className="padmin-modal__close" aria-label="关闭" onClick={onClose}>×</button></header>
       <div className="padmin-modal__form"><div className="padmin-modal__grid">
         <label><span>经销商企业</span><select required disabled={!!value.id} value={value.companyId} onChange={event => onChange({ ...value, companyId: event.target.value })}><option value="">选择企业</option>{companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label>
         <label><span>商品 SKU</span><select required disabled={!!value.id} value={value.sku} onChange={event => onChange({ ...value, sku: event.target.value })}><option value="">选择 SKU</option>{skus.map(item => <option key={item.sku} value={item.sku}>{item.sku} · {item.name}</option>)}</select></label>

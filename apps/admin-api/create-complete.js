@@ -14,7 +14,9 @@ function createCompleteProductStore(connectionString){const pool=createPool(conn
   // 新建时即使车型代号相同也必须新建独立主档，否则会覆盖同代际其他配置版本的车型（如新建 L1 覆盖 L1 PRO）。
   let found=null;
   if(b.kind==='vehicle'){const byId=(await c.query("SELECT id,entity_uuid,specs FROM products WHERE kind='vehicle' AND id=$1 FOR UPDATE",[String(b.id||'')])).rows[0];if(byId)found=byId;else if(b.appendToId){const t=(await c.query("SELECT id,entity_uuid,specs FROM products WHERE kind='vehicle' AND id=$1 FOR UPDATE",[String(b.appendToId)])).rows[0];if(t)found=t}else if(b.editing){const r=await c.query("SELECT id,entity_uuid,specs FROM products WHERE kind='vehicle' AND upper(btrim(model))=upper(btrim($1)) ORDER BY id LIMIT 1 FOR UPDATE",[String(b.model||'')]);if(r.rowCount)found=r.rows[0]}}
-  const specs=found?{...(found.specs||{}),...Object.fromEntries(Object.entries(b.specs||{}).filter(([,v])=>v!=null&&String(v).trim()!==''))}:{...(b.specs||{})};
+  // 编辑同一主档时显式清空=删除该参数（回「待录入」）；追加 SKU 到已有主档时空值不覆盖旧参数。
+  const specs=found?{...(found.specs||{})}:{...(b.specs||{})};
+  if(found){for(const [k,v] of Object.entries(b.specs||{})){if(v==null||String(v).trim()===''){if(!b.appendToId)delete specs[k]}else specs[k]=v}}
   // 执行标准硬锁定，任何入口都无法写入其他标准。
   if(b.kind==='vehicle'&&b.productType==='EBI')specs.compliance_standard='EN 15194:2017+A1:2023';
   validateProductSpecs(specs,fields,b.productType);

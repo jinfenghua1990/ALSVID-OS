@@ -35,7 +35,7 @@ function Stars({ rating }) {
   );
 }
 
-export default function StorefrontReviewsAdmin({ active = true, onDirtyChange }) {
+export default function StorefrontReviewsAdmin({ active = true, canWrite = true, onDirtyChange }) {
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({});
   const [tab, setTab] = useState('all');
@@ -186,12 +186,12 @@ export default function StorefrontReviewsAdmin({ active = true, onDirtyChange })
                     {row.hidden ? <span className="shop-badge is-mute">已隐藏</span> : row.reply ? <span className="shop-badge is-ok">已回复</span> : <span className="shop-badge is-warn">待回复</span>}
                   </td>
                   <td>
-                    <div className="shop-grid__ops">
+                    {canWrite && <div className="shop-grid__ops">
                       <button type="button" className="shop-link is-strong" disabled={busy} onClick={() => setReply({ id: row.id, text: row.reply || '', buyer: row.username || '买家' })}>{row.reply ? '修改回复' : '回复评价'}</button>
                       {row.hidden
                         ? <button type="button" className="shop-link" disabled={busy} onClick={() => toggleHidden(row, false)}>恢复展示</button>
                         : <button type="button" className="shop-link" disabled={busy} onClick={() => toggleHidden(row, true)}>隐藏评价</button>}
-                    </div>
+                    </div>}
                   </td>
                 </tr>
               ))}

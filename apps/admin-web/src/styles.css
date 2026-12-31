@@ -3022,3 +3022,4 @@ html[data-accent] .app[data-mode='dark'] :is(.shop-status.is-on,.shop-health.is-
 .alsvid-topbar__navmore summary::-webkit-details-marker { display:none; }
 .alsvid-topbar__navmenu { min-width:168px; }
 .alsvid-topbar__navmenu-item { display:flex; align-items:center; gap:7px; width:100%; }
+.sdg__pool-state{position:absolute;left:0;right:0;bottom:0;padding:1px 2px;font-size:9px;font-style:normal;line-height:1.2;color:#fff;background:rgba(178,58,48,.88);pointer-events:none}

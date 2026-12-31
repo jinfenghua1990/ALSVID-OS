@@ -179,7 +179,7 @@ function VehicleCard({ p, typeName, user, biz, removing, patching, sort, onToggl
           <div className="pc-tags">
             {p.platform && <span className="pc-fc">{p.platform} 平台</span>}
             {complianceOf(p) && <span className="pc-cert">{complianceOf(p)}</span>}
-            {(() => { const c = paramCompleteness(p.specs); return <span className="pc-fc" title={c.missing.length ? `待录入：${c.missing.map(m => m.nameZh).join('、')}` : '深度参数已全部录入'}>参数 {c.filled}/{c.total}{c.missing.length ? ` · 待录入 ${c.missing.length}` : ''}</span>; })()}
+            {(() => { const c = paramCompleteness(p.specs); return <button type="button" className="pc-fc" style={{cursor:'pointer',font:'inherit'}} title={c.missing.length ? `待录入：${c.missing.map(m => m.nameZh).join('、')}（点击去补录）` : '深度参数已全部录入'} onClick={() => onEdit(p.id)}>参数 {c.filled}/{c.total}{c.missing.length ? ` · 待录入 ${c.missing.length}` : ''}</button>; })()}
           </div>
           {(() => { const b = bizOf(p, biz); return b ? <div className="pc-biz">
             <span>采购成本 <b className="mono">{bizMoney(b.cost)}</b></span>

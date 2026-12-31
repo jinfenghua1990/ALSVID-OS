@@ -9,6 +9,7 @@ export default function TechSupportPage({ active = true, user, onOpen }) {
   const [entries, setEntries] = useState(null);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ model: '通用', kind: 'faq', title: '', url: '', body: '', locale: 'zh', status: 'published' });
   const load = useCallback(async () => {
     setError('');
@@ -20,13 +21,16 @@ export default function TechSupportPage({ active = true, user, onOpen }) {
   const shown = entries.filter(e => !q || `${e.model} ${e.title} ${e.body}`.toLowerCase().includes(q.toLowerCase()));
   const save = async ev => {
     ev.preventDefault();
-    try { await api.techSupportSave(form); setForm({ ...form, title: '', url: '', body: '' }); load(); }
-    catch (e) { setError(e.message); }
+    if (busy) return;
+    setBusy(true);
+    try { await api.techSupportSave(form); setForm({ ...form, title: '', url: '', body: '' }); await load(); }
+    catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   const remove = async id => {
-    if (!window.confirm('删除该条目？')) return;
-    await adminFetch(`/api/tech-support/entries/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    load();
+    if (busy || !window.confirm('删除该条目？')) return;
+    setBusy(true);
+    try { await adminFetch(`/api/tech-support/entries/${encodeURIComponent(id)}`, { method: 'DELETE' }); await load(); }
+    catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   return <div className="dashboard">
     <div className="page-title"><div><span className="hint">手册 / FAQ / 下载 / 诊断 · 一处维护</span></div>
@@ -43,7 +47,7 @@ export default function TechSupportPage({ active = true, user, onOpen }) {
         <tbody>{shown.map(e => <tr key={e.id}><td>{e.model}</td><td><span className="tag">{KIND[e.kind]}</span></td>
           <td>{e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.title}</a> : e.title}{e.body && <div className="hint">{e.body}</div>}</td>
           <td>{e.locale}</td><td>{e.status === 'published' ? '已发布' : '草稿'}</td>
-          <td>{user?.role === 'admin' && <button type="button" className="btn small" onClick={() => remove(e.id)}>删除</button>}</td></tr>)}</tbody></table>
+          <td>{user?.role === 'admin' && <button type="button" className="btn small" disabled={busy} onClick={() => remove(e.id)}>删除</button>}</td></tr>)}</tbody></table>
         : <p className="hint">暂无条目。下方添加第一条手册/FAQ。</p>}
     </div>
     {user?.role === 'admin' && <form className="card" onSubmit={save}>
@@ -56,7 +60,7 @@ export default function TechSupportPage({ active = true, user, onOpen }) {
         <label>链接（手册/下载）<input value={form.url} onChange={e => setForm({ ...form, url: e.target.value })} placeholder="https://…" /></label>
         <label>内容（FAQ/诊断）<input value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} /></label>
       </div>
-      <button type="submit" className="btn primary small mt8">保存发布</button>
+      <button type="submit" className="btn primary small mt8" disabled={busy}>{busy ? '保存中…' : '保存发布'}</button>
     </form>}
   </div>;
 }

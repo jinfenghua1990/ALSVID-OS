@@ -11,7 +11,7 @@ const labels = { name: '企业名称', country: '国家或地区', taxId: 'VAT I
 function CompanyDialog({ value, busy, error, onClose, onSave, onChange }) {
   return <div className="padmin-modal" role="dialog" aria-modal="true" aria-label={value.id ? '编辑经销商企业' : '新增经销商企业'} onClick={onClose}>
     <form className="padmin-modal__body" onSubmit={onSave} onClick={event => event.stopPropagation()}>
-      <header className="padmin-modal__head"><div><span>B2B 分销</span><h3>{value.id ? '编辑经销商企业' : '新增经销商企业'}</h3></div><button type="button" className="padmin-modal__close" onClick={onClose}>×</button></header>
+      <header className="padmin-modal__head"><div><span>B2B 分销</span><h3>{value.id ? '编辑经销商企业' : '新增经销商企业'}</h3></div><button type="button" className="padmin-modal__close" aria-label="关闭" onClick={onClose}>×</button></header>
       <div className="padmin-modal__form"><div className="padmin-modal__grid">
         {Object.entries(labels).map(([key, label]) => <label className={key === 'address' ? 'padmin-modal__wide' : ''} key={key}><span>{label}{key === 'name' ? ' *' : ''}</span><input required={key === 'name'} type={key === 'contactEmail' ? 'email' : 'text'} value={value[key] || ''} onChange={event => onChange({ ...value, [key]: event.target.value })} /></label>)}
         <label className="padmin-modal__wide"><span>备注</span><textarea rows="3" maxLength="2000" value={value.note || ''} onChange={event => onChange({ ...value, note: event.target.value })} /></label>

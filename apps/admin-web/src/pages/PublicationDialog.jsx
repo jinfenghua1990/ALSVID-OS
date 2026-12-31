@@ -69,7 +69,7 @@ export default function PublicationDialog({ product, onClose, onChanged, embedde
     return {
       ...current,
       model: form.model.trim(),
-      languages: { ...previous, [locale]: { title: form.title.trim(), description: form.description.trim(), specifications: specs } },
+      languages: { ...previous, [locale]: { ...(previous[locale] || {}), title: form.title.trim(), description: form.description.trim(), specifications: specs } },
       mediaIds,
     };
   };

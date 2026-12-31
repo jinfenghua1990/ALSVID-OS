@@ -45,12 +45,23 @@ const DEEP_PARAM_GROUPS = [
 const DEEP_PARAMS = DEEP_PARAM_GROUPS.flatMap(group =>
   group.params.map(([code, nameZh, unit = '', type = 'text']) => ({ code, nameZh, unit, type, group: group.key })));
 
-const isFilled = value => value != null && String(value).trim() !== '' && String(value).trim() !== '0';
+const PLACEHOLDER_VALUES = new Set(['待录入', '待补充', '待确认', '—', '-', 'n/a', 'na', 'null', 'undefined', 'false']);
+// 已填判定（前后端同一口径）：空/占位词/零的各种写法/负数/对象数组都不算已填；
+// number 型参数须有限且 >0；布尔值是明确答复，算已填。
+const isFilled = (value, param) => {
+  if (typeof value === 'boolean') return param?.type !== 'number';
+  if (value == null || typeof value === 'object') return false;
+  const text = String(value).trim();
+  if (!text || PLACEHOLDER_VALUES.has(text.toLowerCase())) return false;
+  if (param?.type === 'number') { const n = Number(text); return Number.isFinite(n) && n > 0; }
+  if (/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(text) && Number(text) <= 0) return false;
+  return true;
+};
 
 // 完整度：只数清单内参数；空值与 0 占位都算待录入（0 不是实测值）。
 function paramCompleteness(specs) {
   const source = specs && typeof specs === 'object' ? specs : {};
-  const missing = DEEP_PARAMS.filter(param => !isFilled(source[param.code]));
+  const missing = DEEP_PARAMS.filter(param => !isFilled(source[param.code], param));
   return {
     total: DEEP_PARAMS.length,
     filled: DEEP_PARAMS.length - missing.length,

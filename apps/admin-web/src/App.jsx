@@ -67,11 +67,11 @@ const normalizeDomain = key => LEGACY_DOMAIN[key] || key;
 // 商城后台按淘宝卖家中心的信息架构分组：概览 → 商品 → 装修 → 交易。
 const SHOP_NAV = [
   { title: '概览', items: [{ key: 'overview', label: '商城概览' }, { key: 'module-ledger', label: '模块台账' }] },
-  { title: '流量运营', items: [{ key: 'seo-traffic', label: 'SEO 与流量中心' }] },
-  { title: '商品管理', items: [{ key: 'products', label: '商品列表' }, { key: 'pricing', label: '价格设置' }, { key: 'assets-v2', label: '素材库 V2', adminOnly: true }] },
+  { title: '流量运营', items: [{ key: 'seo-traffic', label: 'SEO 与流量中心', adminOnly: true }] },
+  { title: '商品管理', items: [{ key: 'products', label: '商品列表' }, { key: 'pricing', label: '价格设置', adminOnly: true }, { key: 'assets-v2', label: '素材库 V2', adminOnly: true }] },
   { title: '店铺装修', items: [{ key: 'home-design', label: '首页装修', adminOnly: true }, { key: 'listing-design', label: '商品列表装修', adminOnly: true }, { key: 'product-design', label: '商品详情装修', adminOnly: true }, { key: 'public-design', label: '公共区域', adminOnly: true }] },
   { title: '站点管理', items: [{ key: 'pages', label: '页面管理' }] },
-  { title: '交易管理', items: [{ key: 'orders', label: '订单管理' }, { key: 'payments', label: '线上支付' }, { key: 'reviews', label: '评价管理' }] },
+  { title: '交易管理', items: [{ key: 'orders', label: '订单管理' }, { key: 'payments', label: '线上支付', adminOnly: true }, { key: 'reviews', label: '评价管理' }] },
 ];
 
 const SHOP_SECTION_TITLES = { overview: '商城概览', 'module-ledger': '模块台账', 'seo-traffic': 'SEO 与流量中心', traffic: '流量', payments: '线上支付', products: '商品列表', 'product-design': '商品详情装修', 'listing-design':'商品列表装修', 'public-design':'公共区域', pricing: '价格设置', 'unified-design':'统一装修工作台', 'shared-design':'公共模块与模板', 'home-design': '首页装修', homepage: '首页装修', pages: '页面管理', media: '素材库 V2', 'assets-v2': '素材库 V2', orders: '订单管理', reviews: '评价管理' };
@@ -225,6 +225,9 @@ export default function App({ user, onLogout }) {
   }, []);
   const [q, setQ] = useState(()=>{try{const saved=localStorage.getItem(searchStorageKey);if(saved!==null)return saved}catch{}try{return sessionStorage.getItem(searchStorageKey)||''}catch{return ''}});
   const [results, setResults] = useState(null);
+  // 搜索下拉只在聚焦/输入时打开：残留关键词刷新后不自动弹出遮挡菜单，Esc/点外部关闭。
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchBoxRef = useRef(null);
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('alsvid-v2-theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   // 主题色：green（科技绿，默认）/ blue（科技蓝）。写到 <html data-accent> 上驱动 CSS 变量。
   const [accent, setAccent] = useState(() => { try { return localStorage.getItem('alsvid-v2-accent') === 'blue' ? 'blue' : 'green'; } catch { return 'green'; } });
@@ -288,6 +291,12 @@ export default function App({ user, onLogout }) {
     return()=>clearTimeout(timer.current);
   },[q]);
   useEffect(()=>{
+    if(!searchOpen)return;
+    const onDown=e=>{if(!searchBoxRef.current?.contains(e.target))setSearchOpen(false)};
+    document.addEventListener('mousedown',onDown);
+    return()=>document.removeEventListener('mousedown',onDown);
+  },[searchOpen]);
+  useEffect(()=>{
     if(!Object.values(dirtyWorkspaces).some(Boolean))return;
     const warn=e=>{e.preventDefault();e.returnValue='';};
     window.addEventListener('beforeunload',warn);
@@ -340,11 +349,11 @@ export default function App({ user, onLogout }) {
   }, [meta, hideOuterShell]);
 
   const onSearch = (v) => {
-    setQ(v);
+    setQ(v); setSearchOpen(true);
   };
 
   const gotoResult = (r, sku) => {
-    setResults(null); setQ(''); setDomain('product');
+    setResults(null); setQ(''); setSearchOpen(false); setDomain('product');
     setView({ type: 'editor', id: r.id, fromKind: r.kind, focusSku: sku?.sku || '' });
   };
 
@@ -467,17 +476,18 @@ export default function App({ user, onLogout }) {
           )}
         </nav>
         <div className="alsvid-topbar__tools">
-          <div className="alsvid-topbar__search">
+          <div className="alsvid-topbar__search" ref={searchBoxRef}>
             <svg className="alsvid-topbar__searchicon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="M10.6 10.6 14 14" /></svg>
-            <input type="search" autoComplete="off" placeholder="全局搜索 SKU / 产品 / 颜色 / 字段" aria-label="全局搜索" value={q} onChange={e => onSearch(e.target.value)} />
-            {results !== null && q.trim() && <div className="search-results">{results.length ? results.map(r => <div key={r.id} className="sr-group">
-              <div className="sr-item" onClick={() => gotoResult(r)}><span className="tag">{r.kind === 'vehicle' ? '整车' : '配件'}</span><span className="link">{r.shortName || r.name}</span>{r.status && r.status !== '启用' && <span className="warn-tag">{r.status}</span>}<span className="hint" style={{ marginLeft: 'auto' }}>{r.matchedSkuCount ? `命中 ${r.matchedSkuCount} 个 SKU` : `${r.skuCount ?? 0} 个 SKU`}</span></div>
-              {(r.matchedSkus || []).map(s => <div key={s.sku} className={'sr-item sr-sku' + (s.disabled ? ' is-disabled' : '')} onClick={() => gotoResult(r, s)}>
+            <input type="search" autoComplete="off" placeholder="全局搜索 SKU / 产品 / 颜色 / 字段" aria-label="全局搜索" value={q} onChange={e => onSearch(e.target.value)} onFocus={() => { if (q.trim()) setSearchOpen(true); }} onKeyDown={e => { if (e.key === 'Escape') { setSearchOpen(false); e.currentTarget.blur(); } }} />
+            {q && <button type="button" className="alsvid-topbar__searchclear" aria-label="清除搜索" onClick={() => { setQ(''); setResults(null); setSearchOpen(false); }}>×</button>}
+            {searchOpen && results !== null && q.trim() && <div className="search-results">{results.length ? results.map(r => <div key={r.id} className="sr-group">
+              <button type="button" className="sr-item" onClick={() => gotoResult(r)}><span className="tag">{r.kind === 'vehicle' ? '整车' : '配件'}</span><span className="link">{r.shortName || r.name}</span>{r.status && r.status !== '启用' && <span className="warn-tag">{r.status}</span>}<span className="hint" style={{ marginLeft: 'auto' }}>{r.matchedSkuCount ? `命中 ${r.matchedSkuCount} 个 SKU` : `${r.skuCount ?? 0} 个 SKU`}</span></button>
+              {(r.matchedSkus || []).map(s => <button type="button" key={s.sku} className={'sr-item sr-sku' + (s.disabled ? ' is-disabled' : '')} onClick={() => gotoResult(r, s)}>
                 <span className="mono sr-sku__code">{s.sku}</span>
                 <span className="hint">{[s.spec, s.colorName ? `${s.colorName} (${s.color})` : s.color, s.region].filter(Boolean).join(' · ')}</span>
                 {s.exact && <span className="ok-tag">精确命中</span>}
                 {s.disabled && <span className="warn-tag">已停用</span>}
-              </div>)}
+              </button>)}
             </div>) : <div className="sr-empty">未找到匹配的产品、SKU、颜色或字段值</div>}</div>}
           </div>
           <StorageBadge />
@@ -600,7 +610,7 @@ export default function App({ user, onLogout }) {
             {page.type==='audit'&&user.role==='admin'&&<AuditPage active={item.key===activeViewKey}/>}
             {page.type==='rules'&&<RulesApiPage/>}
             {page.type==='system-connections'&&user.role==='admin'&&<SystemConnectionsPage/>}{page.type==='backup-center'&&user.role==='admin'&&<BackupCenterPage/>}
-            {(page.type==='production'||page.type==='production-overview')&&<ProductionPage section={page.type==='production-overview'?'overview':'orders'} active={item.key===activeViewKey} user={user} onNavigate={navigateBusinessView} onOpenDelivery={orderId=>setView({type:'deliveries',orderId})}/>}{page.type==='logistics'&&<LogisticsTrackingPage active={item.key===activeViewKey} user={user}/>}{(page.type==='sales-orders'||page.type==='sales-orders-overview')&&<SalesOrderPage active={item.key===activeViewKey} user={user} section={page.type==='sales-orders-overview'?'overview':'orders'} orderId={page.orderId} onNavigate={navigateBusinessView}/>}{page.type==='finance'&&<FinancePage active={item.key===activeViewKey} user={user}/>}{page.type==='design-module-editor'&&<UnifiedDesignEditor moduleId={page.moduleId} locale={page.locale} slug={page.slug} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'catalog',section:page.returnSection||'unified-design'})}/>}{page.type==='catalog'&&<CatalogAdminPage active={item.key===activeViewKey} standalone={assetV2Route} section={page.section||'overview'} pageQuery={page.pageQuery||''} pageId={page.pageId||''} productId={page.productId||''} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onOpenDesignEditor={(moduleId,locale,slug)=>setView({type:'design-module-editor',id:moduleId+':'+locale,moduleId,locale,slug,...(['shared-design','listing-design','public-design'].includes(page.section)?{returnSection:page.section}:{})})} onSectionChange={(next,extra)=>setView({type:'catalog',section:next,...(extra||{})})} onOpenProduct={id=>setView({type:'editor',id,fromKind:'vehicle'})} onCreateProduct={kind=>{setDomain('product');setView({type:'create',kind:kind||'vehicle'})}}/>}
+            {(page.type==='production'||page.type==='production-overview')&&<ProductionPage section={page.type==='production-overview'?'overview':'orders'} active={item.key===activeViewKey} user={user} onNavigate={navigateBusinessView} onOpenDelivery={orderId=>setView({type:'deliveries',orderId})}/>}{page.type==='logistics'&&<LogisticsTrackingPage active={item.key===activeViewKey} user={user}/>}{(page.type==='sales-orders'||page.type==='sales-orders-overview')&&<SalesOrderPage active={item.key===activeViewKey} user={user} section={page.type==='sales-orders-overview'?'overview':'orders'} orderId={page.orderId} onNavigate={navigateBusinessView}/>}{page.type==='finance'&&(user.role==='admin'?<FinancePage active={item.key===activeViewKey} user={user}/>:<p className="hint">仅管理员可访问财务对账。</p>)}{page.type==='design-module-editor'&&<UnifiedDesignEditor moduleId={page.moduleId} locale={page.locale} slug={page.slug} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'catalog',section:page.returnSection||'unified-design'})}/>}{page.type==='catalog'&&<CatalogAdminPage active={item.key===activeViewKey} standalone={assetV2Route} section={page.section||'overview'} pageQuery={page.pageQuery||''} pageId={page.pageId||''} productId={page.productId||''} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onOpenDesignEditor={(moduleId,locale,slug)=>setView({type:'design-module-editor',id:moduleId+':'+locale,moduleId,locale,slug,...(['shared-design','listing-design','public-design'].includes(page.section)?{returnSection:page.section}:{})})} onSectionChange={(next,extra)=>setView({type:'catalog',section:next,...(extra||{})})} onOpenProduct={id=>setView({type:'editor',id,fromKind:'vehicle'})} onCreateProduct={kind=>{setDomain('product');setView({type:'create',kind:kind||'vehicle'})}}/>}
             {page.type==='procurement'&&<ProcurementPage active={item.key===activeViewKey} user={user}/>}
             {page.type==='inventory'&&<WarehouseLogisticsPage section="stock" active={item.key===activeViewKey} user={user}/>}{page.type==='assets'&&<VehicleAssetPage active={item.key===activeViewKey}/>}{page.type==='inventory-outbound'&&<InventoryLedgerWorkspace active={item.key===activeViewKey} user={user}/>}{page.type==='inventory-ledger'&&<InventoryLedgerWorkspace active={item.key===activeViewKey} user={user}/>}{page.type==='warehouse-settings'&&<WarehouseLogisticsPage section="warehouses" active={item.key===activeViewKey} user={user}/>}{page.type==='stocktake'&&<StocktakePage active={item.key===activeViewKey} user={user}/>}{page.type==='factories'&&<FactoriesPage active={item.key===activeViewKey} user={user}/>}{(page.type==='deliveries'||page.type==='materials')&&<ProductionPage active={item.key===activeViewKey} user={user}/>}{page.type==='attachments'&&<ProductionAttachmentsPage active={item.key===activeViewKey} user={user}/>}
             {page.type==='shipping-rate-templates'&&<ShippingRateTemplates active={item.key===activeViewKey} user={user}/>}

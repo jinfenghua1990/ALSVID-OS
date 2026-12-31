@@ -840,6 +840,12 @@ function createAssetLibraryStore(url, objectStorage) {
       const markets = input.markets === undefined ? before.markets : textList(input.markets, { mode: 'upper' });
       const visibility = input.visibility === undefined ? before.visibility : oneOf(input.visibility, VISIBILITIES, '素材可见性无效');
       const status = input.status === undefined ? before.status : oneOf(input.status, STATUSES, '素材状态无效');
+      // 转正（公开+已发布）前核对文件真实存在，避免发布成破图；无存储配置时明确报错。
+      if (visibility === 'public' && status === 'published' && !isPublicAsset(before)) {
+        if (!objectStorage?.head) fail('对象存储尚未配置，无法确认素材文件存在', 503);
+        const head = await objectStorage.head(before.objectKey).catch(() => null);
+        if (!head || !Number(head.size)) fail('素材文件在对象存储中不存在或为空，不能公开', 409);
+      }
       const after = await tx(async client => {
         const locked = (await client.query(`SELECT ${ASSET_COLUMNS} FROM media_assets WHERE id=$1 FOR UPDATE`,[id])).rows[0];
         if(!locked)fail('素材不存在',404);
@@ -859,7 +865,7 @@ function createAssetLibraryStore(url, objectStorage) {
     },
 
     async addLink(id, input = {}) {
-      await load(id);
+      const asset = await load(id);
       const targetType = oneOf(input.targetType, TARGET_TYPES, '关联对象类型无效');
       const targetId = optionalText(input.targetId, 200);
       if (!targetId) fail('请指定关联对象');
@@ -868,7 +874,7 @@ function createAssetLibraryStore(url, objectStorage) {
       const sortOrder = integer(input.sortOrder, 0, 0, 9999);
       if (!(await targetExists(targetType, targetId))) fail('关联对象不存在', 404);
       try {
-        return await tx(async client => {
+        const link = await tx(async client => {
           const link = (await client.query(
             `INSERT INTO asset_links(asset_id,target_type,target_id,role,channel,sort_order,created_by)
              VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${LINK_COLUMNS}`,
@@ -877,6 +883,9 @@ function createAssetLibraryStore(url, objectStorage) {
           await audit(client, 'asset.link.create', `assets/${id}`, null, link);
           return link;
         });
+        // 已公开素材改绑定后前台立即刷新，不靠 TTL。
+        if (isPublicAsset(asset)) link.storefrontRevalidate = await revalidateStorefront(['storefront-products','storefront-layout']);
+        return link;
       } catch (error) {
         if (error.code === '23505') fail('该素材已关联到同一位置', 409);
         throw error;
@@ -885,12 +894,15 @@ function createAssetLibraryStore(url, objectStorage) {
 
     async removeLink(linkId) {
       if (!isUuidv7(linkId)) fail('关联记录不存在', 404);
-      return tx(async client => {
+      const result = await tx(async client => {
         const link = (await client.query(`DELETE FROM asset_links WHERE id=$1 RETURNING ${LINK_COLUMNS}`, [linkId])).rows[0];
         if (!link) fail('关联记录不存在', 404);
+        const asset = (await client.query(`SELECT ${ASSET_COLUMNS} FROM media_assets WHERE id=$1`, [link.assetId])).rows[0];
         await audit(client, 'asset.link.delete', `asset-links/${linkId}`, link, null);
-        return { ok: true };
+        return { ok: true, wasPublic: isPublicAsset(asset) };
       });
+      if (result.wasPublic) result.storefrontRevalidate = await revalidateStorefront(['storefront-products','storefront-layout']);
+      return result;
     },
 
     async remove(id) {

@@ -647,7 +647,7 @@ export default function AssetWorkspaceV2({
     setDrawerBusy(true);
     setDrawerMessage({ text: '', error: false });
     try {
-      await api.updateAsset(drawerDetail.id, {
+      const updatedAsset = await api.updateAsset(drawerDetail.id, {
         label: editForm.label.trim(),
         category: editForm.category,
         folder: editForm.folder.trim(),
@@ -658,8 +658,9 @@ export default function AssetWorkspaceV2({
         markets: splitCsv(editForm.marketsText).map(s => s.toUpperCase()),
       });
       await Promise.all([openDrawer(drawerDetail.id, 'info'), loadAssets(), loadMetadata()]);
-      setDrawerMessage({ text: '素材属性与分类已保存', error: false });
-      pushNotice('素材属性与分类已保存');
+      const refreshNote = updatedAsset?.storefrontRevalidate && !updatedAsset.storefrontRevalidate.ok ? '；官网缓存刷新未确认，请打开官网核对' : '';
+      setDrawerMessage({ text: '素材属性与分类已保存' + refreshNote, error: Boolean(refreshNote) });
+      pushNotice('素材属性与分类已保存' + refreshNote, Boolean(refreshNote));
     } catch (error) {
       setDrawerMessage({ text: error.message || '保存失败', error: true });
     } finally {
@@ -893,28 +894,34 @@ export default function AssetWorkspaceV2({
     setBatchBusy(true);
     setBatchMessage('');
     let ok = 0;
-    let failed = 0;
-    for (const id of selectedIds) {
+    const failures = [];
+    let refreshOk = true;
+    for (const [index, id] of selectedIds.entries()) {
       try {
         const patch = {};
         if (batchForm.applyCategory) patch.category = batchForm.category;
         if (batchForm.applyFolder) patch.folder = batchForm.folder.trim();
         if (batchForm.applyVisibility) patch.visibility = batchForm.visibility;
         if (batchForm.applyStatus) patch.status = batchForm.status;
-        if (Object.keys(patch).length) await api.updateAsset(id, patch);
+        if (Object.keys(patch).length) {
+          const updated = await api.updateAsset(id, patch);
+          if (updated?.storefrontRevalidate && !updated.storefrontRevalidate.ok) refreshOk = false;
+        }
         if (batchForm.applyProductLink && batchForm.productId) {
           await api.addAssetLink(id, {
             targetType: 'product', targetId: batchForm.productId,
-            role: batchForm.linkRole, channel: batchForm.linkChannel,
+            role: batchForm.linkRole, channel: batchForm.linkChannel, sortOrder: index,
           });
         }
         ok += 1;
-      } catch { failed += 1; }
+      } catch (error) { failures.push(`${id.slice(0, 8)}: ${error.message || '失败'}`); }
     }
     setBatchBusy(false);
     await refreshAll();
-    if (failed === 0) { setBatchModalOpen(false); pushNotice(`已批量更新 ${ok} 项素材归属与分类`); }
-    else setBatchMessage(`完成 ${ok} 项，失败 ${failed} 项`);
+    if (failures.length === 0) {
+      setBatchModalOpen(false);
+      pushNotice(`已批量更新 ${ok} 项素材` + (refreshOk ? '' : '；官网缓存刷新未确认，请打开官网核对'), !refreshOk);
+    } else setBatchMessage(`完成 ${ok} 项，失败 ${failures.length} 项：${failures.slice(0, 5).join('；')}`);
   };
 
   const copyAssetUrl = async (assetId) => {
@@ -1038,7 +1045,7 @@ export default function AssetWorkspaceV2({
       {notice.text && (
         <div className={`aw2-alert ${notice.error ? 'aw2-alert--error' : 'aw2-alert--ok'}`} role={notice.error ? 'alert' : 'status'}>
           <span>{notice.text}</span>
-          <button type="button" onClick={() => setNotice({ text: '', error: false })}>×</button>
+          <button type="button" aria-label="关闭提示" onClick={() => setNotice({ text: '', error: false })}>×</button>
         </div>
       )}
 
@@ -1771,7 +1778,7 @@ export default function AssetWorkspaceV2({
                 <div className="aw2-modal__eyebrow">QUALITY REWORK · 素材质量回炉</div>
                 <h3>标记质检问题或直接上传修复版</h3>
               </div>
-              <button type="button" className="aw2-modal__close" disabled={reworkBusy} onClick={() => setReworkAsset(null)}>×</button>
+              <button type="button" className="aw2-modal__close" aria-label="关闭" disabled={reworkBusy} onClick={() => setReworkAsset(null)}>×</button>
             </header>
 
             <div className="aw2-modal__body">
@@ -1848,7 +1855,7 @@ export default function AssetWorkspaceV2({
                 <div className="aw2-modal__eyebrow">UPLOAD · 实时上传至 R2</div>
                 <h3>上传新素材到素材资产中心</h3>
               </div>
-              <button type="button" className="aw2-modal__close" disabled={uploadBusy} onClick={() => setUploadOpen(false)}>×</button>
+              <button type="button" className="aw2-modal__close" aria-label="关闭" disabled={uploadBusy} onClick={() => setUploadOpen(false)}>×</button>
             </header>
 
             <form onSubmit={handleUploadSubmit}>
@@ -2065,12 +2072,18 @@ export default function AssetWorkspaceV2({
                 <div className="aw2-modal__eyebrow">BATCH EDIT · 已选 {selectedIds.length} 项</div>
                 <h3>批量归类与绑定产品</h3>
               </div>
-              <button type="button" className="aw2-modal__close" disabled={batchBusy} onClick={() => setBatchModalOpen(false)}>×</button>
+              <button type="button" className="aw2-modal__close" aria-label="关闭" disabled={batchBusy} onClick={() => setBatchModalOpen(false)}>×</button>
             </header>
 
             <form onSubmit={handleBatchApply}>
               <div className="aw2-modal__body">
                 {batchMessage && <div className="aw2-alert aw2-alert--error">{batchMessage}</div>}
+                <div className="aw2-batch-option">
+                  <button type="button" className="aw2-btn aw2-btn--primary" onClick={() => setBatchForm(p => ({ ...p, applyVisibility: true, visibility: 'public', applyStatus: true, status: 'published' }))}>
+                    一键确认发布（公开 + 已发布）
+                  </button>
+                  <p className="aw2-hint">详情图集草稿用这个：选中该车型全部图片 → 点此 → 保存。之后再到商品详情装修把图片加入主图并发布。</p>
+                </div>
 
                 <div className="aw2-batch-option">
                   <label className="aw2-batch-option__check">

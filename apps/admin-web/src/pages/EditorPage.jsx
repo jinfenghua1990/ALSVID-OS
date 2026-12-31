@@ -643,7 +643,7 @@ function AssetTab({ p, notify }) {
             : <div className="shop-pickgrid__thumb" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--text-sub)' }}>{asset.kind === 'video' ? '视频' : '文档'}</div>}
           <div className="shop-pickgrid__name" title={asset.fileName}>{asset.label || asset.fileName || '未命名素材'}</div>
           {skuLinks.length > 0 && <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
-            {skuLinks.map(link => <span key={link.id} className="tag">{link.targetId}<button type="button" className="btn small" style={{ padding: '0 4px', marginLeft: 4 }} onClick={() => unlinkSku(link.id)}>×</button></span>)}
+            {skuLinks.map(link => <span key={link.id} className="tag">{link.targetId}<button type="button" className="btn small" style={{ padding: '0 4px', marginLeft: 4 }} aria-label={`解除关联 ${link.targetId}`} onClick={() => unlinkSku(link.id)}>×</button></span>)}
           </div>}
           <select value="" onChange={e => { const code = e.target.value; e.target.value = ''; linkSku(asset, code); }}>
             <option value="">关联到 SKU…</option>

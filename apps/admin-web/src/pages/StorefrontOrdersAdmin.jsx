@@ -98,7 +98,7 @@ function shipForm(order){
  return {type:'ship',orderId:order.id,parcelId:uuidv7(),component,carrier:'',trackingNo:'',batteryApproved:false,order,items:remainingParcelItems(order,component)};
 }
 
-export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, onGotoReviews }) {
+export default function StorefrontOrdersAdmin({ active = true, canWrite = true, onDirtyChange, onGotoReviews }) {
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState(emptyCounts);
   const [reviewPending, setReviewPending] = useState(0);
@@ -292,6 +292,7 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
   if (toReview > 0) tips.push(<span key="review">待回复评价 <b>{toReview}</b><button type="button" className="shop-tips__link" onClick={() => onGotoReviews?.()}>回复 →</button></span>);
 
   const primaryAction = order => {
+    if (!canWrite) return null; // viewer 只读：不显示报价/预占/收款/发运写入口
     const status = order.status;
     if (['submitted', 'quoted', 'declined'].includes(status)) {
       const defaultTpl = shippingTemplates.find(t => t.currency === order.currency) || shippingTemplates[0];
@@ -417,7 +418,7 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
                         <div className="shop-grid__ops">
                           {primaryAction(order)}
                           <button type="button" className="shop-link" onClick={() => setExpanded(open ? '' : order.id)}>{open ? '收起详情' : '订单详情'}</button>
-                          {['submitted', 'quoted', 'accepted', 'allocated', 'partially_paid', 'paid', 'declined'].includes(order.status) && (
+                          {canWrite && ['submitted', 'quoted', 'accepted', 'allocated', 'partially_paid', 'paid', 'declined'].includes(order.status) && (
                             <button type="button" className="shop-link is-danger" disabled={busy} onClick={() => setForm({ type: 'cancel', orderId: order.id, reason: '', hasPayment: num(order.paidMinor) > 0 })}>取消订单</button>
                           )}
                         </div>
@@ -426,7 +427,7 @@ export default function StorefrontOrdersAdmin({ active = true, onDirtyChange, on
                     {open && (
                       <tr className="shop-trade__detail-row">
                         <td colSpan={5}>
-                          <OrderDetail order={order} warehouses={warehouses} busy={busy} setForm={setForm} onReviewReturn={(r, decision) => setForm({ type: 'returnReview', returnId: r.id, decision, note: '' })} />
+                          <OrderDetail order={order} warehouses={warehouses} busy={busy} canWrite={canWrite} setForm={setForm} onReviewReturn={(r, decision) => setForm({ type: 'returnReview', returnId: r.id, decision, note: '' })} />
                         </td>
                       </tr>
                     )}
@@ -642,7 +643,7 @@ const FORM_ACTIONS = {
   cancelRefundReversal: 'submitCancelRefundReversal',
 };
 
-function OrderDetail({ order, warehouses, busy, setForm, onReviewReturn }) {
+function OrderDetail({ order, warehouses, busy, canWrite = true, setForm, onReviewReturn }) {
   const refunded = num(order.refundedMinor);
   const paid = num(order.paidMinor);
   const returns = order.returns || [];
@@ -669,7 +670,7 @@ function OrderDetail({ order, warehouses, busy, setForm, onReviewReturn }) {
         {(order.payments || []).length ? (order.payments || []).map(p => (
           <p key={p.id} className="shop-trade__payline">
             {p.receivedOn} · {money(order.currency, p.amountMinor)} · {p.reference} · {p.reversed ? '已更正' : '已登记'}
-            {!p.reversed && ['partially_paid', 'paid'].includes(order.status) && <button type="button" className="shop-link" disabled={busy} onClick={() => setForm({ type: 'reversal', orderId: order.id, paymentId: p.id, id: uuidv7(), reason: '' })}>更正</button>}
+            {canWrite && !p.reversed && ['partially_paid', 'paid'].includes(order.status) && <button type="button" className="shop-link" disabled={busy} onClick={() => setForm({ type: 'reversal', orderId: order.id, paymentId: p.id, id: uuidv7(), reason: '' })}>更正</button>}
           </p>
         )) : <p className="shop-grid__muted">还没有收款记录</p>}
         {(order.refunds || []).length > 0 && <>
@@ -677,13 +678,13 @@ function OrderDetail({ order, warehouses, busy, setForm, onReviewReturn }) {
           {(order.refunds || []).map(f => (
             <p key={f.id} className="shop-trade__payline">
               {f.refundedOn} · {money(order.currency, f.amountMinor)} · {f.reference} · {f.returnId ? '' : '取消退款 · '}{f.reversed ? '已更正' : '已登记'}
-              {!f.reversed && (f.returnId
+              {canWrite && !f.reversed && (f.returnId
                 ? <button type="button" className="shop-link" disabled={busy} onClick={() => setForm({ type: 'refundReversal', returnId: f.returnId, refundId: f.id, id: uuidv7(), reason: '' })}>更正</button>
                 : <button type="button" className="shop-link" disabled={busy} onClick={() => setForm({ type: 'cancelRefundReversal', orderId: order.id, refundId: f.id, id: uuidv7(), reason: '' })}>更正</button>)}
             </p>
           ))}
         </>}
-        {order.status === 'cancelled' && paid > refunded && (
+        {canWrite && order.status === 'cancelled' && paid > refunded && (
           <div className="shop-trade__inline-ops">
             <button type="button" className="btn small" disabled={busy} onClick={() => setForm({ type: 'cancelRefund', orderId: order.id, id: uuidv7(), amount: '', method: 'bank_transfer', reference: '', refundedOn: '', note: '', verified: false })}>登记取消退款</button>
           </div>
@@ -704,13 +705,13 @@ function OrderDetail({ order, warehouses, busy, setForm, onReviewReturn }) {
               <p>{r.reason}</p>
               {(r.items || []).map(i => <p key={i.returnItemId} className="shop-grid__muted">{i.sku} · 申请 {i.quantity} · 已收 {i.receivedQuantity}</p>)}
               {r.reviewNote && <p className="shop-grid__muted">审核说明：{r.reviewNote}</p>}
-              {r.status === 'pending' && (
+              {canWrite && r.status === 'pending' && (
                 <div className="shop-trade__inline-ops">
                   <button type="button" className="btn small" disabled={busy} onClick={() => onReviewReturn(r, 'approved')}>批准</button>
                   <button type="button" className="btn small" disabled={busy} onClick={() => onReviewReturn(r, 'rejected')}>不批准</button>
                 </div>
               )}
-              {canReceive && (
+              {canWrite && canReceive && (
                 <div className="shop-trade__inline-ops">
                   <button type="button" className="btn small" disabled={busy} onClick={() => setForm({
                     type: 'returnReceipt',
@@ -724,7 +725,7 @@ function OrderDetail({ order, warehouses, busy, setForm, onReviewReturn }) {
               )}
               {(r.heldItems || []).map(i => {
                 const remaining = num(i.quantity) - num(i.restockedQuantity) - num(i.disposedQuantity);
-                if (remaining <= 0) return null;
+                if (!canWrite || remaining <= 0) return null;
                 return (
                   <div className="shop-trade__inline-ops" key={i.id}>
                     <span className="shop-grid__muted">{i.sku} 待处理 {remaining} 件</span>
@@ -733,7 +734,7 @@ function OrderDetail({ order, warehouses, busy, setForm, onReviewReturn }) {
                   </div>
                 );
               })}
-              {r.status === 'approved' && received > 0 && paid > refunded && (
+              {canWrite && r.status === 'approved' && received > 0 && paid > refunded && (
                 <div className="shop-trade__inline-ops">
                   <button type="button" className="btn small" disabled={busy} onClick={() => setForm({ type: 'refund', returnId: r.id, id: uuidv7(), amount: '', method: 'bank_transfer', reference: '', refundedOn: '', note: '', verified: false })}>登记退款</button>
                 </div>

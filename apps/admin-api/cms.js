@@ -8,6 +8,8 @@ const shellReview = require('./shell-release-review');
 const productTemplateReview = require('./product-template-review');
 const homeReview = require('./cms-home-review');
 const { isUuidv7, uuidv7 } = require('./uuidv7');
+const { DEEP_PARAMS, isParamFilled } = require('./master-data-params');
+const DEEP_PARAM_BY_CODE = new Map(DEEP_PARAMS.map(param => [param.code, param]));
 
 const LANGUAGES = ['zh', 'en', 'de'];
 const PAGE_TYPES = ['custom', 'product_template', 'shared_module', 'page_template'];
@@ -486,7 +488,12 @@ function publicProductSpecifications(product, fields, locale, selectedCodes = ne
     if (Array.isArray(field.templates) && field.templates.length && !field.templates.includes(product.productType)) return false;
     if (selectedSet.size && !selectedSet.has(field.code)) return false;
     const value = product.specs[field.code];
-    return ['string', 'number', 'boolean'].includes(typeof value) && String(value).trim() !== '';
+    // 占位词/负数不上前台；真实零值与布尔值按仓库契约保留展示。
+    if (!['string', 'number', 'boolean'].includes(typeof value)) return false;
+    if (typeof value === 'boolean') return true;
+    const text = String(value).trim();
+    if (/^-?\d+(\.\d+)?$/.test(text) && Number(text) === 0) return true;
+    return isParamFilled(value, DEEP_PARAM_BY_CODE.get(field.code));
   });
 
   // 如果指定了顺序，按照指定顺序排序

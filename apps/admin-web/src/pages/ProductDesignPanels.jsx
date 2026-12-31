@@ -434,7 +434,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
   const linkedMap = new Map(legacyImages.map(img => [img.id, { ...img, _legacy: true }]));
   for (const asset of productAssets) {
     if (!linkedMap.has(asset.id)) {
-      linkedMap.set(asset.id, { id: asset.id, label: asset.label || asset.fileName || asset.id, _legacy: false });
+      linkedMap.set(asset.id, { id: asset.id, label: asset.label || asset.fileName || asset.id, _legacy: false, visibility: asset.visibility, status: asset.status });
     }
   }
   const productImages = [...linkedMap.values()];
@@ -482,7 +482,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
           <strong>① 商品主图 / 图片图库</strong>
           <p className="hint">固定位置，第一张作为商品封面，PC 与移动端共用</p>
         </div>
-        <span className="sdg__count">{mediaIds.length} 张已选</span>
+        <span className="sdg__count">{mediaIds.length} / 24 张已选</span>
       </header>
 
       {!mediaIds.length && <div className="sdg__empty">
@@ -516,6 +516,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
           {poolImages.map(image => <button type="button" key={image.id} className="sdg__pool-item" onClick={() => patchMedia([...mediaIds, image.id])} title={`加入主图：${image.label || '未命名图片'}`}>
             <img src={imagePreview(image.id)} alt={image.label || ''} loading="lazy"/>
             <span aria-hidden="true">＋</span>
+            {!image._legacy && !(image.visibility === 'public' && image.status === 'published') && <em className="sdg__pool-state">未公开，发布会被拦截</em>}
           </button>)}
         </div>}
         {!poolImages.length && !productImages.length && <p className="hint">暂无图片，去「产品研发 → 素材」上传。</p>}
@@ -565,7 +566,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
         <header><strong>P04-{String(index+1).padStart(2,'0')} · {block.type==='video'?'视频':block.type==='image'?(block.presentation==='layered'?'平铺图文':'全幅图'):'文字'}</strong><span className="hint">拖拽排序</span></header>
         <label className="sdp__check"><input type="checkbox" checked={!block.hidden} onChange={e=>patchDetail(detailBlocks.map((x,i)=>i===index?{...x,hidden:!e.target.checked}:x))}/> 显示</label>
         <SceneFields row={block} images={blockImageOptions} videos={videos} onChange={next=>patchDetail(detailBlocks.map((x,i)=>i===index?next:x))}/>
-        <div className="sdp__block-ops"><button type="button" className="btn small" disabled={index===0} onClick={()=>{const n=[...detailBlocks];[n[index-1],n[index]]=[n[index],n[index-1]];patchDetail(n)}}>↑</button><button type="button" className="btn small" disabled={index===detailBlocks.length-1} onClick={()=>{const n=[...detailBlocks];[n[index],n[index+1]]=[n[index+1],n[index]];patchDetail(n)}}>↓</button><button type="button" className="btn small" disabled={detailBlocks.length>=200} onClick={()=>patchDetail([...detailBlocks.slice(0,index+1),{...block},...detailBlocks.slice(index+1)])}>复制</button><button type="button" className="btn small" onClick={()=>patchDetail(detailBlocks.filter((_,i)=>i!==index))}>删除</button></div>
+        <div className="sdp__block-ops"><button type="button" className="btn small" disabled={index===0} aria-label="上移" onClick={()=>{const n=[...detailBlocks];[n[index-1],n[index]]=[n[index],n[index-1]];patchDetail(n)}}>↑</button><button type="button" className="btn small" disabled={index===detailBlocks.length-1} aria-label="下移" onClick={()=>{const n=[...detailBlocks];[n[index],n[index+1]]=[n[index+1],n[index]];patchDetail(n)}}>↓</button><button type="button" className="btn small" disabled={detailBlocks.length>=200} onClick={()=>patchDetail([...detailBlocks.slice(0,index+1),{...block},...detailBlocks.slice(index+1)])}>复制</button><button type="button" className="btn small" onClick={()=>patchDetail(detailBlocks.filter((_,i)=>i!==index))}>删除</button></div>
       </section>)}
       <div className="sdp__block-add"><button type="button" className="btn small" disabled={detailBlocks.length>=200||!blockImageOptions.length} onClick={()=>patchDetail([...detailBlocks,{type:'image',imageId:blockImageOptions[0].id,fit:'cover'}])}>＋ 图片</button><button type="button" className="btn small" disabled={detailBlocks.length>=200||!videos.length} onClick={()=>patchDetail([...detailBlocks,{type:'video',videoId:videos[0].id}])}>＋ 视频</button><button type="button" className="btn small" disabled={detailBlocks.length>=200} onClick={()=>patchDetail([...detailBlocks,{type:'text',text:''}])}>＋ 文字</button></div></section>}
       {[['P05','完整技术参数'],['P06','包装清单'],['P07','产品下载'],['P08','常见问题'],['P09','售后保障'],['P10','配送服务']].filter(([id])=>showOther(id)).map(([id,name])=><section className="sdp__module" key={id} data-module-id={`ALSVID-${id}`}><header><strong>{id} {name}</strong><span className="hint">{id==='P08'?'车型独立配置':'产品取数'}</span></header><label className="sdp__check"><input type="checkbox" checked={design.visibility[id]!==false} onChange={e=>toggleVisibility(id,e.target.checked)}/> 显示</label>

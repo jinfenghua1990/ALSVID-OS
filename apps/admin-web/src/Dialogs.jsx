@@ -2,6 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { api } from './api.js';
 
 function Modal({ title, onClose, children, foot, wide }) {
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <div className="mask" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={'modal' + (wide ? ' wide' : '')}>
@@ -26,6 +31,7 @@ export function FieldLibDialog({ onClose, onChanged }) {
     skuGen: false, searchable: true, shopVisible: false,
   });
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const refresh = () => api.fields().then(setFields).catch(e => setErr(e.message));
   useEffect(() => { refresh(); }, []);
@@ -36,6 +42,7 @@ export function FieldLibDialog({ onClose, onChanged }) {
   }));
 
   const submit = async () => {
+    if (busy) return;
     setErr('');
     if (!/^[a-z][a-z0-9_]*$/.test(form.code)) { setErr('字段编码需为小写字母开头的 snake_case，如 motor_power'); return; }
     if (!form.nameZh) { setErr('中文名称必填'); return; }
@@ -43,6 +50,7 @@ export function FieldLibDialog({ onClose, onChanged }) {
       const options = form.type === 'enum' ? form.options.split(/[，,]/).map(value => value.trim()).filter(Boolean) : [];
       if (form.level !== 'sku' || !form.templates.length || !options.length || options.some(value => !/^[A-Z0-9]{1,8}$/.test(value)) || new Set(options).size !== options.length) { setErr('参与 SKU 生成的字段须为 SKU 级枚举，选项为不重复的 1–8 位大写字母或数字，并分配模板'); return; }
     }
+    setBusy(true);
     try {
       await api.addField({
         ...form,
@@ -50,15 +58,16 @@ export function FieldLibDialog({ onClose, onChanged }) {
       });
       setShowAdd(false);
       refresh(); onChanged();
-    } catch (e) { setErr(e.message); }
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
 
   const toggleEnabled = async (f) => {
-    setErr('');
+    if (busy) return;
+    setErr(''); setBusy(true);
     try {
       await api.updateField(f.code, { enabled: !f.enabled });
       refresh(); onChanged();
-    } catch (e) { setErr(e.message); }
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
 
   const body = !showAdd ? (
@@ -78,7 +87,7 @@ export function FieldLibDialog({ onClose, onChanged }) {
                 <td>{f.skuGen ? '是' : '—'}</td>
                 <td>
                   <span className={'tag ' + (f.enabled ? 'on' : 'off')}>{f.enabled ? '启用' : '停用'}</span>
-                  <button type="button" className="btn small" style={{ marginLeft: 6 }} onClick={() => toggleEnabled(f)}>
+                  <button type="button" className="btn small" style={{ marginLeft: 6 }} disabled={busy} onClick={() => toggleEnabled(f)}>
                     {f.enabled ? '停用' : '启用'}
                   </button>
                 </td>
@@ -120,7 +129,7 @@ export function FieldLibDialog({ onClose, onChanged }) {
           </div>
           {err && <div className="error-text mt8">{err}</div>}
           <div className="row mt16">
-            <button type="button" className="btn primary" onClick={submit}>保存字段</button>
+            <button type="button" className="btn primary" disabled={busy} onClick={submit}>{busy ? '保存中…' : '保存字段'}</button>
             <button type="button" className="btn" onClick={() => setShowAdd(false)}>取消</button>
           </div>
         </div>
@@ -153,20 +162,23 @@ export function ColorDictDialog({ onClose, onChanged, quickMode }) {
   const [colors, setColors] = useState([]);
   const [form, setForm] = useState({ code: '', zh: '', hex: '#666666', ral: '', sort: 50 });
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const refresh = () => api.colors().then(setColors).catch(e => setErr(e.message));
   useEffect(() => { refresh(); }, []);
 
   const submit = async () => {
+    if (busy) return;
     setErr('');
     if (!/^[A-Z0-9]{3}$/.test(form.code)) { setErr('颜色代码须为 3 位大写字母或数字'); return; }
     if (!form.zh) { setErr('中文名称必填'); return; }
+    setBusy(true);
     try {
       await api.addColor(form);
       setForm({ code: '', zh: '', hex: '#666666', ral: '', sort: 50 });
       refresh(); onChanged();
       if (quickMode) onClose();
-    } catch (e) { setErr(e.message); }
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
 
   return (
@@ -203,7 +215,7 @@ export function ColorDictDialog({ onClose, onChanged, quickMode }) {
       </div>
       {err && <div className="error-text mt8">{err}</div>}
       <div className="row mt16">
-        <button type="button" className="btn accent" onClick={submit}>保存颜色</button>
+        <button type="button" className="btn accent" disabled={busy} onClick={submit}>{busy ? '保存中…' : '保存颜色'}</button>
         {!quickMode && <span className="hint" />}
       </div>
     </Modal>

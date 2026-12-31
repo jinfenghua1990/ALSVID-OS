@@ -45,11 +45,13 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   useEffect(() => { if (productId && section === 'product-design') setEditingPage(productId); }, [productId, section]);
   if (section === 'overview') return <ShopOverview active={active} onNavigate={onSectionChange}/>;
   // 「流量」分区升级为 SEO 与流量中心；旧 key 保留跳转，避免历史入口 404
-  if (section === 'traffic') return <SeoTrafficCenter active={active} />;
-  if (section === 'seo-traffic') return <SeoTrafficCenter active={active} />;
+  if ((section === 'traffic' || section === 'seo-traffic') && user?.role !== 'admin') return <p>仅管理员可访问 SEO 与流量中心。</p>;
+  if (section === 'traffic' || section === 'seo-traffic') return <SeoTrafficCenter active={active} />;
+  if (section === 'payments' && user?.role !== 'admin') return <p>仅管理员可管理线上支付。</p>;
   if (section === 'payments') return <PaymentProviders active={active} />;
   if (section === 'module-ledger') return <ModuleLedger />;
   if (section === 'media' || section === 'assets-v2') return user?.role === 'admin' ? <AssetWorkspaceV2 active={active} user={user} embedded={!standalone} standalone={standalone} /> : <p>仅管理员可访问素材资产中心。</p>;
+  if (section === 'pricing' && user?.role !== 'admin') return <p>仅管理员可管理价格设置。</p>;
   if (section === 'pricing') return <ShopPricingPage/>;
   if (section === 'product-design') return <ProductModuleWorkspace active={active} user={user} initialProductId={productId} onDirtyChange={setBuilderDirty}
     onOpenListing={id=>onSectionChange?.('product-listing-admin',{productId:id||''})}/>;
@@ -71,11 +73,11 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   if (section === 'unified-design' || section === 'design') return <UnifiedDesignWorkspace active={active} user={user} onOpenEditor={onOpenDesignEditor} onProductDirty={setBuilderDirty} onOpenProductListing={id=>onSectionChange?.('product-listing-admin',{productId:id||''})}/>;
   if (section === 'orders') return <div className="shop-work">
     <ShopPageHead />
-    <StorefrontOrdersAdmin active={active} onDirtyChange={setOrdersDirty} onGotoReviews={()=>onSectionChange?.('reviews')}/>
+    <StorefrontOrdersAdmin active={active} canWrite={user?.role === 'admin'} onDirtyChange={setOrdersDirty} onGotoReviews={()=>onSectionChange?.('reviews')}/>
   </div>;
   if (section === 'reviews') return <div className="shop-work">
     <ShopPageHead />
-    <StorefrontReviewsAdmin active={active} onDirtyChange={setReviewsDirty}/>
+    <StorefrontReviewsAdmin active={active} canWrite={user?.role === 'admin'} onDirtyChange={setReviewsDirty}/>
   </div>;
   // 官网首页内容（眉题 / 主标题 / 按钮 / 介绍 / 精选产品）：内置设计版式的文案来源
   if (section === 'homepage') return <div className="shop-work">
@@ -100,15 +102,15 @@ export default function CatalogAdminPage({ user, active = true, standalone = fal
   </>;
   return <div className="shop-work">
     <ShopPageHead actions={<>
-      <button type="button" className="btn small" onClick={()=>onSectionChange?.('assets-v2')}>上传图片</button>
+      {user?.role === 'admin' && <button type="button" className="btn small" onClick={()=>onSectionChange?.('assets-v2')}>上传图片</button>}
       {storefrontOrigin && <a className="btn small" href={`${storefrontOrigin}/zh/e-bikes`} target="_blank" rel="noreferrer">查看官网商品目录 ↗</a>}
-      <details className="shop-newwrap">
+      {user?.role === 'admin' && <details className="shop-newwrap">
         <summary className="btn small primary">＋ 新建商品</summary>
         <div className="shop-menu">
           <button type="button" onClick={()=>onCreateProduct?.('vehicle')}><b>新建整车</b><span className="hint" /></button>
           <button type="button" onClick={()=>onCreateProduct?.('part')}><b>新建零配件</b><span className="hint" /></button>
         </div>
-      </details>
+      </details>}
     </>} />
     <ShopProductList products={products} publishedIds={publishedIds} storefrontOrigin={storefrontOrigin} user={user} onOpenProduct={onOpenProduct} onOpenListing={id=>onSectionChange?.('product-design',{productId:id})} onGotoMedia={()=>onSectionChange?.('assets-v2')} onRefresh={reloadProducts}/>
   </div>;

@@ -71,23 +71,23 @@ export default function PortalPage({ user, onLogout, targetSection }) {
   const repairsForVin=vin=>repairHistory.filter(item=>item.vin===vin);
   const refresh=async()=>{setBusy(true);setMessage('');setLoadError('');try{await reload();setMessage('车辆、订单和售后状态已刷新。')}catch(e){setLoadError(e.message)}finally{setBusy(false)}};
   const submit = async e => {
-    e.preventDefault(); setBusy(true); setMessage('');setLoadError('');
+    e.preventDefault(); if (busy) return; setBusy(true); setMessage('');setLoadError('');
     try { const created=await portalRequest('/api/portal/vehicle-requests', 'POST', { vin, note }); setRequests(current=>[created,...current]);setVin(''); setNote('');setMessage('申请已提交，管理员核实并批准后才会显示车辆资料。');try{await reload()}catch(e){setLoadError(e.message);setMessage('申请已提交，但门户状态刷新失败。')} }
     catch (e) { setMessage(e.message); } finally { setBusy(false); }
   };
   const password = async e => {
-    e.preventDefault(); setBusy(true); setMessage('');
+    e.preventDefault(); if (busy) return; setBusy(true); setMessage('');
     try { await portalRequest('/api/portal/password', 'POST', { oldPassword, newPassword }); setOldPassword(''); setNewPassword(''); await onLogout(); }
     catch (e) { setMessage(e.message); } finally { setBusy(false); }
   };
   const submitService = async e => {
-    e.preventDefault(); setBusy(true); setMessage('');setLoadError('');
+    e.preventDefault(); if (busy) return; setBusy(true); setMessage('');setLoadError('');
     try { const created=await portalRequest('/api/portal/service-requests', 'POST', service);const vehicle=vehicles.find(item=>item.id===created.vinId);setServices(current=>[{...created,vin:vehicle?.vin},...current]);setService({ id: uuidv7(), vinId: '', serviceCenterId: '', description: '' });setMessage('服务申请已提交，受理后可查看工单进度。');try{await reload()}catch(e){setLoadError(e.message);setMessage('服务申请已提交，但门户状态刷新失败。')} }
     catch (e) { setMessage(e.message); } finally { setBusy(false); }
   };
   const respondRepairQuote=async(repair,quote,decision)=>{const note=window.prompt(decision==='accepted'?'确认接受此维修报价，可填写说明':'确认拒绝此维修报价，可填写原因','');if(note===null)return;setBusy(true);setMessage('');setLoadError('');try{const result=await portalRequest(`/api/portal/repairs/${encodeURIComponent(repair.id)}/quotes/${encodeURIComponent(quote.id)}/decision`,'POST',{decision,note});const decisionRow=result.after||result;setRepairHistory(current=>current.map(item=>item.id===repair.id?{...item,quotes:item.quotes.map(row=>row.id===quote.id?{...row,decision:decisionRow.decision,decisionNote:decisionRow.note}:row)}:item));setMessage('报价回复已保存。');try{await reload()}catch(e){setLoadError(e.message);setMessage('报价回复已保存，但维修履历刷新失败。')}}catch(e){setMessage(e.message)}finally{setBusy(false)}};
   const submitDealerOrder = async e => {
-    e.preventDefault();setBusy(true);setMessage('');
+    e.preventDefault(); if (busy) return;setBusy(true);setMessage('');
     const payload={items:dealerCart,note:orderNote},storageKey=`alsvid:dealer-order-requests:${user.id}`;
     try{
       const signature=await requestFingerprint(JSON.stringify(payload));

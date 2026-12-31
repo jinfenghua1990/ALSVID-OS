@@ -2580,3 +2580,26 @@ body:has(.compare-dock) .support-consult__fab{bottom:calc(96px + env(safe-area-i
 @media(prefers-reduced-motion:reduce){
   .support-consult__fab,.support-consult__panel,.support-consult__check,.support-consult__dot{animation:none;transition:none}
 }
+
+/* ── 移动端逐键复测修复（2026-12-31）：遮挡避让 / iOS 缩放 / 触控热区 ── */
+/* 页脚不被粘性购买栏盖住：栏浮出时页底留白（与 compare-dock 同口径） */
+body:has(.sticky-purchase-bar.is-visible){padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+/* 咨询面板打开时上移避让粘性栏/dock，不整幅盖 CTA */
+body:has(.sticky-purchase-bar.is-visible) .support-consult__panel{bottom:calc(96px + env(safe-area-inset-bottom,0px));max-height:min(640px,calc(100dvh - 114px))}
+@media(max-width:720px){
+  /* 对比 dock 移动端两行高≈132px，胶囊/面板避让加大 */
+  body:has(.compare-dock) .support-consult__fab{bottom:calc(164px + env(safe-area-inset-bottom,0px))}
+  body:has(.compare-dock) .support-consult__panel{bottom:calc(164px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 182px)}
+  /* iOS 聚焦缩放：表单字号统一 ≥16px（含 !important 15px 处） */
+  .site-footer-newsletter-form input,.collection-filters input[type="search"],.collection-filters select,
+  .search-bar input[type="search"],.support-consult__form input,.support-consult__form textarea,
+  .dealer-searchbar select,.dealer-searchbar input,.account-form input,.account-form select,.account-form textarea{font-size:16px!important}
+  /* 触控热区 ≥44px */
+  .site-footer-newsletter-form input,.site-footer-newsletter-form button{height:44px}
+  .site-header .site-header-actions>a{min-width:44px}
+  .locale-switch--flags summary{min-width:44px;min-height:44px}
+  .compare-dock__chip button{width:44px;height:44px;min-height:44px}
+  .dealer-search-clear{width:44px;height:44px;right:4px}
+  .catalog-category-nav a{min-height:44px}
+}
+.cms-manual-card.is-disabled{opacity:.55;cursor:not-allowed}

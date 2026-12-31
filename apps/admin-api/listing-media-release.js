@@ -26,8 +26,10 @@ function listingPresentationMedia(document) {
  }
  return [...media.values()];
 }
-async function assertWebsiteListingMedia(client,productId,document,objectStorage) {
+async function assertWebsiteListingMedia(client,productId,document,objectStorage,options={}) {
  const required=listingPresentationMedia(document);
+ // 整车零图不发布：前台会回落本地硬编码图掩盖缺图（颜色/车型都可能对不上）。
+ if(options.requireGallery&&!required.some(m=>m.placements.has('gallery')))reject('整车尚未选择主图图集，请先在商品详情装修加入主图后发布');
  if(!required.length)return;
  if(!objectStorage?.head)reject('图片存储未配置，无法核对访客能否加载素材',503);
  const ids=required.map(m=>m.id);

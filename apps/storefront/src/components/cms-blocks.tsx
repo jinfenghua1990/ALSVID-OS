@@ -253,14 +253,20 @@ export function CmsBlocks({ blocks, locale, moduleIds = {}, allowPrimaryHeading 
       return <section className="container cms-manuals" key={block.id} data-module-id={moduleId}>
         {props.heading && <h2>{props.heading}</h2>}
         {docs.length > 0 ? <div className="cms-manuals-grid">
-          {docs.map((doc: any) => <a key={doc.id || doc.title} className="cms-manual-card" href={doc.downloadUrl ? publicApiUrl(doc.downloadUrl) : '#'} download target="_blank" rel="noreferrer">
-            <div className="cms-manual-card__info">
-              <span className="cms-manual-card__badge">{doc.format || 'PDF'}{doc.sizeBytes ? ` · ${(doc.sizeBytes / 1024 / 1024).toFixed(1)} MB` : ''}</span>
-              <strong>{doc.title}</strong>
-              {doc.fileName && <small className="muted">{doc.fileName}</small>}
-            </div>
-            <span className="cms-manual-card__btn">{locale === 'de' ? 'Download' : locale === 'zh' ? '下载' : 'Download'} ↓</span>
-          </a>)}
+          {docs.map((doc: any) => {
+            const inner = <>
+              <div className="cms-manual-card__info">
+                <span className="cms-manual-card__badge">{doc.format || 'PDF'}{doc.sizeBytes ? ` · ${(doc.sizeBytes / 1024 / 1024).toFixed(1)} MB` : ''}</span>
+                <strong>{doc.title}</strong>
+                {doc.fileName && <small className="muted">{doc.fileName}</small>}
+              </div>
+              <span className="cms-manual-card__btn">{doc.downloadUrl ? `${locale === 'zh' ? '下载' : 'Download'} ↓` : (locale === 'de' ? 'Demnächst' : locale === 'zh' ? '即将提供' : 'Coming soon')}</span>
+            </>;
+            // 无下载地址不渲染死链（旧 href="#" 点击开空白页），禁用态展示。
+            return doc.downloadUrl
+              ? <a key={doc.id || doc.title} className="cms-manual-card" href={publicApiUrl(doc.downloadUrl)} download target="_blank" rel="noreferrer">{inner}</a>
+              : <span key={doc.id || doc.title} className="cms-manual-card is-disabled" aria-disabled="true">{inner}</span>;
+          })}
         </div> : <p className="empty-state">{locale === 'de' ? 'Derzeit keine technischen Dokumente oder Handbücher verfügbar.' : locale === 'zh' ? '当前车型暂无相关说明书或技术文档。' : 'No technical documents or manuals available.'}</p>}
       </section>;
     }

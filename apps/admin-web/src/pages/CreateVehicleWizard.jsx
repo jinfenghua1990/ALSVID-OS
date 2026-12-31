@@ -388,14 +388,14 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
       <input className="mono" value={value||COMPLIANCE_STANDARD} readOnly/>
     </div>;
     const pending=!isParamFilled(value);
-    return <div className={'field'+(invalid['spec:'+f.code]?' invalid':'')} key={f.code}>
+    return <div className={'field'+(invalid['spec:'+f.code]?' invalid':'')} key={f.code} id={'spec-field-'+f.code}>
       <label>{f.nameZh}{f.unit?`（${f.unit}）`:''}{f.required?' *':''}
         {pending&&<span className="warn-tag" style={{marginLeft:6}}>待录入</span>}
         {f.dictionaryMissing&&<span className="hint" style={{marginLeft:6}}>字典未建 · 先落主档</span>}
       </label>
       {f.type==='enum'
         ?<select value={value} onChange={e=>{set('specs',{...draft.specs,[f.code]:e.target.value});clearInvalid('spec:'+f.code)}}><option value="">— 待录入 —</option>{f.options.map(o=><option key={o}>{o}</option>)}</select>
-        :<input type={f.type==='number'?'number':'text'} value={value} placeholder="待录入" onChange={e=>{set('specs',{...draft.specs,[f.code]:e.target.value});clearInvalid('spec:'+f.code)}}/>}
+        :<input type={f.type==='number'?'number':'text'} {...(f.type==='number'?{min:'0',step:'any'}:{})} value={value} placeholder="待录入" onChange={e=>{set('specs',{...draft.specs,[f.code]:e.target.value});clearInvalid('spec:'+f.code)}}/>}
     </div>;
   };
   // 清单参数 → 渲染定义：字典有则用字典（类型/选项/必填），没有则用清单定义并标注。
@@ -622,7 +622,17 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
         <p className="hint">缺失标「待录入」，不阻断保存；数值须来自工厂/实测。</p>
         {complianceIssues.length>0&&<div className="notice warn">⚠ 违规风险：{complianceIssues.join('；')}</div>}
         {missingHW.length>0&&<div className="notice">
-          <b>待录入 {missingHW.length} 项</b>：{missingHW.map(x=>x.def.nameZh||x.def.code).join('、')}
+          <b>待录入 {missingHW.length} 项</b>
+          <span style={{display:'inline-flex',flexWrap:'wrap',gap:6,marginLeft:8,verticalAlign:'middle'}}>
+            {missingHW.map(x=><button type="button" key={x.def.code} className="btn small" title={x.def.code}
+              onClick={()=>{const el=document.getElementById('spec-field-'+x.def.code);el?.scrollIntoView({behavior:'smooth',block:'center'});el?.querySelector('input,select')?.focus({preventScroll:true});}}>{x.def.nameZh||x.def.code}</button>)}
+            <button type="button" className="btn small primary" onClick={()=>{
+              const rows=[['车型','参数code','参数名','单位','分组'],...completeness.missing.map(m=>[draft.model||draft.name||'',m.code,m.nameZh,m.unit||'',m.group])];
+              const csv='\uFEFF'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+              const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+              a.download=`待补参数-${draft.model||'vehicle'}.csv`;a.click();URL.revokeObjectURL(a.href);
+            }}>导出待补清单</button>
+          </span>
         </div>}
         {missingHW.length===0&&<div className="notice ok">✔ 深度参数清单已全部录入</div>}
       </div>

@@ -417,8 +417,8 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
                   <span className={'cms-ref-badge is-' + refMode}>{refTag}</span>
                 </div>
                 <div className="cms-tree-item__ops">
-                  <button type="button" className="btn small" disabled={idx === 0} onClick={e => { e.stopPropagation(); moveBlock(idx, -1); }}>↑</button>
-                  <button type="button" className="btn small" disabled={idx === draft.blocks.length - 1} onClick={e => { e.stopPropagation(); moveBlock(idx, 1); }}>↓</button>
+                  <button type="button" className="btn small" disabled={idx === 0} aria-label="上移" onClick={e => { e.stopPropagation(); moveBlock(idx, -1); }}>↑</button>
+                  <button type="button" className="btn small" disabled={idx === draft.blocks.length - 1} aria-label="下移" onClick={e => { e.stopPropagation(); moveBlock(idx, 1); }}>↓</button>
                 </div>
               </div>;
             })}
@@ -441,8 +441,8 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
           {!draft.blocks.length && null}
           {draft.blocks.map((block, index) => record.pageType === 'product_template' && block.componentKey === 'specs' ? null : <div key={block.id} draggable className={'cms-block-wrap' + (block.id === selectedId ? ' is-selected' : '') + (block.visible === false ? ' is-hidden' : '')} onClick={() => setSelectedId(block.id)} onDragStart={e => e.dataTransfer.setData('text/plain', String(index))} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); dropBlock(Number(e.dataTransfer.getData('text/plain')), index); }}>
             <div className="cms-block-bar"><span>{index + 1}. {blockLabel(block)}{block.sharedRef?.mode === 'follow' ? ' [共享·跟随]' : block.sharedRef?.mode === 'pinned' ? ` [共享·v${block.sharedRef.pinnedVersion}]` : ' [独立]'}{block.visible === false ? '（已隐藏）' : ''}{record.pageType === 'product_template' && !PRODUCT_CONTENT_BLOCKS.has(block.componentKey) ? '（旧模块不会发布到商品详情）' : ''}</span><span className="row">
-              <button type="button" className="btn small" onClick={e => { e.stopPropagation(); moveBlock(index, -1); }} disabled={index === 0}>↑</button>
-              <button type="button" className="btn small" onClick={e => { e.stopPropagation(); moveBlock(index, 1); }} disabled={index === draft.blocks.length - 1}>↓</button>
+              <button type="button" className="btn small" onClick={e => { e.stopPropagation(); moveBlock(index, -1); }} disabled={index === 0} aria-label="上移">↑</button>
+              <button type="button" className="btn small" onClick={e => { e.stopPropagation(); moveBlock(index, 1); }} disabled={index === draft.blocks.length - 1} aria-label="下移">↓</button>
               <button type="button" className="btn small" onClick={e => { e.stopPropagation(); patchBlock(block.id, { visible: block.visible === false }); }}>{block.visible === false ? '显示' : '隐藏'}</button>
               <button type="button" className="btn small" onClick={e => { e.stopPropagation(); duplicateBlock(block); }}>复制</button>
               <button type="button" className="btn small" onClick={e => { e.stopPropagation(); removeBlock(block.id); }}>删除</button>

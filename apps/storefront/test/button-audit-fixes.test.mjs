@@ -118,11 +118,12 @@ test('retest: phone/postal blur validation shows red border and trilingual hint'
   const cart = readSrc('components/cart-actions.tsx');
   assert.ok(cart.includes('onBlur={event=>'));
   assert.ok(cart.includes("validateField(field,value)"));
-  assert.ok(cart.includes('aria-invalid={(field===\'phone\'||field===\'postalCode\')&&fieldErrors[field]?true:undefined}'));
+  assert.ok(cart.includes('aria-invalid={fieldErrors[field]?true:undefined}'), 'all checkout fields get red border on error');
   assert.ok(cart.includes('className="cart-field-error" role="alert"'));
   // 失焦与提交共用同一校验规则，德国邮编随国家字段联动复验
-  assert.ok(cart.includes('if(!phoneValid(trimmedDelivery.phone))'));
-  assert.ok(cart.includes('if(!postalValid(trimmedDelivery.postalCode,trimmedDelivery.country))'));
+  assert.ok(cart.includes("fieldMessage(field, field==='email'?trimmedEmail:trimmedDelivery[field"), 'submit uses same fieldMessage rules as blur');
+  assert.ok(cart.includes("if (field === 'phone') return phoneValid(v) ? '' : t.phoneInvalid;"));
+  assert.ok(cart.includes("if (field === 'postalCode') return postalValid(v, country) ? '' : t.postalInvalid;"));
   assert.ok(cart.includes("validateField('postalCode',delivery.postalCode,value)"));
   for (const hint of ['mindestens 7 Ziffern', 'at least 7 digits', '至少 7 位数字', 'Deutschland: 5 Ziffern', 'Germany: 5 digits', '德国为 5 位数字']) {
     assert.ok(cart.includes(hint), hint);

@@ -7,6 +7,7 @@ const globals = read('src/app/globals.css');
 const cart = read('src/components/cart-actions.tsx');
 const shell = read('src/components/account/account-shell.tsx');
 const search = read('src/app/[locale]/search/page.tsx');
+const searchForm = read('src/components/search-form.tsx');
 
 test('cart: step indicator, tile lines, capsule CTA, honest empty state', () => {
   assert.match(cart, /<ol className="transaction-steps"/);
@@ -53,7 +54,8 @@ test('account: capsule nav, tile stats/links, login form panel, logic kept', () 
 });
 
 test('search: capsule search bar, tile results, honest empty states', () => {
-  assert.match(search, /className="collection-filters search-bar" role="search"/);
+  assert.match(searchForm, /className="collection-filters search-bar" role="search"/);
+  assert.match(search, /<SearchForm key=\{query\}/);
   assert.match(globals, /\.search-bar input\[type="search"\]\{min-height:56px;border:0!important;border-radius:999px!important/);
   assert.match(globals, /\.search-bar button\{[^}]*background:var\(--action\)/);
   assert.match(search, /className="collection-card search-card"/);

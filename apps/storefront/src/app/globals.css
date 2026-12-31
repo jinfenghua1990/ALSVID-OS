@@ -2517,3 +2517,23 @@ body:has(.compare-dock){padding-bottom:132px}
   .flow-cta,.flow-skeleton span,.cart-line,.account-stat,.account-link,.search-card,.site-search-pages li{transition:none;animation:none}
   .flow-cta:hover:not(:disabled),.cart-line:hover,.account-stat:hover,.account-link:hover,.search-card:hover,.site-search-pages li:hover{transform:none}
 }
+
+/* 第五块复测：表单自定义校验就近红框 / 数量错误 / 搜索清除×与空提示 */
+.cart-checkout input[aria-invalid="true"],.account-form input[aria-invalid="true"]{outline:2px solid #b3261e;outline-offset:1px;box-shadow:none}
+.cart-qty input[aria-invalid="true"]{outline:2px solid #b3261e!important;outline-offset:1px}
+.cart-qty .cart-field-error{margin-top:6px}
+.purchase-qty-error{color:#b3261e;font-size:13px;line-height:1.4;font-weight:600}
+.purchase-controls .purchase-qty>div:has(input[aria-invalid="true"]){outline:2px solid #b3261e;outline-offset:1px}
+.account-field-error{color:#b3261e;font-size:13px;line-height:1.4;font-weight:600}
+.cart-form-summary{padding:14px 18px;border-radius:16px;background:#fdf5f4;color:#8b3832;font-weight:650}
+.search-bar__field{position:relative;flex:1 1 240px;display:flex;min-width:0}
+.search-bar__field input[type="search"]{flex:1 1 auto;width:100%;min-width:0;padding-inline:26px 52px!important}
+.search-bar__field input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.search-bar__field input[type="search"][aria-invalid="true"]{outline:2px solid #b3261e;outline-offset:1px}
+.search-bar .search-bar__clear{position:absolute;right:7px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:42px;height:42px;min-height:42px;padding:0;border:0;border-radius:50%;background:transparent;color:#555;font-size:24px;line-height:1;font-weight:400;cursor:pointer}
+.search-bar .search-bar__clear:hover{background:#e7e7e1;color:#111}
+.search-empty-error{max-width:860px;margin:-18px 0 30px;padding:14px 18px;border-radius:16px;background:#fdf5f4;color:#8b3832;font-size:14px;font-weight:650}
+@media(max-width:720px){
+  .search-bar__field{flex:1 1 100%}
+  .search-bar button[type="submit"]{flex:1}
+}

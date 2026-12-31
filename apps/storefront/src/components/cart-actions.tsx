@@ -12,11 +12,12 @@ import { openCartDrawerEvent } from './cart-drawer';
 import { uuidv7 } from '@/lib/uuid';
 import { trackEcomEvent } from '@/lib/ecom-events';
 import { colorSwatch, humanColor, mapOfferColors, presentOffers } from '@/lib/offer-presentation';
+import { isValidEmail, quantityErrorKind } from '@/lib/form-validation.mjs';
 
 const copy = {
-  de: { add: 'Zur Anfrage hinzufügen', adding: 'Wird hinzugefügt…', view: 'Anfrage ansehen', error: 'Der Warenkorb konnte nicht aktualisiert werden. Bitte erneut versuchen.', priceUpdated: 'Der Preis wurde aktualisiert. Bitte prüfen Sie den neuen Preis und versuchen Sie es erneut.', unavailable: 'Diese Konfiguration ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.', added: 'Zur Anfrage hinzugefügt', configuration: 'Konfiguration auswählen', quantity: 'Menge', quantityLimit: 'Pro Konfiguration sind höchstens 100 Stück erlaubt.', quantityHint: 'Bitte eine Menge zwischen 1 und 100 eingeben.', limit: 'Der Warenkorb kann höchstens 50 verschiedene Artikel enthalten.' },
-  en: { add: 'Add to request', adding: 'Adding…', view: 'View request', error: 'The cart could not be updated. Please try again.', priceUpdated: 'The price has changed. Review the updated price and try again.', unavailable: 'This configuration is currently unavailable. Please try again later.', added: 'Added to your request', configuration: 'Choose a configuration', quantity: 'Quantity', quantityLimit: 'You can add up to 100 units of each configuration.', quantityHint: 'Enter a quantity between 1 and 100.', limit: 'Your cart can contain up to 50 different items.' },
-  zh: { add: '加入订购申请', adding: '正在加入…', view: '查看申请', error: '购物车更新失败，请重试。', priceUpdated: '商品价格已更新，请核对新价格后重试。', unavailable: '此配置暂不可购买，请稍后重试。', added: '已加入订购申请', configuration: '选择配置', quantity: '数量', quantityLimit: '每种配置最多 100 件。', quantityHint: '请输入 1 到 100 之间的数量。', limit: '购物车最多容纳 50 种不同商品。' },
+  de: { add: 'Zur Anfrage hinzufügen', adding: 'Wird hinzugefügt…', view: 'Anfrage ansehen', error: 'Der Warenkorb konnte nicht aktualisiert werden. Bitte erneut versuchen.', priceUpdated: 'Der Preis wurde aktualisiert. Bitte prüfen Sie den neuen Preis und versuchen Sie es erneut.', unavailable: 'Diese Konfiguration ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.', added: 'Zur Anfrage hinzugefügt', configuration: 'Konfiguration auswählen', quantity: 'Menge', quantityLimit: 'Pro Konfiguration sind höchstens 100 Stück erlaubt.', quantityHint: 'Bitte eine Menge zwischen 1 und 100 eingeben.', qtyEmpty: 'Bitte eine Menge eingeben.', qtyInteger: 'Bitte eine ganze Zahl eingeben.', qtyMin: 'Die Menge muss mindestens 1 sein.', qtyMax: 'Höchstens 100 Stück pro Konfiguration.', limit: 'Der Warenkorb kann höchstens 50 verschiedene Artikel enthalten.' },
+  en: { add: 'Add to request', adding: 'Adding…', view: 'View request', error: 'The cart could not be updated. Please try again.', priceUpdated: 'The price has changed. Review the updated price and try again.', unavailable: 'This configuration is currently unavailable. Please try again later.', added: 'Added to your request', configuration: 'Choose a configuration', quantity: 'Quantity', quantityLimit: 'You can add up to 100 units of each configuration.', quantityHint: 'Enter a quantity between 1 and 100.', qtyEmpty: 'Enter a quantity.', qtyInteger: 'Enter a whole number.', qtyMin: 'Quantity must be at least 1.', qtyMax: 'At most 100 units per configuration.', limit: 'Your cart can contain up to 50 different items.' },
+  zh: { add: '加入订购申请', adding: '正在加入…', view: '查看申请', error: '购物车更新失败，请重试。', priceUpdated: '商品价格已更新，请核对新价格后重试。', unavailable: '此配置暂不可购买，请稍后重试。', added: '已加入订购申请', configuration: '选择配置', quantity: '数量', quantityLimit: '每种配置最多 100 件。', quantityHint: '请输入 1 到 100 之间的数量。', qtyEmpty: '请输入数量。', qtyInteger: '数量须为整数。', qtyMin: '数量至少为 1。', qtyMax: '每种配置最多 100 件。', limit: '购物车最多容纳 50 种不同商品。' },
 } satisfies Record<Locale, Record<string, string>>;
 
 const recoveryUnavailableCopy: Record<Locale, string> = {
@@ -180,7 +181,7 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
     <div className="purchase-price" aria-live="polite">{selectedOffer?money(selectedOffer.unitPrice,selectedOffer.currency):UI.priceOnRequest[locale]}{selectedOffer?.referencePrice&&Number(selectedOffer.referencePrice)>Number(selectedOffer.unitPrice)&&<div className="price-reference"><del>{money(selectedOffer.referencePrice,selectedOffer.currency)}</del><small>{locale==='de'?'Niedrigster Preis der 30 Tage vor der Preisermäßigung':locale==='en'?'Lowest price in the 30 days before the reduction':'降价前30天最低售价'}</small></div>}</div>
     {offers.length>0&&<fieldset className="purchase-variants"><legend>{t.configuration}</legend><div className="variant-options">{offers.map(offer=>{const key=offer.sku+'|'+offer.currency;return <label className={'variant-option'+(selected===key?' selected':'')} key={key}><input type="radio" name={'configuration-'+productId} checked={selected===key} onChange={()=>setSelected(key)}/><span className="variant-option__label"><strong><i className="variant-swatch" aria-hidden="true" style={colorSwatch(offer.color)?{backgroundColor:colorSwatch(offer.color)}:undefined}/>{offer.color?humanColor(offer.color,locale):humanSpec(offer.spec||offer.sku)}</strong><small>{offer.spec?humanSpec(offer.spec):offer.sku}</small></span></label>})}</div><p className="variant-color-note">{locale==='de'?'Die dargestellte Farbe kann je nach Bildschirm leicht abweichen. Die finale Farbe wird im Angebot bestätigt.':locale==='en'?'The colour shown may vary slightly by screen. The final colour is confirmed in the quote.':'屏幕显示的颜色可能略有差异；最终颜色以报价确认为准。'}</p></fieldset>}
     <p className="availability" aria-live="polite">{stock===false?UI.outOfStock[locale]:stock===true?UI.inStockGermany[locale]:UI.availabilityUnknown[locale]}</p>
-    {!compact&&<div className="purchase-qty"><span>{t.quantity}</span><div><button type="button" aria-label="−" disabled={quantity<=1} onClick={()=>setQuantity(n=>Math.max(1,n-1))}>−</button><input aria-label={t.quantity} aria-invalid={!Number.isSafeInteger(quantity)||quantity<1||quantity>100} type="number" inputMode="numeric" min="1" max="100" step="1" value={Number.isNaN(quantity)?'':quantity} onChange={e=>setQuantity(e.target.value===''?NaN:Number(e.target.value))}/><button type="button" aria-label="+" disabled={quantity>=100} onClick={()=>setQuantity(n=>Number.isSafeInteger(n)?Math.min(100,n+1):1)}>+</button></div>{(!Number.isSafeInteger(quantity)||quantity<1||quantity>100)&&<small role="alert">{t.quantityHint}</small>}</div>}
+    {!compact&&<div className="purchase-qty"><span>{t.quantity}</span><div><button type="button" aria-label="−" disabled={quantity<=1} onClick={()=>setQuantity(n=>Math.max(1,n-1))}>−</button><input aria-label={t.quantity} aria-invalid={quantityErrorKind(quantity)?true:undefined} aria-describedby={quantityErrorKind(quantity)?'purchase-qty-error-'+productId:undefined} type="number" inputMode="numeric" min="1" max="100" step="1" value={Number.isNaN(quantity)?'':quantity} onChange={e=>setQuantity(e.target.value===''?NaN:Number(e.target.value))}/><button type="button" aria-label="+" disabled={quantity>=100} onClick={()=>setQuantity(n=>Number.isSafeInteger(n)?Math.min(100,n+1):1)}>+</button></div>{quantityErrorKind(quantity)&&<small id={'purchase-qty-error-'+productId} className="purchase-qty-error" role="alert">{t[({empty:'qtyEmpty',integer:'qtyInteger',min:'qtyMin',max:'qtyMax'} as const)[quantityErrorKind(quantity)!]]}</small>}</div>}
     {/* Only display a current, server-provided quote for this exact selection. */}
     {giftPreview && giftPreview.productId === productId && giftPreview.sku === selectedOffer?.sku && giftPreview.currency === selectedOffer?.currency && giftPreview.quantity === quantity && giftPreview.gifts.length > 0 && <PurchaseGiftSummary locale={locale} preview={giftPreview}/>}
     <button className="button" type="button" onClick={()=>add()} disabled={busy||!selectedOffer||blocked||!Number.isSafeInteger(quantity)||quantity<1||quantity>100}>{busy?t.adding:t.add}</button>
@@ -190,9 +191,9 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
 }
 
 const cartCopy = {
-  de: { title: 'Ihre Anfrage', note: 'Dies ist eine unverbindliche Bestellanfrage. Bestand, Steuern und Versand werden noch bestätigt; eine Zahlung erfolgt nicht.', loading: 'Anfrage wird geladen…', empty: 'Ihre Anfrage ist leer.', browse: 'E-Bikes ansehen', login: 'Melden Sie sich mit einem freigeschalteten Kundenkonto an, um Ihre Bestellanfrage sicher zu senden.', loginButton: 'Anmelden und Anfrage senden', error: 'Anfrage oder Produktdaten konnten nicht geladen werden.', mergeLimit: 'Die Anfrage enthält zu viele Positionen oder Mengen zum Zusammenführen. Die Gastanfrage bleibt gespeichert.', retry: 'Erneut versuchen', remove: 'Entfernen', quantity: 'Anzahl', save: 'Menge speichern', subtotal: 'Zwischensumme', request: 'Bestellanfrage senden', name: 'Name', phone: 'Telefon', country: 'Land', city: 'Stadt', postalCode: 'Postleitzahl', address: 'Adresse', savedAddress: 'Gespeicherte Lieferadresse verwenden', chooseAddress: 'Adresse auswählen', success: 'Ihre Anfrage wurde übermittelt. ALSVID bestätigt Preis, Bestand und Lieferung.', submitError: 'Die Anfrage konnte nicht gesendet werden. Bitte prüfen Sie die Verbindung und versuchen Sie es erneut.', unavailable: 'Ein Produkt oder Preis ist nicht mehr verfügbar. Bitte entfernen Sie es und fügen Sie es erneut hinzu.', quantityHint: 'Bitte eine Menge zwischen 1 und 100 eingeben und speichern.', saveFirst: 'Bitte zuerst die geänderte Menge speichern.', fieldsRequired: 'Bitte alle Felder ausfüllen (keine reinen Leerzeichen).', noteLabel: 'Anmerkung (optional)', phoneInvalid: 'Bitte eine gültige Telefonnummer eingeben (mindestens 7 Ziffern).', postalInvalid: 'Bitte eine gültige Postleitzahl eingeben (Deutschland: 5 Ziffern).' },
-  en: { title: 'Your request', note: 'This is a non-binding order request. Stock, taxes and shipping will be confirmed by ALSVID; no payment is taken.', loading: 'Loading your request…', empty: 'Your request bag is empty.', browse: 'Explore E-Bikes', login: 'Sign in with an approved owner account to securely send your order request.', loginButton: 'Sign in to send request', error: 'The request or product details could not be loaded.', mergeLimit: 'This request has too many items or units to merge. Your guest request remains saved.', retry: 'Try again', remove: 'Remove', quantity: 'Quantity', save: 'Save quantity', subtotal: 'Items subtotal', request: 'Send order request', name: 'Name', phone: 'Phone', country: 'Country', city: 'City', postalCode: 'Postal code', address: 'Address', savedAddress: 'Use a saved shipping address', chooseAddress: 'Choose an address', success: 'Your request was sent. ALSVID will confirm price, stock and delivery.', submitError: 'The request could not be sent. Check your connection and try again.', unavailable: 'A product or price is no longer available. Remove it and add it again.', quantityHint: 'Enter a quantity between 1 and 100, then save.', saveFirst: 'Save the changed quantity first.', fieldsRequired: 'Please complete every field (spaces alone do not count).', noteLabel: 'Note (optional)', phoneInvalid: 'Please enter a valid phone number (at least 7 digits).', postalInvalid: 'Please enter a valid postal code (Germany: 5 digits).' },
-  zh: { title: '询价袋', note: '此为不具约束力的订购申请，库存、税费与运费将由 ALSVID 确认，不会产生付款。', loading: '正在加载询价袋…', empty: '询价袋是空的。', browse: '浏览整车', login: '请使用已开通的车主账号登录，以安全提交订购申请。', loginButton: '登录并提交申请', error: '询价袋或商品数据加载失败。', mergeLimit: '询价袋条目或数量过多，无法合并。访客询价袋仍已保留。', retry: '重试', remove: '移除', quantity: '数量', save: '保存数量', subtotal: '商品小计', request: '提交订购申请', name: '姓名', phone: '电话', country: '国家', city: '城市', postalCode: '邮编', address: '地址', savedAddress: '使用已保存的收货地址', chooseAddress: '选择地址', success: '申请已提交，ALSVID 将确认价格、库存与配送。', submitError: '申请发送失败，请检查网络后重试。', unavailable: '某商品或价格已不可用，请移除后重新添加。', quantityHint: '请输入 1 到 100 之间的数量后保存。', saveFirst: '请先保存已修改的数量。', fieldsRequired: '请完整填写所有字段（不能只填空格）。', noteLabel: '备注（可选）', phoneInvalid: '请输入有效电话号码（至少 7 位数字）。', postalInvalid: '请输入有效邮编（德国为 5 位数字）。' },
+  de: { title: 'Ihre Anfrage', note: 'Dies ist eine unverbindliche Bestellanfrage. Bestand, Steuern und Versand werden noch bestätigt; eine Zahlung erfolgt nicht.', loading: 'Anfrage wird geladen…', empty: 'Ihre Anfrage ist leer.', browse: 'E-Bikes ansehen', login: 'Melden Sie sich mit einem freigeschalteten Kundenkonto an, um Ihre Bestellanfrage sicher zu senden.', loginButton: 'Anmelden und Anfrage senden', error: 'Anfrage oder Produktdaten konnten nicht geladen werden.', mergeLimit: 'Die Anfrage enthält zu viele Positionen oder Mengen zum Zusammenführen. Die Gastanfrage bleibt gespeichert.', retry: 'Erneut versuchen', remove: 'Entfernen', quantity: 'Anzahl', save: 'Menge speichern', subtotal: 'Zwischensumme', request: 'Bestellanfrage senden', name: 'Name', phone: 'Telefon', country: 'Land', city: 'Stadt', postalCode: 'Postleitzahl', address: 'Adresse', savedAddress: 'Gespeicherte Lieferadresse verwenden', chooseAddress: 'Adresse auswählen', success: 'Ihre Anfrage wurde übermittelt. ALSVID bestätigt Preis, Bestand und Lieferung.', submitError: 'Die Anfrage konnte nicht gesendet werden. Bitte prüfen Sie die Verbindung und versuchen Sie es erneut.', unavailable: 'Ein Produkt oder Preis ist nicht mehr verfügbar. Bitte entfernen Sie es und fügen Sie es erneut hinzu.', quantityHint: 'Bitte eine Menge zwischen 1 und 100 eingeben und speichern.', saveFirst: 'Bitte zuerst die geänderte Menge speichern.', fieldsRequired: 'Bitte alle Felder ausfüllen (keine reinen Leerzeichen).', noteLabel: 'Anmerkung (optional)', phoneInvalid: 'Bitte eine gültige Telefonnummer eingeben (mindestens 7 Ziffern).', postalInvalid: 'Bitte eine gültige Postleitzahl eingeben (Deutschland: 5 Ziffern).', requiredField: 'Bitte ausfüllen.', emailInvalid: 'Bitte eine gültige E-Mail-Adresse eingeben.', formInvalid: 'Bitte prüfen Sie die markierten Felder.', qtyEmpty: 'Bitte eine Menge eingeben und speichern.', qtyInteger: 'Die Menge muss eine ganze Zahl sein.', qtyMin: 'Die Menge muss mindestens 1 sein. Zum Entfernen „Entfernen“ wählen.', qtyMax: 'Höchstens 100 Stück pro Konfiguration.', recoveryIdRequired: 'Bitte die Anfragenummer eingeben.', recoveryTokenInvalid: 'Der Wiederherstellungscode hat 64 Zeichen. Bitte vollständig eingeben.' },
+  en: { title: 'Your request', note: 'This is a non-binding order request. Stock, taxes and shipping will be confirmed by ALSVID; no payment is taken.', loading: 'Loading your request…', empty: 'Your request bag is empty.', browse: 'Explore E-Bikes', login: 'Sign in with an approved owner account to securely send your order request.', loginButton: 'Sign in to send request', error: 'The request or product details could not be loaded.', mergeLimit: 'This request has too many items or units to merge. Your guest request remains saved.', retry: 'Try again', remove: 'Remove', quantity: 'Quantity', save: 'Save quantity', subtotal: 'Items subtotal', request: 'Send order request', name: 'Name', phone: 'Phone', country: 'Country', city: 'City', postalCode: 'Postal code', address: 'Address', savedAddress: 'Use a saved shipping address', chooseAddress: 'Choose an address', success: 'Your request was sent. ALSVID will confirm price, stock and delivery.', submitError: 'The request could not be sent. Check your connection and try again.', unavailable: 'A product or price is no longer available. Remove it and add it again.', quantityHint: 'Enter a quantity between 1 and 100, then save.', saveFirst: 'Save the changed quantity first.', fieldsRequired: 'Please complete every field (spaces alone do not count).', noteLabel: 'Note (optional)', phoneInvalid: 'Please enter a valid phone number (at least 7 digits).', postalInvalid: 'Please enter a valid postal code (Germany: 5 digits).', requiredField: 'This field is required.', emailInvalid: 'Please enter a valid email address.', formInvalid: 'Please check the highlighted fields.', qtyEmpty: 'Enter a quantity, then save.', qtyInteger: 'Quantity must be a whole number.', qtyMin: 'Quantity must be at least 1. Use Remove to delete this item.', qtyMax: 'At most 100 units per configuration.', recoveryIdRequired: 'Enter the request number.', recoveryTokenInvalid: 'The recovery code is 64 characters. Please enter it in full.' },
+  zh: { title: '询价袋', note: '此为不具约束力的订购申请，库存、税费与运费将由 ALSVID 确认，不会产生付款。', loading: '正在加载询价袋…', empty: '询价袋是空的。', browse: '浏览整车', login: '请使用已开通的车主账号登录，以安全提交订购申请。', loginButton: '登录并提交申请', error: '询价袋或商品数据加载失败。', mergeLimit: '询价袋条目或数量过多，无法合并。访客询价袋仍已保留。', retry: '重试', remove: '移除', quantity: '数量', save: '保存数量', subtotal: '商品小计', request: '提交订购申请', name: '姓名', phone: '电话', country: '国家', city: '城市', postalCode: '邮编', address: '地址', savedAddress: '使用已保存的收货地址', chooseAddress: '选择地址', success: '申请已提交，ALSVID 将确认价格、库存与配送。', submitError: '申请发送失败，请检查网络后重试。', unavailable: '某商品或价格已不可用，请移除后重新添加。', quantityHint: '请输入 1 到 100 之间的数量后保存。', saveFirst: '请先保存已修改的数量。', fieldsRequired: '请完整填写所有字段（不能只填空格）。', noteLabel: '备注（可选）', phoneInvalid: '请输入有效电话号码（至少 7 位数字）。', postalInvalid: '请输入有效邮编（德国为 5 位数字）。', requiredField: '此项必填。', emailInvalid: '请输入有效的电子邮箱。', formInvalid: '请检查标红的字段。', qtyEmpty: '请输入数量后保存。', qtyInteger: '数量须为整数。', qtyMin: '数量至少为 1；如需删除请点“移除”。', qtyMax: '每种配置最多 100 件。', recoveryIdRequired: '请输入申请编号。', recoveryTokenInvalid: '访客找回码为 64 位，请完整输入。' },
 } satisfies Record<Locale, Record<string, string>>;
 
 const transactionCopy = {
@@ -213,6 +214,7 @@ function amountCents(value: string) {
 }
 
 const guestOrderTokenKey = (id: string) => `alsvid-guest-order-token-v1:${id}`;
+const checkoutDraftKey = 'alsvid-cart-checkout-draft-v1';
 function newGuestOrderToken() {
   return [...crypto.getRandomValues(new Uint8Array(32))].map(value => value.toString(16).padStart(2, '0')).join('');
 }
@@ -251,24 +253,81 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
   const [claimMessage, setClaimMessage] = useState('');
   const [claimBusy, setClaimBusy] = useState(false);
   const flow = transactionCopy[locale];
+  // 步骤切换入浏览器历史（pushState）：后退回上一步而非离开购物车，
+  // 前进回下一步；组件不卸载，表单不丢。成功页仍 replace 成订单 URL。
+  const successRef = useRef(false);
+  successRef.current = success;
   const navigateStep = (next: 1 | 2 | 3) => {
     setStep(next);
-    if(next!==3)window.history.replaceState(null,'','/'+locale+'/cart'+(next===2?'?step=checkout':''));
+    if(next!==3)window.history.pushState({alsvidCartStep:next},'','/'+locale+'/cart'+(next===2?'?step=checkout':''));
     window.scrollTo({top:0,behavior:'auto'});
   };
+  useEffect(() => {
+    if (visualOnly || initialOrderId) return;
+    window.history.replaceState({alsvidCartStep:initialStep},'',window.location.href);
+    const onPopState = (event: PopStateEvent) => {
+      if (successRef.current) return;
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('order')) return;
+      const stateStep = (event.state as {alsvidCartStep?: number} | null)?.alsvidCartStep;
+      setStep(stateStep===2||params.get('step')==='checkout'?2:1);
+      window.scrollTo({top:0,behavior:'auto'});
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [locale, initialStep, initialOrderId, visualOnly]);
   const [delivery, setDelivery] = useState({ name: '', phone: '', country: '', city: '', postalCode: '', address: '', note: '' });
   const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const [lineError, setLineError] = useState('');
+  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
-  // 电话/邮编失焦即时校验：红框 + 字段下三语提示，与提交校验共用同一规则。
-  const [fieldErrors, setFieldErrors] = useState<{ phone?: boolean; postalCode?: boolean }>({});
+  const [recoveryErrors, setRecoveryErrors] = useState<{ id?: string; token?: string }>({});
+  // 表单草稿存 sessionStorage（仅本标签页会话）：后退离开再回来/刷新不丢已填内容，
+  // 提交成功后清除。已恢复的草稿优先于默认收货地址，不被覆盖。
+  const [draftReady, setDraftReady] = useState(false);
+  const hasDraftRef = useRef(false);
+  const clearCheckoutDraft = () => { hasDraftRef.current = false; try { sessionStorage.removeItem(checkoutDraftKey); } catch {} };
+  useEffect(() => {
+    if (visualOnly || initialOrderId) { setDraftReady(true); return; }
+    try {
+      const raw = sessionStorage.getItem(checkoutDraftKey);
+      if (raw) {
+        const draft = JSON.parse(raw) as { delivery?: Record<string, string>; guestEmail?: string; quantities?: Record<string, string> };
+        if (draft.delivery) setDelivery(current => ({ ...current, ...Object.fromEntries(Object.entries(draft.delivery!).filter(([k, v]) => k in current && typeof v === 'string')) }));
+        if (typeof draft.guestEmail === 'string') setGuestEmail(draft.guestEmail);
+        if (draft.quantities && typeof draft.quantities === 'object') setQuantities(Object.fromEntries(Object.entries(draft.quantities).filter(([, v]) => typeof v === 'string')));
+        hasDraftRef.current = Boolean(draft.guestEmail?.trim() || Object.values(draft.delivery || {}).some(v => typeof v === 'string' && v.trim()));
+      }
+    } catch {}
+    setDraftReady(true);
+  }, [visualOnly, initialOrderId]);
+  useEffect(() => {
+    if (!draftReady || visualOnly || success) return;
+    try {
+      const empty = !guestEmail.trim() && !Object.values(delivery).some(v => v.trim()) && !Object.keys(quantities).length;
+      if (empty) sessionStorage.removeItem(checkoutDraftKey);
+      else sessionStorage.setItem(checkoutDraftKey, JSON.stringify({ delivery, guestEmail, quantities }));
+    } catch {}
+  }, [draftReady, visualOnly, success, delivery, guestEmail, quantities]);
+  // 全字段自定义三语校验：红框 + 字段下就近提示，提交时汇总并聚焦首个错误字段；
+  // 表单 noValidate，不再出现随浏览器语言的原生气泡。
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const phoneValid = (value: string) => { const v = value.trim(); return /^\+?[0-9][0-9\s\-()\/]{5,30}$/.test(v) && v.replace(/\D/g, '').length >= 7; };
   const postalValid = (value: string, country: string) => { const v = value.trim(); return /^(de|deutschland|germany|德国)$/i.test(country.trim()) ? /^\d{5}$/.test(v) : /^[A-Za-z0-9][A-Za-z0-9\s-]{2,11}$/.test(v); };
-  const validateField = (field: 'phone' | 'postalCode', value: string, country = delivery.country) => {
-    const valid = field === 'phone' ? phoneValid(value) : postalValid(value, country);
-    setFieldErrors(current => ({ ...current, [field]: !valid }));
-    return valid;
+  const fieldMessage = (field: string, value: string, country = delivery.country) => {
+    const v = value.trim();
+    if (!v) return t.requiredField;
+    if (field === 'email') return isValidEmail(v) ? '' : t.emailInvalid;
+    if (field === 'phone') return phoneValid(v) ? '' : t.phoneInvalid;
+    if (field === 'postalCode') return postalValid(v, country) ? '' : t.postalInvalid;
+    return '';
   };
+  const validateField = (field: string, value: string, country = delivery.country) => {
+    const message = fieldMessage(field, value, country);
+    setFieldErrors(current => { const next = { ...current }; if (message) next[field] = message; else delete next[field]; return next; });
+    return !message;
+  };
+  useEffect(() => { if (formError && !Object.keys(fieldErrors).length) setFormError(''); }, [fieldErrors, formError]);
+  const qtyMessage = (raw: string) => { const kind = quantityErrorKind(raw); return kind ? t[({empty:'qtyEmpty',integer:'qtyInteger',min:'qtyMin',max:'qtyMax'} as const)[kind]] : ''; };
   const money=(cents:number,currency:string)=>new Intl.NumberFormat(locale==='de'?'de-DE':locale==='zh'?'zh-CN':'en-IE',{style:'currency',currency}).format(cents/100);
 
   const load = async () => {
@@ -302,7 +361,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
           const rows: SavedAddress[] = Array.isArray(addresses) ? addresses : [];
           setSavedAddresses(rows);
           const defaultAddress = defaultShippingAddress(rows);
-          if (defaultAddress) {
+          if (defaultAddress && !hasDraftRef.current) {
             setSelectedAddressId(defaultAddress.id);
             setDelivery(current => ({ ...current, ...deliveryFromSavedAddress(defaultAddress) }));
           }
@@ -353,7 +412,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
   };
 
   useEffect(() => { void load(); }, [locale,initialOrderId,visualOnly]);
-  useEffect(() => { setStep(initialOrderId?3:initialStep); }, [initialStep,initialOrderId]);
+  useEffect(() => { if (!success) setStep(initialOrderId?3:initialStep); }, [initialStep,initialOrderId,success]);
   const trackedCheckoutRef = useRef(false);
   useEffect(() => {
     if (step !== 2 || !items.length || trackedCheckoutRef.current) return;
@@ -396,6 +455,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       try{localStorage.removeItem(guestCartKey)}catch{}
       pendingGuestRequest.current = null;
       setPendingGuestOrder(null);
+      clearCheckoutDraft();
       setOrderId(result.id);setSubmittedStatus(result.status);setItems([]);setSuccess(true);setUnclaimedGuestOrder(false);navigateStep(3);window.history.replaceState(null,'','/'+locale+'/cart?order='+encodeURIComponent(result.id));notifyCartChanged();
     } catch (cause) {
       const status = typeof cause === 'object' && cause !== null && 'status' in cause ? Number(cause.status) : 0;
@@ -418,7 +478,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       if (order?.id !== pendingGuestOrder.id || typeof order.status !== 'string') throw new Error('invalid response');
       const recovered = pendingGuestOrder;
       pendingGuestRequest.current = null;
-      setPendingGuestOrder(null);setOrderId(recovered.id);setGuestToken(recovered.token);setSubmittedStatus(order.status);setSuccess(true);setStatus('guest');setStep(3);setUnclaimedGuestOrder(false);
+      setPendingGuestOrder(null);clearCheckoutDraft();setOrderId(recovered.id);setGuestToken(recovered.token);setSubmittedStatus(order.status);setSuccess(true);setStatus('guest');setStep(3);setUnclaimedGuestOrder(false);
       try{sessionStorage.setItem(guestOrderTokenKey(recovered.id),recovered.token)}catch{setGuestStorageWarning(true)}
       if(order.delivery){setDelivery(current=>({...current,...order.delivery}));setGuestEmail(order.delivery.email||'')}
       window.history.replaceState(null,'','/'+locale+'/cart?order='+encodeURIComponent(recovered.id));
@@ -433,9 +493,19 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
     const trimmedDelivery=Object.fromEntries(Object.entries(delivery).map(([k,v])=>[k,v.trim()])) as typeof delivery;
     const trimmedEmail=guestEmail.trim();
     const {note:deliveryNote,...requiredDelivery}=trimmedDelivery;
-    if(Object.values(requiredDelivery).some(v=>!v)||(status==='guest'&&!trimmedEmail)){setFormError(t.fieldsRequired);return}
-    if(!phoneValid(trimmedDelivery.phone)){setFieldErrors(current=>({...current,phone:true}));setFormError(t.phoneInvalid);return}
-    if(!postalValid(trimmedDelivery.postalCode,trimmedDelivery.country)){setFieldErrors(current=>({...current,postalCode:true}));setFormError(t.postalInvalid);return}
+    const errors: Record<string, string> = {};
+    const checkOrder = [...(status==='guest'?['email']:[]),'name','phone','country','city','postalCode','address'];
+    for (const field of checkOrder) {
+      const message = fieldMessage(field, field==='email'?trimmedEmail:trimmedDelivery[field as keyof typeof trimmedDelivery], trimmedDelivery.country);
+      if (message) errors[field] = message;
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      setFormError(t.formInvalid);
+      const first = checkOrder.find(field => errors[field]);
+      window.setTimeout(() => document.getElementById('cart-field-'+first)?.focus(), 0);
+      return;
+    }
     setDelivery(trimmedDelivery); if(status==='guest')setGuestEmail(trimmedEmail);
     setBusy(true); setError(''); setFormError('');
     try {
@@ -470,6 +540,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       const result = await data(await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: orderRequestSignal() }));
       if (!result || result.id !== requestId || typeof result.status !== 'string') throw new Error('invalid response');
       try{sessionStorage.removeItem(key);localStorage.removeItem(key)}catch{}
+      clearCheckoutDraft();
       setOrderId(result.id);setSubmittedStatus(result.status);setItems([]);setSuccess(true);setUnclaimedGuestOrder(false);navigateStep(3);window.history.replaceState(null,'','/'+locale+'/cart?order='+encodeURIComponent(result.id));notifyCartChanged();
     } catch (cause: any) { setError(cause.message === 'unavailable' ? t.unavailable : t.submitError); }
     finally { setBusy(false); }
@@ -484,12 +555,18 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
   };
 
   const recoverGuestOrder=async(event:FormEvent<HTMLFormElement>)=>{
-    event.preventDefault();if(recoveryBusy)return;setRecoveryBusy(true);setRecoveryError('');setError('');
+    event.preventDefault();if(recoveryBusy)return;
+    const id=recoveryId.trim();const token=recoveryToken.trim();
+    const errors: { id?: string; token?: string } = {};
+    if (!id) errors.id = t.recoveryIdRequired;
+    if (!/^[0-9a-f]{64}$/i.test(token)) errors.token = t.recoveryTokenInvalid;
+    setRecoveryErrors(errors);
+    if (Object.keys(errors).length) { window.setTimeout(() => document.getElementById(errors.id?'cart-recovery-id':'cart-recovery-token')?.focus(), 0); return; }
+    setRecoveryBusy(true);setRecoveryError('');setError('');
     try{
-      const id=recoveryId.trim();const token=recoveryToken.trim();
       const order=await data(await fetch('/api/guest/storefront/orders/lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,token}),signal:AbortSignal.timeout(15_000)}));
       if(order?.id!==id||typeof order.status!=='string')throw Error('invalid response');
-      setGuestStorageWarning(false);setOrderId(id);setGuestToken(token);setSubmittedStatus(order.status);setSuccess(true);setStatus('guest');setStep(3);setUnclaimedGuestOrder(false);
+      setGuestStorageWarning(false);clearCheckoutDraft();setOrderId(id);setGuestToken(token);setSubmittedStatus(order.status);setSuccess(true);setStatus('guest');setStep(3);setUnclaimedGuestOrder(false);
       try{sessionStorage.setItem(guestOrderTokenKey(id),token)}catch{setGuestStorageWarning(true)}
       if(order.delivery){setDelivery(current=>({...current,...order.delivery}));setGuestEmail(order.delivery.email||'')}
       window.history.replaceState(null,'','/'+locale+'/cart?order='+encodeURIComponent(id));
@@ -515,7 +592,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
     {!loading && error && <p className="cart-error" role="alert">{error} <button type="button" onClick={() => void load()}>{t.retry}</button></p>}
     {!loading && pendingGuestOrder && !success && <section className="cart-notice" aria-live="polite"><h2>{guestOrderCopy[locale].unknown}</h2><p>{flow.order}: <strong>{pendingGuestOrder.id}</strong></p><p>{guestOrderCopy[locale].recoveryCode}: <strong>{pendingGuestOrder.token}</strong></p><button className="button" type="button" disabled={busy} onClick={() => void checkPendingGuestOrder()}>{guestOrderCopy[locale].check}</button><button className="cart-view-link" type="button" disabled={busy || !pendingGuestRequest.current} onClick={() => pendingGuestRequest.current && void sendGuestOrder(pendingGuestRequest.current)}>{guestOrderCopy[locale].retrySame}</button></section>}
     {!loading && !error && status !== 'ownerOnly' && success && step === 3 && <section className="cart-success" role="status"><h2>{orderStatuses[locale][submittedStatus]||submittedStatus}</h2>{submittedStatus==='submitted'&&<p>{t.success}</p>}<p>{flow.order}: <strong>{orderId}</strong></p>{guestToken&&<p>{guestOrderCopy[locale].recoveryCode}: <strong>{guestToken}</strong></p>}{guestStorageWarning&&<p role="alert">{guestOrderCopy[locale].storageWarning}</p>}{delivery.address&&<p>{delivery.name} · {delivery.address} · {delivery.postalCode} {delivery.city} · {delivery.country}</p>}{delivery.note&&<p>{t.noteLabel}: {delivery.note}</p>}{(status==='guest'||unclaimedGuestOrder)&&<p>{guestOrderCopy[locale].note}</p>}{claimMessage&&<p role="status">{claimMessage}</p>}{unclaimedGuestOrder&&<button className="button" type="button" disabled={claimBusy} onClick={()=>void claimGuestOrder()}>{claimBusy?'…':guestOrderCopy[locale].claim}</button>}{status==='guest'&&<a className="button" href={claimLoginHref}>{locale==='de'?'Anmelden, um die Anfrage zuzuordnen':locale==='en'?'Sign in to link this request':'登录并关联此申请'}</a>}{status==='owner'&&!unclaimedGuestOrder&&<Link className="button" href={`/${locale}/account`}>{flow.orders}</Link>}</section>}
-    {!loading && !error && !success && !items.length && <><section className="cart-notice cart-empty"><p>{t.empty}</p><a className="button" href={`/${locale}/e-bikes`}>{t.browse}</a></section><section className="cart-checkout cart-recovery"><h2>{guestOrderCopy[locale].recoveryTitle}</h2><form onSubmit={recoverGuestOrder}><label>{guestOrderCopy[locale].recoveryId}<input required maxLength={36} autoComplete="off" autoCapitalize="none" spellCheck={false} value={recoveryId} onChange={event=>setRecoveryId(event.target.value)} /></label><label>{guestOrderCopy[locale].recoveryToken}<input required minLength={64} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} value={recoveryToken} onChange={event=>setRecoveryToken(event.target.value)} /></label><button className="button" disabled={recoveryBusy}>{recoveryBusy?'…':guestOrderCopy[locale].recoverySubmit}</button>{recoveryError&&<p role="alert">{recoveryError}</p>}</form></section></>}
+    {!loading && !error && !success && !items.length && <><section className="cart-notice cart-empty"><p>{t.empty}</p><a className="button" href={`/${locale}/e-bikes`}>{t.browse}</a></section><section className="cart-checkout cart-recovery"><h2>{guestOrderCopy[locale].recoveryTitle}</h2><form noValidate onSubmit={recoverGuestOrder}><label>{guestOrderCopy[locale].recoveryId}<input id="cart-recovery-id" aria-required="true" aria-invalid={recoveryErrors.id?true:undefined} aria-describedby={recoveryErrors.id?'cart-recovery-id-error':undefined} maxLength={36} autoComplete="off" autoCapitalize="none" spellCheck={false} value={recoveryId} onChange={event=>{setRecoveryId(event.target.value);if(recoveryErrors.id)setRecoveryErrors(current=>({...current,id:event.target.value.trim()?undefined:t.recoveryIdRequired}))}} />{recoveryErrors.id&&<small id="cart-recovery-id-error" className="cart-field-error" role="alert">{recoveryErrors.id}</small>}</label><label>{guestOrderCopy[locale].recoveryToken}<input id="cart-recovery-token" aria-required="true" aria-invalid={recoveryErrors.token?true:undefined} aria-describedby={recoveryErrors.token?'cart-recovery-token-error':undefined} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} value={recoveryToken} onChange={event=>{setRecoveryToken(event.target.value);if(recoveryErrors.token)setRecoveryErrors(current=>({...current,token:/^[0-9a-f]{64}$/i.test(event.target.value.trim())?undefined:t.recoveryTokenInvalid}))}} />{recoveryErrors.token&&<small id="cart-recovery-token-error" className="cart-field-error" role="alert">{recoveryErrors.token}</small>}</label><button className="button" disabled={recoveryBusy}>{recoveryBusy?'…':guestOrderCopy[locale].recoverySubmit}</button>{recoveryError&&<p role="alert">{recoveryError}</p>}</form></section></>}
     {!loading && !error && !success && step !== 3 && items.length > 0 && <>
       {step===1&&<div className="cart-lines">{items.map((item, index) => {
         const product = details[item.productId]?.product;
@@ -524,17 +601,16 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
         return <article className="cart-line" key={key}>
           {product?.images[0]?.url && (product.images[0].url.startsWith('/') ? <Image src={product.images[0].url} alt="" width={240} height={200} sizes="120px" loading="eager" /> : <img src={product.images[0].url} alt="" width={120} height={100} loading="eager" />)}
           <div className="cart-line-main"><h2>{product?.title || item.sku}</h2><p>{[offer?.spec?humanSpec(offer.spec):'',offer?.color?humanColor(offer.color,locale):''].filter(Boolean).join(' · ') || item.sku}</p><strong>{offer && amountCents(offer.unitPrice)!==null ? money(amountCents(offer.unitPrice)!, offer.currency) : t.unavailable}</strong></div>
-          <label className="cart-qty">{t.quantity}<input type="number" inputMode="numeric" min="1" max="100" step="1" aria-invalid={key in quantities && !(Number.isSafeInteger(Number(quantities[key])) && Number(quantities[key])>=1 && Number(quantities[key])<=100)} value={quantities[key] ?? String(item.quantity)} onChange={event => { setLineError(''); setQuantities(current => ({ ...current, [key]: event.target.value })); }} /></label>
-          <div className="cart-line-actions"><button type="button" disabled={busy} onClick={() => { const quantity = Number(quantities[key] ?? item.quantity); if (Number.isSafeInteger(quantity) && quantity >= 1 && quantity <= 100) { setLineError(''); void save(items.map((row, i) => i === index ? { ...row, quantity } : row)); setQuantities(current => { const next = { ...current }; delete next[key]; return next; }); } else setLineError(t.quantityHint); }}>{t.save}</button><button type="button" disabled={busy} onClick={() => void save(items.filter((_, i) => i !== index))}>{t.remove}</button></div>
+          <label className="cart-qty">{t.quantity}<input type="number" inputMode="numeric" min="1" max="100" step="1" aria-invalid={lineErrors[key]?true:undefined} aria-describedby={lineErrors[key]?'cart-qty-error-'+index:undefined} value={quantities[key] ?? String(item.quantity)} onBlur={event => { if (key in quantities) setLineErrors(current => ({ ...current, [key]: qtyMessage(event.target.value) })); }} onChange={event => { const value = event.target.value; setQuantities(current => ({ ...current, [key]: value })); if (lineErrors[key]) setLineErrors(current => ({ ...current, [key]: qtyMessage(value) })); }} />{lineErrors[key]&&<small id={'cart-qty-error-'+index} className="cart-field-error" role="alert">{lineErrors[key]}</small>}</label>
+          <div className="cart-line-actions"><button type="button" disabled={busy} onClick={() => { const raw = quantities[key] ?? String(item.quantity); const message = qtyMessage(raw); if (!message) { setLineErrors(current => ({ ...current, [key]: '' })); void save(items.map((row, i) => i === index ? { ...row, quantity: Number(raw) } : row)); setQuantities(current => { const next = { ...current }; delete next[key]; return next; }); } else setLineErrors(current => ({ ...current, [key]: message })); }}>{t.save}</button><button type="button" disabled={busy} onClick={() => void save(items.filter((_, i) => i !== index))}>{t.remove}</button></div>
         </article>;
       })}</div>}
       {step===2&&<section className="cart-review" aria-label={flow.review}><h2>{flow.review}</h2>{items.map(item=>{const offer=details[item.productId]?.offers.find(row=>row.sku===item.sku&&row.currency===item.currency);const cents=offer?amountCents(offer.unitPrice):null;return <p className="cart-review__row" key={`${item.productId}|${item.sku}|${item.currency}`}>{details[item.productId]?.product.title||item.sku}{offer?.spec?` · ${humanSpec(offer.spec)}`:''}{offer?.color?` · ${humanColor(offer.color,locale)}`:''} · {item.quantity} × {cents!==null&&offer?money(cents,offer.currency):item.sku}</p>})}</section>}
-      {lineError && step===1 && <p className="cart-error" role="alert">{lineError}</p>}
       {available && [...totals.entries()].map(([currency, cents]) => <p className="cart-subtotal" key={currency}>{t.subtotal} <strong>{money(cents, currency)}</strong></p>)}
       {step===1 && available && currencies.length===1 && <><button className="button flow-cta" type="button" disabled={busy||Object.keys(quantities).length>0} onClick={()=>navigateStep(2)}>{flow.next}</button>{Object.keys(quantities).length>0 && <p role="status">{t.saveFirst}</p>}</>}
       {step===2 && <button type="button" className="cart-view-link" onClick={()=>navigateStep(1)} disabled={busy}>{flow.back}</button>}
       {step===2 && <p className="cart-shipping-note">{flow.shipping}</p>}
-      {step===2 && status !== 'ownerOnly' && available && currencies.length === 1 && !pendingGuestOrder && <form className="cart-checkout" onSubmit={submit}><h2>{t.request}</h2>{status==='owner'&&savedAddresses.some(address=>address.addressType!=='billing')&&<label>{t.savedAddress}<select value={selectedAddressId} onChange={event=>{const id=event.target.value;setSelectedAddressId(id);if(id)applySavedAddress(id)}}><option value="">{t.chooseAddress}</option>{savedAddresses.filter(address=>address.addressType!=='billing').map(address=><option key={address.id} value={address.id}>{address.label||address.recipientName} · {address.city} · {address.countryCode}</option>)}</select></label>}{status==='guest'&&<label>{guestOrderCopy[locale].email}<input type="email" autoComplete="email" required maxLength={254} value={guestEmail} onChange={event=>setGuestEmail(event.target.value)} /></label>}{((Object.keys(delivery) as (keyof typeof delivery)[]).filter(field=>field!=='note')).map(field => <label key={field}>{t[field]}<input required type={field==='phone'?'tel':'text'} inputMode={field==='phone'?'tel':field==='postalCode'?'text':undefined} pattern={field==='phone'?'\\+?[0-9][0-9\\s\\-()\/]{5,30}':undefined} title={field==='phone'?t.phoneInvalid:field==='postalCode'?t.postalInvalid:undefined} autoComplete={{name:'name',phone:'tel',country:'country-name',city:'address-level2',postalCode:'postal-code',address:'street-address'}[field]} maxLength={field === 'address' ? 500 : field === 'phone' ? 80 : field==='postalCode'?40:field==='country'?100:120} value={delivery[field]} aria-invalid={(field==='phone'||field==='postalCode')&&fieldErrors[field]?true:undefined} aria-describedby={(field==='phone'||field==='postalCode')&&fieldErrors[field]?'cart-'+field+'-error':undefined} onBlur={event=>{const value=event.target.value;if(field==='phone'||field==='postalCode'){if(value.trim()||fieldErrors[field])validateField(field,value)}else if(field==='country'&&delivery.postalCode.trim())validateField('postalCode',delivery.postalCode,value)}} onChange={event => { const value=event.target.value; setFormError(''); setDelivery(current => ({ ...current, [field]: value })); if((field==='phone'||field==='postalCode')&&fieldErrors[field])validateField(field,value); if(field==='country'&&fieldErrors.postalCode)validateField('postalCode',delivery.postalCode,value); }} />{(field==='phone'||field==='postalCode')&&fieldErrors[field]&&<small id={'cart-'+field+'-error'} className="cart-field-error" role="alert">{field==='phone'?t.phoneInvalid:t.postalInvalid}</small>}</label>)}<label style={{gridColumn:'1/-1'}}>{t.noteLabel}<textarea name="note" rows={3} maxLength={1000} value={delivery.note} onChange={event=>{setFormError('');setDelivery(current=>({...current,note:event.target.value}))}} /></label>{formError&&<p className="cart-error" role="alert" style={{gridColumn:'1/-1',margin:0}}>{formError}</p>}<button className="button flow-cta" disabled={busy}>{busy ? '…' : t.request}</button></form>}
+      {step===2 && status !== 'ownerOnly' && available && currencies.length === 1 && !pendingGuestOrder && <form className="cart-checkout" noValidate onSubmit={submit}><h2>{t.request}</h2>{formError&&<p className="cart-error cart-form-summary" role="alert" style={{gridColumn:'1/-1',margin:0}}>{formError}</p>}{status==='owner'&&savedAddresses.some(address=>address.addressType!=='billing')&&<label>{t.savedAddress}<select value={selectedAddressId} onChange={event=>{const id=event.target.value;setSelectedAddressId(id);if(id)applySavedAddress(id)}}><option value="">{t.chooseAddress}</option>{savedAddresses.filter(address=>address.addressType!=='billing').map(address=><option key={address.id} value={address.id}>{address.label||address.recipientName} · {address.city} · {address.countryCode}</option>)}</select></label>}{status==='guest'&&<label>{guestOrderCopy[locale].email}<input id="cart-field-email" type="email" inputMode="email" autoComplete="email" aria-required="true" aria-invalid={fieldErrors.email?true:undefined} aria-describedby={fieldErrors.email?'cart-email-error':undefined} maxLength={254} value={guestEmail} onBlur={event=>{if(event.target.value.trim()||fieldErrors.email)validateField('email',event.target.value)}} onChange={event=>{setGuestEmail(event.target.value);if(fieldErrors.email)validateField('email',event.target.value)}} />{fieldErrors.email&&<small id="cart-email-error" className="cart-field-error" role="alert">{fieldErrors.email}</small>}</label>}{((Object.keys(delivery) as (keyof typeof delivery)[]).filter(field=>field!=='note')).map(field => <label key={field}>{t[field]}<input id={'cart-field-'+field} aria-required="true" type={field==='phone'?'tel':'text'} inputMode={field==='phone'?'tel':field==='postalCode'?'text':undefined} autoComplete={{name:'name',phone:'tel',country:'country-name',city:'address-level2',postalCode:'postal-code',address:'street-address'}[field]} maxLength={field === 'address' ? 500 : field === 'phone' ? 80 : field==='postalCode'?40:field==='country'?100:120} value={delivery[field]} aria-invalid={fieldErrors[field]?true:undefined} aria-describedby={fieldErrors[field]?'cart-'+field+'-error':undefined} onBlur={event=>{const value=event.target.value;if(value.trim()||fieldErrors[field])validateField(field,value);if(field==='country'&&delivery.postalCode.trim())validateField('postalCode',delivery.postalCode,value)}} onChange={event => { const value=event.target.value; setDelivery(current => ({ ...current, [field]: value })); if(fieldErrors[field])validateField(field,value); if(field==='country'&&fieldErrors.postalCode)validateField('postalCode',delivery.postalCode,value); }} />{fieldErrors[field]&&<small id={'cart-'+field+'-error'} className="cart-field-error" role="alert">{fieldErrors[field]}</small>}</label>)}<label style={{gridColumn:'1/-1'}}>{t.noteLabel}<textarea name="note" rows={3} maxLength={1000} value={delivery.note} onChange={event=>setDelivery(current=>({...current,note:event.target.value}))} /></label><button className="button flow-cta" disabled={busy}>{busy ? '…' : t.request}</button></form>}
     </>}
   </main>;
 }

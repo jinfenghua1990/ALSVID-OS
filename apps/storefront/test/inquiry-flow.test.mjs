@@ -36,7 +36,7 @@ test('cart quantity and checkout validation give trilingual feedback', () => {
   for (const hint of ['Bitte eine Menge zwischen 1 und 100', 'Enter a quantity between 1 and 100', '请输入 1 到 100']) {
     assert.ok(src.includes(hint), hint);
   }
-  assert.ok(src.includes('setLineError(t.quantityHint)'), 'invalid cart quantity is not silent');
+  assert.ok(src.includes('qtyMessage(raw)') && src.includes('lineErrors[key]'), 'invalid cart quantity errors near the line, not silent');
   assert.ok(src.includes('trimmedDelivery'), 'whitespace-only delivery fields are rejected client-side');
   assert.ok(src.includes("autoComplete={{name:'name'"), 'checkout fields carry autocomplete tokens');
 });

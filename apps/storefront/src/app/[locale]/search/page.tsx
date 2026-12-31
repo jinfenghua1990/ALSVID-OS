@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { searchCmsPage, searchCmsSitemap, searchProducts, type CatalogProduct, type Locale } from '@/lib/alsvid-api';
 import { publicApiUrl } from '@/lib/alsvid-api';
 import { normalizeSiteSearchQuery, siteSearchBatches, siteSearchExcerpt, siteSearchRows, siteSearchTextValues } from '@/lib/site-search';
+import { SearchForm } from '@/components/search-form';
 
 const copy = {
   zh: { title: '全站搜索', placeholder: '搜索商品与内容', submit: '搜索', products: '商品', pages: '内容', empty: '没有找到匹配结果。', emptyHint: '请检查拼写，或换一个更短的关键词试试。', clear: '清除搜索', browseBikes: '浏览整车', browseAccessories: '浏览配件', hint: '输入车型、配件或服务关键词开始搜索。', unavailable: '部分搜索结果暂时无法获取，请稍后重试。', product: '查看商品', page: '查看内容' },
@@ -52,11 +53,7 @@ export default async function SearchPageView({ params, searchParams }: { params:
   return <main className="container catalog site-search flow-page">
     <p className="eyebrow flow-eyebrow">ALSVID / SEARCH</p>
     <h1>{t.title}</h1>
-    <form action={`/${locale}/search`} method="get" className="collection-filters search-bar" role="search">
-      <input type="search" name="q" maxLength={120} defaultValue={query} placeholder={t.placeholder} aria-label={t.placeholder} autoComplete="off" enterKeyHint="search"/>
-      <button type="submit">{t.submit}</button>
-      {query ? <Link className="cart-view-link" href={`/${locale}/search`}>{t.clear}</Link> : null}
-    </form>
+    <SearchForm key={query} locale={locale} initialQuery={query}/>
     {!query ? <section className="cart-notice search-empty"><p>{t.hint}</p><p><Link className="button" href={`/${locale}/e-bikes`}>{t.browseBikes}</Link>{' '}<Link className="cart-view-link" href={`/${locale}/accessories`}>{t.browseAccessories}</Link></p></section> : null}
     {query && available && !productResult?.items.length && !pages.length ? <section className="cart-notice search-empty" role="status"><p><strong>{t.empty}</strong></p><p>{t.emptyHint}</p><p><Link className="button" href={`/${locale}/e-bikes`}>{t.browseBikes}</Link>{' '}<Link className="cart-view-link" href={`/${locale}/search`}>{t.clear}</Link></p></section> : null}
     {query && (productResult?.items.length || pages.length || !available) ? <>

@@ -17,7 +17,7 @@ function toAmountMinor(valueStr) {
 async function getAccessToken(config = {}, fetchImpl) {
   const clientId = String(config.clientId || '').trim();
   const clientSecret = String(config.clientSecret || '').trim();
-  if (!clientId || !clientSecret) throw adapterError('缺少 PayPal clientId 或 clientSecret', 400);
+  if (!clientId || !clientSecret) throw adapterError('支付暂不可用，请稍后重试', 503);
   const auth = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
   const res = await requestJson(`${baseUrl(config)}/v1/oauth2/token`, {
     method: 'POST',
@@ -28,7 +28,7 @@ async function getAccessToken(config = {}, fetchImpl) {
     body: 'grant_type=client_credentials',
   }, fetchImpl);
   if (!res.ok || !res.data?.access_token) {
-    throw adapterError(`PayPal 鉴权失败：${res.data?.error_description || `HTTP ${res.status}`}`, 502);
+    throw adapterError(`PayPal 鉴权失败：HTTP ${res.status}`, 502);
   }
   return res.data.access_token;
 }
@@ -64,7 +64,7 @@ function createPayPalAdapter({ fetchImpl } = {}) {
         }),
       }, fetchImpl);
       if (!res.ok || !res.data?.id) {
-        throw adapterError(`PayPal 创建订单失败：${res.data?.message || `HTTP ${res.status}`}`, 502);
+        throw adapterError(`PayPal 创建订单失败：HTTP ${res.status}`, 502);
       }
       const approveLink = Array.isArray(res.data.links)
         ? (res.data.links.find(l => l.rel === 'approve' || l.rel === 'payer-action')?.href || null)
@@ -156,7 +156,7 @@ function createPayPalAdapter({ fetchImpl } = {}) {
         body: JSON.stringify(body),
       }, fetchImpl);
       if (!res.ok || !res.data?.id) {
-        throw adapterError(`PayPal 退款失败：${res.data?.message || `HTTP ${res.status}`}`, 502);
+        throw adapterError(`PayPal 退款失败：HTTP ${res.status}`, 502);
       }
       return { refundId: res.data.id, status: res.data.status || 'COMPLETED' };
     },

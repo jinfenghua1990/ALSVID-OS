@@ -18,7 +18,7 @@ function klarnaBaseUrl(config = {}) {
 function basicAuth(config = {}) {
   const username = String(config.username || '').trim();
   const password = String(config.password || '').trim();
-  if (!username || !password) throw adapterError('缺少 Klarna username 或 password', 400);
+  if (!username || !password) throw adapterError('支付暂不可用，请稍后重试', 503);
   return `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
 }
 
@@ -68,7 +68,7 @@ function createKlarnaAdapter({ fetchImpl } = {}) {
         }),
       }, fetchImpl);
       if (!res.ok || !res.data?.session_id) {
-        throw adapterError(`Klarna 创建会话失败：${res.data?.error_messages?.[0] || `HTTP ${res.status}`}`, 502);
+        throw adapterError(`Klarna 创建会话失败：HTTP ${res.status}`, 502);
       }
       return {
         providerIntentId: res.data.session_id,

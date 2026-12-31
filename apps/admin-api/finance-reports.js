@@ -5,6 +5,7 @@
  * 金额按币种分列，绝不跨币种相加。
  */
 const { createPool } = require('./db-pool');
+const { isUuidv7 } = require('./uuidv7');
 
 function toCsv(rows, columns) {
   // 公式注入防护：以 = + - @ 开头的文本在 Excel 里会被当公式执行，前置单引号中和。
@@ -102,6 +103,7 @@ function registerFinanceReportRoutes(app, store, governance) {
   });
   app.get('/api/finance/statement/:partnerId', async (req, reply) => {
     if (!guard(req, reply)) return;
+    if (!isUuidv7(String(req.params.partnerId).toLowerCase())) return reply.code(400).send({ error: '合作方编号无效' });
     const rows = await store.statement(req.params.partnerId);
     if (rows === null) return reply.code(500).send({ error: '对账单读取失败' });
     return { data: rows };

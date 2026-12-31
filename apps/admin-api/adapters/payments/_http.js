@@ -32,7 +32,7 @@ function forwardStripeGatewayMethods(delegate, label) {
   return {
     async createIntent(input) {
       const gw = resolveGatewayStripeConfig(input.config);
-      if (!gw.secretKey) throw adapterError(`${label} 转发网关缺少 secretKey`, 400);
+      if (!gw.secretKey) throw adapterError('支付暂不可用，请稍后重试', 503);
       return delegate.createIntent({ ...input, config: gw });
     },
     async confirmWebhook(input) {

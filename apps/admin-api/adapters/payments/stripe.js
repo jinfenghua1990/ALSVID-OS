@@ -79,14 +79,14 @@ function createStripeAdapter({ paymentMethodTypes = ['card'], walletLabel = '', 
         headers: { Authorization: `Bearer ${secretKey}` },
       }, fetchImpl);
       if (!res.ok) {
-        return { ok: false, status: res.status, reason: `${label} 鉴权失败（HTTP ${res.status}）：${res.data?.error?.message || res.text.slice(0, 120)}` };
+        return { ok: false, status: res.status, reason: `${label} 鉴权失败（HTTP ${res.status}）` };
       }
       return { ok: true, status: res.status, reason: `${label} API 连通性验证通过` };
     },
 
     async createIntent({ orderId, amountMinor, currency, metadata = {}, config = {}, idempotencyKey }) {
       const secretKey = String(config.secretKey || '').trim();
-      if (!secretKey) throw adapterError(`缺少 ${label} secretKey`, 400);
+      if (!secretKey) throw adapterError('支付暂不可用，请稍后重试', 503);
       if (!SUPPORTED_CURRENCIES.has(currency)) throw adapterError(`不支持的结算币种：${currency}`, 400);
 
       const fields = {
@@ -108,7 +108,7 @@ function createStripeAdapter({ paymentMethodTypes = ['card'], walletLabel = '', 
         body: encodeForm(fields),
       }, fetchImpl);
       if (!res.ok || !res.data?.id) {
-        throw adapterError(`${label} 创建支付失败：${res.data?.error?.message || `HTTP ${res.status}`}`, 502);
+        throw adapterError(`${label} 创建支付失败：HTTP ${res.status}`, 502);
       }
       return {
         providerIntentId: res.data.id,
@@ -123,7 +123,7 @@ function createStripeAdapter({ paymentMethodTypes = ['card'], walletLabel = '', 
 
     async refund({ providerIntentId, amountMinor, reason, config = {}, idempotencyKey }) {
       const secretKey = String(config.secretKey || '').trim();
-      if (!secretKey) throw adapterError(`缺少 ${label} secretKey`, 400);
+      if (!secretKey) throw adapterError('支付暂不可用，请稍后重试', 503);
       if (!providerIntentId) throw adapterError('缺少 Stripe PaymentIntent ID', 400);
       const res = await requestJson(`${STRIPE_API}/v1/refunds`, {
         method: 'POST',
@@ -140,7 +140,7 @@ function createStripeAdapter({ paymentMethodTypes = ['card'], walletLabel = '', 
         }),
       }, fetchImpl);
       if (!res.ok || !res.data?.id) {
-        throw adapterError(`${label} 发起退款失败：${res.data?.error?.message || `HTTP ${res.status}`}`, 502);
+        throw adapterError(`${label} 发起退款失败：HTTP ${res.status}`, 502);
       }
       return { refundId: res.data.id, status: res.data.status || 'pending' };
     },

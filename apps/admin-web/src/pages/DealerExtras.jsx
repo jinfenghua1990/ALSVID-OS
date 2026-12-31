@@ -16,6 +16,7 @@ export default function DealerExtras({ active = true, onOpenTab }) {
   useEffect(() => { if (active) load(); }, [active, load]);
   if (!data) return <div className={error ? 'error-text' : 'hint'}>{error ? <>{error} <button type="button" className="btn small" onClick={load}>重新加载</button></> : '加载经销聚合…'}</div>;
   return <div>
+    {!!data.errors?.length && <p className="error-text" role="alert">经销聚合部分数据读取失败（{data.errors.join('、')}），下方空值不代表真实为零，请刷新重试。</p>}
     <div className="metric-grid">{TODO.map(([key, label]) =>
       <button key={key} type="button" className="metric-card" onClick={() => onOpenTab(key === 'pendingReturns' ? 'returns' : 'orders')}>
         <span className="metric-label">{label}</span>

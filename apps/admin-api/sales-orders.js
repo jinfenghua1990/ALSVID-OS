@@ -812,13 +812,15 @@ function createSalesOrderStore(url) {
     const list = Array.isArray(ids) ? [...new Set(ids.map((v) => text(String(v), 64)).filter(Boolean))] : [];
     if (!list.length) fail('请先选择要操作的订单');
     if (list.length > 100) fail('单次最多批量操作 100 单');
+    if (!['due', 'ship'].includes(action)) fail(`不支持的批量动作：${action}`);
+    const bulkDueDate = action === 'due' ? dateOnly(payload.dueDate) : null;
+    if (action === 'due' && !bulkDueDate) fail('请填写新的交期');
     const succeeded = [];
     const failed = [];
     for (const id of list) {
       try {
         if (action === 'due') {
-          const dueDate = dateOnly(payload.dueDate);
-          if (!dueDate) fail('请填写新的交期');
+          const dueDate = bulkDueDate;
           const patch = await tx('sales.order.bulk.due', `sales/orders/${id}`, async (client) => {
             const order = (await client.query('SELECT * FROM sales_orders WHERE id::text=$1 OR order_no=$1 FOR UPDATE', [id])).rows[0];
             if (!order) fail('销售订单不存在', 404);
@@ -851,7 +853,7 @@ function createSalesOrderStore(url) {
           fail(`不支持的批量动作：${action}`);
         }
       } catch (error) {
-        failed.push({ id, reason: error.message || '操作失败' });
+        failed.push({ id, reason: error.statusCode || /[\u4e00-\u9fa5]/.test(error.message || '') ? (error.message || '操作失败') : '操作失败，请稍后重试' }); if (!error.statusCode && !/[\u4e00-\u9fa5]/.test(error.message || '')) console.error(JSON.stringify({ level: 'error', code: 'SALES_BULK_ERROR', message: String(error.message || '').slice(0, 300) }));
       }
     }
     return { action, total: list.length, successCount: succeeded.length, failCount: failed.length, succeeded, failed };

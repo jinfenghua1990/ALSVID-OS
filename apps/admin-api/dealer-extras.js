@@ -6,6 +6,7 @@
  */
 const { createPool } = require('./db-pool');
 const { toCsv } = require('./finance-reports');
+const { isUuidv7 } = require('./uuidv7');
 
 function createDealerExtras(url) {
   const pool = createPool(url, { max: 4, connectionTimeoutMillis: 15000 });
@@ -33,7 +34,8 @@ function createDealerExtras(url) {
          LEFT JOIN dealer_orders o ON o.dealer_user_uuid=m.dealer_user_uuid
          GROUP BY c.id,c.name ORDER BY c.name`),
     ]);
-    return { todos: todos?.[0] || null, monthPurchase: month || [], unpaid: unpaid || [], companies: companies || [], generatedAt: new Date().toISOString() };
+    const errors = [['todos', todos], ['monthPurchase', month], ['unpaid', unpaid], ['companies', companies]].filter(([, v]) => v === null).map(([k]) => k);
+    return { todos: todos?.[0] || null, monthPurchase: month || [], unpaid: unpaid || [], companies: companies || [], errors, generatedAt: new Date().toISOString() };
   }
 
   async function statement(companyId) {
@@ -72,6 +74,7 @@ function registerDealerExtraRoutes(app, store) {
   });
   app.get('/api/dealer/statement/:companyId.csv', async (req, reply) => {
     if (!guard(req, reply)) return;
+    if (!isUuidv7(String(req.params.companyId).toLowerCase())) return reply.code(400).send({ error: '经销商编号无效' });
     const rows = await store.statement(req.params.companyId);
     if (rows === null) return reply.code(500).send({ error: '对账单读取失败' });
     reply.header('Content-Type', 'text/csv; charset=utf-8');
@@ -81,6 +84,7 @@ function registerDealerExtraRoutes(app, store) {
   });
   app.get('/api/dealer/reorder-draft/:companyId', async (req, reply) => {
     if (!guard(req, reply)) return;
+    if (!isUuidv7(String(req.params.companyId).toLowerCase())) return reply.code(400).send({ error: '经销商编号无效' });
     const rows = await store.reorderDraft(req.params.companyId);
     if (rows === null) return reply.code(500).send({ error: '复购草稿读取失败' });
     return { data: rows };

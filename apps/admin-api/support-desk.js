@@ -115,6 +115,8 @@ function createSupportDesk(url, env = process.env) {
 
   async function setStatus(actor, id, status) {
     if (!['open', 'pending', 'closed'].includes(status)) fail('状态无效');
+    const { conversations } = await list();
+    if (!conversations.some(c => c.id === id)) fail('会话不存在', 404);
     await emit(actor, 'support.conv.status', id, { id, status });
     return { id, status };
   }

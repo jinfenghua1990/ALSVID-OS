@@ -54,6 +54,8 @@ function createTechSupport(url) {
     return entry;
   }
   async function remove(actor, id) {
+    const { entries } = await list();
+    if (!entries.some(e => e.id === id)) { const err = new Error('条目不存在'); err.statusCode = 404; throw err; }
     await pool.query('INSERT INTO audit_log(actor,action,target,after_json) VALUES($1,$2,$3,$4)',
       [actor, 'tech.entry.delete', `tech-support/${id}`, JSON.stringify({ id })]);
     return { id, deleted: true };
@@ -80,7 +82,7 @@ function registerTechSupportRoutes(app, store) {
   app.delete('/api/tech-support/entries/:id', async (req, reply) => {
     if (!guard(req, reply, true)) return;
     try { return { data: await store.remove(req.user.username, req.params.id) }; }
-    catch (_) { return reply.code(500).send({ error: '删除失败' }); }
+    catch (e) { return reply.code(e.statusCode || 500).send({ error: e.statusCode ? e.message : '删除失败' }); }
   });
 }
 

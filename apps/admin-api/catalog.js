@@ -734,7 +734,7 @@ function createCatalogStore(connectionString) {
       const missingTable = error?.code === '42P01';
       console.error(JSON.stringify({level:'error',code:'LAYOUT_VERSION_RECORD_FAILED',sqlState:error?.code||null,message:String(error?.message||'').slice(0,200)}));
       // 抛出后由 publishStorefrontLayoutDraft 的 catch 回滚整个事务 —— 发布不会生效
-      fail('版本快照保存失败，已取消本次发布（' + (missingTable ? '版本历史表不存在，请先执行迁移 178' : String(error?.message||'未知错误').slice(0,120)) + '）', 500);
+      fail('版本快照保存失败，已取消本次发布' + (missingTable ? '（版本历史表不存在，请先执行迁移 178）' : ''), 500);
     }
   }
   async function layoutVersions(limit=20){

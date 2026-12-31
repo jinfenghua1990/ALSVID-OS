@@ -102,7 +102,7 @@ function sendApiError(reply, e, fallback, defaultStatus = 400, logCode = 'API_ER
   const statusCode = rawStatus >= 400 && rawStatus < 600 ? rawStatus : (e && e.code === '23505' ? 409 : defaultStatus);
   const msg = e && typeof e.message === 'string' ? e.message : '';
   if (statusCode >= 500) logServerError(logCode, { message: msg.slice(0, 300) });
-  return reply.code(statusCode).send({ error: /[\u4e00-\u9fa5]/.test(msg) ? msg : (fallback || STATUS_FALLBACK[statusCode] || '请求无效') });
+  return reply.code(statusCode).send({ error: statusCode >= 500 ? (fallback || '服务暂时不可用，请稍后重试') : /[\u4e00-\u9fa5]/.test(msg) ? msg : (fallback || STATUS_FALLBACK[statusCode] || '请求无效') });
 }
 // 大 JSON 响应 gzip：审计等大响应在局域网/公网访问时能省带宽；localhost 主链路影响小。
 // 审计页的主瓶颈（Neon 跨境拉取）由 listAudit 轻量化 + /api/audit/:id 按需详情解决。
@@ -799,7 +799,7 @@ app.post('/api/products/:id/versions', async (req,reply) => {
   if(req.user.role!=='admin')return reply.code(403).send({error:'仅管理员可创建产品版本'});
   if(!pgProducts)return reply.code(503).send({error:'产品版本需要数据库存储'});
   try{return reply.code(201).send(await pgProducts.createProductVersion(req.params.id,req.body||{}));}
-  catch(e){return reply.code(e.code==='23505'||e.code==='VERSION_CONFLICT'?409:e.message==='产品不存在'?404:400).send({error:e.code==='23505'?'版本名称已存在':e.message});}
+  catch(e){const status=e.code==='23505'||e.code==='VERSION_CONFLICT'?409:e.message==='产品不存在'?404:/[\u4e00-\u9fa5]/.test(e.message||'')?400:500;if(status>=500)logServerError('PRODUCT_VERSION_ERROR',{message:String(e.message||'').slice(0,300)});return reply.code(status).send({error:e.code==='23505'?'版本名称已存在':status>=500?'产品版本创建失败':e.message});}
 });
 
 app.route({ method: ['PUT', 'PATCH'], url: '/api/products/:id', handler: async (req, reply) => {
@@ -875,7 +875,7 @@ app.post('/api/factories',async(req,reply)=>{if(!postgres)return reply.code(503)
 app.patch('/api/factories/:id',async(req,reply)=>{if(!postgres)return reply.code(503).send({error:'工厂服务不可用'});try{return await postgres.updateFactory(req.params.id,req.body||{})}catch(e){return reply.code(e.code==='23505'?409:e.message==='工厂不存在'?404:400).send({error:e.code==='23505'?'工厂名称已存在':e.message==='工厂不存在'||e.message==='工厂资料无效'?e.message:'更新工厂失败'})}});
 app.get('/api/warehouses',async(req,reply)=>inventory?inventory.listWarehouses():reply.code(503).send({error:'库存服务不可用'}));
 app.get('/api/warehouse-locations',async(req,reply)=>inventory?inventory.listLocations(String(req.query.warehouseId||'')||null):reply.code(503).send({error:'库位服务不可用'}));
-const inventoryStocktakeRoute=fn=>async(req,reply)=>{if(req.user?.role!=='admin')return reply.code(403).send({error:'仅管理员可操作库存'});if(!inventory)return reply.code(503).send({error:'库存服务不可用'});try{return await fn(req)}catch(e){const status=e.statusCode|| (e.code==='INVENTORY_STOCKTAKE_PENDING'||e.code==='INVENTORY_LEDGER_PENDING'||e.code==='42P01'?503:e.code==='23505'||e.code==='23514'?409:e.message?.includes('不存在')?404:400);return reply.code(status).send({error:status===503?'库存服务或迁移不可用':e.message||'库存操作失败'})}};
+const inventoryStocktakeRoute=fn=>async(req,reply)=>{if(req.user?.role!=='admin')return reply.code(403).send({error:'仅管理员可操作库存'});if(!inventory)return reply.code(503).send({error:'库存服务不可用'});try{return await fn(req)}catch(e){const status=e.statusCode|| (e.code==='INVENTORY_STOCKTAKE_PENDING'||e.code==='INVENTORY_LEDGER_PENDING'||e.code==='42P01'?503:e.code==='23505'||e.code==='23514'?409:e.message?.includes('不存在')?404:400);if(status>=500||e.code==='23514')logServerError('INVENTORY_STOCKTAKE_ERROR',{code:e.code||null,message:String(e.message||'').slice(0,300)});return reply.code(status).send({error:status===503?'库存服务或迁移不可用':e.code==='23514'?'库存数据冲突，请刷新后重试':status>=500?'库存操作失败':/[\u4e00-\u9fa5]/.test(e.message||'')?e.message:'库存操作失败'})}};
 app.get('/api/stocktakes',inventoryStocktakeRoute(()=>inventory.listStocktakes()));
 app.get('/api/stocktakes/items',inventoryStocktakeRoute(()=>inventory.listStocktakeItems()));
 app.get('/api/inventory/non-sku-reservations',inventoryStocktakeRoute(()=>inventory.listNonSkuReservations()));

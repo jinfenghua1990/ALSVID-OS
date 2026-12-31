@@ -55,11 +55,11 @@ export default function VehicleAssetPage({active=true}){
       <div>
         <div className="prod-head__eyebrow">VEHICLE ASSET LEDGER</div>
         <h2>整车台账</h2>
-        <p className="hint">按 VIN 逐台追踪「这台车算谁的」：实体仓在库、虚拟仓待出库、国际在途、买方持有。状态随销售订单推进自动流转。</p>
+        <p className="hint">按 VIN 追踪归属，随订单自动流转。</p>
       </div>
       <div className="prod-head__actions">
         <label className="field" style={{maxWidth:280}}><input type="search" placeholder="VIN / SKU / 生产单 / 销售单 / 客户" value={query} onChange={event=>setQuery(event.target.value)}/></label>
-        <button className="btn" onClick={exportAssets} disabled={!rows.length}>导出台账</button><button className="btn" disabled={loading} onClick={load}>{loading?'刷新中…':'刷新'}</button>
+        <button type="button" className="btn" onClick={exportAssets} disabled={!rows.length}>导出台账</button><button type="button" className="btn" disabled={loading} onClick={load}>{loading?'刷新中…':'刷新'}</button>
       </div>
     </header>
 
@@ -107,7 +107,7 @@ export default function VehicleAssetPage({active=true}){
           <td>{day(row.shipped_at)}<small className="block">{row.tracking_no||''}</small></td>
           <td>{day(row.delivered_at)}</td>
         </tr>)}</tbody>
-      </table></div>:<p className="hint">还没有车辆资产。在「B2B渠道」把订单推进到「完工交货」并登记 VIN，这里就会出现这台车，并随出运/妥投自动改变归属。</p>)}
+      </table></div>:<p className="hint">暂无车辆资产。订单完工交货并登记 VIN 后出现。</p>)}
     </section>
   </div>;
 }

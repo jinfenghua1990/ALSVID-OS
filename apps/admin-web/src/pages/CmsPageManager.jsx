@@ -329,7 +329,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     onBack?.();
   };
 
-  if (!canEdit) return <section className="card"><h3>页面管理</h3><p className="hint" /></section>;
+  if (!canEdit) return <section className="card"><h3>页面管理</h3></section>;
 
   if (mode === 'editor' && record) {
     const selected = draft.blocks.find(block => block.id === selectedId) || null;
@@ -383,7 +383,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
         <label className="row"><input type="checkbox" checked={Boolean(fixedSpec)} onChange={e => e.target.checked ? setFixedSpec({ bindings: { productId: '', fieldSet: 'public_specs', fieldCodes: [] } }) : edit({ ...draft, blocks: draft.blocks.map(block => block.componentKey === 'specs' ? { ...block, visible: false } : block) })}/> 从整车主档读取技术参数</label>
         {fixedSpec && <BlockProps block={fixedSpec} media={media} videos={videos} products={products} fields={fields} pageType="product_template" locale={record.locale} onProps={patch => setFixedSpec({ props: { ...fixedSpec.props, ...patch } })} onBindings={patch => setFixedSpec({ bindings: { ...fixedSpec.bindings, ...patch } })}/>}
         <label>用户评价样式<select value={draft.productLayout?.reviews || 'list'} onChange={event => updateProductLayout({ reviews: event.target.value })}><option value="list">列表</option><option value="cards">卡片</option></select></label>
-        <p className="hint">配送与质保文案在单个商品的官网发布资料中维护；适配配件从产品研发的车型适配关系读取。</p>
+        <p className="hint">配送/质保在商品发布资料维护。</p>
       </section>}
       {preview ? <div className={'cms-preview' + deviceClass}>
         {record.pageType === 'product_template' && <div className="cms-product-fixed-preview">
@@ -423,7 +423,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
               </div>;
             })}
           </div> : <>
-            {record.pageType === 'product_template' && <p className="hint">图库、标题、SKU、价格、加购、参数、配送、质保、适配配件与评价由固定业务模块呈现；下方仅编排图文、视频、卖点与营销内容。</p>}
+            {record.pageType === 'product_template' && <p className="hint">固定业务模块自动呈现；下方编排图文/视频/卖点。</p>}
             {paletteGroups.map(group => <div key={group.title} className="cms-palette-group">
               <p className="cms-palette-group__title">{group.title}</p>
               {group.items.map(item => <button type="button" key={group.title + item.label}
@@ -438,7 +438,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
           </>}
         </aside>
         <div className={'cms-canvas' + deviceClass}>
-          {!draft.blocks.length && <p className="hint" />}
+          {!draft.blocks.length && null}
           {draft.blocks.map((block, index) => record.pageType === 'product_template' && block.componentKey === 'specs' ? null : <div key={block.id} draggable className={'cms-block-wrap' + (block.id === selectedId ? ' is-selected' : '') + (block.visible === false ? ' is-hidden' : '')} onClick={() => setSelectedId(block.id)} onDragStart={e => e.dataTransfer.setData('text/plain', String(index))} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); dropBlock(Number(e.dataTransfer.getData('text/plain')), index); }}>
             <div className="cms-block-bar"><span>{index + 1}. {blockLabel(block)}{block.sharedRef?.mode === 'follow' ? ' [共享·跟随]' : block.sharedRef?.mode === 'pinned' ? ` [共享·v${block.sharedRef.pinnedVersion}]` : ' [独立]'}{block.visible === false ? '（已隐藏）' : ''}{record.pageType === 'product_template' && !PRODUCT_CONTENT_BLOCKS.has(block.componentKey) ? '（旧模块不会发布到商品详情）' : ''}</span><span className="row">
               <button type="button" className="btn small" onClick={e => { e.stopPropagation(); moveBlock(index, -1); }} disabled={index === 0}>↑</button>
@@ -483,7 +483,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
         </aside>
       </div>}
       {tplModalOpen && <div className="cms-modal" role="dialog" aria-label="页面模板库"><div className="cms-modal-body"><div className="row" style={{ justifyContent: 'space-between' }}><h3>页面及商品模板库</h3><button type="button" className="btn small" onClick={() => setTplModalOpen(false)}>关闭</button></div>
-        <p className="hint">套用模板会更新当前页面草稿的模块布局（共享引用将保留同步关系，商品模板固定业务区与购买区不受影响）。</p>
+        <p className="hint">套用更新草稿布局，固定业务区不受影响。</p>
         {draft.templateMeta?.templateName && <p className="hint">当前页面已关联模板：<strong>{draft.templateMeta.templateName}</strong></p>}
         <table className="table"><thead><tr><th>模板名称</th><th>适用类型</th><th>组件数</th><th>关联页面数</th><th>操作</th></tr></thead><tbody>
           {templates.map(tpl => <tr key={tpl.id}>
@@ -499,7 +499,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
         </tbody></table>
       </div></div>}
       {versions && <div className="cms-modal" role="dialog" aria-label="历史版本"><div className="cms-modal-body"><div className="row" style={{ justifyContent: 'space-between' }}><h3>历史版本</h3><button type="button" className="btn small" onClick={() => setVersions(null)}>关闭</button></div>
-        <p className="hint">版本按时间标识，保留全部历史快照，不删除旧记录。载入历史版本只会更新草稿，发布前仍须通过六项预览审核。</p>
+        <p className="hint">历史全保留；载入只改草稿，发布须六项审核。</p>
         <table className="table"><thead><tr><th>时间</th><th>类型</th><th>状态</th><th>操作人</th><th>操作</th></tr></thead><tbody>{versions.map(version => <tr key={version.version}><td className="pg-time">{fmtTime(version.createdAt)}</td><td>{version.version === record.publishedVersion ? '发布' : '草稿'}</td><td>{version.version === record.publishedVersion ? <span className="pg-pub">当前线上</span> : <span className="muted">历史版本</span>}</td><td>{version.createdBy || '—'}</td><td><button type="button" className="btn small" disabled={busy || dirty || version.version === record.publishedVersion} onClick={() => rollback(version.version)}>回滚到此版本</button></td></tr>)}</tbody></table>
       </div></div>}
       {reviewPage && <CmsHomeReleaseReview key={`${reviewPage.id}:${reviewPage.revision}`} page={reviewPage} onClose={() => setReviewPage(null)} onPublished={updated => { setRecord(updated); setReviewPage(null); notify(updated.storefrontRevalidate?.ok ? '六项审核通过，页面已发布且前台缓存刷新成功。' : '页面已发布；前台缓存刷新尚未确认，请独立检查。'); }} />}
@@ -507,7 +507,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   }
 
   return <section className="card">
-    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}><div><h3>页面管理</h3><p className="hint" /></div><button type="button" className="btn primary" onClick={() => setCreateOpen(true)}>+ 新建页面</button></div>
+    <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}><div><h3>页面管理</h3></div><button type="button" className="btn primary" onClick={() => setCreateOpen(true)}>+ 新建页面</button></div>
     <div className="media-toolbar">
       <input type="search" value={filters.q} placeholder="搜索页面名称或路径" onChange={e => setFilters({ ...filters, q: e.target.value })}/>
       <select value={filters.type} onChange={e => setFilters({ ...filters, type: e.target.value })}><option value="">全部类型</option>{PAGE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
@@ -560,7 +560,7 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
     <label>正文<textarea rows={5} maxLength={4000} value={props.body || ''} onChange={e => onProps({ body: e.target.value })}/></label>
     <label>图片<select value={props.imageId || ''} onChange={e => onProps({ imageId: e.target.value })}><option value="">不选择图片</option>{media.map(asset => <option key={asset.id} value={asset.id}>{asset.label || asset.fileName || asset.id}</option>)}</select></label>
     <label>图片位置<select value={props.imageSide || 'right'} onChange={e => onProps({ imageSide: e.target.value })}><option value="right">左文右图</option><option value="left">左图右文</option></select></label>
-    <p className="hint" />
+    
   </div>;
   if (componentKey === 'image') return <div className="cms-fields">
     <label>图片素材<select value={props.imageId || ''} onChange={e => onProps({ imageId: e.target.value })}><option value="">选择图片</option>{media.map(asset => <option key={asset.id} value={asset.id}>{asset.label || asset.fileName || asset.id}</option>)}</select></label>
@@ -595,12 +595,12 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
     <label>标题<input value={props.title || ''} maxLength={180} onChange={e => onProps({ title: e.target.value })}/></label>
     <label>页面视频素材<select required value={props.videoId || ''} onChange={e => onProps({ videoId: e.target.value })}><option value="">选择 MP4 / WebM 视频</option>{videos.map(asset => <option key={asset.id} value={asset.id}>{asset.label || asset.fileName || asset.id}</option>)}</select></label>
     <label>说明文字<textarea rows={3} maxLength={600} value={props.caption || ''} onChange={e => onProps({ caption: e.target.value })}/></label>
-    {!videos.length && <p className="hint">请先在素材库上传并归类到“页面素材”的 MP4 或 WebM 视频。</p>}
+    {!videos.length && <p className="hint">先在素材库上传 MP4/WebM 并归类「页面素材」。</p>}
   </div>;
   if (componentKey === 'productGallery') return <div className="cms-fields">
     <label>标题<input value={props.heading || ''} maxLength={120} onChange={e => onProps({ heading: e.target.value })}/></label>
     <div><strong>关联商品（最多 8 个）</strong>{products.map(product => <label key={product.id} className="row" style={{ justifyContent: 'flex-start', gap: 8 }}><input type="checkbox" checked={(bindings.productIds || []).some(id => id === product.productId || id === product.id)} onChange={e => onBindings({ productIds: [...(bindings.productIds || []).filter(id => id !== product.productId && id !== product.id), ...(e.target.checked ? [product.productId] : [])] })}/><span>{product.title}</span></label>)}</div>
-    <p className="hint" />
+    
   </div>;
   if (componentKey === 'specs') {
     const availableFields = fields.filter(field => field.enabled && field.shopVisible && field.level === 'product' &&
@@ -632,7 +632,7 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
             <span>{fieldLabel(field)}{field.unit ? '（' + field.unit + '）' : ''}</span>
           </label>)}
         </div>
-        {!availableFields.length && <p className="hint">没有可展示的公开整车参数。请先在整车产品字段字典中启用「商城可见」。</p>}
+        {!availableFields.length && <p className="hint">暂无公开参数，去字段字典启用「商城可见」。</p>}
       </div>
       <p className="hint">{pageType === 'product_template' && !bindings.productId ? '此模块会自动读取当前商品的整车产品参数；修改整车产品参数后，所有引用页面同步显示最新值。' : '参数值只来自整车产品主档，装修模块不保存重复参数。'}</p>
     </div>;
@@ -675,7 +675,7 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
         <option value="">当前页面商品或请选择</option>
         {products.map(product => <option key={product.id} value={product.productId}>{product.title}</option>)}
       </select></label>}
-    <p className="hint">仅拉取车主签收后的真实评价与品牌回复；评分统计由系统实时计算。</p>
+    <p className="hint">仅签收后真实评价；评分实时计算。</p>
   </div>;
   if (componentKey === 'accessories') return <div className="cms-fields">
     <label>模块标题<input value={props.heading || ''} maxLength={120} onChange={e => onProps({ heading: e.target.value })}/></label>
@@ -686,7 +686,7 @@ function BlockProps({ block, media, videos, products, fields = [], pageType = 'c
         <option value="">当前页面车型或请选择</option>
         {products.map(product => <option key={product.id} value={product.productId}>{product.title}</option>)}
       </select></label>}
-    <p className="hint">仅展示与该车型建立适配关联且在当前语言已发布的配件，真实价格与库存。</p>
+    <p className="hint">仅已适配且本语言已发布配件。</p>
   </div>;
   if (componentKey === 'manuals') {
     const docs = Array.isArray(props.items) ? props.items : [];

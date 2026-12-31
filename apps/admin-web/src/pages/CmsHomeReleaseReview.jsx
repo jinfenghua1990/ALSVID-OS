@@ -52,13 +52,13 @@ export default function CmsHomeReleaseReview({ page, onPublished, onClose }) {
   return <div style={{ position: 'fixed', zIndex: 10000, inset: 0, overflow: 'auto', padding: '2vh 2vw', background: '#172019a8' }}>
     <section className="udw-review" role="dialog" aria-modal="true" aria-label={`${pageLabel}发布审核`} style={{ maxWidth: 1500, margin: '0 auto', background: '#fff' }}>
       <div className="udw-top"><h3>{pageLabel}发布审核 · {completed}/6</h3><div className="udw-tabs">
-        <button className="btn" disabled={busy} onClick={onClose}>关闭</button><button className="btn" disabled={busy} onClick={start}>{session ? '重新开始' : '加载六项预览'}</button><button className="btn primary" disabled={busy || completed !== 6} onClick={publish}>确认发布</button>
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>关闭</button><button type="button" className="btn" disabled={busy} onClick={start}>{session ? '重新开始' : '加载六项预览'}</button><button type="button" className="btn primary" disabled={busy || completed !== 6} onClick={publish}>确认发布</button>
       </div></div>
       <p className="hint">本次仅发布 {LANG[page.locale]}「{page.name || pageLabel}」草稿（{page.path}）。六项均须在真实商城中核对；草稿更新后需重新审核。</p>
       {error && <p role="alert" className="error-text">{error}</p>}
       {session && slot && <>
-        <div className="udw-tabs">{session.slots.map((item, index) => { const itemKey = `${item.locale}:${item.device}`; return <button key={itemKey} className={'btn small' + (index === active ? ' primary' : '')} onClick={() => setActive(index)}>{LANG[item.locale]} {item.device === 'desktop' ? 'PC' : '移动端'} · {receipts[itemKey] ? '已确认' : '待确认'}</button>; })}</div>
-        <div className="udw-top"><small>{slot.draft ? `本次${pageLabel}草稿` : `当前正式${pageLabel}`} · {slot.device === 'mobile' ? '390px' : '1200px'} 宽</small><button className="btn small" disabled={busy} onClick={() => { setReceipts(old => { const next = { ...old }; delete next[key]; return next; }); setReload(value => value + 1); }}>重新加载此项</button></div>
+        <div className="udw-tabs">{session.slots.map((item, index) => { const itemKey = `${item.locale}:${item.device}`; return <button type="button" key={itemKey} className={'btn small' + (index === active ? ' primary' : '')} onClick={() => setActive(index)}>{LANG[item.locale]} {item.device === 'desktop' ? 'PC' : '移动端'} · {receipts[itemKey] ? '已确认' : '待确认'}</button>; })}</div>
+        <div className="udw-top"><small>{slot.draft ? `本次${pageLabel}草稿` : `当前正式${pageLabel}`} · {slot.device === 'mobile' ? '390px' : '1200px'} 宽</small><button type="button" className="btn small" disabled={busy} onClick={() => { setReceipts(old => { const next = { ...old }; delete next[key]; return next; }); setReload(value => value + 1); }}>重新加载此项</button></div>
         <div style={{ height: '70vh', overflow: 'auto', background: '#eee' }}><iframe key={`${key}:${reload}`} ref={frame} title={`${LANG[slot.locale]} ${slot.device} ${pageLabel}审核预览`} src={src} referrerPolicy="no-referrer" style={{ width: slot.device === 'mobile' ? 390 : 1200, minWidth: slot.device === 'mobile' ? 390 : 1200, height: '100%', display: 'block', margin: 'auto', border: 0, background: '#fff' }} /></div>
       </>}
     </section>

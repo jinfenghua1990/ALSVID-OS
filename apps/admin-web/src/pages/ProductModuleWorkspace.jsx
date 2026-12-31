@@ -77,7 +77,7 @@ export default function ProductModuleWorkspace({ active = true, user, initialPro
       <div className="row">{modules.map(module => <button key={module.id} type="button" className="btn small"
         onClick={() => setEditing(module.id)}>{designDisplayCode(module.id)} · {module.label}</button>)}</div>
     </section>)}
-    {current && <details className="udw-review"><summary>系统模块与商品公共模板</summary><p className="hint">这些内容由系统、评价管理或现有公共模板维护；不会随单个车型的装修版本一起切换。</p><ul>{[...PRODUCT_MANAGED_REFERENCE,...PRODUCT_TEMPLATE_REFERENCE].map(([code,label])=><li key={code}>{code} · {label}</li>)}</ul></details>}
+    {current && <details className="udw-review"><summary>系统模块与商品公共模板</summary><p className="hint">由系统/公共模板维护，不随车型版本切换。</p><ul>{[...PRODUCT_MANAGED_REFERENCE,...PRODUCT_TEMPLATE_REFERENCE].map(([code,label])=><li key={code}>{code} · {label}</li>)}</ul></details>}
     {onOpenListing && <button type="button" className="btn small" onClick={() => onOpenListing(current?.productId || initialProductId)}>商品资料与上架管理</button>}
   </section>;
 }

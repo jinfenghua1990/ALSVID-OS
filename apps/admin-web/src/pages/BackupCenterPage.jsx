@@ -114,7 +114,7 @@ export default function BackupCenterPage() {
       <div>
         <div className="prod-head__eyebrow">DATA SECURITY CENTER</div>
         <h2>数据安全中心</h2>
-        <p className="hint">统一查看正式库、第一备份和第二备份。版本号统一采用北京时间 YYYY.MMDD.HHmm。</p>
+        <p className="hint">正式库 + 双备份 · 版本号北京时间</p>
       </div>
       <div className="prod-head__actions">
         <button className="btn small" type="button" disabled={loading} onClick={load}>{loading ? '检查中…' : '刷新状态'}</button>
@@ -127,7 +127,7 @@ export default function BackupCenterPage() {
       <div><span>版本时区</span><strong>Asia/Shanghai</strong></div>
       <div><span>版本示例</span><strong className="backup-version">2026.1204.2309</strong></div>
     </section>
-    <p className="hint backup-schedule-note">第一备份每小时自动执行；Google Drive 每天归档一次，归档失败后下一小时自动重试。</p>
+    <p className="hint backup-schedule-note">一备每小时；Drive 每日归档，失败次时重试。</p>
 
     {error && <section className="card backup-notice" role="alert"><strong>备份状态暂不可用</strong><p className="hint">{error}</p></section>}
     {loading && !overview && <section className="card"><p className="hint">正在读取实际备份状态…</p></section>}

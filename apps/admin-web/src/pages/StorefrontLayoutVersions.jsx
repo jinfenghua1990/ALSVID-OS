@@ -121,7 +121,7 @@ export default function StorefrontLayoutVersions({ currentVersion, onRolledBack 
 
     {!state.available && <div className="vl-msg vl-error">
       <strong>版本历史不可用：</strong>{state.reason || '版本历史表尚未建立'}
-      <br />在迁移 178 执行前，发布不会留下可回滚的快照。正式上线前必须完成该迁移并开启严格模式。
+      <br />迁移 178 前无回滚快照，上线前须完成。
     </div>}
 
     {state.available && !state.items.length && <p className="hint vl-empty">还没有版本记录。保存版本或发布后这里会出现快照。</p>}

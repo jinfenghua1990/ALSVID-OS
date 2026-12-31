@@ -82,9 +82,9 @@ export default function ProductTemplateReleaseReview({ page, previewScope, produ
     <div className="udw-top">
       <h3>商品页面发布审核 · {completed}/6</h3>
       <div className="udw-tabs">
-        <button className="btn" disabled={busy} onClick={onClose}>关闭</button>
-        <button className="btn" disabled={busy} onClick={start}>{session ? '重新开始' : '加载六项预览'}</button>
-        <button className="btn primary" disabled={busy || completed !== 6} onClick={publish}>确认发布</button>
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>关闭</button>
+        <button type="button" className="btn" disabled={busy} onClick={start}>{session ? '重新开始' : '加载六项预览'}</button>
+        <button type="button" className="btn primary" disabled={busy || completed !== 6} onClick={publish}>确认发布</button>
       </div>
     </div>
     <p className="hint">审核范围：{previewScope === 'listing' ? '商品列表模板' : `商品详情公共模板 · ${productId}`}。本次草稿按中文、英文、德文及 PC、移动端各核对一次；草稿修改后必须重新审核。</p>
@@ -92,9 +92,9 @@ export default function ProductTemplateReleaseReview({ page, previewScope, produ
     {session && slot && <>
       <div className="udw-tabs">{session.slots.map((item, index) => {
         const itemKey = `${item.locale}:${item.device}`;
-        return <button key={itemKey} className={'btn small' + (index === active ? ' primary' : '')} onClick={() => setActive(index)}>{LANG[item.locale]} {item.device === 'desktop' ? 'PC' : '移动端'} · {receipts[itemKey] ? '已确认' : '待确认'}</button>;
+        return <button type="button" key={itemKey} className={'btn small' + (index === active ? ' primary' : '')} onClick={() => setActive(index)}>{LANG[item.locale]} {item.device === 'desktop' ? 'PC' : '移动端'} · {receipts[itemKey] ? '已确认' : '待确认'}</button>;
       })}</div>
-      <div className="udw-top"><small>真实商城页面 · {slot.draft ? '本次草稿' : '当前正式内容'} · {slot.device === 'mobile' ? '390px' : '1200px'} 宽</small><button className="btn small" disabled={busy} onClick={() => { setReceipts(old => { const next = { ...old }; delete next[key]; return next; }); setReload(value => value + 1); }}>重新加载此项</button></div>
+      <div className="udw-top"><small>真实商城页面 · {slot.draft ? '本次草稿' : '当前正式内容'} · {slot.device === 'mobile' ? '390px' : '1200px'} 宽</small><button type="button" className="btn small" disabled={busy} onClick={() => { setReceipts(old => { const next = { ...old }; delete next[key]; return next; }); setReload(value => value + 1); }}>重新加载此项</button></div>
       <div style={{ height: '70vh', overflow: 'auto', background: '#eee' }}><iframe key={`${key}:${reload}`} ref={frame} title={`${LANG[slot.locale]} ${slot.device} 商品模板预览`} src={src} referrerPolicy="no-referrer" style={{ width: slot.device === 'mobile' ? 390 : 1200, minWidth: slot.device === 'mobile' ? 390 : 1200, height: '100%', display: 'block', margin: 'auto', border: 0, background: '#fff' }} /></div>
     </>}
   </section>

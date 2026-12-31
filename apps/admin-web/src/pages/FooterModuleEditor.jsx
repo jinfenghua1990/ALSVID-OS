@@ -230,7 +230,7 @@ export default function FooterModuleEditor({ locale: initialLocale = 'zh', onClo
                 <div style={{ background: "#edf5f0", border: "1px solid #c4dece", padding: "12px 16px", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
                   <div>
                     <strong style={{ color: "#1b4d2e", fontSize: 13 }}>当前页脚尚未配置内容</strong>
-                    <p style={{ margin: "2px 0 0", fontSize: 12, color: "#3a6148" }}>可一键套用标准德系电商页脚（企业信息、联系我们、配送退换、支付与合规条款）。</p>
+                    <p style={{ margin: "2px 0 0", fontSize: 12, color: "#3a6148" }}>一键套用标准德系页脚。</p>
                   </div>
                   <button type="button" className="btn small primary" onClick={applyPreset}>一键填入推荐预设</button>
                 </div>

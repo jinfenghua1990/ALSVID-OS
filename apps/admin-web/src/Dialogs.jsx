@@ -6,7 +6,7 @@ function Modal({ title, onClose, children, foot, wide }) {
     <div className="mask" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={'modal' + (wide ? ' wide' : '')}>
         <div className="modal-head"><h3>{title}</h3>
-          <button className="btn small" onClick={onClose}>关闭</button>
+          <button type="button" className="btn small" onClick={onClose}>关闭</button>
         </div>
         <div className="modal-body">{children}</div>
         {foot && <div className="modal-foot">{foot}</div>}
@@ -78,7 +78,7 @@ export function FieldLibDialog({ onClose, onChanged }) {
                 <td>{f.skuGen ? '是' : '—'}</td>
                 <td>
                   <span className={'tag ' + (f.enabled ? 'on' : 'off')}>{f.enabled ? '启用' : '停用'}</span>
-                  <button className="btn small" style={{ marginLeft: 6 }} onClick={() => toggleEnabled(f)}>
+                  <button type="button" className="btn small" style={{ marginLeft: 6 }} onClick={() => toggleEnabled(f)}>
                     {f.enabled ? '停用' : '启用'}
                   </button>
                 </td>
@@ -120,15 +120,15 @@ export function FieldLibDialog({ onClose, onChanged }) {
           </div>
           {err && <div className="error-text mt8">{err}</div>}
           <div className="row mt16">
-            <button className="btn primary" onClick={submit}>保存字段</button>
-            <button className="btn" onClick={() => setShowAdd(false)}>取消</button>
+            <button type="button" className="btn primary" onClick={submit}>保存字段</button>
+            <button type="button" className="btn" onClick={() => setShowAdd(false)}>取消</button>
           </div>
         </div>
       );
   const actions = (
     <>
       <span className="hint grow" style={{ alignSelf: 'center' }} />
-      {!showAdd && <button className="btn primary" onClick={() => setShowAdd(true)}>新增字段</button>}
+      {!showAdd && <button type="button" className="btn primary" onClick={() => setShowAdd(true)}>新增字段</button>}
     </>
   );
   return <Modal wide title="全局字段标准库" onClose={onClose} foot={actions}>{body}</Modal>;
@@ -203,7 +203,7 @@ export function ColorDictDialog({ onClose, onChanged, quickMode }) {
       </div>
       {err && <div className="error-text mt8">{err}</div>}
       <div className="row mt16">
-        <button className="btn accent" onClick={submit}>保存颜色</button>
+        <button type="button" className="btn accent" onClick={submit}>保存颜色</button>
         {!quickMode && <span className="hint" />}
       </div>
     </Modal>

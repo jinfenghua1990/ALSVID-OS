@@ -57,8 +57,8 @@ export default function ConsumerManagementPage({user,active=true}){
   const totalPages=Math.max(1,Math.ceil((stats?.filtered||0)/(data?.pageSize||50)));
   const collection=detail||{};
   return <div className="page">
-    <header className="prod-head"><div><div className="prod-head__eyebrow">B2C CUSTOMERS</div><h2>消费者管理</h2><p className="hint">官网邮箱注册自动建档；订单、车辆、预约及售后按原账号关联，不重复录入客户。</p></div>
-      <button className="btn" onClick={refresh} disabled={loading||busy}>刷新</button></header>
+    <header className="prod-head"><div><div className="prod-head__eyebrow">B2C CUSTOMERS</div><h2>消费者管理</h2><p className="hint">注册自动建档；订单/车辆/售后按账号关联。</p></div>
+      <button type="button" className="btn" onClick={refresh} disabled={loading||busy}>刷新</button></header>
     <div className="padmin-stats">
       {[['官网注册客户',stats?.total],['启用账号',stats?.enabled],['停用账号',stats?stats.total-stats.enabled:null],['最近24小时注册',stats?.newToday]].map(([label,value])=><div className="padmin-stat" key={label}><span>{label}</span><strong>{display(value)}</strong></div>)}
     </div>
@@ -76,18 +76,18 @@ export default function ConsumerManagementPage({user,active=true}){
           <td><strong>{a.email}</strong></td><td><div className="cell-stack"><span>{display(a.name)}</span><small className="hint">{display(a.phone)}</small></div></td>
           <td>{[a.country,a.city].filter(Boolean).join(' / ')||'—'}</td><td>{time(a.registeredAt)}</td>
           <td><span className="tag on">已验证</span></td><td><div className="cell-stack"><span>{a.lastLoginAt?time(a.lastLoginAt):'未记录'}</span><small className="hint">{methodNames[a.lastLoginMethod]||''}</small></div></td>
-          <td>{a.orderCount}</td><td>{a.vehicleCount}</td><td>{a.appointmentCount}</td><td>{a.serviceCount}</td><td>{rowTag(a.enabled)}</td><td><button className="btn small" onClick={()=>open(a.id)}>客户详情</button></td>
+          <td>{a.orderCount}</td><td>{a.vehicleCount}</td><td>{a.appointmentCount}</td><td>{a.serviceCount}</td><td>{rowTag(a.enabled)}</td><td><button type="button" className="btn small" onClick={()=>open(a.id)}>客户详情</button></td>
         </tr>)}
         {!data?.items?.length&&<tr><td colSpan={12} className="hint">暂无注册消费者</td></tr>}</tbody></table></div>}
       <div className="row"><button type="button" className="btn small" disabled={page===1||loading} onClick={()=>setPage(p=>p-1)}>上一页</button><span className="hint">第 {page} / {totalPages} 页</span><button type="button" className="btn small" disabled={page>=totalPages||loading} onClick={()=>setPage(p=>p+1)}>下一页</button></div>
     </section>
     {selected&&<section className="card">
-      <div className="prod-head"><div><h2>{account?.email||'消费者详情'}</h2><p className="hint">客户详情／{detailTabs.find(([id])=>id===tab)?.[1]}</p></div><button className="btn" disabled={busy} onClick={close}>关闭详情</button></div>
+      <div className="prod-head"><div><h2>{account?.email||'消费者详情'}</h2><p className="hint">客户详情／{detailTabs.find(([id])=>id===tab)?.[1]}</p></div><button type="button" className="btn" disabled={busy} onClick={close}>关闭详情</button></div>
       {detailError&&<p className="error-text" role="alert">{detailError}</p>}{message&&<p className="hint" role="status">{message}</p>}
       {detailLoading?<p role="status">正在读取客户详情…</p>:account&&<>
         <div className="row">{rowTag(account.enabled)}{account.emailVerifiedAt?<span className="tag on">邮箱已验证</span>:<span className="tag off">邮箱未验证</span>}
-          <button className="btn small" disabled={busy} onClick={()=>{if(account.enabled&&!window.confirm('停用后该客户将无法登录，是否继续？'))return;change(()=>portalRequest('/api/portal-management/accounts/'+encodeURIComponent(account.id),'PATCH',{enabled:!account.enabled}),'账号状态已更新')}}>{account.enabled?'停用账号':'启用账号'}</button>
-          <button className="btn small" disabled={busy} onClick={()=>{setReset(!reset);setPassword('')}}>重置密码</button>
+          <button type="button" className="btn small" disabled={busy} onClick={()=>{if(account.enabled&&!window.confirm('停用后该客户将无法登录，是否继续？'))return;change(()=>portalRequest('/api/portal-management/accounts/'+encodeURIComponent(account.id),'PATCH',{enabled:!account.enabled}),'账号状态已更新')}}>{account.enabled?'停用账号':'启用账号'}</button>
+          <button type="button" className="btn small" disabled={busy} onClick={()=>{setReset(!reset);setPassword('')}}>重置密码</button>
         </div>
         {reset&&<form className="row" onSubmit={e=>{e.preventDefault();if(!window.confirm('重置密码将使该客户的现有登录会话失效，确定继续？'))return;change(()=>portalRequest('/api/portal-management/accounts/'+encodeURIComponent(account.id)+'/password','POST',{newPassword:password}),'密码已重置，原有会话已失效。')}}>
           <label className="field">新密码（8–20位，包含字母和数字）<input type="password" minLength={8} maxLength={20} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,20}" autoComplete="new-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
@@ -105,7 +105,7 @@ export default function ConsumerManagementPage({user,active=true}){
         {tab==='appointments'&&<DetailTable rows={collection.appointments} limit={detail.detailLimit} columns={[[ '预约类型',r=>r.purpose==='test_ride'?'试骑':'到店'],['门店',r=>r.locationName],['车型',r=>display(r.model)],['语言',r=>r.locale],['状态',r=>status(r.status)],['预约时间',r=>time(r.startsAt)],['提交时间',r=>time(r.createdAt)]]}/>}
         {tab==='services'&&<DetailTable rows={collection.services} limit={detail.detailLimit} columns={[[ 'VIN',r=>r.vin],['问题说明',r=>r.description],['受理状态',r=>serviceStatus[r.status]||r.status],['工单号',r=>display(r.workOrderNo)],['维修状态',r=>display(r.repairStatus)],['客服回复',r=>display(r.replyNote)],['提交时间',r=>time(r.createdAt)]]}/>}
         {tab==='notifications'&&<DetailTable rows={collection.notifications} limit={detail.detailLimit} columns={[[ '通知类型',r=>eventNames[r.eventType]||r.eventType],['关联编号',r=>display(r.referenceId)],['状态',r=>status(r.currentStatus)],['发送时间',r=>time(r.createdAt)],['阅读时间',r=>time(r.readAt)]]}/>}
-        {tab==='communications'&&<p className="hint">官网即时聊天与飞书企业邮件记录尚未接入。后续接入通信中心后，将以当前客户账号关联实际沟通历史。</p>}
+        {tab==='communications'&&<p className="hint">聊天/邮件未接入，接入后按账号关联。</p>}
       </>}
     </section>}
   </div>;

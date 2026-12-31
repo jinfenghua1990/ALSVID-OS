@@ -41,12 +41,12 @@ export default function StorefrontLayoutReleaseReview({request,onPublished,onClo
  const completed=Object.keys(receipts).length;
  return <div style={{position:'fixed',inset:0,zIndex:3000,background:'#1119',display:'grid',placeItems:'center',padding:20}}>
   <section style={{background:'#fff',width:'min(1400px,98vw)',maxHeight:'96vh',overflow:'auto',padding:18,borderRadius:12,boxShadow:'0 16px 56px #0004'}}>
-   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><h3 style={{margin:'4px 0'}}>首页发布前真实预览 · {completed}/6</h3><div style={{display:'flex',gap:8}}><button className="btn" disabled={busy} onClick={onClose}>关闭</button><button className="btn" disabled={busy} onClick={start}>重新开始</button><button className="btn primary" disabled={busy||completed!==6} onClick={publish}>确认发布</button></div></div>
-   <p className="hint">审核绑定当前草稿版本与发布范围。六项都要在真实前台逐一确认；草稿更新后需重新审核。</p>
+   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}><h3 style={{margin:'4px 0'}}>首页发布前真实预览 · {completed}/6</h3><div style={{display:'flex',gap:8}}><button type="button" className="btn" disabled={busy} onClick={onClose}>关闭</button><button type="button" className="btn" disabled={busy} onClick={start}>重新开始</button><button type="button" className="btn primary" disabled={busy||completed!==6} onClick={publish}>确认发布</button></div></div>
+   <p className="hint">六项逐一确认；草稿更新须重审。</p>
    {error&&<p role="alert" className="error-text">{error}</p>}
-   {session&&<><div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'12px 0'}}>{session.slots.map((s,i)=><button key={s.locale+':'+s.device} className={'btn small'+(i===active?' primary':'')} onClick={()=>setActive(i)}>{lang[s.locale]} {s.device==='desktop'?'PC':'移动端'} · {receipts[s.locale+':'+s.device]?'已确认':'待确认'}</button>)}</div>
+   {session&&<><div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'12px 0'}}>{session.slots.map((s,i)=><button type="button" key={s.locale+':'+s.device} className={'btn small'+(i===active?' primary':'')} onClick={()=>setActive(i)}>{lang[s.locale]} {s.device==='desktop'?'PC':'移动端'} · {receipts[s.locale+':'+s.device]?'已确认':'待确认'}</button>)}</div>
     <div style={{height:'70vh',overflow:'auto',background:'#eee'}}><iframe key={key+':'+reload} ref={frame} title={lang[slot.locale]+' '+slot.device+' 首页审核预览'} src={src} referrerPolicy="no-referrer" style={{width:slot.device==='mobile'?390:1200,minWidth:slot.device==='mobile'?390:1200,height:'100%',display:'block',margin:'auto',border:0,background:'#fff'}}/></div>
-    <button className="btn small" style={{marginTop:8}} disabled={busy} onClick={()=>{setReceipts(old=>{const next={...old};delete next[key];return next});setReload(n=>n+1)}}>重新加载此项</button>
+    <button type="button" className="btn small" style={{marginTop:8}} disabled={busy} onClick={()=>{setReceipts(old=>{const next={...old};delete next[key];return next});setReload(n=>n+1)}}>重新加载此项</button>
    </>}
   </section>
  </div>;

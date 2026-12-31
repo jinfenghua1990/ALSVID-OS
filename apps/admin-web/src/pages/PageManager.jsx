@@ -236,7 +236,7 @@ export default function PageManager({ active = true, user, initialQuery = '', on
               {!versions.length && <tr><td colSpan={4} className="hint">暂无历史记录。</td></tr>}
             </tbody>
           </table>
-          <p className="hint mt16">回滚请进入「装修」后在编辑器内操作，回滚会生成新版本，不会删除历史记录。</p>
+          <p className="hint mt16">回滚在装修编辑器内，生成新版本。</p>
         </div>
       </div>
     )}
@@ -264,7 +264,7 @@ export default function PageManager({ active = true, user, initialQuery = '', on
             </label>
             <label>页面路径<input value={form.path} maxLength={160} placeholder="/about" onChange={e => setForm({ ...form, path: e.target.value })} /></label>
           </div>
-          <p className="hint mt16">路径仅支持小写字母、数字和连字符；与 www / catalog / api 等系统路由冲突的路径会被拒绝。</p>
+          <p className="hint mt16">小写字母/数字/连字符；冲突路径拒绝。</p>
           <div className="row mt16">
             <button type="button" className="btn primary" disabled={busy || !form.name || !form.path} onClick={create}>{busy ? '创建中…' : '创建'}</button>
             <button type="button" className="btn" onClick={() => setCreateOpen(false)}>取消</button>

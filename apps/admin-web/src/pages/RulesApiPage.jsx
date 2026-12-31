@@ -55,14 +55,14 @@ export default function RulesApiPage() {
       <div>
         <div className="prod-head__eyebrow">RULES &amp; API</div>
         <h2>规则与接口</h2>
-        <p className="hint">状态机、履约路由与核心接口清单（静态说明，以服务端实际路由为准；未列出的接口不代表不存在）。</p>
+        <p className="hint">静态清单，以服务端路由为准。</p>
       </div>
       <div className="prod-head__actions"><span className="tag on">ALSVID V2 · {host}</span></div>
     </header>
 
     <section className="card" style={{ marginBottom: 16 }}>
       <h3>主订单状态机</h3>
-      <p className="hint">销售订单唯一主线：从下单到结案，全部状态由服务端状态机推进并写入审计。</p>
+      <p className="hint">下单→结案，服务端状态机推进。</p>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
         {STATUS_FLOW.map(([code, label], index) => <React.Fragment key={code}>
           {index > 0 && <span style={{ color: 'var(--text-sub)' }}>→</span>}

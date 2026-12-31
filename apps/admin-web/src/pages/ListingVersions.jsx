@@ -18,5 +18,5 @@ export default function ListingVersions({listing,disabled,onRolledBack,onReviewR
  {!rows.length&&!error&&<p className="hint">暂无记录。</p>}
  <button type="button" disabled={busy||!a||!b||a===b} onClick={compare}>对比 v{a||'—'} / v{b||'—'}</button>
  {details&&<div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12}}>{details.map((v,i)=><div key={i}><strong>v{v.revision} · {labels[v.action]}</strong><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:440,overflow:'auto'}}>{JSON.stringify(v.document,null,2)}</pre></div>)}</div>}
- <p className="hint">只保留此商品的标题、KV 和详情内容。SKU、价格、库存和共享模板不随版本切换；版本需审核后才对访客生效。</p></details>
+ <p className="hint">仅标题/KV/详情；审核后生效。</p></details>
 }

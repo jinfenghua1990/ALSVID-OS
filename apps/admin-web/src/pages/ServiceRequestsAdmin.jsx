@@ -42,7 +42,7 @@ export default function ServiceRequestsAdmin({ user, active = true }) {
     <header className="padmin-head">
       <div>
         <h2>门户服务申请</h2>
-        <p className="hint">车主在门户提交的售后服务申请集中在这里处理；受理后自动创建维修工单并回填工单号。</p>
+        <p className="hint">受理后自动建维修工单。</p>
       </div>
       <div className="padmin-head__tools">
         <a className="btn small" href="/my" target="_blank" rel="noreferrer">车主入口 ↗</a>
@@ -67,9 +67,9 @@ export default function ServiceRequestsAdmin({ user, active = true }) {
       <p className="padmin-review__quote">{review.description}</p>
       <div className="field"><label htmlFor="service-request-reply">给申请人的回复</label><textarea id="service-request-reply" rows={3} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></div>
       <div className="padmin-review__actions">
-        <button className="btn accent" disabled={busy || !note.trim()} onClick={() => submit('accept')}>受理并创建维修工单</button>
-        <button className="btn primary" disabled={busy || !note.trim()} onClick={() => submit('reject')}>不予受理</button>
-        <button className="btn" disabled={busy} onClick={() => { setReview(null); setNote(''); }}>取消</button>
+        <button type="button" className="btn accent" disabled={busy || !note.trim()} onClick={() => submit('accept')}>受理并创建维修工单</button>
+        <button type="button" className="btn primary" disabled={busy || !note.trim()} onClick={() => submit('reject')}>不予受理</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => { setReview(null); setNote(''); }}>取消</button>
       </div>
     </section>}
 
@@ -92,7 +92,7 @@ export default function ServiceRequestsAdmin({ user, active = true }) {
               <td className="padmin-time">{timeText(s.createdAt)}</td>
               <td>{s.workOrderNo ? <div className="cell-stack"><span className="stack-main">{s.workOrderNo}</span><span className="stack-sub">{s.repairStatus || '—'}</span></div> : '—'}</td>
               <td><span className={'tag ' + (s.status === 'accepted' ? 'on' : s.status === 'submitted' ? 'plan' : 'off')}>{serviceStatus[s.status] || s.status}</span></td>
-              <td><div className="padmin-ops">{s.status === 'submitted' ? <button className="btn small" disabled={busy} onClick={() => { setReview(s); setNote(''); }}>处理申请</button> : <span className="muted">—</span>}</div></td>
+              <td><div className="padmin-ops">{s.status === 'submitted' ? <button type="button" className="btn small" disabled={busy} onClick={() => { setReview(s); setNote(''); }}>处理申请</button> : <span className="muted">—</span>}</div></td>
             </tr>)}
             {!visible.length && <tr><td colSpan={8}><div className="padmin-empty"><strong>{rows.length ? '当前筛选下没有申请' : '暂无服务申请'}</strong>{rows.length ? '切换上方状态筛选查看其它记录。' : '车主在门户提交售后服务申请后会显示在这里。'}</div></td></tr>}
           </tbody>

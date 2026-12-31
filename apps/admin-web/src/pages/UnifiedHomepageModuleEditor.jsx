@@ -291,14 +291,14 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
           <small>{moduleId} · {DESIGN_LOCALES.find(([code]) => code === locale)?.[1]} · 首页模块</small>
         </div>
         <div className="udw-tabs">
-          <button className="btn" onClick={onBack}>返回工作台</button>
-          <button className="btn primary" disabled={!dirty || busy || loading} onClick={save}>保存草稿</button>
-          <button className="btn primary" disabled={!page?.draft || dirty || busy || loading} onClick={() => setReview(true)}>发布前检查</button>
+          <button type="button" className="btn" onClick={onBack}>返回工作台</button>
+          <button type="button" className="btn primary" disabled={!dirty || busy || loading} onClick={save}>保存草稿</button>
+          <button type="button" className="btn primary" disabled={!page?.draft || dirty || busy || loading} onClick={() => setReview(true)}>发布前检查</button>
         </div>
       </header>
 
       <p className="hint">
-        首页按 H01 首屏、H02 四款车型、H03 公开技术参数、H04 场景与品牌故事组织。H02 和 H03 读取已发布车型数据；旧版 G03 内容只作为可回退的草稿备份。
+        H01 首屏 · H02 车型 · H03 参数 · H04 故事
       </p>
 
       {error && <p className="error-text" role="alert">{error}</p>}
@@ -312,7 +312,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
         <>
           {canPrepareDraft && <section className="udw-group">
             <h3>首页结构调整</h3>
-            <p>将旧五个 G03 宣传区转换为 H01—H04：保留首屏和品牌主张，绑定四款已发布车型，并以公开参数生成技术对比。旧区块会保存在草稿中并隐藏，正式首页不会改变。</p>
+            <p>G03 转 H01–H04；旧区块隐藏保留，正式首页不变。</p>
             <button type="button" className="btn primary" disabled={busy || dirty} onClick={prepareDraft}>生成 H01—H04 草稿</button>
           </section>}
           {/* 车型快速绑定与一键同步工具箱 */}
@@ -339,7 +339,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
               </button>
             </div>
             <small style={{ color: '#555' }}>
-              选择车型后点击按钮，将填入已发布车型的名称、已有描述和选配链接，或关联车型；其他内容请手动填写。
+              选车型自动填名称/描述/链接。
             </small>
           </section>}
 
@@ -467,7 +467,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
                       ))}
                     </select>
                   </label>
-                  <p className="hint">已选中的车型将在前台自动读取实时价格、官方正侧面渲染图与直达选购入口。</p>
+                  <p className="hint">前台自动读实时价与渲染图。</p>
                 </>
               )}
 
@@ -562,7 +562,7 @@ export default function UnifiedHomepageModuleEditor({ moduleId, locale, onWorksp
             {versions.length ? versions.map(v => (
               <div className="udw-top" key={v.version}>
                 <span>v{v.version} · {v.label || '发布版本'} · {v.createdAt || ''}</span>
-                <button className="btn small" disabled={busy || dirty} onClick={() => void restore(v.version)}>载入此版本为草稿</button>
+                <button type="button" className="btn small" disabled={busy || dirty} onClick={() => void restore(v.version)}>载入此版本为草稿</button>
               </div>
             )) : <p className="hint">暂无发布版本历史</p>}
           </section>

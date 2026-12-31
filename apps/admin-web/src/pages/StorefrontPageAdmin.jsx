@@ -32,7 +32,7 @@ export default function StorefrontPageAdmin({user,active=true,onDirtyChange}) {
     <p className="hint">这里编辑的是「内置设计版式」的首页文案与精选产品。官网首页按下面顺序取内容：已发布的<b>可视化装修方案</b> › 本页文案套进内置版式 › 系统默认文案。只要可视化装修还处于已发布状态，本页改动就不会出现在访客页面，需先到「页面管理 › 首页可视化装修」下架装修方案。</p>
     {error&&<p className="error-text mt8" role="alert">{error}</p>}
     {message&&<p className="hint mt8" role="status">{message}</p>}
-    {!record?<p className="hint" />:<>
+    {!record?null:<>
       <div className="tabs mt12">{languages.map(([code,label])=><button type="button" key={code} className={'tab'+(lang===code?' active':'')} onClick={()=>setLang(code)}>{label}</button>)}</div>
       <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
         <div className="form-grid mt12">
@@ -51,7 +51,7 @@ export default function StorefrontPageAdmin({user,active=true,onDirtyChange}) {
                 <span><b>{product.title}</b><span className="hint" /></span>
               </label>;
             })}
-            {!products.length&&<p className="hint" />}
+            {!products.length&&null}
           </div>
           <div className="row mt8" style={{gap:8}}>
             <button type="button" className="btn small" disabled={page===1||busy} onClick={()=>setPage(n=>n-1)}>上一页</button>

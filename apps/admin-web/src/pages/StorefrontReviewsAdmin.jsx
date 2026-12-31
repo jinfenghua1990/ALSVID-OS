@@ -217,7 +217,7 @@ export default function StorefrontReviewsAdmin({ active = true, onDirtyChange })
           <div className="modal shop-modal" role="dialog" aria-modal="true" aria-label="回复评价">
             <div className="modal-head"><h3>回复 {reply.buyer} 的评价</h3><button type="button" className="btn small" disabled={busy} onClick={() => setReply(null)}>关闭</button></div>
             <div className="modal-body">
-              <p className="hint" />
+              
               <textarea className="shop-modal__textarea" rows={5} maxLength={2000} value={reply.text} onChange={e => setReply({ ...reply, text: e.target.value })} placeholder="感谢您的反馈…" />
               <div className="shop-modal__foot">
                 <span className="shop-grid__muted">{reply.text.length} / 2000</span>

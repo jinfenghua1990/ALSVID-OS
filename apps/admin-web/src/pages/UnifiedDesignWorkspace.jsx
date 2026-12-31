@@ -492,12 +492,12 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
 
   return (
     <div className="udw">
-      {scope && <div className="card"><h2>{scope === 'listing' ? '商品列表装修中心' : '公共区域中心'}</h2><p className="hint">{scope === 'listing' ? '仅编辑商品列表展示；不修改单个车型详情或商品价格库存。' : PUBLIC_DESIGN_RELEASE_NOTE}</p>{scope === 'public' && currentModule?.scope === 'reference' && <p>品牌标识、字体、色彩、按钮、布局和动效由现有前台规范统一控制；此处只做参考，不提供自动发布。</p>}</div>}
+      {scope && <div className="card"><h2>{scope === 'listing' ? '商品列表装修中心' : '公共区域中心'}</h2><p className="hint">{scope === 'listing' ? '仅编辑商品列表展示；不修改单个车型详情或商品价格库存。' : PUBLIC_DESIGN_RELEASE_NOTE}</p>{scope === 'public' && currentModule?.scope === 'reference' && <p>前台规范统一控制；此处仅参考。</p>}</div>}
       <header className="udw-top">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           {!scope && <nav className="udw-tabs" aria-label="页面">
             {(siteModulesOnly ? pages.filter(([key]) => key === 'list' || key === 'transaction') : pages).map(([key, label]) => (
-              <button
+              <button type="button"
                 key={key}
                 className={'btn small' + (page === key ? ' primary' : '')}
                 onClick={() => {
@@ -540,10 +540,10 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
         <div className="udw-top__side">
           <div className="udw-tabs" aria-label="语言与设备">
             {DESIGN_LOCALES.map(([key, label]) => (
-              <button key={key} className={'btn small' + (locale === key ? ' primary' : '')} onClick={() => setLocale(key)}>{label}</button>
+              <button type="button" key={key} className={'btn small' + (locale === key ? ' primary' : '')} onClick={() => setLocale(key)}>{label}</button>
             ))}
             {DESIGN_DEVICES.map(([key, label]) => (
-              <button key={key} className={'btn small' + (device === key ? ' primary' : '')} onClick={() => setDevice(key)}>{label}</button>
+              <button type="button" key={key} className={'btn small' + (device === key ? ' primary' : '')} onClick={() => setDevice(key)}>{label}</button>
             ))}
           </div>
           {page === 'detail' && (
@@ -560,7 +560,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
           >
             设计尺寸规范 {showSpecs ? "▾" : "▸"}
           </button>}
-          <button className="btn small" disabled={loading} onClick={load}>刷新数据</button>
+          <button type="button" className="btn small" disabled={loading} onClick={load}>刷新数据</button>
         </div>
       </header>
 
@@ -660,7 +660,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
                   v{v.version} · {v.label || '发布版本'} <small>{v.createdAt || ''}</small>
                 </div>
               )) : <p>暂无发布记录</p>}
-              <button className="btn small" onClick={() => { historyRequest.current++; setHistory(null); }}>关闭</button>
+              <button type="button" className="btn small" onClick={() => { historyRequest.current++; setHistory(null); }}>关闭</button>
             </section>
           )}
         </aside>
@@ -828,7 +828,7 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
             <strong>正式前台预览</strong>
             <small>{focusResult || (showComponentPanel ? '组件在中间栏试选' : '点击左侧模块定位，或打开模块编辑')}</small>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button className="btn small" onClick={() => setReloadSeq(s => s + 1)} title="刷新前台预览">↻ 刷新预览</button>
+              <button type="button" className="btn small" onClick={() => setReloadSeq(s => s + 1)} title="刷新前台预览">↻ 刷新预览</button>
               {preview && <a href={preview} target="_blank" rel="noreferrer">独立打开</a>}
             </div>
           </div>

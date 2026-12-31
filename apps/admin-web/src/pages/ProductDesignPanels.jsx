@@ -188,7 +188,7 @@ function PerformanceEditor({value, fields, fieldError, assets, onChange}) {
     <label className="sdp__field">主文案<input maxLength={180} value={config.headline} onChange={e=>patch({headline:e.target.value})}/></label>
     <label className="sdp__field">文字位置<select value={config.alignment} onChange={e=>patch({alignment:e.target.value})}><option value="left">左</option><option value="center">中</option><option value="right">右</option></select></label>
     <label className="sdp__check"><input type="checkbox" checked={config.showParameters} onChange={e=>patch({showParameters:e.target.checked})}/> 显示核心参数</label>
-    {config.showParameters&&<>{config.fieldCodes.map((code,i)=><label key={i} className="sdp__field">参数 {i+1}<select value={code} onChange={e=>patch({fieldCodes:config.fieldCodes.map((x,j)=>j===i?e.target.value:x)})}>{!options.some(f=>f.code===code)&&<option value={code}>{code}（字段不可用）</option>}{options.map(f=><option key={f.code} value={f.code} disabled={config.fieldCodes.some((x,j)=>j!==i&&x===f.code)}>{f.nameZh||f.code}{f.unit?' · '+f.unit:''}</option>)}</select></label>)}<button type="button" className="btn small" onClick={()=>patch({fieldCodes:P03_DEFAULTS})}>恢复默认四项</button>{fieldError&&<p className="error-text">{fieldError}</p>}<p className="hint">仅引用已公开的整车参数，数值和单位来自主档；默认字段无法唯一匹配或未填写时，官网不显示该项。可以选实际字段明确绑定。</p></>}
+    {config.showParameters&&<>{config.fieldCodes.map((code,i)=><label key={i} className="sdp__field">参数 {i+1}<select value={code} onChange={e=>patch({fieldCodes:config.fieldCodes.map((x,j)=>j===i?e.target.value:x)})}>{!options.some(f=>f.code===code)&&<option value={code}>{code}（字段不可用）</option>}{options.map(f=><option key={f.code} value={f.code} disabled={config.fieldCodes.some((x,j)=>j!==i&&x===f.code)}>{f.nameZh||f.code}{f.unit?' · '+f.unit:''}</option>)}</select></label>)}<button type="button" className="btn small" onClick={()=>patch({fieldCodes:P03_DEFAULTS})}>恢复默认四项</button>{fieldError&&<p className="error-text">{fieldError}</p>}<p className="hint">仅公开参数；未匹配/未填不显示。</p></>}
   </section>;
 }
 function CopyEditor({ title, value, onChange, defaultTitle }) {
@@ -229,22 +229,22 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
       <header><strong>车型对比</strong><span className="hint">使用公开商品参数，不复制商品资料</span></header>
       <label className="sdp__check"><input type="checkbox" checked={comparison.enabled} onChange={e => patchComparison({ enabled: e.target.checked })}/> 启用车型对比</label>
       <label className="sdp__field">最多对比车型数<select value={comparison.maxProducts} disabled={!comparison.enabled} onChange={e => patchComparison({ maxProducts: Number(e.target.value) })}><option value={2}>2 款</option><option value={3}>3 款</option></select></label>
-      <div className="sdp__field"><strong>对比参数</strong><p className="hint">未勾选具体参数时，自动展示当前所选车型的公开参数；选择后只展示勾选的参数。</p>
+      <div className="sdp__field"><strong>对比参数</strong><p className="hint">未勾选自动展示公开参数。</p>
         {availableComparisonFields.length ? availableComparisonFields.map(label => <label className="sdp__check" key={label}><input type="checkbox" checked={comparison.specLabels.includes(label)} disabled={!comparison.enabled} onChange={e => patchComparison({ specLabels: e.target.checked ? [...comparison.specLabels, label] : comparison.specLabels.filter(item => item !== label) })}/> {label}</label>) : <p className="hint">当前没有可配置的已发布车型参数；发布车型后可在此选择。</p>}
         {comparison.specLabels.length > 0 && <button type="button" className="btn small" disabled={!comparison.enabled} onClick={() => patchComparison({ specLabels: [] })}>恢复自动展示全部参数</button>}
       </div>
     </section> : moduleId === 'ALSVID-L02' ? <section className="sdp__module" data-module-id="ALSVID-L02">
       <header><strong>整车展示顺序</strong><span className="hint">商品与报价实时读取现有商品资料</span></header>
       <label className="sdp__field">默认排序<select value={layout.sort} onChange={e => patch({ ...layout, sort: e.target.value })}><option value="sales">按销量</option><option value="default">按商品默认顺序</option></select></label>
-      <p className="hint">列表、型号、图片、SKU、库存、价格和快速购买使用现有商品及交易数据；装修器不复制这些资料。</p>
+      <p className="hint">读取现有商品/交易数据，不复制。</p>
     </section> : moduleId === 'ALSVID-L03' ? <section className="sdp__module" data-module-id="ALSVID-L03">
       <header><strong>选择要展示的已发布配件</strong><span className="hint">最多 50 项</span></header>
-      <p className="hint">商品、价格、SKU 与快速购买读取现有已发布商品；未选择的配件不在本区展示。</p>
+      <p className="hint">读取已发布商品；未选配件不展示。</p>
       {publishedParts.length ? <label className="sdp__field">官网已发布配件<select multiple size={8} value={layout.partProductIds||[]} onChange={e=>patch({ ...layout, partProductIds:[...e.target.selectedOptions].slice(0,50).map(o=>o.value) })}>{publishedParts.map(p=><option key={p.id} value={p.id}>{productShortName(p)}</option>)}</select></label> : <p className="hint">当前语言暂无已发布配件。请先在商品列表发布配件商品。</p>}
       {(layout.partProductIds||[]).length>=50&&<p className="hint">已达到 50 项上限。</p>}
     </section> : moduleId === 'ALSVID-L04' ? <section className="sdp__module" data-module-id="ALSVID-L04">
       <header><strong>服务与支持入口</strong><span className="hint">只提供当前已存在的业务路由</span></header>
-      <p className="hint">试骑读取已公开网点；维修服务进入现有账户服务申请。未接入的技术支持、质保查询和网点目录不会作为可用入口展示。</p>
+      <p className="hint">试骑读公开网点；未接入入口不展示。</p>
       {Object.entries(serviceDefaults).map(([key, defaults])=>{
         const entry=serviceEntries.find(item=>item.key===key);
         return <div className="sdp__category" key={key}>
@@ -254,7 +254,7 @@ export function CatalogLayoutPanel({ moduleId, row, locale, products, publishedM
       })}
     </section> : moduleId === 'ALSVID-L01' ? <section className="sdp__module" data-module-id="ALSVID-L01">
       <header><strong>分类导航</strong><span className="hint">最多 20 个分类</span></header>
-      {!enabled && <><p className="hint">当前只有固定的“全部产品”入口。配置分类时沿用同一份列表页模板。</p><button type="button" className="btn small" onClick={() => patch(layout)}>配置分类</button></>}
+      {!enabled && <><p className="hint">固定「全部产品」入口。</p><button type="button" className="btn small" onClick={() => patch(layout)}>配置分类</button></>}
       {enabled && <>
       {layout.categories.map((category, index) => <div className="sdp__category" key={index}>
         <div className="sdp__category-head">
@@ -487,7 +487,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
 
       {!mediaIds.length && <div className="sdg__empty">
         <strong>当前商品还没有选择主图</strong>
-        <p>图片在「产品研发 → 素材」维护；这里只保存引用和展示顺序，不重复上传原图。</p>
+        <p>图片在素材库维护；此处只存引用/顺序。</p>
       </div>}
 
       {mediaIds.length > 0 && <div className="sdg__grid">
@@ -518,10 +518,10 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
             <span aria-hidden="true">＋</span>
           </button>)}
         </div>}
-        {!poolImages.length && !productImages.length && <p className="hint">该商品在产品研发里还没有图片，先去「产品研发 → 素材」上传。</p>}
+        {!poolImages.length && !productImages.length && <p className="hint">暂无图片，去「产品研发 → 素材」上传。</p>}
       </div>
 
-      <p className="sdg__tip">只保存素材引用与展示顺序，不会删除原始素材，也不影响 SKU 与库存。</p>
+      <p className="sdg__tip">只存引用/顺序，不删原素材。</p>
     </section>}
     {localeDoc && componentWorkbench && <section className="sdp__module">
       <header><strong>{componentWorkbench.name}</strong></header>
@@ -559,7 +559,7 @@ export function StandardDetailPanel({ locale, products, publishedMap, productId,
       </section>}
       {showP02&&<section className="sdp__module" data-module-id="ALSVID-P02"><header><strong>P02 商品主视觉与营销</strong><span className="hint">车型独立装修</span></header><label className="sdp__check"><input type="checkbox" checked={design.visibility.P02!==false} onChange={e=>toggleVisibility('P02',e.target.checked)}/> 显示</label><SceneFields visual row={design.visual||{mediaType:'image',imageId:mediaIds[0]||'',title:localeDoc.title}} images={blockImageOptions} videos={videos} onChange={visual=>patchDesign({visual})}/><label className="sdp__check"><input type="checkbox" checked={!!design.visual?.marketingEnabled} onChange={e=>patchDesign({visual:{mediaType:'image',imageId:mediaIds[0]||'',...design.visual,marketingEnabled:e.target.checked}})}/> 启用营销</label>{design.visual?.marketingEnabled&&<><label className="sdp__field">营销文案<input value={design.visual.marketingText||''} onChange={e=>patchDesign({visual:{...design.visual,marketingText:e.target.value}})}/></label><label className="sdp__field">购买按钮<input value={design.visual.buttonText||''} onChange={e=>patchDesign({visual:{...design.visual,buttonText:e.target.value}})}/></label></>}</section>}
       {showP04&&<section className="sdp__module" data-module-id="ALSVID-P04"><header><strong>P04 商品图文详情</strong><span className="hint">车型独立装修</span></header>
-      <p className="hint">首个子模块建议全幅整车图。子模块支持透明素材、文字叠加、滚动交互；最多 200 段。</p>
+      <p className="hint">首段建议全幅图；最多 200 段。</p>
       <label className="sdp__check"><input type="checkbox" checked={design.visibility.P04!==false} onChange={e=>toggleVisibility('P04',e.target.checked)}/> 显示</label>
       {detailBlocks.map((block,index)=><section className="sdp__module" key={index} draggable onDragStart={e=>e.dataTransfer.setData('text/plain',String(index))} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const raw=e.dataTransfer.getData('text/plain');if(!raw)return;const from=Number(raw);if(!Number.isInteger(from)||from<0||from>=detailBlocks.length||from===index)return;const next=[...detailBlocks];next.splice(index,0,next.splice(from,1)[0]);patchDetail(next)}}>
         <header><strong>P04-{String(index+1).padStart(2,'0')} · {block.type==='video'?'视频':block.type==='image'?(block.presentation==='layered'?'平铺图文':'全幅图'):'文字'}</strong><span className="hint">拖拽排序</span></header>
@@ -687,12 +687,12 @@ export function GlobalModulesPanel({ cms, row, locale, onEditGraphic, onSelectMo
   };
 
   const editor = (() => {
-    if (active === 'productNavigation') return <section className="sdp__module"><header><strong>商品专属导航栏</strong><span className="hint">固定模块 · ALSVID-P00</span></header><p>PC 与手机共用一条吸顶导航，不显示品牌 Logo 或品牌名称。营销公告开启时位于其上方。</p><div aria-label="导航结构示意（非实时预览）" style={{display:'flex',alignItems:'center',gap:12,overflowX:'auto',whiteSpace:'nowrap',background:'#111',color:'#fff',padding:'12px 14px',borderRadius:4}}><span>☰</span><strong>当前车型</strong><span>概览</span><span>技术参数</span><span>视频</span><span>下载</span><span style={{background:'#fff',color:'#111',padding:'7px 10px',borderRadius:3}}>配置车型 / 购物车</span><span>个人账户</span></div><p>汉堡菜单保留返回首页；购买入口展开后可配置当前车型或查看购物车。无内容的快捷导航显示禁用状态，避免无效链接。手机端中间导航可横向滑动，两端不删减功能。</p><p className="sdw__tip">该区为四款及后续车型共用的固定结构，模块 ID 保持不变。以上为后台结构示意；真实预览同步和样式编辑仍待完善。</p></section>;
+    if (active === 'productNavigation') return <section className="sdp__module"><header><strong>商品专属导航栏</strong><span className="hint">固定模块 · ALSVID-P00</span></header><p>PC/手机共用吸顶导航，无 Logo。</p><div aria-label="导航结构示意（非实时预览）" style={{display:'flex',alignItems:'center',gap:12,overflowX:'auto',whiteSpace:'nowrap',background:'#111',color:'#fff',padding:'12px 14px',borderRadius:4}}><span>☰</span><strong>当前车型</strong><span>概览</span><span>技术参数</span><span>视频</span><span>下载</span><span style={{background:'#fff',color:'#111',padding:'7px 10px',borderRadius:3}}>配置车型 / 购物车</span><span>个人账户</span></div><p>汉堡菜单保留返回首页；购买入口展开后可配置当前车型或查看购物车。无内容的快捷导航显示禁用状态，避免无效链接。手机端中间导航可横向滑动，两端不删减功能。</p><p className="sdw__tip">车型共用固定结构，模块 ID 不变。</p></section>;
     if (active === 'info') return <div className="sdp"><section className="sdp__module"><header><strong>P01-01 车型选配</strong></header><p>产品取数：商品主图、SKU、价格、库存。</p><button type="button" className="btn small" onClick={onEditGraphic}>按商品装修</button></section><PerformanceEditor value={modules.performance} fields={availableFields} fieldError={fieldError} assets={assets} onChange={performance=>patchModules({performance})}/></div>;
     if (active === 'specifications') return <div className="sdp">
       <section className="sdp__module">
         <header><strong>P05 完整技术参数</strong><span className="hint">产品取数 · 固定组件</span></header>
-        <p className="sdw__tip">自动读取整车主档全部公开参数并按类别展示；按车型显示开关在按商品装修设置。</p>
+        <p className="sdw__tip">自动读公开参数分类展示。</p>
         <label className="sdp__field">技术参数样式<select value={productLayout.specifications} onChange={e=>setDoc({...doc,productLayout:{...productLayout,specifications:e.target.value}})}><option value="list">列表</option><option value="table">表格</option><option value="accordion">折叠</option></select></label>
         <button type="button" className="btn small" onClick={onEditGraphic}>按商品装修 →</button>
       </section>
@@ -701,7 +701,7 @@ export function GlobalModulesPanel({ cms, row, locale, onEditGraphic, onSelectMo
     if (active === 'detail') return <div className="sdp">
       <section className="sdp__module">
         <header><strong>04 沉浸式产品详情</strong><span className="hint">按商品</span></header>
-        <p className="sdw__tip">每个商品内容不同，内部可自由组合文字段与图片段；位置固定，不随公共模块变化。</p>
+        <p className="sdw__tip">图文自由组合，位置固定。</p>
         <div><button type="button" className="btn small" onClick={onEditGraphic}>去按商品装修 →</button></div>
       </section>
     </div>;
@@ -737,7 +737,7 @@ export function GlobalModulesPanel({ cms, row, locale, onEditGraphic, onSelectMo
           <b>{itemNo}</b><span>{itemName}<small style={{display:'block',fontSize:10}}>ALSVID-P{itemNo}</small></span><i className={'gmp__badge' + (moduleBadge(key, modules) === '已启用' || moduleBadge(key, modules) === '已配置' ? ' is-on' : '')}>{moduleBadge(key, modules)}</i>
         </button>)}
       </div>
-      <p className="sdw__tip">保存草稿 / 发布 / 发布记录统一在页面顶部动作条，此处只管选模块。</p>
+      <p className="sdw__tip">保存/发布在顶部动作条。</p>
     </aside>
     <section className="sdw__panel sdw__panel--editor">
       <div className="sdp__cast">

@@ -70,8 +70,7 @@ export default function ModuleLedger() {
           </div>
         </div>)}
         <p className="hint">
-          口径：已通电 = 有真实配置或数据；代码就绪未通电 / 卡凭据决策 = 代码在、等外部条件；
-          框架页 = 无业务表；孤儿遗留 = 只标注、去留待裁决，不擅自删除（清单见 docs/legacy-orphans.md）。
+          已通电=有真实数据；未通电=等外部条件；框架页=无业务表；孤儿=待裁决。
         </p>
       </>}
     </section>

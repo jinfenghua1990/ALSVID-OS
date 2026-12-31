@@ -505,6 +505,20 @@ function publicProductSpecifications(product, fields, locale, selectedCodes = ne
 
 function createCmsStore(connectionString) {
   const pool = createPool(connectionString, { max: 3, connectionTimeoutMillis: 10000 });
+  // site_page_versions.deleted_at 由迁移 203 引入，CX23 schema 门禁下尚未应用：
+  // 缺列时引用它会让版本列表/回滚/恢复全部 500（装修「页面操作失败」根因之一）。
+  // 缺列期间软删除不可能发生（deleteVersion 同样依赖该列），不按它过滤不会漏出已删版本；
+  // 203 应用后探测自动恢复过滤。探测结果缓存，失败时按缺列处理并在下次重试。
+  let deletedAtProbe = null;
+  async function versionNotDeleted(client) {
+    if (deletedAtProbe === null) {
+      try {
+        const rows = (await (client || pool).query("SELECT 1 FROM information_schema.columns WHERE table_name='site_page_versions' AND column_name='deleted_at'")).rows;
+        deletedAtProbe = rows.length > 0;
+      } catch (_) { return ''; }
+    }
+    return deletedAtProbe ? ' AND deleted_at IS NULL' : '';
+  }
   const columns = `id::text AS id,page_type AS "pageType",locale,path,page_name AS "name",status,draft,published,revision,published_revision AS "publishedRevision",published_version AS "publishedVersion",draft_seo AS "draftSeo",published_seo AS "publishedSeo",published_label AS "publishedLabel",draft_label AS "draftLabel",updated_by AS "updatedBy",updated_at AS "updatedAt"`;
   async function validateAssets(client, document) {
     const images = [], videos = [];
@@ -573,7 +587,7 @@ function createCmsStore(connectionString) {
       }
     }
     for (const item of pinnedList) {
-      const row = (await pool.query('SELECT snapshot FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [item.id, item.version])).rows[0];
+      const row = (await pool.query(`SELECT snapshot FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted()}`, [item.id, item.version])).rows[0];
       if (row) {
         const doc = typeof row.snapshot === 'string' ? JSON.parse(row.snapshot) : row.snapshot;
         if (doc && Array.isArray(doc.blocks) && doc.blocks.length) {
@@ -923,7 +937,7 @@ function createCmsStore(connectionString) {
     },
     async versions(id) {
       await row(id);
-      return (await pool.query('SELECT version,seo,label,created_by AS "createdBy",created_at AS "createdAt" FROM site_page_versions WHERE page_id=$1 AND deleted_at IS NULL ORDER BY version DESC', [id])).rows;
+      return (await pool.query(`SELECT version,seo,label,created_by AS "createdBy",created_at AS "createdAt" FROM site_page_versions WHERE page_id=$1${await versionNotDeleted()} ORDER BY version DESC`, [id])).rows;
     },
     async rollback(id, input = {}) {
       if (!Number.isSafeInteger(input.revision) || input.revision < 0) fail('请先加载最新页面');
@@ -939,7 +953,7 @@ function createCmsStore(connectionString) {
         if (old.pageType === 'custom') fail('自定义页面历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if (old.pageType === 'product_template') fail('商品模板历史版本须先恢复为草稿，再完成六项预览审核发布', 409);
         if(SITE_SHELL_PATHS.includes(old.path))fail('公共模块历史版本须先恢复为草稿，再完成跨页面预览发布',409);
-        const snapshot = (await c.query('SELECT snapshot,seo,label FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [id, version])).rows[0];
+        const snapshot = (await c.query(`SELECT snapshot,seo,label FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted()}`, [id, version])).rows[0];
         if (!snapshot) fail('历史版本不存在', 404);
         const rollbackDocument = documentOf(snapshot.snapshot);
         assertLegalReady(old.path, rollbackDocument, snapshot.seo);
@@ -964,7 +978,7 @@ function createCmsStore(connectionString) {
         const old = (await c.query(`SELECT ${columns},revision AS rev FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!old) fail('页面不存在', 404);
         if (old.rev !== input.revision) fail('页面已更新，请重新加载', 409);
-        const snap = (await c.query('SELECT snapshot,seo FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [id, version])).rows[0];
+        const snap = (await c.query(`SELECT snapshot,seo FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted()}`, [id, version])).rows[0];
         if (!snap) fail('历史版本不存在或已删除', 404);
         const document = documentOf(snap.snapshot);
         assertShellDocument(old.path,old.pageType,document);
@@ -985,9 +999,10 @@ function createCmsStore(connectionString) {
         const page = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!page) fail('页面不存在', 404);
         if (Number(page.publishedVersion) === version) fail('当前线上版本不能删除', 409);
-        const target = (await c.query('SELECT version,snapshot,seo,created_by,created_at FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [id, version])).rows[0];
+        if (!(await versionNotDeleted(c))) fail('历史版本软删除依赖迁移 203（deleted_at 列），当前数据库尚未应用，请在维护窗口执行后再删除', 409);
+        const target = (await c.query(`SELECT version,snapshot,seo,created_by,created_at FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted()}`, [id, version])).rows[0];
         if (!target) fail('历史版本不存在或已删除', 404);
-        const remain = (await c.query('SELECT count(*)::int AS n FROM site_page_versions WHERE page_id=$1 AND deleted_at IS NULL', [id])).rows[0].n;
+        const remain = (await c.query(`SELECT count(*)::int AS n FROM site_page_versions WHERE page_id=$1${await versionNotDeleted()}`, [id])).rows[0].n;
         if (remain <= 1) fail('至少保留一个历史版本', 409);
         await c.query('UPDATE site_page_versions SET deleted_at=now() WHERE page_id=$1 AND version=$2', [id, version]);
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.version.delete', `site-pages/${id}/versions/${version}`, JSON.stringify(target), JSON.stringify({ version, softDeleted: true })]);
@@ -1034,7 +1049,7 @@ function createCmsStore(connectionString) {
         await c.query('BEGIN');
         const page = (await c.query(`SELECT ${columns} FROM site_pages WHERE id=$1 FOR UPDATE`, [id])).rows[0];
         if (!page) fail('页面不存在', 404);
-        const target = (await c.query('SELECT version,label FROM site_page_versions WHERE page_id=$1 AND version=$2 AND deleted_at IS NULL', [id, version])).rows[0];
+        const target = (await c.query(`SELECT version,label FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted()}`, [id, version])).rows[0];
         if (!target) fail('历史版本不存在或已删除', 404);
         const after = (await c.query('UPDATE site_page_versions SET label=$1 WHERE page_id=$2 AND version=$3 RETURNING version,label', [label, id, version])).rows[0];
         await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), 'cms.page.version.label', `site-pages/${id}/versions/${version}`, JSON.stringify({ label: target.label }), JSON.stringify({ label })]);
@@ -1093,7 +1108,7 @@ function createCmsStore(connectionString) {
       }
       // 历史版本预览：读取该版本快照，不动当前线上内容
       if (version) {
-        const v = (await pool.query(`SELECT v.version, v.snapshot, v.seo, p.id::text AS id, p.page_name AS "name" FROM site_page_versions v JOIN site_pages p ON p.id=v.page_id WHERE ${typeFilter.replace(/page_type/g, 'p.page_type')} AND ${localeFilter.replace(/locale/g, 'p.locale')} AND p.path=$2 AND p.status='active' AND v.version=$3 AND v.deleted_at IS NULL ORDER BY (p.locale=$1) DESC LIMIT 1`, [locale, normalized, version])).rows[0];
+        const v = (await pool.query(`SELECT v.version, v.snapshot, v.seo, p.id::text AS id, p.page_name AS "name" FROM site_page_versions v JOIN site_pages p ON p.id=v.page_id WHERE ${typeFilter.replace(/page_type/g, 'p.page_type')} AND ${localeFilter.replace(/locale/g, 'p.locale')} AND p.path=$2 AND p.status='active' AND v.version=$3${(await versionNotDeleted()).replace('deleted_at','v.deleted_at')} ORDER BY (p.locale=$1) DESC LIMIT 1`, [locale, normalized, version])).rows[0];
         if (!v) return null;
         const snapshot = v.snapshot || {};
         const blocks = Array.isArray(snapshot.blocks) ? snapshot.blocks : [];
@@ -1134,7 +1149,7 @@ function createCmsStore(connectionString) {
       }
       // 历史版本预览：读取该版本快照，不动当前线上内容
       if (version) {
-        const data = (await pool.query("SELECT v.snapshot AS document,v.seo,p.id::text AS id,p.page_name AS \"name\",(p.path=$2) AS \"isProductSpecific\" FROM site_page_versions v JOIN site_pages p ON p.id=v.page_id WHERE p.page_type='product_template' AND p.locale=$1 AND p.status='active' AND v.version=$3 AND v.deleted_at IS NULL AND (p.path=$2 OR p.path NOT LIKE '/products/%') ORDER BY (p.path=$2) DESC LIMIT 1", [locale, productPath, version])).rows[0];
+        const data = (await pool.query(`SELECT v.snapshot AS document,v.seo,p.id::text AS id,p.page_name AS "name",(p.path=$2) AS "isProductSpecific" FROM site_page_versions v JOIN site_pages p ON p.id=v.page_id WHERE p.page_type='product_template' AND p.locale=$1 AND p.status='active' AND v.version=$3${(await versionNotDeleted()).replace('deleted_at','v.deleted_at')} AND (p.path=$2 OR p.path NOT LIKE '/products/%') ORDER BY (p.path=$2) DESC LIMIT 1`, [locale, productPath, version])).rows[0];
         return data ? payload(data.document || {}, data) : null;
       }
       const data = (await pool.query("SELECT id::text AS id,page_name AS \"name\",published AS document,published_seo AS seo,(path=$2) AS \"isProductSpecific\" FROM site_pages WHERE page_type='product_template' AND locale=$1 AND status='active' AND published IS NOT NULL AND (path=$2 OR path NOT LIKE '/products/%') ORDER BY (path=$2) DESC,updated_at DESC LIMIT 1", [locale, productPath])).rows[0];
@@ -1333,7 +1348,7 @@ function registerCmsRoutes(app, cms) {
       if (!cms) return reply.code(503).send({ error: '页面服务暂不可用' });
       if (!isPublic && req.user?.role !== 'admin') return reply.code(403).send({ error: '仅管理员可管理页面' });
       try { return await handler(req, reply); }
-      catch (error) { return reply.code(error.statusCode || 500).send({ error: error.statusCode ? error.message : '页面操作失败' }); }
+      catch (error) { if (!error.statusCode) req.log.error({ err: error }, 'cms page operation failed'); return reply.code(error.statusCode || 500).send({ error: error.statusCode ? error.message : (error.code === '42703' || error.code === '42P01' ? '页面操作失败：数据库结构未就绪（可能有迁移未应用），请查看服务日志' : '页面操作失败，请重试；持续失败请查看服务日志') }); }
     } });
   }
   route('GET', '/api/cms/pages', req => cms.list({ type: req.query.type || '', locale: req.query.locale || '', q: req.query.q || '', path: req.query.path || '' }));

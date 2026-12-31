@@ -57,6 +57,7 @@ test('product master fallback works without a published template and omits unapp
   db.createPool = () => ({
     async query(sql, args) {
       calls.push({sql, args});
+      if (sql.includes('information_schema.columns')) return { rows: [] }; // 迁移203未应用：无 deleted_at 列
       if (sql.includes('FROM site_pages') || sql.includes('FROM site_page_versions')) return { rows: [] };
       if (sql.includes('FROM products p JOIN storefront_listings l')) {
         assert.match(sql, /l\.channel='website'/);
@@ -99,8 +100,10 @@ test('product master fallback works without a published template and omits unapp
 
   const guardCalls = calls.length;
   assert.equal(await store.publicProductTemplate('de', activeId, {version: 1}), null);
-  assert.match(calls[guardCalls].sql, /FROM site_page_versions/);
-  assert.equal(calls.length, guardCalls + 1);
+  assert.match(calls[guardCalls].sql, /information_schema\.columns/);
+  assert.match(calls[guardCalls + 1].sql, /FROM site_page_versions/);
+  assert.ok(!calls[guardCalls + 1].sql.includes('v.deleted_at'), '缺列时不得引用 deleted_at');
+  assert.equal(calls.length, guardCalls + 2);
 
   const explicit = performanceOf({fieldCodes: ['@range', '@frame', '@weight', '@folded']});
   const approvedFields = [...fields, field('frame_material')];

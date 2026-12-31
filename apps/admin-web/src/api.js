@@ -313,6 +313,7 @@ export const api = {
   setProductStatus: (id, status) => req('PATCH', `/api/products/${id}/status`, { status }),
   updateSkuDetail: (id, sku, input) => req('PATCH', `/api/products/${id}/skus/${encodeURIComponent(sku)}/detail`, input),
   search: (q) => req('GET', `/api/search?q=${encodeURIComponent(q)}`),
+  moduleLedger: () => req('GET', '/api/module-ledger'),
   summary: () => req('GET', '/api/summary'),
   audit: () => req('GET', '/api/audit'),
   auditDetail: id => req('GET', `/api/audit/${encodeURIComponent(id)}`),

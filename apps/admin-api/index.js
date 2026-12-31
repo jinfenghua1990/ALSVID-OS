@@ -52,6 +52,9 @@ const { createTestRideAssignments, registerTestRideAssignmentRoutes } = require(
 const {createStoreAppointments,registerStoreAppointmentRoutes}=require('./store-appointments');
 const { createDealerBenefits, registerDealerBenefitsRoutes } = require('./dealer-benefits');
 const { createProcurementStore, registerProcurementRoutes } = require('./procurement');
+const { createPool } = require('./db-pool');
+const { createModuleLedger } = require('./module-ledger');
+const { searchProducts } = require('./global-search');
 const { createShopPricingStore, registerShopPricingRoutes } = require('./shop-pricing');
 
 const PORT = Number(process.env.PORT || 8089);
@@ -177,7 +180,9 @@ const productDrafts = process.env.DATABASE_URL ? createProductDrafts(process.env
 const pgService = process.env.DATABASE_URL ? createServiceStore(process.env.DATABASE_URL) : null;
 registerFinanceRoutes(app, process.env.DATABASE_URL ? createFinanceStore(process.env.DATABASE_URL) : null);
 registerSalesOrderRoutes(app, process.env.DATABASE_URL ? createSalesOrderStore(process.env.DATABASE_URL) : null);
-// 8090 口径库存台账（均价成本 / 流水金额 / 仓库健康度），只读迁移列，不影响 8089 原生库存核算。
+// 【孤儿遗留 · 待裁决】8090 口径库存台账（均价成本 / 流水金额 / 仓库健康度），只读迁移列，
+// 与原生库存核算双口径并存、无后台页面入口。保留或下线待用户裁决，见 docs/legacy-orphans.md。
+// 不影响 8089 原生库存核算。
 const inventory8090 = process.env.DATABASE_URL ? createInventory8090(process.env.DATABASE_URL) : null;
 app.get('/api/inventory-8090/snapshot', async (req, reply) => {
   if (!inventory8090) return reply.code(503).send({ error: '库存台账服务不可用' });
@@ -194,6 +199,14 @@ registerTestRideRoutes(app, process.env.DATABASE_URL ? createTestRideStore(proce
 registerTestRideAssignmentRoutes(app, process.env.DATABASE_URL ? createTestRideAssignments(process.env.DATABASE_URL) : null);
 registerStoreAppointmentRoutes(app,process.env.DATABASE_URL?createStoreAppointments(process.env.DATABASE_URL):null);
 registerProcurementRoutes(app, process.env.DATABASE_URL ? createProcurementStore(process.env.DATABASE_URL) : null);
+// 模块台账真实状态：每次请求实时探测（表/配置/数据量），替代旧静态台账常量。
+const moduleLedgerPool = process.env.DATABASE_URL ? createPool(process.env.DATABASE_URL, { max: 2, connectionTimeoutMillis: 10000 }) : null;
+const moduleLedger = moduleLedgerPool ? createModuleLedger({ query: (text, params) => moduleLedgerPool.query(text, params).then(r => r.rows) }) : null;
+app.get('/api/module-ledger', async (req, reply) => {
+  if (!moduleLedger) return reply.code(503).send({ error: '模块台账服务不可用' });
+  try { return await moduleLedger.collect(); }
+  catch (e) { req.log.error({ err: e }, 'module ledger failed'); return reply.code(500).send({ error: '模块台账探测失败' }); }
+});
 registerShopPricingRoutes(app, process.env.DATABASE_URL ? createShopPricingStore(process.env.DATABASE_URL) : null);
 const objectStorage = createObjectStorage();
 const traffic = require('./traffic');
@@ -980,16 +993,15 @@ app.patch('/api/substitutes/:id', async (req, reply) => {
   try { return reply.send(await pgService.updateSub(req.params.id,req.body||{})); } catch(e) { return reply.code(e.message === '替代关系不存在' ? 404 : 400).send({error:e.message === '替代关系不存在' ? e.message : '替代关系更新失败'}); }
 });
 
-// ---------- 统一搜索（第 14 章：基于主档 + SKU + 字段值 + 适配关系） ----------
+// ---------- 统一搜索（到 SKU 级：命中带回具体 SKU 编码/颜色/配置/停用状态） ----------
 app.get('/api/search', async (req, reply) => {
   if (!pgProducts || !postgres) return reply.code(503).send({ error: '搜索服务不可用' });
-  const q = (req.query.q || '').trim().toLowerCase();
+  const q = (req.query.q || '').trim();
   if (!q) return [];
-  const all = await pgProducts.list();
-  const fields = await postgres.listFields();
-  const colors = await postgres.listColors();
-  const hit = (...vals) => vals.filter(Boolean).some(v => String(v).toLowerCase().includes(q));
-  return all.filter(p=>hit(p.name,p.shortName,p.displayName,p.specs?._shortName,p.model,p.productType,p.ownership)||Object.entries(p.specs||{}).some(([code,value])=>{const f=fields.find(x=>x.code===code);return hit(value,code,f?.nameZh,f?.nameEn,f?.nameDe);})||p.skus.some(s=>hit(s.sku,s.color)||Object.entries(s.attributes||{}).some(([code,value])=>{const f=fields.find(x=>x.code===code);return !!f?.searchable&&hit(value,code,f.nameZh,f.nameEn,f.nameDe)}))||p.fitments.some(f=>hit(f.vehicleModel,f.note))||colors.some(c=>hit(c.code,c.zh,c.en,c.de)&&p.skus.some(s=>s.color===c.code))).map(p=>({id:p.id,kind:p.kind,name:p.name,shortName:p.shortName||'',displayName:p.displayName||p.name,model:p.model,productType:p.productType,status:p.status,skuCount:p.skuCount}));
+  const [all, fields, colors] = await Promise.all([
+    pgProducts.list(), postgres.listFields(), postgres.listColors(),
+  ]);
+  return searchProducts(all, fields, colors, q);
 });
 
 // 崩溃留痕：后台进程被终止或异常退出时，至少能查到原因

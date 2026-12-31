@@ -7,6 +7,7 @@ import { FieldLibDialog, ColorDictDialog } from '../Dialogs.jsx';
 import { ImagesTab } from './EditorPage.jsx';
 import AssetWorkspaceV2 from './AssetWorkspaceV2.jsx';
 import { MAX_SHORT_NAME_LENGTH, deriveVehicleShortName, explicitShortName, productShortName } from '../product-name.js';
+import { DEEP_PARAM_GROUPS, paramCompleteness, isParamFilled } from '../master-data-params.js';
 
 const VEHICLE_TYPE='EBI';
 const MODEL_RE=/^[A-Z0-9]{2,3}$/;
@@ -18,13 +19,10 @@ const REGION_DESC={EUR:'欧盟 EPAC 法规',GBR:'英国法规',USA:'美国法规
 // 欧盟 EPAC 法定标准：系统锁定，不允许在界面上篡改。
 const COMPLIANCE_STANDARD='EN 15194:2017+A1:2023';
 // 整车硬件技术参数按系统模块归类，避免几十个输入框平铺。
-const HW_GROUPS=[
-  {key:'battery',icon:'🔋',title:'动力电池系统',sub:'Battery System',codes:['battery_form','electrical_voltage','battery_capacity','battery_capacity_ah','battery_cell_brand','battery_ip_rating','range','battery_charge_time','extended_battery','battery_certs']},
-  {key:'frame',icon:'🚲',title:'车身车架与几何',sub:'Frame & Geometry',codes:['frame_material','standover_height','folding_structure','folded_size','weight_chain','weight_belt','rider_height','max_rider_load','surface_finish']},
-  {key:'motor',icon:'⚡',title:'电机动力与电控',sub:'Drive & Motor · EN 15194',codes:['drive_type','rated_power_w','max_torque','max_assist_speed_kmh','pedal_sensor','throttle_mode','display_spec']},
-  {key:'drivetrain',icon:'⚙️',title:'传动与机械变速',sub:'Drivetrain',codes:['transmission','transmission_set']},
-  {key:'brake',icon:'🛑',title:'制动、避震与轮组',sub:'Brakes, Suspension & Wheels',codes:['brakes','brake_model','rotor_front','rotor_rear','front_suspension','rear_suspension','tire_spec','tire_brand','tire_model','tire_type','wheel_size']},
-];
+// 清单口径在 master-data-params.js（深度补录框架）：字典未建的参数也渲染待录入框，
+// 值先落 specs，缺失标「待录入」，不编造数值。
+const HW_ICONS={battery:'🔋',frame:'🚲',motor:'⚡',drivetrain:'⚙️',brake:'🛑',package:'📦'};
+const HW_GROUPS=DEEP_PARAM_GROUPS.map(group=>({key:group.key,icon:HW_ICONS[group.key]||'•',title:group.title,sub:group.sub,codes:group.params.map(param=>param[0])}));
 const COMPLIANCE_CODES=['compliance_standard','certification','street_legal_eu'];
 // 与服务端 sku-code.js 的 vehicleFamily 一致：A1S/A1U/A1P 的代际归一为 A1（最后一位是旧版本梯队）。
 const vehicleFamilyOf=value=>{const v=String(value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(!/^[A-Z0-9]{2,3}$/.test(v))return '';return v.length===3&&/[SUP]$/.test(v[2])&&/^[A-Z][0-9]$/.test(v.slice(0,2))?v.slice(0,2):v};
@@ -63,7 +61,7 @@ function BarcodeLabel({value}){
   </svg>;
 }
 
-export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,onWorkspaceDirtyChange,productId,onNotify,user,active=true}){
+export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,onWorkspaceDirtyChange,productId,onNotify,user,active=true,focusSku=''}){
   const editing=Boolean(productId);
   const [draft,setDraft]=useState(null);
   const [baseline,setBaseline]=useState(null);
@@ -223,7 +221,6 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
   const specText=value=>specLabelOf(value);
   const colorLabel=color=>`${color.code} | ${color.zh}${color.en?` (${color.en})`:''}`;
   const colorOf=code=>colors.find(c=>c.code===code);
-  const capacityText=draft?.specs?.battery_capacity||'按整车技术参数维护';
 
   // 欧盟 EN 15194 法定红线：超限直接阻断保存，避免录入违规车辆。
   const complianceIssues=useMemo(()=>{
@@ -379,25 +376,35 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
 
   const fieldByCode=new Map(tplFields.map(f=>[f.code,f]));
   const groupedCodes=new Set([...HW_GROUPS.flatMap(g=>g.codes),...COMPLIANCE_CODES]);
-  const otherFields=tplFields.filter(f=>!groupedCodes.has(f.code)&&f.code!=='battery_capacity');
-  // 待补字段提醒：仅针对系统已定义的硬件字段，值为空即视为待补；只提醒不阻断保存。
-  const missingHW=[
-    ...HW_GROUPS.flatMap(g=>g.codes.map(code=>({group:g,def:fieldByCode.get(code)}))),
-    ...COMPLIANCE_CODES.map(code=>({group:null,def:fieldByCode.get(code)})),
-  ].filter(x=>x.def&&(draft.specs[x.def.code]==null||String(draft.specs[x.def.code]).trim()===''));
-  const missingByGroup=new Map(HW_GROUPS.map(g=>[g.key,missingHW.filter(x=>x.group&&x.group.key===g.key).length]));
+  const otherFields=tplFields.filter(f=>!groupedCodes.has(f.code));
+  // 深度补录框架：完整度按 master-data-params 清单计，字典未建/值为空/0 占位都算待录入。
+  const completeness=paramCompleteness(draft.specs);
+  const missingHW=completeness.missing.map(param=>({group:HW_GROUPS.find(g=>g.key===param.group),def:{code:param.code,nameZh:fieldByCode.get(param.code)?.nameZh||param.nameZh}}));
+  const missingByGroup=new Map(HW_GROUPS.map(g=>[g.key,completeness.missingByGroup[g.key]||0]));
   const renderField=f=>{
     const value=draft.specs[f.code]??'';
     if(f.code==='compliance_standard')return <div className="field" key={f.code}>
       <label>{f.nameZh} * <span className="lock-badge">✔ 系统锁定</span></label>
       <input className="mono" value={value||COMPLIANCE_STANDARD} readOnly/>
     </div>;
+    const pending=!isParamFilled(value);
     return <div className={'field'+(invalid['spec:'+f.code]?' invalid':'')} key={f.code}>
-      <label>{f.nameZh}{f.unit?`（${f.unit}）`:''}{f.required?' *':''}</label>
+      <label>{f.nameZh}{f.unit?`（${f.unit}）`:''}{f.required?' *':''}
+        {pending&&<span className="warn-tag" style={{marginLeft:6}}>待录入</span>}
+        {f.dictionaryMissing&&<span className="hint" style={{marginLeft:6}}>字典未建 · 先落主档</span>}
+      </label>
       {f.type==='enum'
-        ?<select value={value} onChange={e=>{set('specs',{...draft.specs,[f.code]:e.target.value});clearInvalid('spec:'+f.code)}}><option value="">— 选择 —</option>{f.options.map(o=><option key={o}>{o}</option>)}</select>
-        :<input type={f.type==='number'?'number':'text'} value={value} onChange={e=>{set('specs',{...draft.specs,[f.code]:e.target.value});clearInvalid('spec:'+f.code)}}/>}
+        ?<select value={value} onChange={e=>{set('specs',{...draft.specs,[f.code]:e.target.value});clearInvalid('spec:'+f.code)}}><option value="">— 待录入 —</option>{f.options.map(o=><option key={o}>{o}</option>)}</select>
+        :<input type={f.type==='number'?'number':'text'} value={value} placeholder="待录入" onChange={e=>{set('specs',{...draft.specs,[f.code]:e.target.value});clearInvalid('spec:'+f.code)}}/>}
     </div>;
+  };
+  // 清单参数 → 渲染定义：字典有则用字典（类型/选项/必填），没有则用清单定义并标注。
+  const paramDefOf=(group,code)=>{
+    const dict=fieldByCode.get(code);
+    if(dict)return dict;
+    const param=group.params?.find(p=>p[0]===code)
+      || DEEP_PARAM_GROUPS.find(g=>g.key===group.key)?.params.find(p=>p[0]===code);
+    return {code,nameZh:param?.[1]||code,unit:param?.[2]||'',type:param?.[3]||'text',options:[],dictionaryMissing:true};
   };
 
   const modelDone=MODEL_RE.test(draft.model);
@@ -558,7 +565,7 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
                 {draft.skus.map(row=>{
                 const code=buildVehicleSku(draft.model,row.spec,row.color,row.region||draft.skuRegionSelection||'EUR');
                 const color=colorOf(row.color)||{code:row.color,zh:row.color,hex:'#cbd5e1'};
-                return <div className="sku-plan-row" key={row.spec+'|'+row.color+'|'+(row.region||'EUR')}>
+                return <div className={'sku-plan-row'+(focusSku&&code===focusSku?' is-focus':'')} key={row.spec+'|'+row.color+'|'+(row.region||'EUR')}>
                   <span className={'sku-code'+(code?'':' bad')}>{code||'编码不完整'}</span>
                   <span className="sku-plan-cell" title={row.spec}>{specText(row.spec)}</span>
                   <span className="sku-plan-cell">{color.zh||color.code}{color.ral?` / ${color.ral}`:''}</span>
@@ -566,6 +573,32 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
                 </div>;
               })}</div>}
         </div>
+
+        {editing&&sourceProduct&&<div className="card side-card">
+          <div className="card-title with-tag">停用 / 残留 SKU<span className="tag">{(sourceProduct.skus||[]).filter(s=>s.disabled).length} 个</span></div>
+          {focusSku&&<div className="notice">已按全局搜索定位 SKU：<b className="mono">{focusSku}</b></div>}
+          {(sourceProduct.skus||[]).filter(s=>s.disabled).length===0
+            ? <p className="hint">无停用残留。停用的颜色 SKU（如已隐藏的旧颜色）会出现在这里，前台不展示。</p>
+            : <>
+              <p className="hint">以下 SKU 已停用、前台不展示，属颜色/SKU 残留清理对象。重新启用前请核对颜色真相；彻底删除需先查订单/库存引用，待裁决后处理。</p>
+              {(sourceProduct.skus||[]).filter(s=>s.disabled).map(s=>{
+                const color=colorOf(s.color);
+                const zeroAttrs=Object.entries(s.attributes||{}).filter(([,v])=>String(v).trim()==='0');
+                return <div className={'sku-residue-row'+(focusSku===s.sku?' is-focus':'')} key={s.sku}>
+                  <div>
+                    <span className="mono-strong">{s.sku}</span> <span className="warn-tag">已停用</span>
+                    <div className="hint">{[s.spec,color?`${color.zh} (${s.color})`:s.color,s.region].filter(Boolean).join(' · ')}</div>
+                    {zeroAttrs.length>0&&<div className="hint">0 占位属性：{zeroAttrs.map(([code])=>code).join('、')}（待录入实数）</div>}
+                  </div>
+                  <button type="button" className="btn small" disabled={busy} onClick={async()=>{
+                    if(!window.confirm(`重新启用 SKU ${s.sku}？启用后将重新进入可选颜色/物料。`))return;
+                    try{await api.setSkuDisabled(productId,s.sku,false);await reloadSource();notify(`已重新启用 ${s.sku}`)}
+                    catch(e){notify('重新启用失败：'+e.message,true)}
+                  }}>重新启用</button>
+                </div>;
+              })}
+            </>}
+        </div>}
 
         <div className="card side-card barcode-card">
           <div className="card-title">外箱条码标签（预览）</div>
@@ -584,22 +617,21 @@ export default function CreateVehicleWizard({meta,onBack,onCreated,workspaceKey,
     </div>
     <div className="hw-panel">
       <div className="card">
-        <div className="card-title">整车硬件工程参数 <span className="tag">按系统模块归类</span></div>
-        <p className="hint" />
+        <div className="card-title">整车硬件工程参数 <span className="tag">按系统模块归类</span>
+          <span className="tag">参数完整度 {completeness.filled}/{completeness.total}</span></div>
+        <p className="hint">深度补录框架：缺失参数标「待录入」，只提醒不阻断保存；数值须来自工厂/实测，不编造。字典未建的参数先落主档，待维护窗口建字典后对外展示。</p>
         {complianceIssues.length>0&&<div className="notice warn">⚠ 违规风险：{complianceIssues.join('；')}</div>}
         {missingHW.length>0&&<div className="notice">
-          <b>待补字段 {missingHW.length} 项</b>：{missingHW.map(x=>x.def.nameZh||x.def.code).join('、')}
-          <div className="hint mt8" />
+          <b>待录入 {missingHW.length} 项</b>：{missingHW.map(x=>x.def.nameZh||x.def.code).join('、')}
         </div>}
-        {missingHW.length===0&&<div className="notice ok">✔ 所有硬件参数字段均已填写完整</div>}
+        {missingHW.length===0&&<div className="notice ok">✔ 深度参数清单已全部录入</div>}
       </div>
       <div className="hw-grid">
         {HW_GROUPS.map(group=>{
-          const list=group.codes.map(code=>fieldByCode.get(code)).filter(Boolean);
+          const list=group.codes.map(code=>paramDefOf(group,code));
           return <div className="hw-card" key={group.key}>
-            <div className="hw-card-head"><span className="hw-icon">{group.icon}</span><b>{group.title}</b><span>{group.sub}</span>{missingByGroup.get(group.key)>0&&<span className="tag">待补 {missingByGroup.get(group.key)}</span>}</div>
+            <div className="hw-card-head"><span className="hw-icon">{group.icon}</span><b>{group.title}</b><span>{group.sub}</span>{missingByGroup.get(group.key)>0&&<span className="tag">待录入 {missingByGroup.get(group.key)}</span>}</div>
             <div className="hw-fields">
-              {group.key==='battery'&&<div className="field"><label>电池配置（按技术参数）</label><input value={capacityText} readOnly/></div>}
               {list.map(renderField)}
             </div>
           </div>;

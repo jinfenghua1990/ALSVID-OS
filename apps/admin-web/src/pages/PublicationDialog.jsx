@@ -93,12 +93,12 @@ export default function PublicationDialog({ product, onClose, onChanged, embedde
         const saved = await saveDraft();
         const published = await api.publishProductPublication(product.id, { revision: saved.revision });
         setRecord(published);
-        setMessage('已发布到官网，商品详情页现在对访客可见。');
+        setMessage('已发布到官网。'+(published.storefrontRevalidate?.ok?'前台缓存已刷新，商品详情页现在对访客可见。':'前台缓存刷新未完成：'+(published.storefrontRevalidate?.reason||'未知原因')+'，访客可能稍后才看到变化。'));
         onChanged?.();
       } else {
         const unpublished = await api.unpublishProductPublication(product.id, { revision: record?.revision ?? 0 });
         setRecord(unpublished);
-        setMessage('已从官网下架，商品详情页不再对访客开放。');
+        setMessage('已从官网下架。'+(unpublished.storefrontRevalidate?.ok?'前台缓存已刷新，商品详情页不再对访客开放。':'前台缓存刷新未完成：'+(unpublished.storefrontRevalidate?.reason||'未知原因')+'，访客可能稍后才看到变化。'));
         onChanged?.();
       }
     } catch (reason) {

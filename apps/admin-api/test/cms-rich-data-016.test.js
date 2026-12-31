@@ -371,7 +371,8 @@ test('WEB-016: 前台 Storefront 与 Admin 代码均完整支持 4 大业务数�
   assert.ok(detailPageSrc.includes("'reviews'"), '商品详情模板应允许编排 reviews');
   assert.ok(detailPageSrc.includes("'accessories'"), '商品详情模板应允许编排 accessories');
   assert.ok(detailPageSrc.includes("'manuals'"), '商品详情模板应允许编排 manuals');
-  assert.ok(detailPageSrc.includes('const coreSpecs = template?.performanceSpecs ?? [];'), '缺失的核心参数不能用前台硬编码数据填充');
+  assert.ok(detailPageSrc.includes('pickCoreSpecs(specifications)'), '核心参数只能来自模板配置或真实规格，不得硬编码填充');
+  assert.ok(!detailPageSrc.includes('performanceSpecs ?? [{'), '缺失的核心参数不能用前台硬编码数据填充');
   assert.ok(detailPageSrc.includes('data-module-id="ALSVID-P01-02"'), 'P01-02 核心参数区必须能被统一装修预览定位');
   assert.ok(!detailPageSrc.includes("|| '~10s'"), '缺少折叠时间时不能展示猜测值');
 });

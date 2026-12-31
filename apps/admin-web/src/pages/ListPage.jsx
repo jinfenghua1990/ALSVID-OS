@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { isValidEan13 } from '../ean13.js';
 import { productFullName, productShortName } from '../product-name.js';
+import { paramCompleteness } from '../master-data-params.js';
 
 /* 产品列表：物理产品与工程物料库
    整车 = 产品卡片视图（设计稿 1:1：左产品图 + 规格图标行 + 内嵌 SKU 子表），可切回紧凑表格
@@ -178,6 +179,7 @@ function VehicleCard({ p, typeName, user, biz, removing, patching, sort, onToggl
           <div className="pc-tags">
             {p.platform && <span className="pc-fc">{p.platform} 平台</span>}
             {complianceOf(p) && <span className="pc-cert">{complianceOf(p)}</span>}
+            {(() => { const c = paramCompleteness(p.specs); return <span className="pc-fc" title={c.missing.length ? `待录入：${c.missing.map(m => m.nameZh).join('、')}` : '深度参数已全部录入'}>参数 {c.filled}/{c.total}{c.missing.length ? ` · 待录入 ${c.missing.length}` : ''}</span>; })()}
           </div>
           {(() => { const b = bizOf(p, biz); return b ? <div className="pc-biz">
             <span>采购成本 <b className="mono">{bizMoney(b.cost)}</b></span>

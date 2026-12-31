@@ -151,7 +151,7 @@ export default function StorefrontLayoutVersions({ currentVersion, onRolledBack 
             </label>
           </td>
           <td>
-            <button className="btn small" type="button" disabled={Boolean(busy) || isCurrent} onClick={() => rollback(item.version)} title={isCurrent ? '这就是当前线上版本' : '把线上切换为该版本'}>回滚</button>
+            <button className="btn small" type="button" disabled={Boolean(busy) || isCurrent || item.origin === 'manual'} onClick={() => rollback(item.version)} title={isCurrent ? '这就是当前线上版本' : item.origin === 'manual' ? '手动保存是未审核草稿，不能直接回滚上线；请恢复到草稿后走预览审核发布' : '把线上切换为该版本'}>{item.origin === 'manual' ? '未审核草稿' : '回滚'}</button>
           </td>
         </tr>;
       })}</tbody>

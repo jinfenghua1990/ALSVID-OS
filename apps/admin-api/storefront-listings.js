@@ -33,7 +33,7 @@ function normalizeListing(input) {
     const currencies = new Set();
     const prices = item.prices.map(price => {
       const amount = typeof price.unitPrice === 'number' || typeof price.unitPrice === 'string' ? String(price.unitPrice).trim() : '';
-      if (!['EUR','CNY'].includes(price.currency) || currencies.has(price.currency) || !/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount)>100000000 || typeof price.published !== 'boolean') fail('商品价格无效');
+      if (!['EUR','CNY'].includes(price.currency) || currencies.has(price.currency) || !/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount)>100000000 || typeof price.published !== 'boolean' || (price.published && Number(amount)<=0)) fail(price.published&&Number(amount)<=0?'已公开价格必须大于 0，正常商品不得零元发布':'商品价格无效');
       currencies.add(price.currency);
       return { currency: price.currency, unitPrice: amount, published: price.published };
     });
@@ -189,6 +189,7 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{},objectSto
       if(source.channel!==before.channel||source.slug!==before.slug)fail('渠道或 URL 已变化，禁止回滚',409);
       if(before.publishedRevision===input.targetRevision)fail('当前就是此版本',409);
       const document=await validateRollbackDocument(c,before,source.document);
+      if(!before.skus.some(sku=>(sku.prices||[]).some(price=>price.published&&Number(price.unitPrice)>0)))fail('请先为至少一个 SKU 设置已公开且大于 0 的价格，正常商品不得零元或无价发布');
       if(before.channel==='website')await assertWebsiteListingMedia(c,before.productId,document,objectStorage);
       await c.query('UPDATE storefront_listings SET published=$1::jsonb,revision=revision+1,published_revision=revision+1,updated_at=now() WHERE id=$2',[JSON.stringify(document),id]);
       const after=await load(c,id);
@@ -215,7 +216,7 @@ function createStorefrontListingStore(url,{onPublicationChanged=()=>{},objectSto
         listingReview.approve(before,currentActor(),input.session,input.receipts,input.targetRevision??null);
         await assertWebsiteListingMedia(c,before.productId,publishDocument,objectStorage);
       }
-      if(publish){const p=(await c.query('SELECT status FROM products WHERE entity_uuid=$1 FOR SHARE',[before.productUuid])).rows[0];if(p.status!=='启用')fail('请先启用产品');documentOf(publishDocument);if(!before.skus.length)fail('请选择至少一个可销售 SKU');}
+      if(publish){const p=(await c.query('SELECT status FROM products WHERE entity_uuid=$1 FOR SHARE',[before.productUuid])).rows[0];if(p.status!=='启用')fail('请先启用产品');documentOf(publishDocument);if(!before.skus.length)fail('请选择至少一个可销售 SKU');if(!before.skus.some(sku=>(sku.prices||[]).some(price=>price.published&&Number(price.unitPrice)>0)))fail('请先为至少一个 SKU 设置已公开且大于 0 的价格，正常商品不得零元或无价发布');}
       else if(!before.published)fail('商品尚未发布');
       await c.query(`UPDATE storefront_listings SET published=$1::jsonb,revision=revision+1,published_revision=${publish?'revision+1':'NULL'},updated_at=now() WHERE id=$2`,[publish?JSON.stringify(publishDocument):null,id]);
       const after=await load(c,id);await recordVersion(c,after,publish?'publish':'unpublish',publish?after.published:before.published,publish?(input.targetRevision??null):null,sourceLabel);await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),publish?'listing.publish':'listing.unpublish',`storefront-listings/${id}`,JSON.stringify(before),JSON.stringify(after)]);await c.query('COMMIT');onPublicationChanged();return {...after,storefrontRevalidate:await revalidateStorefront(['storefront-products','storefront-layout'])};

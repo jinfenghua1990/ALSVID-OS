@@ -515,7 +515,7 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
       <span className="hint" />
     </div>
     {error && <p className="error-text" role="alert">{error}</p>}
-    {message && <p className="hint" role="status" />}
+    {message && <p className="hint" role="status">{message}</p>}
     {createOpen && <div className="card mt16"><h4>新建页面</h4><div className="form-grid">
       <label>页面名称<input value={form.name} maxLength={120} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
       <label>页面类型<select value={form.pageType} onChange={e => setForm({ ...form, pageType: e.target.value })}>{PAGE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

@@ -31,5 +31,7 @@ export function siteSearchExcerpt(values, query) {
   // 摘录以命中处为中心，否则长文命中在后段时摘录里根本看不到关键词。
   const at = match.toLocaleLowerCase().indexOf(needle);
   const start = Math.max(0, Math.min(at - 60, match.length - 180));
-  return (start > 0 ? '…' : '') + match.slice(start, start + 180) + (start + 180 < match.length ? '…' : '');
+  const head = start > 0 ? '…' : '';
+  const tail = start + 180 < match.length ? '…' : '';
+  return head + match.slice(start, start + 180 - head.length - tail.length) + tail;
 }

@@ -40,7 +40,9 @@ const APIS = [
   ['GET', '/api/stock/ledger', '出入库流水（来源单据可回溯）'],
   ['POST', '/api/stock/movements', '库存调拨 / 入库 / 出库'],
   ['POST', '/api/stock/adjustments', '手工库存调整（仅管理员）'],
-  ['GET', '/api/inventory-8090/snapshot', '8090 口径库存台账快照（均价成本 / 流水金额 / 仓库健康度）'],
+  ['GET', '/api/inventory-8090/snapshot', '【孤儿遗留 · 待裁决】8090 旧口径库存台账快照（均价成本 / 流水金额 / 仓库健康度），与原生库存核算双口径并存，见 docs/legacy-orphans.md'],
+  ['GET', '/api/module-ledger', '模块台账真实状态（实时探测表/配置/数据量）'],
+  ['GET', '/api/search', '全局搜索（到 SKU 级，命中带回编码/颜色/停用状态）'],
   ['GET', '/api/vins', 'VIN 档案与归属状态'],
   ['GET', '/api/audit', '审计留痕：全部业务动作自动记录，不可手工删除'],
 ];

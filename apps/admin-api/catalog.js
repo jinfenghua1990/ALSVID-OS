@@ -172,7 +172,7 @@ function createCatalogStore(connectionString) {
     if (!row) fail('产品不存在', 404);
     return row;
   }
-  async function validateMedia(client, id, document) {
+  async function validateMedia(client, id, document, forPublish=false) {
     const detailImageIds = [];
     for (const locale of Object.values(document.languages || {})) {
       for (const block of locale.detailBlocks || []) if (block.type === 'image' && block.imageId) detailImageIds.push(block.imageId);
@@ -183,8 +183,8 @@ function createCatalogStore(connectionString) {
     const legacy = (await client.query("SELECT id FROM product_media WHERE product_id=$1 AND id=ANY($2::text[]) AND content_type IN ('image/jpeg','image/png','image/webp','image/avif')", [id, ids])).rows;
     const legacyIds = new Set(legacy.map(row => row.id));
     const assetIds = ids.filter(mediaId => !legacyIds.has(mediaId));
-    const assets = assetIds.length ? (await client.query("SELECT id::text AS id FROM media_assets WHERE id::text=ANY($1::text[]) AND kind='image' AND content_type IN ('image/jpeg','image/png','image/webp','image/avif')", [assetIds])).rows : [];
-    if (legacy.length + assets.length !== ids.length) fail('所选图片不存在，请从素材空间重新选择');
+    const assets = assetIds.length ? (await client.query("SELECT id::text AS id FROM media_assets WHERE id::text=ANY($1::text[]) AND kind='image' AND content_type IN ('image/jpeg','image/png','image/webp','image/avif')"+(forPublish?" AND visibility='public' AND status='published'":""), [assetIds])).rows : [];
+    if (legacy.length + assets.length !== ids.length) fail(forPublish?'所选图片不存在或未公开已发布，请先在素材库设为公开并发布':'所选图片不存在，请从素材空间重新选择');
   }
   async function change(id, input, action) {
     if (!Number.isSafeInteger(input.revision) || input.revision < 0) fail('请先加载最新发布内容');
@@ -201,7 +201,7 @@ function createCatalogStore(connectionString) {
       } else if (action === 'publish') {
         if (p.status !== '启用') fail('请先启用产品');
         if (!old.draft) fail('请先保存发布草稿');
-        await validateMedia(c, id, documentOf(old.draft));
+        await validateMedia(c, id, documentOf(old.draft), true);
         await c.query('UPDATE catalog_publications SET published=draft,revision=revision+1,published_revision=revision+1 WHERE product_id=$1', [id]);
       } else {
         if (!old.published) fail('产品尚未发布');
@@ -211,7 +211,7 @@ function createCatalogStore(connectionString) {
       await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)', [currentActor(), `catalog.${action}`, `products/${id}/publication`, JSON.stringify(old), JSON.stringify(row)]);
       await c.query('COMMIT');
       // 商品发布内容变更会影响官网首页装修快照的商品卡片：清空短缓存，访客下次请求即时反映。
-      if (action === 'publish' || action === 'unpublish') clearProductCardCache();
+      if (action === 'publish' || action === 'unpublish') { clearProductCardCache(); row.storefrontRevalidate = await revalidateStorefront(['storefront-products','storefront-layout']); }
       return row;
     } catch (error) { await c.query('ROLLBACK').catch(() => {}); throw error; }
     finally { c.release(); }
@@ -266,6 +266,7 @@ function createCatalogStore(connectionString) {
       else after=(await c.query('UPDATE site_pages SET published=NULL,published_revision=NULL,revision=revision+1,updated_by=$1,updated_at=now() WHERE id=$2 RETURNING id,draft,published,revision,published_revision AS "publishedRevision",updated_by AS "updatedBy",updated_at AS "updatedAt"',[currentActor(),old.id])).rows[0];
       await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),`site.home.${action}`,'site-pages/home',JSON.stringify(old),JSON.stringify(after)]);
       await c.query('COMMIT');
+      if(action==='publish'||action==='unpublish') after.storefrontRevalidate=await revalidateStorefront(['storefront-layout','storefront-products']);
       return after;
     }catch(error){await c.query('ROLLBACK').catch(()=>{});throw error}finally{c.release()}
   }
@@ -788,12 +789,14 @@ function createCatalogStore(connectionString) {
       await c.query("SELECT pg_advisory_xact_lock(hashtext('alsvid_v2:storefront:layout-home'))");
       let source;
       try{
-        source=(await c.query("SELECT version,snapshot,published_by AS \"publishedBy\" FROM storefront_layout_versions WHERE slug='home' AND version=$1",[target])).rows[0];
+        source=(await c.query("SELECT version,snapshot,origin,published_by AS \"publishedBy\" FROM storefront_layout_versions WHERE slug='home' AND version=$1",[target])).rows[0];
       }catch(error){
         if(error?.code==='42P01')fail('版本历史表尚未建立，无法回滚（请先执行迁移 178）');
         throw error;
       }
       if(!source)fail('找不到该版本的发布快照',404);
+      // 手动保存的快照是未审核草稿（且不含英/德版），只能作留档，禁止直接回滚上线绕过六项审核。
+      if(!['publish','locale','rollback'].includes(source.origin))fail('手动保存的版本是未审核草稿，不能直接回滚上线；请恢复到草稿后走预览审核发布',409);
       const old=(await c.query("SELECT id,version,published_version AS \"publishedVersion\" FROM storefront_layout_drafts WHERE slug=$1 FOR UPDATE",['home'])).rows[0];
       if(!old)fail('云端还没有装修草稿');
       const current=(await c.query("SELECT rolled_back_from FROM storefront_layout_versions WHERE slug='home' AND version=$1",[old.publishedVersion])).rows[0];
@@ -961,12 +964,12 @@ function createCatalogStore(connectionString) {
     async adminOffers() {const rows=(await pool.query('SELECT o.id,p.id AS "productId",p.name AS "productName",p.kind,p.model,p.specs,s.code AS sku,o.currency,o.unit_price::text AS "unitPrice",o.published,o.revision FROM storefront_offers o JOIN skus s ON s.entity_uuid=o.sku_uuid JOIN products p ON p.entity_uuid=s.product_uuid ORDER BY p.name,s.code,o.currency')).rows;return rows.map(({kind,model,specs,...row})=>({...row,productName:productDisplayName({kind,name:row.productName,model,specs})}));},
     async saveOffer(input,id=null) {
       const sku=String(input.sku||'').trim(),currency=input.currency,price=typeof input.unitPrice==='number'||typeof input.unitPrice==='string'?String(input.unitPrice).trim():'',published=input.published;
-      if(!sku||sku.length>80||!['EUR','CNY'].includes(currency)||!/^\d+(?:\.\d{1,2})?$/.test(price)||Number(price)>100000000||typeof published!=='boolean'||(id&&(!isUuidv7(id)||!Number.isInteger(input.revision))))fail('公开价格资料无效');
+      if(!sku||sku.length>80||!['EUR','CNY'].includes(currency)||!/^\d+(?:\.\d{1,2})?$/.test(price)||Number(price)>100000000||(published===true&&Number(price)<=0)||typeof published!=='boolean'||(id&&(!isUuidv7(id)||!Number.isInteger(input.revision))))fail('公开价格资料无效');
       const c=await pool.connect();try {await c.query('BEGIN');const product=(await c.query('SELECT s.entity_uuid,p.status FROM skus s JOIN products p ON p.entity_uuid=s.product_uuid WHERE s.code=$1 FOR SHARE OF s,p',[sku])).rows[0];if(!product)fail('SKU 不存在',404);if(!id&&product.status!=='启用')fail('停用产品不能新增商城报价');let old=null,row;
         if(id){old=(await c.query('SELECT id,sku_uuid AS "skuUuid",currency,unit_price::text AS "unitPrice",published,revision FROM storefront_offers WHERE id=$1 FOR UPDATE',[id])).rows[0];if(!old)fail('公开价格不存在',404);if(old.revision!==input.revision)fail('公开价格已更新，请重新载入',409);if(old.skuUuid!==product.entity_uuid||old.currency!==currency)fail('不能修改价格所属 SKU 或币种');
           row=(await c.query('UPDATE storefront_offers SET unit_price=$1,published=$2,revision=revision+1,updated_at=now() WHERE id=$3 RETURNING id,unit_price::text AS "unitPrice",published,revision',[price,published,id])).rows[0];
         }else row=(await c.query('INSERT INTO storefront_offers(sku_uuid,currency,unit_price,published) VALUES($1,$2,$3,$4) RETURNING id,unit_price::text AS "unitPrice",published,revision',[product.entity_uuid,currency,price,published])).rows[0];
-        const after={...row,sku,currency};await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),id?'storefront.offer.update':'storefront.offer.create',`storefront-offers/${row.id}`,old?JSON.stringify(old):null,JSON.stringify(after)]);await c.query('COMMIT');return after;
+        const after={...row,sku,currency};await c.query('INSERT INTO audit_log(actor,action,target,before_json,after_json) VALUES($1,$2,$3,$4,$5)',[currentActor(),id?'storefront.offer.update':'storefront.offer.create',`storefront-offers/${row.id}`,old?JSON.stringify(old):null,JSON.stringify(after)]);await c.query('COMMIT');after.storefrontRevalidate=await revalidateStorefront(['storefront-products']);return after;
       }catch(e){await c.query('ROLLBACK').catch(()=>{});if(e.code==='23505')fail('该 SKU 和币种的价格已存在',409);throw e}finally{c.release()}
     },
     async image(id, mediaId, reviewToken = '') {

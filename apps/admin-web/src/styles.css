@@ -2989,3 +2989,11 @@ html[data-accent] .app[data-mode='dark'] :is(.shop-status.is-on,.shop-health.is-
   .backup-chain__nodes { grid-template-columns: 1fr; }
   .backup-policy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 框架 A/B：全局搜索 SKU 级结果、停用/残留 SKU、搜索定位高亮 */
+.search-results .sr-group + .sr-group { border-top: 1px solid var(--border); }
+.search-results .sr-sku { padding-left: 34px; font-size: 12px; }
+.search-results .sr-sku.is-disabled { opacity: .62; }
+.search-results .sr-sku__code { font-weight: 650; }
+.sku-residue-row { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 12px; margin-top:8px; border:1px dashed var(--border); border-radius:7px; }
+.sku-plan-row.is-focus, .sku-residue-row.is-focus { border-color: var(--accent, #6fbf26); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #6fbf26) 35%, transparent); }

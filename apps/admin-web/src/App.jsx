@@ -107,6 +107,7 @@ const SIDE_ICONS = {
   '生产附件': sIcon(<><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" /></>),
   '仓库与库存': sIcon(<><path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z" /><path d="M6 18h12" /><path d="M6 14h12" /><path d="M6 10h12" /></>),
   '合作工厂': sIcon(<><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /><path d="M7 18h1" /><path d="M12 18h1" /><path d="M17 18h1" /></>),
+  '采购管理': sIcon(<><circle cx="9" cy="20" r="1.6" /><circle cx="17" cy="20" r="1.6" /><path d="M2.5 3h2l2.6 12.5a1.5 1.5 0 0 0 1.5 1.2h8.9a1.5 1.5 0 0 0 1.5-1.2L21 7H6" /></>),
   'VIN 车辆档案': sIcon(<><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" /></>),
   '维修工单': sIcon(<><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></>),
   '配件适配': sIcon(<><path d="M10 3.5a1.5 1.5 0 0 1 3 0V5h4a2 2 0 0 1 2 2v4h1.5a1.5 1.5 0 0 1 0 3H19v4a2 2 0 0 1-2 2h-4v-1.5a1.5 1.5 0 0 0-3 0V20H6a2 2 0 0 1-2-2v-4H2.5a1.5 1.5 0 0 1 0-3H4V7a2 2 0 0 1 2-2h4z" /></>),
@@ -283,9 +284,9 @@ export default function App({ user, onLogout }) {
     setQ(v);
   };
 
-  const gotoResult = (r) => {
+  const gotoResult = (r, sku) => {
     setResults(null); setQ(''); setDomain('product');
-    setView({ type: 'editor', id: r.id, fromKind: r.kind });
+    setView({ type: 'editor', id: r.id, fromKind: r.kind, focusSku: sku?.sku || '' });
   };
 
   const chooseDomain = (key) => {
@@ -376,7 +377,15 @@ export default function App({ user, onLogout }) {
           <div className="alsvid-topbar__search">
             <svg className="alsvid-topbar__searchicon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="M10.6 10.6 14 14" /></svg>
             <input type="search" autoComplete="off" placeholder="全局搜索 SKU / 产品 / 颜色 / 字段" aria-label="全局搜索" value={q} onChange={e => onSearch(e.target.value)} />
-            {results !== null && q.trim() && <div className="search-results">{results.length ? results.map(r => <div key={r.id} className="sr-item" onClick={() => gotoResult(r)}><span className="tag">{r.kind === 'vehicle' ? '整车' : '配件'}</span><span className="link">{r.name}</span><span className="hint" /><span className="hint" style={{ marginLeft: 'auto' }} /></div>) : <div className="sr-empty">未找到匹配的产品、配件或字段值</div>}</div>}
+            {results !== null && q.trim() && <div className="search-results">{results.length ? results.map(r => <div key={r.id} className="sr-group">
+              <div className="sr-item" onClick={() => gotoResult(r)}><span className="tag">{r.kind === 'vehicle' ? '整车' : '配件'}</span><span className="link">{r.shortName || r.name}</span>{r.status && r.status !== '启用' && <span className="warn-tag">{r.status}</span>}<span className="hint" style={{ marginLeft: 'auto' }}>{r.matchedSkuCount ? `命中 ${r.matchedSkuCount} 个 SKU` : `${r.skuCount ?? 0} 个 SKU`}</span></div>
+              {(r.matchedSkus || []).map(s => <div key={s.sku} className={'sr-item sr-sku' + (s.disabled ? ' is-disabled' : '')} onClick={() => gotoResult(r, s)}>
+                <span className="mono sr-sku__code">{s.sku}</span>
+                <span className="hint">{[s.spec, s.colorName ? `${s.colorName} (${s.color})` : s.color, s.region].filter(Boolean).join(' · ')}</span>
+                {s.exact && <span className="ok-tag">精确命中</span>}
+                {s.disabled && <span className="warn-tag">已停用</span>}
+              </div>)}
+            </div>) : <div className="sr-empty">未找到匹配的产品、SKU、颜色或字段值</div>}</div>}
           </div>
           <StorageBadge />
           <details className="alsvid-topbar__more">
@@ -415,7 +424,7 @@ export default function App({ user, onLogout }) {
             <button className={'side__item' + (view.type === 'list' && view.kind === 'part' ? ' is-active' : '')} onClick={() => setView({ type: 'list', kind: 'part' })}>{sideIcon('零配件')}零配件</button>
           </>
         : domain === 'delivery' ? <>
-            {[['production-overview','生产总览'],['production','工厂订单'],['factories','合作工厂'],['logistics','物流跟踪']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label)}{label}</button>)}
+            {[['production-overview','生产总览'],['production','工厂订单'],...(user.role === 'admin' ? [['procurement','采购管理']] : []),['factories','合作工厂'],['logistics','物流跟踪']].map(([k, label]) => <button key={k} className={'side__item' + (view.type === k ? ' is-active' : '')} onClick={() => setView({ type: k })}>{sideIcon(label)}{label}</button>)}
           </>
         : domain === 'finance' ? <>
             <button className={'side__item' + (view.type === 'finance' ? ' is-active' : '')} onClick={() => setView({ type: 'finance' })}>{sideIcon('财务工作台')}财务工作台</button>
@@ -463,7 +472,7 @@ export default function App({ user, onLogout }) {
             {page.type==='list'&&<ListPage active={item.key===activeViewKey} kind={page.kind} meta={meta} user={user} onEdit={id=>setView({type:'editor',id,fromKind:page.kind})} onCreate={kind=>setView({type:'create',kind})} onOpenBom={id=>setView({type:'editor-advanced',id,fromKind:'vehicle',tab:'关联 BOM'})}/>}
             {page.type==='create'&&user.role==='admin'&&<CreateProductPage kind={page.kind} meta={meta} onNotify={notify} onWorkspaceDirtyChange={updateWorkspaceDirty} workspaceKey={item.key} onBack={()=>setView({type:'list',kind:page.kind})} onCreated={product=>{notify('产品已创建成功');setView({type:'editor',id:product.id,fromKind:page.kind})}}/>}
             {page.type==='editor'&&((page.fromKind||'vehicle')==='vehicle'&&user.role==='admin'
-              ?<CreateVehicleWizard productId={page.id} active={item.key===activeViewKey} user={user} meta={meta} onNotify={notify} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'list',kind:'vehicle'})}/>
+              ?<CreateVehicleWizard productId={page.id} focusSku={page.focusSku||''} active={item.key===activeViewKey} user={user} meta={meta} onNotify={notify} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'list',kind:'vehicle'})}/>
               :<EditorPage id={page.id} meta={meta} canEdit={user.role==='admin'} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'list',kind:page.fromKind||'vehicle'})}/>)}
             {page.type==='editor-advanced'&&<EditorPage id={page.id} meta={meta} initialTab={page.tab} canEdit={user.role==='admin'} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'editor',id:page.id,fromKind:'vehicle'})}/>}
             {page.type==='create'&&user.role!=='admin'&&<div className="card">只读账号无法新建产品。</div>}

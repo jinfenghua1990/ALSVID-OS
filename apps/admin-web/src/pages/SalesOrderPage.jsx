@@ -28,7 +28,7 @@ const TIMELINE_LABEL={
 };
 const FULFILL_LABEL={WAREHOUSE_PICK:'仓库现货出库',FACTORY_DROPSHIP:'工厂直发'};
 
-const money=(value,currency)=>{const n=Number(value||0);const symbol={CNY:'¥',EUR:'€',USD:'$'}[currency]||'';return `${symbol}${n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`};
+const money=(value,currency)=>{const n=Number(value||0);const symbol={CNY:'¥',EUR:'€',USD:'$',GBP:'£'}[currency]||'';return `${symbol}${n.toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`};
 const cny=value=>`¥${Number(value||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const day=value=>value?new Date(value).toLocaleDateString('zh-CN'):'—';
 const dayTime=value=>value?new Date(value).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
@@ -315,8 +315,8 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
 
       {picked.length>0&&<div className="row" style={{flexWrap:'wrap',margin:'10px 0',padding:'8px 12px',border:'1px solid var(--accent)',borderRadius:'var(--radius)',background:'var(--accent-soft)'}}>
         <strong>已选 {picked.length} 单</strong>
-        <button className="btn small" disabled={busy} onClick={openBulkDue}>批量改交期</button>
-        <button className="btn small" disabled={busy} onClick={openBulkShip}>批量出运</button>
+        {user?.role==='admin'&&<button className="btn small" disabled={busy} onClick={openBulkDue}>批量改交期</button>}
+        {user?.role==='admin'&&<button className="btn small" disabled={busy} onClick={openBulkShip}>批量出运</button>}
         <button className="btn small" disabled={busy} onClick={exportOrders}>导出选中</button>
         <span style={{flex:1}}/>
         <button className="btn small" onClick={()=>setPicked([])}>清除选择</button>
@@ -408,7 +408,7 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
         <label className="field">车型 SKU *<select required value={form.skuCode} onChange={event=>pickSku(event.target.value)}><option value="">选择车型</option>{skuOptions.map(sku=><option key={sku.code} value={sku.code}>{sku.code} · {sku.product_name}</option>)}</select></label>
         <label className="field">数量 *<input type="number" min="1" step="1" required value={form.quantity} onChange={event=>setForm({...form,quantity:event.target.value})}/></label>
         <label className="field">单价 *<input type="number" min="0" step="0.01" required value={form.unitPrice} onChange={event=>setForm({...form,unitPrice:event.target.value})}/></label>
-        <label className="field">币种<select value={form.currency} onChange={event=>setForm({...form,currency:event.target.value})}>{['EUR','USD','CNY'].map(value=><option key={value}>{value}</option>)}</select></label>
+        <label className="field">币种<select value={form.currency} onChange={event=>setForm({...form,currency:event.target.value})}>{['EUR','USD','CNY','GBP'].map(value=><option key={value}>{value}</option>)}</select></label>
         <label className="field">约定交期<input type="date" value={form.dueDate} onChange={event=>setForm({...form,dueDate:event.target.value})}/></label>
         <label className="field">指定工厂（直发时用）<input maxLength="120" value={form.factory} onChange={event=>setForm({...form,factory:event.target.value})} placeholder="留空则标记待指派工厂"/></label>
         <label className="field">收货国家<input maxLength="80" value={form.consigneeCountry} onChange={event=>setForm({...form,consigneeCountry:event.target.value})}/></label>

@@ -21,6 +21,7 @@ function linesOf(lines){
     const lineKind=line.lineKind||'PURCHASE',unit=text(line.unit,40)||'件',description=text(line.description,1000),supplierItemReference=text(line.supplierItemReference,200)||null;
     const unitPrice=price(line.unitPrice),qty=quantity(line.quantity);
     if(!['PURCHASE','GIFT'].includes(lineKind)||(lineKind==='GIFT'&&Number(unitPrice)!==0))fail('赠品单价必须为零');
+    if(lineKind==='PURCHASE'&&Number(unitPrice)<=0)fail('采购行单价必须大于 0；赠品请选 GIFT 类型');
     return{skuUuid:line.skuUuid.toLowerCase(),lineKind,unit,description,supplierItemReference,unitPrice,quantity:qty,requestedDate:date(line.requestedDate)};
   });
 }
@@ -247,7 +248,7 @@ function registerProcurementRoutes(app,store){
     try{return{data:await handler(req)}}
     catch(e){
       if(!e.statusCode)req.log.error({err:e,url:req.url},'procurement route failed');
-      return reply.code(e.statusCode||503).send({error:e.statusCode?e.message:(e.message||'采购服务暂不可用')});
+      return reply.code(e.statusCode||503).send({error:e.statusCode?e.message:'采购服务暂不可用，请重试；持续失败请查看服务日志'});
     }
   }});
   route('GET','/api/procurement',()=>store.list());
@@ -262,7 +263,7 @@ function registerProcurementRoutes(app,store){
   route('POST','/api/procurement/purchase-orders/:id/receipts',req=>store.receive(req.params.id,req.body||{}));
   const portalError=(e,req,reply)=>{
     if(!e.statusCode)req.log.error({err:e,url:req.url},'supplier portal procurement failed');
-    return reply.code(e.statusCode||503).send({error:e.statusCode?e.message:(e.message||'采购服务暂不可用')});
+    return reply.code(e.statusCode||503).send({error:e.statusCode?e.message:'采购服务暂不可用，请重试；持续失败请查看服务日志'});
   };
   app.get('/api/portal/supplier/purchase-orders',{config:{portalRoles:['supplier']},handler:async(req,reply)=>{if(!store)return reply.code(503).send({error:'采购服务暂不可用'});try{return{data:await store.supplierOrders(req.user)}}catch(e){return portalError(e,req,reply)}}});
   app.post('/api/portal/supplier/purchase-orders/:id/confirm',{config:{portalRoles:['supplier']},handler:async(req,reply)=>{if(!store)return reply.code(503).send({error:'采购服务暂不可用'});try{return{data:await store.confirm(req.params.id,req.body||{},req.user.id)}}catch(e){return portalError(e,req,reply)}}});

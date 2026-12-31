@@ -420,9 +420,10 @@ function createProductStore(connectionString) {
         const colors=await c.query('SELECT code FROM colors WHERE code=$1 AND enabled',[entry.color]);
         const region=String(entry.region||'EUR').trim().toUpperCase();
         if((p.kind==='vehicle'?(!/^[A-Z0-9]{3}$/.test(entry.spec||'')||!/^[A-Z0-9]{3}$/.test(region)):(!skuSpecOptions(p.productType,fields).includes(entry.spec)))||!/^[A-Z0-9]{3}$/.test(entry.color||'')||!colors.rowCount)throw Error('配置版本、颜色或法规不可用');
+        const price=entry.price===''||entry.price==null?null:String(entry.price).trim();if(price!==null&&(!/^\d+(?:\.\d{1,2})?$/.test(price)||Number(price)>100000000))throw Error('SKU 价格格式无效，须为非负金额（最多两位小数）');
         const code=p.kind==='vehicle'?buildVehicleSku(p.model,entry.spec,entry.color,region):buildSku(p.ownership,p.productType,entry.spec,entry.color);
         if(p.kind==='vehicle'&&!isVehicleSku(code))throw Error('整车 SKU 必须为 14/15 位编码');
-        const r=await c.query('INSERT INTO skus(code,product_id,spec,color_code,region_code,price,note,product_uuid) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING entity_uuid AS "entityUuid",code AS sku,spec,color_code AS color,region_code AS region,price,note',[code,id,entry.spec,entry.color,p.kind==='vehicle'?region:'EUR',entry.price === '' || entry.price == null ? null : entry.price,entry.note || '',p.entityUuid]);
+        const r=await c.query('INSERT INTO skus(code,product_id,spec,color_code,region_code,price,note,product_uuid) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING entity_uuid AS "entityUuid",code AS sku,spec,color_code AS color,region_code AS region,price,note',[code,id,entry.spec,entry.color,p.kind==='vehicle'?region:'EUR',price,entry.note || '',p.entityUuid]);
         await c.query('UPDATE products SET version=version+1,updated_at=now() WHERE id=$1',[id]);
         return {before:null,after:r.rows[0]};
       });
@@ -443,7 +444,8 @@ function createProductStore(connectionString) {
           let code;
           try { code=p.kind==='vehicle'?buildVehicleSku(p.model,entry.spec,entry.color,region):buildSku(p.ownership,p.productType,entry?.spec,entry?.color);if(p.kind==='vehicle'&&!isVehicleSku(code))throw Error('整车 SKU 必须为 14/15 位编码'); }
           catch { skipped.push({reason:'SKU 四段编码无效'}); continue; }
-          const r=await c.query('INSERT INTO skus(code,product_id,spec,color_code,region_code,price,note,product_uuid) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (code) DO NOTHING RETURNING entity_uuid AS "entityUuid",code AS sku,spec,color_code AS color,region_code AS region,price,note',[code,id,entry.spec,entry.color,p.kind==='vehicle'?region:'EUR',entry.price === '' || entry.price == null ? null : entry.price,entry.note || '',p.entityUuid]);
+          const price=entry.price===''||entry.price==null?null:String(entry.price).trim();if(price!==null&&(!/^\d+(?:\.\d{1,2})?$/.test(price)||Number(price)>100000000)){skipped.push({sku:code,reason:'SKU 价格格式无效'});continue;}
+          const r=await c.query('INSERT INTO skus(code,product_id,spec,color_code,region_code,price,note,product_uuid) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (code) DO NOTHING RETURNING entity_uuid AS "entityUuid",code AS sku,spec,color_code AS color,region_code AS region,price,note',[code,id,entry.spec,entry.color,p.kind==='vehicle'?region:'EUR',price,entry.note || '',p.entityUuid]);
           if (r.rowCount) added.push(r.rows[0]);
           else skipped.push({sku:code,reason:'编码已存在'});
         }

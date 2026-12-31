@@ -13,7 +13,9 @@ const client = {
     if (sql.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
     if (sql.includes('FROM production_order_payments WHERE id=$1')) return { rows: payments.has(values[0]) ? [payments.get(values[0])] : [], rowCount: payments.has(values[0]) ? 1 : 0 };
     if (sql.includes('FROM production_order_invoices WHERE id=$1')) return { rows: invoices.has(values[0]) ? [invoices.get(values[0])] : [], rowCount: invoices.has(values[0]) ? 1 : 0 };
-    if (sql.includes('FROM production_orders WHERE id=$1 FOR SHARE')) return { rows: [{ id: values[0], currency: 'EUR' }], rowCount: 1 };
+    if (sql.includes('FROM production_orders o WHERE o.id=$1 FOR SHARE')) return { rows: [{ id: values[0], currency: 'EUR', orderTotal: '100.00' }], rowCount: 1 };
+    if (sql.includes('sum(amount)') && sql.includes('production_order_payments')) return { rows: [{ total: [...payments.values()].filter(r => r.orderId === values[0]).reduce((a, r) => a + Number(r.amount), 0).toFixed(2) }], rowCount: 1 };
+    if (sql.includes('sum(amount)') && sql.includes('production_order_invoices')) return { rows: [{ total: [...invoices.values()].filter(r => r.orderId === values[0]).reduce((a, r) => a + Number(r.amount), 0).toFixed(2) }], rowCount: 1 };
     if (sql.includes('INSERT INTO production_order_payments')) {
       const row = { id: values[0], orderId: values[1], paidOn: values[2], payerType: values[3], payerAccount: values[4], payee: values[5], amount: Number(values[6]).toFixed(2), voucherType: values[8], note: values[9], status: '已确认', recordedBy: values[10], createdAt: 'now' };
       payments.set(row.id, row); return { rows: [row], rowCount: 1 };
@@ -55,6 +57,8 @@ test('production payments and invoices replay identical request IDs and reject c
   assert.equal(replayInvoice.replayed, true);
   assert.equal(invoices.size, 1);
   await assert.rejects(store.addProductionInvoice(orderId, { ...invoice, invoiceNumber: 'INV-2' }), error => error.statusCode === 409);
+  await assert.rejects(store.addProductionPayment(orderId, { ...payment, id: uuidv7(), amount: '80.00' }), error => error.statusCode === 409 && /超过采购总额/.test(error.message));
+  await assert.rejects(store.addProductionInvoice(orderId, { ...invoice, id: uuidv7(), invoiceNumber: 'INV-9', amount: '80.00' }), error => error.statusCode === 409 && /超过采购总额/.test(error.message));
   assert.equal(audits, 2);
   await store.close();
 });

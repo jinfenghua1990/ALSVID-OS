@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {portalRequest} from './PortalPage.jsx';
 const langs=['zh','de','en'],names={zh:'中文',de:'德语',en:'英语'},types={policy:'政策公告',price:'调价公告',product:'新品通知',promotion:'促销活动'};
 const blank=()=>({kind:'policy',companyId:'',translations:Object.fromEntries(langs.map(l=>[l,{title:'',body:''}]))});
@@ -7,6 +7,7 @@ export default function DealerResourcesAdmin({active,companies}){
  const [data,setData]=useState(null),[form,setForm]=useState(blank),[query,setQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const load=async()=>{const [assets,notices]=await Promise.all([portalRequest(prefix+'resources'),portalRequest(prefix+'notices')]);setData({assets,notices})};
  const run=async fn=>{if(busy)return;setBusy(true);setError('');try{await fn();await load()}catch(e){setError(e.message)}finally{setBusy(false)}};
+ useEffect(()=>{if(active&&!data)void run(async()=>{})},[active]);
  if(!active)return null;
  return <section className="padmin-panel"><div className="padmin-panel__head"><h3>经销商素材与消息</h3><button className="btn small" disabled={busy} onClick={()=>void run(async()=>{})}>读取 / 刷新</button></div>{error&&<p role="alert">{error}</p>}{data&&<div className="padmin-panel__body">
  <h4>营销素材授权</h4><p>复用素材库，仅已发布营销素材可开放下载；替换文件后需重新授权。</p><input placeholder="搜索素材" value={query} onChange={e=>setQuery(e.target.value)}/><div className="padmin-panel__scroll"><table className="table"><thead><tr><th>素材</th><th>状态</th><th>操作</th></tr></thead><tbody>{data.assets.filter(a=>[a.label,a.fileName,a.folder].join(' ').toLowerCase().includes(query.toLowerCase())).map(a=><tr key={a.id}><td>{a.label||a.fileName} · {a.folder}</td><td>{a.enabled?'已授权':a.status}</td><td><button className="btn small" disabled={busy||!a.enabled&&a.status!=='published'} onClick={()=>{if(window.confirm(a.enabled?'撤销经销商下载？':'向所有已关联企业经销商开放此素材？'))void run(()=>portalRequest(prefix+'resources/'+a.id,'POST',{enabled:!a.enabled,checksum:a.checksum}))}}>{a.enabled?'撤销':'授权'}</button></td></tr>)}</tbody></table></div>

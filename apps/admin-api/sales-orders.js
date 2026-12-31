@@ -38,7 +38,7 @@ const int = (value, { min = 1, max = 100000 } = {}) => {
   if (!Number.isInteger(n) || n < min || n > max) fail(`数量须为 ${min}-${max} 的整数`);
   return n;
 };
-const CURRENCIES = new Set(['CNY', 'EUR', 'USD']);
+const CURRENCIES = new Set(['CNY', 'EUR', 'USD','GBP']);
 /** 汇总口径：不同币种金额统一折算成 CNY 再相加，成本按订单同币种记账 */
 const FX_TO_CNY = { CNY: 1, USD: 7.2, EUR: 7.85 };
 /** 整车资产归属四态（对应 8090 序列号台账的四类归属） */
@@ -461,10 +461,11 @@ function createSalesOrderStore(url) {
     if (!skuCode) fail('请选择车型 SKU');
     const quantity = int(input.quantity);
     const currency = text(input.currency, 3).toUpperCase() || 'CNY';
-    if (!CURRENCIES.has(currency)) fail('币种只支持 CNY / EUR / USD');
-    const unitPrice = money(input.unitPrice);
+    if (!CURRENCIES.has(currency)) fail('币种只支持 CNY / EUR / USD / GBP');
     const channel = text(input.channel, 8).toUpperCase() || 'B2B';
     if (!['B2B', 'B2C', 'SAMPLE'].includes(channel)) fail('渠道无效');
+    const unitPrice = money(input.unitPrice, { allowZero: channel === 'SAMPLE' });
+    if (channel !== 'SAMPLE' && unitPrice <= 0) fail('正常销售单价必须大于 0；样车请选 SAMPLE 渠道');
     const dueDate = dateOnly(input.dueDate);
     const factoryName = text(input.factory, 120);
     const idempotencyKey=String(input.idempotencyKey||'').trim().toLowerCase();

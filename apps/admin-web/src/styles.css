@@ -2997,3 +2997,20 @@ html[data-accent] .app[data-mode='dark'] :is(.shop-status.is-on,.shop-health.is-
 .search-results .sr-sku__code { font-weight: 650; }
 .sku-residue-row { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:10px 12px; margin-top:8px; border:1px dashed var(--border); border-radius:7px; }
 .sku-plan-row.is-focus, .sku-residue-row.is-focus { border-color: var(--accent, #6fbf26); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #6fbf26) 35%, transparent); }
+
+/* 窄屏/移动端后台：顶栏两行、侧栏横滚、表格横滚，禁止遮挡与文字竖排重叠 */
+@media (max-width: 900px) {
+  .app { grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+  .alsvid-topbar { grid-template-areas: 'brand tools' 'modules modules'; grid-template-columns: minmax(0,1fr) auto; height: auto; min-height: 52px; padding: 6px 10px; row-gap: 4px; }
+  .alsvid-topbar__nav { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .alsvid-topbar__search { width: min(160px, 38vw); }
+  .alsvid-topbar__copy { font-size: 14px; }
+  .side { grid-row: 2; grid-column: 1; flex-direction: row; align-items: center; gap: 4px; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+  .side__title, .side__group { flex: 0 0 auto; padding: 4px 6px; margin: 0; border: 0; white-space: nowrap; }
+  .side__item { flex: 0 0 auto; height: 32px; white-space: nowrap; }
+  .work { grid-row: 3; grid-column: 1; padding: 10px; }
+  .table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .btn { white-space: normal; }
+  .row { flex-wrap: wrap; }
+  .search-results { left: auto; right: 0; max-width: min(92vw, 420px); }
+}

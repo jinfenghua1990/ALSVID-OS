@@ -263,10 +263,10 @@ function createPortalStore(connectionString) {
     async companyPrices() {return (await pool.query('SELECT x.id,x.company_id AS "companyId",c.name AS "companyName",s.code AS sku,x.currency,x.unit_price::text AS "unitPrice",x.enabled,x.revision FROM dealer_company_prices x JOIN dealer_companies c ON c.id=x.company_id JOIN skus s ON s.entity_uuid=x.sku_uuid ORDER BY c.name,s.code,x.currency')).rows;},
     async saveCompanyPrice(input,id=null) {
       const companyId=input.companyId,sku=String(input.sku||'').trim(),currency=input.currency,price=typeof input.unitPrice==='number'||typeof input.unitPrice==='string'?String(input.unitPrice).trim():'',enabled=input.enabled;
-      if(!isUuidv7(companyId)||!sku||sku.length>80||!['EUR','CNY'].includes(currency)||!/^\d+(?:\.\d{1,2})?$/.test(price)||Number(price)>100000000||typeof enabled!=='boolean'||(id&&(!isUuidv7(id)||!Number.isInteger(input.revision))))fail('企业价格资料无效');
+      if(!isUuidv7(companyId)||!sku||sku.length>80||!['EUR','CNY'].includes(currency)||!/^\d+(?:\.\d{1,2})?$/.test(price)||Number(price)>100000000||(enabled===true&&Number(price)<=0)||typeof enabled!=='boolean'||(id&&(!isUuidv7(id)||!Number.isInteger(input.revision))))fail('企业价格资料无效');
       return transaction(id?'dealer.company_price.update':'dealer.company_price.create',id?`dealer-company-prices/${id}`:'dealer-company-prices',async c=>{
         if(!(await c.query('SELECT 1 FROM dealer_companies WHERE id=$1',[companyId])).rowCount)fail('企业不存在',404);
-        const product=(await c.query('SELECT entity_uuid FROM skus WHERE code=$1 FOR SHARE',[sku])).rows[0];if(!product)fail('SKU 不存在',404);
+        const product=(await c.query('SELECT s.entity_uuid,s.disabled,p.status FROM skus s JOIN products p ON p.id=s.product_id WHERE s.code=$1 FOR SHARE OF s,p',[sku])).rows[0];if(!product)fail('SKU 不存在',404);if(enabled&&(product.disabled||product.status!=='启用'))fail('停用产品或 SKU 不能设置启用专属价');
         let old=null,row;
         if(id){old=(await c.query('SELECT id,company_id AS "companyId",sku_uuid AS "skuUuid",currency,unit_price::text AS "unitPrice",enabled,revision FROM dealer_company_prices WHERE id=$1 FOR UPDATE',[id])).rows[0];if(!old)fail('企业价格不存在',404);if(old.revision!==input.revision)fail('企业价格已更新，请重新载入',409);if(old.companyId!==companyId||old.skuUuid!==product.entity_uuid||old.currency!==currency)fail('不能修改价格所属企业、SKU 或币种');
           row=(await c.query('UPDATE dealer_company_prices SET unit_price=$1,enabled=$2,revision=revision+1,updated_at=now() WHERE id=$3 RETURNING id,unit_price::text AS "unitPrice",enabled,revision',[price,enabled,id])).rows[0];
@@ -417,7 +417,7 @@ function createPortalStore(connectionString) {
     async quoteDealerOrder(id,input) {
       if(!isUuidv7(id)||!['CNY','EUR'].includes(input.currency)||!Array.isArray(input.items))fail('报价内容无效');
       const note=String(input.note||'').trim(),items=input.items.map(item=>({id:String(item?.id||''),priceText:typeof item?.price==='number'||typeof item?.price==='string'?String(item.price).trim():'',note:String(item?.note||'').trim()}));
-      if(note.length>2000||items.some(item=>!isUuidv7(item.id)||!/^\d+(?:\.\d{1,2})?$/.test(item.priceText)||Number(item.priceText)>100000000||item.note.length>1000)||new Set(items.map(item=>item.id)).size!==items.length)fail('报价内容无效');
+      if(note.length>2000||items.some(item=>!isUuidv7(item.id)||!/^\d+(?:\.\d{1,2})?$/.test(item.priceText)||Number(item.priceText)<=0||Number(item.priceText)>100000000||item.note.length>1000)||new Set(items.map(item=>item.id)).size!==items.length)fail('报价内容无效');
       if(!isUuidv7(id))fail('订货申请编号无效');
       await transaction('dealer.order.quote',`dealer-orders/${id}`,async c=>{
         const order=(await c.query('SELECT id,status FROM dealer_orders WHERE id=$1 FOR UPDATE',[id])).rows[0];

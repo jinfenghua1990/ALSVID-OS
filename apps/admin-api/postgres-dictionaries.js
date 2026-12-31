@@ -37,7 +37,7 @@ function createDictionaryStore(connectionString) {
       if(!name||name.length>120) throw new Error('工厂名称必填且不能超过 120 个字符');
       const id=uuidv7();
       return transaction('factory.create',`factories/${id}`,async client=>{
-        const taxId=String(input.taxId||'').trim(); if(taxId.length>120) throw new Error('税号不能超过 120 个字符');
+        const taxId=String(input.taxId||'').trim(); if(taxId.length>120) throw new Error('税号不能超过 120 个字符'); const email=String(input.email||'').trim(); if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('工厂邮箱格式无效');
         const row=(await client.query('INSERT INTO factories(id,name,country,contact,email,phone,address) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,entity_uuid AS "entityUuid",name,country,contact,email,phone,address,status',[id,name,String(input.country||'中国').trim(),String(input.contact||'').trim(),String(input.email||'').trim(),String(input.phone||'').trim(),String(input.address||'').trim()])).rows[0];
         await client.query("UPDATE partners p SET tax_id=$1,revision=revision+1,updated_at=now() FROM partner_source_links l WHERE l.partner_id=p.id AND l.source_type='factory' AND l.source_id=$2",[taxId,id]);
         row.taxId=taxId;
@@ -50,7 +50,7 @@ function createDictionaryStore(connectionString) {
         if(!prior) throw new Error('工厂不存在');
         const next={...prior,...Object.fromEntries(Object.entries(input).filter(([key])=>['name','country','contact','email','phone','address','status','taxId'].includes(key)))};
         next.name=String(next.name||'').trim();
-        if(!next.name||next.name.length>120||String(next.taxId||'').trim().length>120||!['启用','停用'].includes(next.status)) throw new Error('工厂资料无效');
+        if(!next.name||next.name.length>120||String(next.taxId||'').trim().length>120||!['启用','停用'].includes(next.status)||(String(next.email||'').trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(next.email).trim()))) throw new Error('工厂资料无效');
         const after=(await client.query('UPDATE factories SET name=$1,country=$2,contact=$3,email=$4,phone=$5,address=$6,status=$7,updated_at=now() WHERE id=$8 RETURNING id,entity_uuid AS "entityUuid",name,country,contact,email,phone,address,status',[next.name,next.country,next.contact,next.email,next.phone,next.address,next.status,id])).rows[0];
         await client.query("UPDATE partners p SET tax_id=$1,revision=revision+1,updated_at=now() FROM partner_source_links l WHERE l.partner_id=p.id AND l.source_type='factory' AND l.source_id=$2",[String(next.taxId||'').trim(),id]);
         after.taxId=String(next.taxId||'').trim();

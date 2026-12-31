@@ -16,12 +16,14 @@ function validateProductSpecs(specs, fields, productType) {
     if (!value) continue;
     if (field.type === 'enum' && !(field.options || []).includes(value)) throw new Error('产品参数选项无效');
     if (field.type === 'number' && !Number.isFinite(Number(value))) throw new Error('产品参数必须为数字');
+    if (field.type === 'number' && Number(value) < 0) throw new Error('产品物理参数不能为负数');
   }
   if (productType === 'EBI') {
     for (const [code, limit] of Object.entries(EU_LIMITS)) {
       const value = String(specs[code] ?? '').trim();
       if (!value) continue;
       const num = Number(value);
+      if (Number.isFinite(num) && num <= 0) throw new Error(`欧盟 EN 15194 合规校验未通过：${limit.label}必须大于 0`);
       if (Number.isFinite(num) && num > limit.max) {
         throw new Error(`欧盟 EN 15194 合规校验未通过：${limit.label}不得超过 ${limit.max}${limit.unit}`);
       }

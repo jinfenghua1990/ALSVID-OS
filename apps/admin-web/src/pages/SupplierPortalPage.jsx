@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { portalRequest } from './PortalPage.jsx';
 import { uuidv7 } from '../uuidv7.js';
 
+const PO_STATUS = { DRAFT: '草稿', ISSUED: '已下发', CONFIRMED: '已确认', PARTIALLY_FULFILLED: '部分到货', FULFILLED: '已完成', CANCELLED: '已取消' };
+
 export default function SupplierPortalPage({ user, onLogout }) {
   const [orders, setOrders] = useState([]);
   const [selectedId, setSelectedId] = useState('');
@@ -63,7 +65,7 @@ export default function SupplierPortalPage({ user, onLogout }) {
           <tbody>{orders.map(order => <tr key={order.id}>
             <td>{order.poNumber}</td>
             <td>{order.supplier}</td>
-            <td>{order.status}</td>
+            <td>{PO_STATUS[order.status] || order.status}</td>
             <td>{order.lines.length}</td>
             <td>{(order.confirmations?.length || 0) > 0 ? `已确认 ${order.confirmations.length} 条` : '待确认'}{(order.receipts?.length || 0) > 0 ? ` · 收货 ${order.receipts.length} 次` : ''}</td>
             <td><button className="btn small" onClick={() => { setSelectedId(order.id); setNote(''); setSupplierReference(''); setError(''); setResult(''); }}>查看 / 确认</button></td>
@@ -71,7 +73,7 @@ export default function SupplierPortalPage({ user, onLogout }) {
         </table>
       </div>}
       {selected && <article className="card">
-        <h3>{selected.poNumber} · {selected.status}</h3>
+        <h3>{selected.poNumber} · {PO_STATUS[selected.status] || selected.status}</h3>
         <p>币种 {selected.currency} · 已发布版本 {selected.version}。采购条件只能由 ALSVID 采购负责人修改。</p>
         <div style={{ overflowX: 'auto' }}>
           <table className="table">

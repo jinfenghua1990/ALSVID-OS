@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Fold, GearPanel, SettingRow } from '../components/Secondary.jsx';
 import { api } from '../api.js';
 
+const SYNC_SOURCE = { plausible: 'Plausible 访问统计', gsc: 'Google 搜索表现', serpbear: 'SerpBear 排名监控', goaccess: 'GoAccess 日志分析', cloudflare: 'Cloudflare 流量', lighthouse: 'Lighthouse 性能检测', crux: 'CrUX 真实体验' };
+const SYNC_STATUS = { ok: '成功', error: '失败', running: '同步中' };
+
 // 术语解释组件：中文名 + 英文原词 + 悬停中文解释（需求文档第七章规范）
 export function Term({ zh, en, explain }) {
   return <span className="term" title={`${en}：${explain}`}>{zh}<small>（{en}）</small><span className="term__mark" tabIndex={0} aria-label={`${en}：${explain}`}>?</span></span>;
@@ -379,8 +382,8 @@ export default function SeoTrafficCenter({ active }) {
       <table className="grid">
         <thead><tr><th>数据源</th><th>状态</th><th>条数</th><th>说明</th><th>时间</th></tr></thead>
         <tbody>{syncLogs.slice(0, 10).map((row, idx) => <tr key={idx}>
-          <td className="mono">{row.source}</td>
-          <td><span className={row.status === 'ok' ? 'ok-tag' : 'warn-tag'}>{row.status}</span></td>
+          <td>{SYNC_SOURCE[row.source] || row.source}</td>
+          <td><span className={row.status === 'ok' ? 'ok-tag' : 'warn-tag'}>{SYNC_STATUS[row.status] || row.status}</span></td>
           <td>{row.rowsSynced ?? '—'}</td>
           <td>{row.message || '—'}</td>
           <td>{row.createdAt ? new Date(row.createdAt).toLocaleString('zh-CN') : '—'}</td>

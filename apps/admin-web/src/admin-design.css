@@ -724,14 +724,27 @@ html[data-accent="blue"] .app { --ds-on-acc: #fff; }
 .app .drawer-scrim { position: fixed; inset: 0; z-index: 70; background: rgb(10 20 36 / 38%); opacity: 0; pointer-events: none; transition: opacity .2s var(--ds-ease); }
 .app .drawer-scrim.is-open { opacity: 1; pointer-events: auto; }
 .app .drawer-panel {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 71; width: min(720px, 94vw);
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 71; width: min(720px, 94vw); max-width: 100vw;
   background: var(--panel); box-shadow: -24px 0 64px -24px rgb(10 20 36 / 45%);
-  transform: translateX(102%); transition: transform .24s var(--ds-ease);
+  transform: translateX(102%); visibility: hidden;
+  transition: transform .24s var(--ds-ease), visibility 0s linear .24s;
   display: flex; flex-direction: column;
 }
-.app .drawer-panel.is-open { transform: none; }
+.app .drawer-panel.is-open { transform: none; visibility: visible; transition: transform .24s var(--ds-ease); }
 .app .drawer-panel__head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
-.app .drawer-panel__body { overflow: auto; padding: 16px 18px 24px; }
+.app .drawer-panel__body { overflow-y: auto; overflow-x: hidden; padding: 16px 18px 24px; min-width: 0; }
+/* 抽屉内表单按抽屉宽度排版：全局 .form-grid 是 4 列 minmax(200px)≈854px，
+   塞进 720px 抽屉必然横向溢出（复测异常：采购抽屉溢出）。 */
+.app .drawer-panel__body .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app .drawer-panel__body .form-grid .fg-span { grid-column: span 2; }
+.app .drawer-panel__body .field, .app .drawer-panel__body .form-grid > label { min-width: 0; }
+.app .drawer-panel__body input, .app .drawer-panel__body select, .app .drawer-panel__body textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.app .drawer-panel__body .card { min-width: 0; }
+@media (max-width: 640px) {
+  .app .drawer-panel { width: 100vw; }
+  .app .drawer-panel__body .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .app .drawer-panel__body .form-grid .fg-span { grid-column: span 1; }
+}
 /* 装修工具栏瘦身：头+状态+工具栏三行压成紧凑两行，画布优先 */
 .app .storefront-editor { gap: 8px; }
 .app .storefront-editor__notice { padding: 5px 12px; font-size: 11.5px; border-radius: 999px; }

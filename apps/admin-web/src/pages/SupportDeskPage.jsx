@@ -4,6 +4,7 @@ import { GearPanel, Fold, SettingRow } from '../components/Secondary.jsx';
 
 const STATUS = { open: '待回复', pending: '跟进中', closed: '已关闭' };
 const SOURCE = { visitor: '访客', manual: '手工', feishu: '飞书' };
+const SERVICE_STATUS = { submitted: '待受理', accepted: '已受理', rejected: '未受理', pending: '待审核', approved: '已批准' };
 const FILTERS = [['all', '全部'], ['open', '待回复'], ['pending', '跟进中'], ['closed', '已关闭']];
 
 const fmtTime = v => {
@@ -134,7 +135,7 @@ export default function SupportDeskPage({ active = true, onOpen }) {
     {!!data.serviceRequests?.length && <div style={{ marginTop: 14 }}>
       <Fold title="门户服务申请" count={data.serviceRequests.length}>
         <table className="table"><tbody>{data.serviceRequests.slice(0, 8).map(s =>
-          <tr key={s.id}><td className="mono">{s.vin}</td><td>{String(s.description).slice(0, 40)}</td><td>{s.status}</td></tr>)}</tbody></table>
+          <tr key={s.id}><td className="mono">{s.vin}</td><td>{String(s.description).slice(0, 40)}</td><td>{SERVICE_STATUS[s.status] || s.status}</td></tr>)}</tbody></table>
         <button type="button" className="btn small mt8" onClick={() => onOpen?.('service', 'serviceRequests')}>去售后处理 →</button>
       </Fold>
     </div>}

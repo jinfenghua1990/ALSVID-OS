@@ -6,6 +6,32 @@ const ACTION_WORDS = {
   account: '账号', approve: '审批通过', application: '申请', assign: '分配', attributes: '参数', bom: 'BOM', cancel: '取消', catalog: '商品目录', center: '网点', change: '修改', color: '颜色', company: '企业', complete: '完成', create: '新增', customer: '客户', decision: '处理决定', dealer: '经销商', delete: '删除', delivery: '发运', dispatch: '发出', draft: '草稿', field: '字段', factory: '工厂', fitments: '适配关系', followup: '回访', home: '首页', interaction: '沟通记录', invoice: '发票', layout: '页面装修', location: '库位', login: '登录', logout: '退出登录', offer: '公开报价', old: '旧件', order: '订单', part: '配件', password: '密码', payment: '收款', portal: '门户', price: '价格', product: '产品', production: '生产', publish: '发布', quote: '报价', receive: '收货/签收', record: '登记', reject: '拒绝', repair: '维修', reset: '重置', restock: '回收入库', review: '审核', return: '退货', refund: '退款', reverse: '冲销', save: '保存', service: '服务', site: '官网', sku: 'SKU', status: '状态', storefront: '商城', substitute: '配件替代', unpublish: '撤下', update: '修改', upload: '上传', user: '用户', version: '版本', vin: 'VIN', vins: 'VIN', warehouse: '仓库', warranty: '质保', vehicle: '车辆', media: '图片/附件', dispose: '处置',
 };
 
+const ACTION_WORDS_EXTRA = {
+  access: '访问范围', scope: '范围', set: '设置', ai: 'AI', anomaly: '异常', ack: '确认处理',
+  appointment: '预约', claim: '认领', request: '申请', slot: '时段', close: '关闭', open: '开启',
+  asset: '素材', assets: '素材', link: '关联', links: '关联', replace: '替换', sync: '同步', folder: '文件夹',
+  benefit: '权益', propose: '提议', notice: '公告', withdraw: '撤回', rebate: '返利', policy: '政策',
+  submit: '提交', allocate: '分配', ship: '发货', parcel: '包裹', tracking: '物流跟踪', add: '添加',
+  cms: '内容管理', page: '页面', pages: '页面', labels: '标签', label: '标签', rename: '重命名',
+  restore: '恢复', rollback: '回滚', template: '模板', apply: '应用', consumer: '消费者', register: '注册',
+  finance: '财务', allocation: '核销分配', document: '单据', post: '过账', fx: '汇率', landed: '到岸成本',
+  distribute: '分摊', finalize: '冻结', obligation: '应收应付', settle: '结清', void: '作废',
+  period: '期间', lock: '锁定', unlock: '解锁', inventory: '库存', b2c: 'B2C', release: '释放',
+  reserve: '预留', condition: '状态', transfer: '调拨', non: '非', movement: '流水', reservation: '预留',
+  outbound: '出库', confirm: '确认', stocktake: '盘点', count: '盘点计数', stock: '库存', adjust: '调整', move: '移动',
+  listing: '商品上架', seo: 'SEO', snapshot: '快照', partner: '合作方', supplier: '供应商',
+  procurement: '采购', quotation: '询价', receipt: '收货', commitment: '完工承诺', issue: '下发',
+  acknowledged: '已确认', po: '采购单', append: '追加', external: '外部', customs: '报关', logistics: '物流',
+  attachment: '附件', progress: '进度', material: '物料', materials: '物料', quality: '质检',
+  sales: '销售', bulk: '批量', due: '到期日', deliver: '交付', ready: '待', to: '至',
+  shop: '商城', pricing: '价格', disable: '停用', enable: '启用', locale: '语言',
+  storefront: '商城', respond: '回复', visibility: '可见性', support: '客服', conv: '会话', reply: '回复',
+  tech: '技术支持', entry: '条目', test: '试骑', ride: '试骑', authorize: '授权', migrate: '迁移',
+  installed: '装车', revoke: '撤销', assess: '判定', event: '事件', public: '公开', location: '网点',
+  locations: '网点', save: '保存', feishu: '飞书', warehouse: '仓库', draft: '草稿', published: '已发布',
+};
+Object.assign(ACTION_WORDS, ACTION_WORDS_EXTRA);
+
 function formatTime(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '时间未知' : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'medium' }).format(date);
@@ -18,9 +44,9 @@ function jsonText(value) {
 
 function actionLabel(value) {
   const action = String(value || '');
-  const parts = action.split(/[._-]/);
-  const translated = parts.map(part => ACTION_WORDS[part]);
-  return translated.every(Boolean) ? translated.join(' · ') : action || '—';
+  if (!action) return '—';
+  // 逐词翻译：个别新词未收录时其余部分仍显示中文，不再整串裸英文（枚举中文化）
+  return action.split(/[._-]/).map(part => ACTION_WORDS[part] || part).join(' · ');
 }
 
 export default function AuditPage({ active = true }) {

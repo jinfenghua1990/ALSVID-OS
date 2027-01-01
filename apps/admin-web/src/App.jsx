@@ -77,6 +77,68 @@ const SHOP_NAV = [
 const SHOP_SECTION_TITLES = { overview: '商城概览', 'module-ledger': '模块台账', 'seo-traffic': 'SEO 与流量中心', traffic: '流量', payments: '线上支付', products: '商品列表', 'product-design': '商品详情装修', 'listing-design':'商品列表装修', 'public-design':'公共区域', pricing: '价格设置', 'unified-design':'统一装修工作台', 'shared-design':'公共模块与模板', 'home-design': '首页装修', homepage: '首页装修', pages: '页面管理', media: '素材库 V2', 'assets-v2': '素材库 V2', orders: '订单管理', reviews: '评价管理' };
 const MARKETING_SECTIONS = [['overview', '市场概览'], ['ads', '站外推广'], ['materials', '营销素材'], ['ai', 'AI 内容生成'], ['channels', '推广渠道管理'], ['social', '社交媒体管理'], ['publishing', '内容发布管理'], ['brand', '品牌推广'], ['coupons', '优惠券管理'], ['referrals', '推荐返利'], ['messaging', '消息与触达']];
 
+// 全局搜索的页面入口索引：以前只搜产品/SKU，搜「客服台」这类页面名必然无结果（复测异常）。
+// title 显示名，kw 别名关键词，domain/view 与侧栏入口保持一致。
+const PAGE_SEARCH_INDEX = [
+  { title: '客服台', kw: '客服 咨询 留言 飞书 消息 support', domain: 'operations', view: { type: 'support-desk' }, adminOnly: true },
+  { title: '经营总控', kw: '总览 首页 工作台', domain: 'operations', view: { type: 'workbench' } },
+  { title: '统一订单台', kw: '订单 统一', domain: 'operations', view: { type: 'unified-orders' }, adminOnly: true },
+  { title: '技术支持', kw: '手册 FAQ 说明书 下载', domain: 'service', view: { type: 'tech-support' } },
+  { title: '门户服务申请', kw: '服务申请 售后申请', domain: 'service', view: { type: 'service-requests' }, adminOnly: true },
+  { title: '维修工单', kw: '维修 售后 工单', domain: 'service', view: { type: 'service', section: 'repair' } },
+  { title: '配件适配', kw: '适配 fitment', domain: 'service', view: { type: 'service', section: 'fit' } },
+  { title: '配件替代', kw: '替代', domain: 'service', view: { type: 'service', section: 'substitute' } },
+  { title: '整车产品', kw: '产品 整车 车型', domain: 'product', view: { type: 'list', kind: 'vehicle' } },
+  { title: '零配件', kw: '配件 产品', domain: 'product', view: { type: 'list', kind: 'part' } },
+  { title: '商城概览', kw: '商城 官网 独立站', domain: 'mall', view: { type: 'catalog', section: 'overview' } },
+  { title: '首页装修', kw: '装修 首页 设计', domain: 'mall', view: { type: 'catalog', section: 'home-design' }, adminOnly: true },
+  { title: '商品列表', kw: '商品 上架 listing', domain: 'mall', view: { type: 'catalog', section: 'products' } },
+  { title: '价格设置', kw: '价格 定价 报价', domain: 'mall', view: { type: 'catalog', section: 'pricing' }, adminOnly: true },
+  { title: '素材库 V2', kw: '素材 图片 媒体', domain: 'mall', view: { type: 'catalog', section: 'assets-v2' }, adminOnly: true },
+  { title: '页面管理', kw: '页面 CMS 法定页', domain: 'mall', view: { type: 'catalog', section: 'pages' } },
+  { title: '订单管理', kw: '商城订单 B2C 订单', domain: 'mall', view: { type: 'catalog', section: 'orders' } },
+  { title: '线上支付', kw: '支付 PayPal Stripe', domain: 'mall', view: { type: 'catalog', section: 'payments' }, adminOnly: true },
+  { title: '评价管理', kw: '评价 评论', domain: 'mall', view: { type: 'catalog', section: 'reviews' } },
+  { title: '模块台账', kw: '台账 模块 状态', domain: 'mall', view: { type: 'catalog', section: 'module-ledger' } },
+  { title: 'SEO 与流量中心', kw: 'SEO 流量 搜索', domain: 'mall', view: { type: 'catalog', section: 'seo-traffic' }, adminOnly: true },
+  { title: '市场概览', kw: '市场 营销', domain: 'marketing', view: { type: 'marketing-center', section: 'overview' } },
+  { title: '优惠券管理', kw: '优惠券 折扣', domain: 'marketing', view: { type: 'marketing-center', section: 'coupons' } },
+  { title: '客户档案', kw: 'B2B 客户', domain: 'b2b-channels', view: { type: 'b2b-customers' } },
+  { title: 'B2B 销售订单', kw: '销售订单 B2B', domain: 'b2b-channels', view: { type: 'sales-orders' } },
+  { title: 'B2B 分销运营', kw: '经销商 分销 渠道', domain: 'b2b', view: { type: 'dealer', section: 'companies' }, adminOnly: true },
+  { title: '工厂订单', kw: '生产 工厂 订单', domain: 'delivery', view: { type: 'production' } },
+  { title: '生产总览', kw: '生产 总览', domain: 'delivery', view: { type: 'production-overview' } },
+  { title: '采购管理', kw: '采购 询价 采购单 供应商', domain: 'delivery', view: { type: 'procurement' }, adminOnly: true },
+  { title: '合作工厂', kw: '工厂 供应商', domain: 'delivery', view: { type: 'factories' } },
+  { title: '物流跟踪', kw: '物流 发货 跟踪', domain: 'delivery', view: { type: 'logistics' } },
+  { title: '整车台账', kw: 'VIN 台账 车辆', domain: 'warehouse', view: { type: 'assets' } },
+  { title: '库存总览', kw: '库存 仓库', domain: 'warehouse', view: { type: 'inventory' } },
+  { title: '出入库流水', kw: '流水 出库 入库', domain: 'warehouse', view: { type: 'inventory-ledger' } },
+  { title: '库存盘点', kw: '盘点', domain: 'warehouse', view: { type: 'stocktake' } },
+  { title: '仓库设置', kw: '仓库 库位', domain: 'warehouse', view: { type: 'warehouse-settings' } },
+  { title: '运费模板', kw: '运费 配送', domain: 'warehouse', view: { type: 'shipping-rate-templates' }, adminOnly: true },
+  { title: '财务工作台', kw: '财务 对账 收款 付款', domain: 'finance', view: { type: 'finance' }, adminOnly: true },
+  { title: '消费者管理', kw: '消费者 车主 客户', domain: 'customers', view: { type: 'consumer-management' }, adminOnly: true },
+  { title: '车主档案', kw: '车主 客户', domain: 'customers', view: { type: 'service', section: 'customers' } },
+  { title: '车辆绑定与归属', kw: 'VIN 绑定 归属', domain: 'customers', view: { type: 'service', section: 'vin' } },
+  { title: '试骑与线索', kw: '试骑 线索', domain: 'customers', view: { type: 'owner-leads' }, adminOnly: true },
+  { title: '公开网点', kw: '网点 门店', domain: 'customers', view: { type: 'public-locations' }, adminOnly: true },
+  { title: '账号与权限', kw: '账号 权限 用户', domain: 'settings', view: { type: 'accounts' } },
+  { title: '门户账号与车辆授权', kw: '门户 授权 审核', domain: 'settings', view: { type: 'portal-admin' } },
+  { title: '操作审计', kw: '审计 日志', domain: 'settings', view: { type: 'audit' }, adminOnly: true },
+  { title: '连接状态', kw: '连接 飞书 对接', domain: 'settings', view: { type: 'system-connections' }, adminOnly: true },
+  { title: '数据安全中心', kw: '备份 安全', domain: 'settings', view: { type: 'backup-center' }, adminOnly: true },
+  { title: '规则与接口', kw: '规则 接口 API', domain: 'settings', view: { type: 'rules' } },
+];
+const searchPages = (query, role) => {
+  const needle = String(query || '').trim().toLocaleLowerCase();
+  if (!needle) return [];
+  return PAGE_SEARCH_INDEX
+    .filter(entry => !entry.adminOnly || role === 'admin')
+    .filter(entry => entry.title.toLocaleLowerCase().includes(needle) || entry.kw.toLocaleLowerCase().includes(needle))
+    .slice(0, 6);
+};
+
 // 侧栏二级导航图标：与顶栏同一线性语言（24 网格 / 1.5 描边）
 const sIcon = (d) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const SIDE_ICONS = {
@@ -388,6 +450,14 @@ export default function App({ user, onLogout }) {
     setView({ type: 'editor', id: r.id, fromKind: r.kind, focusSku: sku?.sku || '', name: r.shortName || r.name || '' });
   };
 
+  const gotoPage = entry => {
+    setResults(null); setQ(''); setSearchOpen(false);
+    setDomain(entry.domain);
+    if (entry.view.type === 'service') setServiceSection(entry.view.section);
+    setView(entry.view);
+  };
+  const pageResults = searchPages(q, user?.role);
+
   const chooseDomain = (key) => {
     setDomain(key);
     if (key === 'operations') setView({ type: 'workbench' });
@@ -515,10 +585,12 @@ export default function App({ user, onLogout }) {
         <div className="alsvid-topbar__tools">
           <div className="alsvid-topbar__search" ref={searchBoxRef}>
             <svg className="alsvid-topbar__searchicon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" /><path d="M10.6 10.6 14 14" /></svg>
-            <input type="search" autoComplete="off" placeholder="全局搜索 SKU / 产品 / 颜色 / 参数值" aria-label="全局搜索" value={q} onChange={e => onSearch(e.target.value)} onFocus={() => { if (q.trim()) setSearchOpen(true); }} onKeyDown={e => { if (e.key === 'Escape') { setSearchOpen(false); e.currentTarget.blur(); } }} />
+            <input type="search" autoComplete="off" placeholder="全局搜索 页面 / SKU / 产品 / 颜色" aria-label="全局搜索" value={q} onChange={e => onSearch(e.target.value)} onFocus={() => { if (q.trim()) setSearchOpen(true); }} onKeyDown={e => { if (e.key === 'Escape') { setSearchOpen(false); e.currentTarget.blur(); } }} />
             {q && <button type="button" className="alsvid-topbar__searchclear" aria-label="清除搜索" onClick={() => { setQ(''); setResults(null); setSearchError(''); setSearchOpen(false); }}>×</button>}
-            {searchOpen && q.trim() && <div className="search-results" role="listbox" aria-label="搜索结果">{results === null
-              ? <div className="sr-empty" role="status">搜索中…</div>
+            {searchOpen && q.trim() && <div className="search-results" role="listbox" aria-label="搜索结果">
+              {pageResults.map(entry => <button type="button" key={entry.domain + entry.title} className="sr-item" onClick={() => gotoPage(entry)}><span className="tag">页面</span><span className="link">{entry.title}</span><span className="hint" style={{ marginLeft: 'auto' }}>{DOMAINS.find(d => d.key === entry.domain)?.label}</span></button>)}
+              {results === null
+              ? (pageResults.length ? null : <div className="sr-empty" role="status">搜索中…</div>)
               : searchError
               ? <div className="sr-empty" role="alert">搜索失败：{searchError}</div>
               : results.length ? results.map(r => <div key={r.id} className="sr-group">
@@ -529,7 +601,7 @@ export default function App({ user, onLogout }) {
                 {s.exact && <span className="ok-tag">精确命中</span>}
                 {s.disabled && <span className="warn-tag">已停用</span>}
               </button>)}
-            </div>) : <div className="sr-empty" role="status">未找到与「{q.trim()}」匹配的产品、SKU、颜色或参数值<div className="hint">换个关键词，或输入完整 SKU 编码再试</div></div>}</div>}
+            </div>) : pageResults.length ? null : <div className="sr-empty" role="status">未找到与「{q.trim()}」匹配的页面、产品、SKU、颜色或参数值<div className="hint">换个关键词，或输入完整 SKU 编码再试</div></div>}</div>}
           </div>
           <StorageBadge />
           <details className="alsvid-topbar__more">

@@ -188,6 +188,21 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   // 各语言各自的线上状态（中文/英文/德文分别上线），null 表示还没读到
   const [localeStatus, setLocaleStatus] = useState(null);
   const [releaseReview, setReleaseReview] = useState(null);
+  // 未保存判定以「已保存基线」为准：GrapesJS 的 update 事件在切设备/选中/刷新画布时也会触发，
+  // 直接置 dirty 会误报未保存（复测异常）。基线 = 读取/保存成功时的 html+css；
+  // 译文与图层重命名不进 html/css，单独记 extraDirty。
+  const baselineRef = useRef(null), extraDirtyRef = useRef(false), menuRef = useRef(null);
+  const syncDirty = () => {
+    const ed = editorRef.current, base = baselineRef.current;
+    const changed = Boolean(ed && base && (ed.getHtml() !== base.html || ed.getCss() !== base.css));
+    setDirty(changed || extraDirtyRef.current);
+  };
+  const markClean = (ed, html, css) => {
+    baselineRef.current = { html: html ?? ed.getHtml(), css: css ?? ed.getCss() };
+    extraDirtyRef.current = false;
+    setDirty(false);
+  };
+  const markExtraDirty = () => { extraDirtyRef.current = true; setDirty(true); };
 
   useEffect(() => {
     if (!active || user?.role !== 'admin') return undefined;
@@ -265,7 +280,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         });
         editorRef.current = editor;
         let initialLoadComplete = false;
-        editor.on('update', () => { if (initialLoadComplete) setDirty(true); });
+        editor.on('update', () => { if (initialLoadComplete) syncDirty(); });
         editor.on('component:selected', comp => setSelectedInfo(comp?.getName?.() || comp?.get?.('tagName') || '元素'));
         editor.on('component:deselected', () => setSelectedInfo(''));
         setNotice('正在读取 V2 云端商城装修草稿…');
@@ -274,8 +289,8 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         const result = await api.storefrontLayoutDraft();
         if (disposed) return;
         const draft = result.data;
-        if (draft) { importedRef.current = applyDraftToEditor(editor, draft); ensureMotionCss(editor); setMotionEffects(motionIds(editor)); nameLayers(editor); setVersion(draft.version); setPublishedVersion(draft.publishedVersion || null); setPublishedAt(draft.publishedAt || ''); const adopted = adoptTranslations(editor, draft.translations); setDirty(adopted.migrated > 0); setNotice((isImportedLayout(draft.project) ? '已读取导入版式草稿（以 HTML/CSS 为准，可直接可视化编辑）。' : '已读取 V2 云端商城装修草稿。') + (adopted.migrated ? ' 已把 ' + adopted.migrated + ' 条旧格式译文升级为内容 ID 格式（原文未变，译文照常生效），请保存草稿固化。' : '')); }
-        else { setVersion(0); setPublishedVersion(null); setNotice('已生成首页草稿 · 确认后发布'); }
+        if (draft) { importedRef.current = applyDraftToEditor(editor, draft); ensureMotionCss(editor); setMotionEffects(motionIds(editor)); nameLayers(editor); setVersion(draft.version); setPublishedVersion(draft.publishedVersion || null); setPublishedAt(draft.publishedAt || ''); const adopted = adoptTranslations(editor, draft.translations); markClean(editor); if (adopted.migrated > 0) markExtraDirty(); setNotice((isImportedLayout(draft.project) ? '已读取导入版式草稿（以 HTML/CSS 为准，可直接可视化编辑）。' : '已读取 V2 云端商城装修草稿。') + (adopted.migrated ? ' 已把 ' + adopted.migrated + ' 条旧格式译文升级为内容 ID 格式（原文未变，译文照常生效），请保存草稿固化。' : '')); }
+        else { setVersion(0); setPublishedVersion(null); markClean(editor); setNotice('已生成首页草稿 · 确认后发布'); }
         initialLoadComplete = true;
         setReady(true);
       } catch (reason) {
@@ -303,6 +318,15 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   }, [dirty]);
 
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+
+  // 齿轮菜单：Esc / 点外部关闭（原生 details 两样都不做，复测异常）
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape' && menuRef.current?.open) menuRef.current.open = false; };
+    const onDown = e => { if (menuRef.current?.open && !menuRef.current.contains(e.target)) menuRef.current.open = false; };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onDown); };
+  }, []);
 
   // 画布里的中文文案清单：切语言、切到翻译面板、草稿变更后刷新
   useEffect(() => {
@@ -341,8 +365,8 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     try {
       const snapshot = JSON.stringify(editor.getProjectData()), result = await api.storefrontLayoutDraft();
       if (JSON.stringify(editor.getProjectData()) !== snapshot) throw new Error('读取期间页面有新修改，请先导出方案再重新读取。');
-      if (result.data) { importedRef.current = applyDraftToEditor(editor, result.data); ensureMotionCss(editor); setMotionEffects(motionIds(editor)); nameLayers(editor); setVersion(result.data.version); const adopted = adoptTranslations(editor, result.data.translations); setDirty(adopted.migrated > 0); setNotice('已读取 V2 云端商城装修草稿。' + (adopted.migrated ? ' 已把 ' + adopted.migrated + ' 条旧格式译文升级为内容 ID 格式，请保存草稿固化。' : '')); }
-      else { importedRef.current = false; editor.setComponents(INITIAL_HTML); editor.setStyle(INITIAL_CSS + '\n.alsvid-storefront{--alsvid-motion-library:1}\n' + MOTION_CSS); setMotionEffects([]); setVersion(0); setDirty(false); setNotice('V2 云端尚无装修草稿，已恢复初始商城模板。'); }
+      if (result.data) { importedRef.current = applyDraftToEditor(editor, result.data); ensureMotionCss(editor); setMotionEffects(motionIds(editor)); nameLayers(editor); setVersion(result.data.version); const adopted = adoptTranslations(editor, result.data.translations); markClean(editor); if (adopted.migrated > 0) markExtraDirty(); setNotice('已读取 V2 云端商城装修草稿。' + (adopted.migrated ? ' 已把 ' + adopted.migrated + ' 条旧格式译文升级为内容 ID 格式，请保存草稿固化。' : '')); }
+      else { importedRef.current = false; editor.setComponents(INITIAL_HTML); editor.setStyle(INITIAL_CSS + '\n.alsvid-storefront{--alsvid-motion-library:1}\n' + MOTION_CSS); setMotionEffects([]); setVersion(0); markClean(editor); setNotice('V2 云端尚无装修草稿，已恢复初始商城模板。'); }
     } catch (reason) { setError(reason.message || '读取云端草稿失败'); }
     finally { setBusy(false); }
   };
@@ -362,7 +386,8 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     try {
       const snapshot = pageSnapshot(), result = await api.saveStorefrontLayoutDraft({ ...snapshot, translations, expectedVersion: version });
       setVersion(result.data.version);
-      setDirty(importedRef.current ? false : JSON.stringify(editor.getProjectData()) !== JSON.stringify(snapshot.project));
+      markClean(editor, snapshot.html, snapshot.css);
+      syncDirty(); // 保存期间又有新编辑时 html/css 已偏离基线，仍报未保存
       if (!quiet) setNotice('草稿已保存');
       return result.data.version;
     } catch (reason) {
@@ -392,7 +417,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     try {
       const result = await api.saveLayoutSnapshot({ ...pageSnapshot(), translations, expectedVersion: version, note: note.trim() });
       setVersion(result.data.version);
-      setDirty(false);
+      markClean(editor);
       setShowVersions(true);
       setNotice('已保存版本 v' + (result.data.snapshotVersion ?? result.data.version));
     } catch (reason) {
@@ -474,7 +499,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       if (!status.ready) { setError('未配置翻译引擎：请在 8089 环境配置 TRANSLATE_PROVIDER 与对应密钥。'); return; }
       if (status.placeholder && !window.confirm('当前是占位引擎（mock），译文会形如「[DE] 原文」，只用于验证链路。继续吗？')) return;
       const result = await fillTranslationsFromEngine();
-      if (result.added) { setTranslations(result.next); setDirty(true); }
+      if (result.added) { setTranslations(result.next); markExtraDirty(); }
       setNotice(result.note);
     } catch (reason) { setError('自动翻译失败：' + (reason.message || '未知原因')); }
     finally { setBusy(false); }
@@ -521,7 +546,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       if (dirty || merged !== translations) {
         const saved = await api.saveStorefrontLayoutDraft({ ...pageSnapshot(), translations: merged, expectedVersion: current });
         current = saved.data.version;
-        setVersion(current); setDirty(false);
+        setVersion(current); markClean(editor);
       }
       setReleaseReview({scope:'all',body:{expectedVersion:current,html:editor.getHtml(),css:editor.getCss(),locales}});
     } catch (reason) {
@@ -570,7 +595,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       if (dirty || merged !== translations) {
         const saved = await api.saveStorefrontLayoutDraft({ ...pageSnapshot(), translations: merged, expectedVersion: current });
         current = saved.data.version;
-        setVersion(current); setDirty(false);
+        setVersion(current); markClean(editor);
       }
       const payload = { html: translateHtml(editor.getHtml(), table), css: editor.getCss(), expectedVersion: current, force };
       setReleaseReview({scope:code,body:payload,label,coverage,autoNote});
@@ -756,11 +781,11 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       else table[entry.id] = { src: entry.text, dst: text };
       return { ...current, [i18nLang]: table };
     });
-    setDirty(true);
+    markExtraDirty();
   };
   const dropTranslation = id => {
     setTranslations(current => { const next = { ...(current[i18nLang] || {}) }; delete next[id]; return { ...current, [i18nLang]: next }; });
-    setDirty(true);
+    markExtraDirty();
   };
   const switchLang = code => {
     setLang(code);
@@ -810,7 +835,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         }
       }
       if (!added) throw new Error('empty');
-      setTranslations(next); setDirty(true);
+      setTranslations(next); markExtraDirty();
       setNotice('已导入 ' + added + ' 条译文' + (orphaned ? '，' + orphaned + ' 条找不到对应位置已跳过' : '') + '；可在左侧「翻译」面板逐条核对，保存草稿后生效。');
     } catch {
       setError('导入失败：请选择本装修器导出的 i18n JSON，或形如 {"en":{"内容ID":"译文"},"de":{…}} 的映射文件。');
@@ -819,7 +844,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
   const clearLanguage = () => {
     if (!window.confirm('清空当前语言的译文？中文原稿不受影响。')) return;
     setTranslations(current => ({ ...current, [i18nLang]: {} }));
-    setDirty(true);
+    markExtraDirty();
     setNotice('已清空该语言译文。');
   };
 
@@ -843,7 +868,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
       if (next === null) return;
       const label = String(next).trim().slice(0, 60);
       if (typeof comp.setName === 'function') comp.setName(label); else comp.set('custom-name', label);
-      setDirty(true); setNotice('图层已重命名为「' + (label || '默认名') + '」。');
+      markExtraDirty(); setNotice('图层已重命名为「' + (label || '默认名') + '」。');
       return;
     }
     if (action === 'duplicate') {
@@ -876,12 +901,13 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         </div>
         <div className="storefront-editor__actiongroup">
           <button className="btn primary" type="button" onClick={publishLayout} disabled={!ready || busy || version === null}>发布</button>
-          <button className="btn" type="button" onClick={previewOnStorefront} disabled={busy} title="在新站 8091 以草稿态打开，看到的是真实商城渲染结果">预览 ↗</button>
+          <button className="btn" type="button" onClick={openPreview} disabled={!ready} title="用当前编辑内容（含未保存改动）在新标签打开成品预览">预览 ↗</button>
         </div>
         <div className="storefront-editor__actiongroup">
-          <details className="storefront-editor__menu">
+          <details className="storefront-editor__menu" ref={menuRef} onClick={e => { if (e.target.closest('button') && menuRef.current) menuRef.current.open = false; }}>
             <summary className="btn" aria-label="更多工具">⚙</summary>
             <div className="storefront-editor__menuitems">
+              <button className="btn" type="button" onClick={previewOnStorefront} disabled={busy} title="在新站以已保存草稿态打开，看到的是真实商城渲染结果（未保存改动不在内）">商城草稿预览</button>
               <button className="btn" type="button" onClick={loadDraft} disabled={!ready || busy}>读取</button>
               <button className="btn" type="button" onClick={saveVersion} disabled={!ready || busy || version === null} title="留一份可回滚的快照，不影响线上版本">快照</button>
               <button className="btn" type="button" onClick={() => setShowVersions((current) => !current)} aria-expanded={showVersions}>{showVersions ? '收起' : '版本'}</button>
@@ -914,7 +940,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         }}
       />
     </div>}
-    <div className="storefront-editor__toolbar"><div className="storefront-editor__toolgroup"><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:undo')} disabled={!ready}>撤销</button><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:redo')} disabled={!ready}>重做</button></div><div className="storefront-editor__toolgroup storefront-editor__langbar" role="group" aria-label="编辑语言">{[...LAYOUT_LANGS].map(([code, label]) => <button className={'btn' + (lang === code ? ' primary' : '')} type="button" key={code} disabled={!ready} onClick={() => switchLang(code)}>{label}</button>)}</div><div className="storefront-editor__toolgroup">{['桌面端', '平板端', '手机端'].map(name => <button className={'btn' + (device === name ? ' primary' : '')} type="button" key={name} disabled={!ready} onClick={() => { editorRef.current?.setDevice(name); setDevice(name);  }}>{name}</button>)}<button className="btn" type="button" onClick={openPreview} disabled={!ready}>预览</button></div></div>
+    <div className="storefront-editor__toolbar"><div className="storefront-editor__toolgroup"><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:undo')} disabled={!ready}>撤销</button><button className="btn" type="button" onClick={() => editorRef.current?.runCommand('core:redo')} disabled={!ready}>重做</button></div><div className="storefront-editor__toolgroup storefront-editor__langbar" role="group" aria-label="编辑语言">{[...LAYOUT_LANGS].map(([code, label]) => <button className={'btn' + (lang === code ? ' primary' : '')} type="button" key={code} disabled={!ready} onClick={() => switchLang(code)}>{label}</button>)}</div><div className="storefront-editor__toolgroup">{['桌面端', '平板端', '手机端'].map(name => <button className={'btn' + (device === name ? ' primary' : '')} type="button" key={name} disabled={!ready} onClick={() => { editorRef.current?.setDevice(name); setDevice(name);  }}>{name}</button>)}</div></div>
     <div className="storefront-editor__layout">
       <aside className="storefront-editor__left"><div className="storefront-editor__panelhead"><strong>模块</strong></div><div className="storefront-editor__tabs"><button className={leftTab === 'blocks' ? 'active' : ''} type="button" onClick={() => setLeftTab('blocks')}>模块库</button><button className={leftTab === 'layers' ? 'active' : ''} type="button" onClick={() => setLeftTab('layers')}>图层</button><button className={leftTab === 'motion' ? 'active' : ''} type="button" onClick={() => setLeftTab('motion')}>动效</button><button className={leftTab === 'i18n' ? 'active' : ''} type="button" onClick={() => setLeftTab('i18n')}>翻译</button></div>
         {leftTab === 'layers' && <div className="storefront-editor__layertool">

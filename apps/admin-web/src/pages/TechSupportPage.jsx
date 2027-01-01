@@ -3,6 +3,7 @@ import { api, adminFetch } from '../api.js';
 import { Fold } from '../components/Secondary.jsx';
 
 const KIND = { manual: '说明书', faq: 'FAQ', download: '下载', diagnosis: '故障诊断' };
+const LOCALE = { zh: '中文', de: '德文', en: '英文' };
 const MODELS = ['通用', 'A1', 'L1', 'A1 Ultra', 'L1 Pro'];
 
 // 技术支持：手册/FAQ/下载一处维护，按车型检索；与售后工单联动
@@ -61,7 +62,7 @@ export default function TechSupportPage({ active = true, user, onOpen }) {
       {shown.length ? <table className="table"><thead><tr><th>车型</th><th>类型</th><th>标题</th><th>语言</th><th>状态</th><th></th></tr></thead>
         <tbody>{shown.map(e => <tr key={e.id}><td>{e.model}</td><td><span className="tag">{KIND[e.kind]}</span></td>
           <td>{e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.title}</a> : e.title}{e.body && <div className="hint">{e.body}</div>}</td>
-          <td>{e.locale}</td><td>{e.status === 'published' ? '已发布' : '草稿'}</td>
+          <td>{LOCALE[e.locale] || e.locale}</td><td>{e.status === 'published' ? '已发布' : '草稿'}</td>
           <td>{user?.role === 'admin' && <button type="button" className="btn small" disabled={busy} onClick={() => remove(e.id)}>删除</button>}</td></tr>)}</tbody></table>
         : <p className="hint">{entries.length ? '没有符合当前筛选的条目，换个车型或关键词试试。' : '暂无条目'}</p>}
     </div>

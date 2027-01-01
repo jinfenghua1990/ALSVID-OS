@@ -2,12 +2,14 @@ ARG NODE_IMAGE=node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa53
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY apps/storefront/package.json apps/storefront/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY apps/storefront/ ./
 # 构建期站点地址用正式域名：metadataBase/robots 等静态产物在构建期求值，
 # 用 loopback 占位会把 127.0.0.1 烘进 canonical。运行时由 compose 注入覆盖。
 ENV NEXT_TELEMETRY_DISABLED=1 ALSVID_API_ORIGIN=http://127.0.0.1:8089 SITE_ORIGINS=https://www.alsvidbike.com SITE_URL=https://www.alsvidbike.com
-RUN npm run build
+# .next/cache 走 cache mount 不进镜像层：CI buildx cache-to mode=max 导出中间层，
+# 缓存目录进层会让每次发布导出数百 MB，storefront 镜像连续卡住不出。
+RUN --mount=type=cache,target=/app/.next/cache npm run build
 FROM ${NODE_IMAGE}
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.next/standalone ./

@@ -43,6 +43,7 @@ test('database down: liveness stays 200-shaped but ok:false/degraded, readiness 
   assert.equal(live.database, 'unavailable');
   assert.equal(live.degraded, true);
   assert.equal(live.error, '数据库连接不可用');
+  assert.equal(live.databaseError, 'refused');
   assert.equal(live.storage, 'postgres');
   assert.equal(live.objectStorageConfigured, true);
   const r = reply();

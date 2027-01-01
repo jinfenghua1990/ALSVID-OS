@@ -52,10 +52,22 @@ function createHealth({ pgService, objectStorage, port, probeTimeoutMs = 3000, c
       };
     } catch (error) {
       const migrationsPending = error && error.code === 'ALSVID_MIGRATIONS_PENDING';
+      // 只暴露错误类别（不带主机/账号/原始消息），方便区分主机侧故障：
+      // dns=容器名解析不到（1Panel PG 改名/不在同一网络）、refused=PG 没在监听、
+      // auth=密码/角色问题、too-many-connections=连接数打满、timeout=黑洞式断连。
+      const code = String((error && error.code) || '');
+      const databaseError = migrationsPending ? 'migrations-pending'
+        : ['ENOTFOUND', 'EAI_AGAIN'].includes(code) ? 'dns'
+        : code === 'ECONNREFUSED' ? 'refused'
+        : ['28P01', '28000'].includes(code) ? 'auth'
+        : code === '53300' ? 'too-many-connections'
+        : ['ALSVID_DB_PROBE_TIMEOUT', 'ETIMEDOUT', 'ECONNRESET', 'EPIPE'].includes(code) ? 'timeout'
+        : 'other';
       return {
         ...base,
         ok: false,
         database: migrationsPending ? 'migrations-pending' : 'unavailable',
+        databaseError,
         degraded: true,
         error: migrationsPending ? '数据库迁移未完成' : '数据库连接不可用',
       };

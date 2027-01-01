@@ -169,7 +169,10 @@ if ! "${next[@]}" up -d --wait --wait-timeout 150 admin storefront gateway ||
    ! curl -fsS --max-time 10 -o /dev/null -H 'Host: admin.alsvidbike.com' http://127.0.0.1:18088/api/health; then
   rollback_env
   if [[ -s release.yml ]]; then
-    "${compose[@]}" -f release.yml up -d --wait --wait-timeout 150 admin storefront gateway
+    # 回滚版若因数据库等外部故障同样不健康，也要把 storefront/gateway 拉起来：
+    # 官网有静态兜底，整站 502 比降级展示更糟。--wait 失败不阻断已启动的容器。
+    "${compose[@]}" -f release.yml up -d --wait --wait-timeout 150 admin storefront gateway || \
+      "${compose[@]}" -f release.yml up -d --no-deps storefront gateway || true
   else
     "${next[@]}" stop gateway storefront admin
   fi

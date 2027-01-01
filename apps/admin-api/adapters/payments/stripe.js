@@ -132,6 +132,21 @@ function createStripeAdapter({ paymentMethodTypes = ['card'], walletLabel = '', 
       return verifyStripeWebhook(ctx);
     },
 
+    async retrieveRefund({ providerRefundId, providerIntentId, amountMinor, currency, config = {} }) {
+      const secretKey = String(config.secretKey || '').trim();
+      if (!secretKey) throw adapterError('支付暂不可用，请稍后重试', 503);
+      const res = await requestJson(STRIPE_API + '/v1/refunds/' + encodeURIComponent(providerRefundId), {
+        method: 'GET', headers: { Authorization: 'Bearer ' + secretKey },
+      }, fetchImpl);
+      if (!res.ok) throw adapterError('Stripe 退款查询失败', 502);
+      const refund = res.data;
+      if (!providerIntentId || refund?.id !== providerRefundId || refund.payment_intent !== providerIntentId ||
+          refund.amount !== amountMinor || refund.currency?.toUpperCase() !== currency) {
+        throw adapterError('Stripe 退款资料与原支付不匹配', 409);
+      }
+      return { refundId: refund.id, status: refund.status };
+    },
+
     async refund({ providerIntentId, amountMinor, reason, config = {}, idempotencyKey }) {
       const secretKey = String(config.secretKey || '').trim();
       if (!secretKey) throw adapterError('支付暂不可用，请稍后重试', 503);

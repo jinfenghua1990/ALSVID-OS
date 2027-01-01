@@ -21,6 +21,11 @@ function setup(t, status = 'succeeded', provider = 'stripe') {
     else if (sql.includes('starts_with')) return result(state.legacy);
     else if (sql.includes('AS refunded')) return result({ refunded: 0 });
     else if (sql.includes('SELECT config')) return result({ config: {} });
+    else if (sql.includes('jsonb_set')) {
+      assert.deepEqual(intent.metadata.refundInFlight, JSON.parse(args[2]));
+      intent.metadata.refundInFlight = JSON.parse(args[1]);
+      return { rowCount: 1 };
+    }
     else if (sql.includes('onlineRefundIds')) {
       intent.metadata.onlineRefundIds = JSON.parse(args[1]);
       delete intent.metadata.refundInFlight;
@@ -32,6 +37,7 @@ function setup(t, status = 'succeeded', provider = 'stripe') {
   }
   payments.setPool({ query, connect: async () => ({ query, release() { state.released++; } }) });
   payments.setOrderStore({ async recordCancelRefund(order_id, row) {
+    if (state.failLedger) throw Error('ledger unavailable');
     state.prior = { ...row, order_id, return_id: null, amount_minor: Number(row.amount) * 100 };
   } });
   t.mock.method(payments.ADAPTERS[provider], 'refund', async request => {
@@ -87,4 +93,43 @@ test('definitive failure does not settle or keep a pending reservation', async t
   await assert.rejects(s.run(), /未入账/);
   assert.equal(s.prior, null);
   assert.equal(s.intent.metadata.refundInFlight, undefined);
+});
+
+for (const provider of ['paypal', 'stripe']) {
+  test(provider + ' pending refund reconciles after 15 minutes without another payout', async t => {
+    const s = setup(t, 'pending', provider);
+    await assert.rejects(s.run(), /尚未确认/);
+    const pending = s.intent.metadata.refundInFlight;
+    pending.lastAttempt = pending.startedAt = Date.now() - 3600000;
+    const lookup = t.mock.method(payments.ADAPTERS[provider], 'retrieveRefund', async params => {
+      assert.equal(params.providerRefundId, 'channel-1');
+      return { refundId: 'channel-1', status: provider === 'paypal' ? 'COMPLETED' : 'succeeded' };
+    });
+    assert.equal((await s.run()).ok, true);
+    assert.equal((await s.run()).replayed, true);
+    assert.equal(lookup.mock.callCount(), 1);
+    assert.equal(s.calls, 1);
+  });
+}
+
+test('local settlement failure retains channel reference and rejects a different refund', async t => {
+  const s = setup(t);
+  s.failLedger = true;
+  await assert.rejects(s.run(), /ledger unavailable/);
+  s.failLedger = false;
+  s.intent.metadata.refundInFlight.lastAttempt -= 60000;
+  t.mock.method(payments.ADAPTERS.stripe, 'retrieveRefund', async () => ({ refundId: 'other', status: 'succeeded' }));
+  await assert.rejects(s.run(), /单号不匹配/);
+  assert.equal(s.prior, null);
+  assert.equal(s.calls, 1);
+  assert.equal(s.intent.metadata.refundInFlight.providerRefundId, 'channel-1');
+});
+
+test('unknown dispatch outcome without a reference stays blocked after 15 minutes', async t => {
+  const s = setup(t, Error('timeout'));
+  await assert.rejects(s.run(), /timeout/);
+  const pending = s.intent.metadata.refundInFlight;
+  pending.lastAttempt = pending.startedAt = Date.now() - 3600000;
+  await assert.rejects(s.run(), /人工对账/);
+  assert.equal(s.calls, 1);
 });

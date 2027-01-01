@@ -21,7 +21,11 @@ function createFinanceReports(url, governance) {
     const [cashflow, tax, unallocated, overdue, staleDrafts, duplicates, solo, balances] = await Promise.all([
       q(`SELECT to_char(value_date,'YYYY-MM') AS month, currency, direction, sum(amount)::text AS amount, count(*)::int AS n
          FROM finance_v_payments WHERE allocation_status<>'REVERSED' GROUP BY 1,2,3 ORDER BY 1 DESC,2,3`),
-      q(`SELECT to_char(d.issue_date,'YYYY-MM') AS month, d.currency, sum(l.net_amount)::text AS net, sum(l.tax_amount)::text AS tax, count(DISTINCT d.id)::int AS docs
+      // 贷项通知以正数保存，汇总须按负号冲减，否则税务净额被高估
+      q(`SELECT to_char(d.issue_date,'YYYY-MM') AS month, d.currency,
+           sum(CASE WHEN d.document_type LIKE '%CREDIT_NOTE' THEN -l.net_amount ELSE l.net_amount END)::text AS net,
+           sum(CASE WHEN d.document_type LIKE '%CREDIT_NOTE' THEN -l.tax_amount ELSE l.tax_amount END)::text AS tax,
+           count(DISTINCT d.id)::int AS docs
          FROM finance_documents d JOIN finance_document_lines l ON l.document_id=d.id
          WHERE d.status='POSTED' GROUP BY 1,2 ORDER BY 1 DESC,2`),
       q(`SELECT p.id, p.payment_number, p.direction, p.currency, p.unallocated_amount::text AS amount, p.value_date::text AS "valueDate", pa.display_name AS partner

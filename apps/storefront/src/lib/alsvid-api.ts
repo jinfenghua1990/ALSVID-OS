@@ -113,7 +113,7 @@ async function getJson<T>(path: string): Promise<T | null> {
   const url = resolveUrl(path);
   if (!url) return null;
   try {
-    const response = await fetch(url, { next: { revalidate: 60, tags: ['storefront-products','storefront-cms'] } });
+    const response = await fetch(url, { next: { revalidate: 60, tags: ['storefront-products','storefront-cms'] }, signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return null;
     return await response.json() as T;
   } catch {
@@ -125,7 +125,7 @@ async function getJsonLive<T>(path: string): Promise<T | null> {
   const url = resolveUrl(path);
   if (!url) return null;
   try {
-    const response = await fetch(url, { cache: 'no-store' });
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return null;
     return await response.json() as T;
   } catch {
@@ -170,7 +170,7 @@ async function getSearchJson<T>(path: string, allowNotFound = false): Promise<{ 
   const url = resolveUrl(path);
   if (!url) return { data: null, available: false };
   try {
-    const response = await fetch(url, { cache: 'no-store' });
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
     if (allowNotFound && response.status === 404) return { data: null, available: true };
     if (!response.ok) return { data: null, available: false };
     return { data: await response.json() as T, available: true };
@@ -226,7 +226,7 @@ async function getJsonTagged<T>(path: string, tag: string): Promise<T | null> {
   try {
     // revalidate 只作为兜底（1 小时）；真正的失效靠 /api/revalidate 主动触发，
     // 这样「后台点发布 → 前台立刻新」，不必等 TTL。
-    const response = await fetch(url, { next: { tags: [tag], revalidate: 3600 } });
+    const response = await fetch(url, { next: { tags: [tag], revalidate: 3600 }, signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return null;
     return await response.json() as T;
   } catch {
@@ -245,7 +245,7 @@ export async function getPreviewLayout(locale: Locale, token: string) {
   const url = resolveUrl(`/api/public/layout-preview?locale=${locale}&token=${encodeURIComponent(token)}`);
   if (!url) return null;
   try {
-    const response = await fetch(url, { cache: 'no-store' });
+    const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return null;
     return await response.json() as StorefrontLayout;
   } catch {

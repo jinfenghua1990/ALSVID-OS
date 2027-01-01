@@ -84,6 +84,7 @@ export default function ProductPriceDialog({ product, onClose, onChanged }) {
     }
     setBusy(true); setError(''); setMessage('');
     const done = [];
+    const mergeDone = list => setRows(current => current.map(row => { const hit = list.find(item => item.key === row.key); return hit ? { ...row, id: hit.id, revision: hit.revision, unitPrice: hit.unitPrice, published: hit.published, baseline: `${hit.unitPrice}|${hit.published}` } : row; }));
     try {
       for (const row of pending) {
         if (row.unitPrice === '' && !row.id) continue;
@@ -99,15 +100,13 @@ export default function ProductPriceDialog({ product, onClose, onChanged }) {
           done.push({ key: row.key, id: created.id, revision: created.revision, unitPrice: created.unitPrice, published: created.published });
         }
       }
-      setRows(current => current.map(row => {
-        const hit = done.find(item => item.key === row.key);
-        return hit ? { ...row, id: hit.id, revision: hit.revision, unitPrice: hit.unitPrice, published: hit.published, baseline: `${hit.unitPrice}|${hit.published}` } : row;
-      }));
+      mergeDone(done);
       setMessage(`已保存 ${done.length} 条价格。`);
       onChanged?.();
     } catch (reason) {
-      setError(reason.message);
-      if (done.length) onChanged?.();
+      // 部分成功必须把已落库行基线写回，否则重试重发已保存行撞 revision/唯一键卡死
+      if (done.length) { mergeDone(done); onChanged?.(); }
+      setError(done.length ? `已保存 ${done.length} 条，其余失败：${reason.message}` : reason.message);
     } finally {
       setBusy(false);
     }

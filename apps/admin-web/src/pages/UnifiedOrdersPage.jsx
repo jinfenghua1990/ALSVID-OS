@@ -37,7 +37,7 @@ export function AnomalyList({ anomalies, onOpen, onAck }) {
       <td><span className="tag" style={a.level === 'red' ? { background: '#dc2626', color: '#fff' } : { background: '#f59e0b', color: '#fff' }}>{a.level === 'red' ? '高' : '中'}</span></td>
       <td style={a.level === 'red' ? { color: '#dc2626', fontWeight: 600 } : undefined}>{a.title}</td>
       <td>{a.count ?? '—'}</td>
-      <td><button type="button" className="btn small" onClick={() => onOpen(a.target[0], a.target[1])}>去处理 →</button>
+      <td>{onOpen && a.target ? <button type="button" className="btn small" onClick={() => onOpen(a.target[0], a.target[1])}>去处理 →</button> : null}
       {onAck && <button type="button" className="btn small" onClick={() => onAck(a.key)}>已知悉</button>}</td>
     </tr>)}</tbody></table></div>;
 }

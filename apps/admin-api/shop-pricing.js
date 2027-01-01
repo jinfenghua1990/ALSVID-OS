@@ -139,7 +139,7 @@ function createShopPricingStore(url) {
       }
     },
 
-    async publicBenefits(today = new Date().toISOString().slice(0, 10)) {
+    async publicBenefits(today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date())) {
       const data = await this.get();
       const cfg = data.config || DEFAULT_CONFIG;
       const activeCoupons = (cfg.coupons || []).filter(c => c.enabled && (!c.start || c.start <= today) && (!c.end || c.end >= today))
@@ -171,10 +171,11 @@ function registerShopPricingRoutes(app, store) {
     try { return await store.save(req.body || {}); }
     catch (error) { return reply.code(error.statusCode || 500).send({ error: error.statusCode ? error.message : '价格配置保存失败' }); }
   });
-  app.get('/api/public/shop/benefits', { config: { publicCatalog: true } }, async () => {
-    if (!store) return { schemaReady: false, newcomer: { enabled: false, discountAmount: null, validDays: 0, coupon: null }, coupons: [] };
+  app.get('/api/public/shop/benefits', { config: { publicCatalog: true } }, async (req, reply) => {
+    if (!store) return reply.code(503).send({ error: '优惠服务暂不可用' });
+    // 读取失败不能伪装成「无优惠」：回 503 并记日志，商城可降级提示
     try { return await store.publicBenefits(); }
-    catch (_) { return { schemaReady: false, newcomer: { enabled: false, discountAmount: null, validDays: 0, coupon: null }, coupons: [] }; }
+    catch (error) { req.log.error({ err: error }, 'public benefits failed'); return reply.code(503).send({ error: '优惠服务暂不可用' }); }
   });
 }
 

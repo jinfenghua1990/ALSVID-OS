@@ -352,7 +352,10 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
         if(order.delivery){setDelivery(current=>({...current,...order.delivery}));setGuestEmail(order.delivery.email||'')}
         return;
       }
-      const auth = await fetch('/api/auth/status', { cache: 'no-store', signal: orderRequestSignal() }).then(response => response.ok ? response.json() : null).catch(() => null);
+      // 登录态故障不能装成访客：401/403 才 guest，5xx/网络错误进 error 态重试
+      const authResponse = await fetch('/api/auth/status', { cache: 'no-store', signal: orderRequestSignal() });
+      if (!authResponse.ok && authResponse.status !== 401 && authResponse.status !== 403) throw new Error('auth unavailable');
+      const auth = authResponse.ok ? await authResponse.json() : null;
       let current: CartItem[] = readGuestCart();
       if (auth?.user?.role === 'owner') {
         setStatus('owner'); setAccountId(String(auth.user.id));

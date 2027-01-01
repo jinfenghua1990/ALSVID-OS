@@ -277,12 +277,29 @@ async function refund(provider,intentId,input){
   const order=(await db.query('SELECT id,status FROM storefront_orders WHERE id=$1',[intent.order_id])).rows[0];
   if(!order)fail('关联订单不存在',404);
   const ledger=(await db.query('SELECT COALESCE((SELECT sum(p.amount_minor) FROM storefront_order_payments p WHERE p.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_payment_reversals z WHERE z.payment_id=p.id)),0)::bigint AS paid,COALESCE((SELECT sum(f.amount_minor) FROM storefront_return_refunds f WHERE f.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_refund_reversals z WHERE z.refund_id=f.id)),0)::bigint AS refunded',[intent.order_id])).rows[0];
+  // 重放同一退款 ID 直接返回原结果，不因累计校验误报 409 诱导换 ID 重复出款
+  const priorRefund=(await db.query('SELECT id,amount_minor,reference FROM storefront_return_refunds WHERE id=$1',[input.refundId])).rows[0];
+  if(priorRefund){
+    if(Number(priorRefund.amount_minor)!==amountMinor)fail('退款编号已用于其他金额',409);
+    return {ok:true,refundId:input.refundId,providerRefundId:String(priorRefund.reference||'').split(':').pop()||null,status:'succeeded',replayed:true};
+  }
   if(BigInt(ledger.refunded)+BigInt(amountMinor)>BigInt(ledger.paid))fail('累计退款将超过订单实收金额，已阻止退款',409);
   if(isCancel&&order.status!=='cancelled')fail('只有已取消订单可发起线上取消退款',409);
   if(!isCancel){
     const ret=(await db.query('SELECT id,order_id,status FROM storefront_return_requests WHERE id=$1',[input.returnId])).rows[0];
     if(!ret||ret.order_id!==intent.order_id||ret.status!=='approved')fail('仅已批准的退货申请可发起线上退款',409);
     if(!(await db.query('SELECT 1 FROM storefront_return_receipts WHERE request_id=$1 LIMIT 1',[input.returnId])).rowCount)fail('请先登记实际退货收货再退款',409);
+    // 出款前预检台账的退货货值上限：否则服务商已出款、台账拒绝、无记录可对账，换 ID 重试会重复退款
+    const orderItems=(await db.query('SELECT items FROM storefront_orders WHERE id=$1',[intent.order_id])).rows[0]?.items||[];
+    const received=(await db.query('SELECT oi.sku_uuid AS "skuUuid",sum(x.quantity)::int AS quantity FROM storefront_return_receipt_items x JOIN storefront_return_items ri ON ri.id=x.return_item_id JOIN storefront_return_requests rr ON rr.id=ri.request_id JOIN storefront_order_items oi ON oi.id=ri.order_item_id WHERE rr.order_id=$1 GROUP BY oi.sku_uuid',[intent.order_id])).rows;
+    let eligible=0n;
+    for(const line of received){
+      const snap=orderItems.find(x=>x.skuUuid===line.skuUuid);
+      const unit=snap?Math.round(Number(snap.unitPrice)*100):NaN;
+      if(!Number.isSafeInteger(unit)||unit<0)fail('退款货值核对失败，请核对订单价格快照',409);
+      eligible+=BigInt(unit)*BigInt(line.quantity);
+    }
+    if(BigInt(ledger.refunded)+BigInt(amountMinor)>eligible)fail('退款金额超过实际退货商品货值，已在出款前阻止',409);
   }
 
   const rawConfig=(await db.query('SELECT config FROM payment_providers WHERE provider=$1',[provider])).rows[0]?.config||{};

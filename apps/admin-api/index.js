@@ -370,7 +370,11 @@ app.get('/api/backups/overview', async (req, reply) => {
     verified: item.verified === true,
     status: ['success','running','failed','unknown'].includes(item.status) ? item.status : 'unknown',
   })) : [];
+  const backupNodes = [objects.nodes.cx23, objects.nodes.drive, database.nodes.neon, database.nodes.drive];
+  const hasBackupRecord = history.length > 0 || backupNodes.some(n => n.version || n.completedAt || n.backupAt || ['success','running','failed'].includes(n.status));
   return {
+    // 无任何备份记录时前端必须明示「未接通/未登记」，不能让正式库已连接冒充已备份
+    hasBackupRecord,
     versionFormat: 'YYYY.MMDD.HHmm',
     timeZone: 'Asia/Shanghai',
     policy: { rpoMinutes: 60, rtoHours: 4 },
@@ -425,10 +429,17 @@ registerDeliveryParcelRoutes(app, process.env.DATABASE_URL ? createDeliveryParce
 const dealerApplicationAttempts=new Map();
 app.post('/api/dealer-applications',{config:{publicDealerApplication:true},bodyLimit:16384},async(req,reply)=>{
   if(!dealerApplications)return reply.code(503).send({error:'招商申请服务不可用'});
-  const now=Date.now(),key=createHash('sha256').update(String(req.body?.contactEmail||'').trim().toLowerCase()).digest('hex');let attempt=dealerApplicationAttempts.get(key);
-  if(!attempt||now>attempt.until)attempt={count:0,until:now+15*60*1000};
-  if(attempt.count>=5){dealerApplicationAttempts.set(key,attempt);return reply.code(429).send({error:'提交次数过多，请 15 分钟后再试'});}
-  attempt.count++;dealerApplicationAttempts.set(key,attempt);
+  const now=Date.now();
+  // 邮箱可轮换：同时按 IP 与全局封顶，过期键清理
+  if(dealerApplicationAttempts.size>5000)for(const[k,v]of dealerApplicationAttempts)if(now>v.until)dealerApplicationAttempts.delete(k);
+  const keys=[createHash('sha256').update(String(req.body?.contactEmail||'').trim().toLowerCase()).digest('hex'),'ip:'+(req.ip||'unknown'),'global'];
+  const limits=[5,20,200];
+  for(let i=0;i<keys.length;i++){
+    let attempt=dealerApplicationAttempts.get(keys[i]);
+    if(!attempt||now>attempt.until)attempt={count:0,until:now+15*60*1000};
+    if(attempt.count>=limits[i]){dealerApplicationAttempts.set(keys[i],attempt);return reply.code(429).send({error:'提交次数过多，请 15 分钟后再试'});}
+    attempt.count++;dealerApplicationAttempts.set(keys[i],attempt);
+  }
   try{return reply.code(201).send(await dealerApplications.submit(req.body||{}))}catch(e){const allowed=['招商申请编号无效','招商申请资料无效','企业网站地址无效','申请编号已用于其他内容'];return reply.code(e.code==='VERSION_CONFLICT'?409:400).send({error:allowed.includes(e.message)?e.message:'招商申请提交失败'})}
 });
 app.get('/api/dealer-applications',async(req,reply)=>{if(req.user.role!=='admin')return reply.code(403).send({error:'仅管理员可审核招商申请'});return dealerApplications?dealerApplications.list():reply.code(503).send({error:'招商申请服务不可用'});});

@@ -15,7 +15,7 @@ function toPublicSpecs(specs, allowed) {
 
 async function loadCatalog(pool, onlyEnabled) {
   const fields = (await pool.query(
-    "SELECT code,name_zh,name_en,name_de,data_type,unit,options,required,shop_visible FROM fields WHERE enabled AND templates::text LIKE '%EBI%' ORDER BY code"
+    "SELECT code,name_zh,name_en,name_de,data_type,unit,options,required,shop_visible FROM fields WHERE enabled AND shop_visible AND templates::text LIKE '%EBI%' ORDER BY code"
   )).rows;
   const allowed = new Set(fields.map((f) => f.code));
   const products = (await pool.query(

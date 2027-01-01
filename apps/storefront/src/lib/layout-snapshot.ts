@@ -28,6 +28,7 @@ const PROD_HOST = /(?:https?:)?\/\/(?:www\.)?alsvidbike\.com/gi;
 // Deduplicate exact identical top-level CSS statements (such as repeated GrapesJS reset blocks)
 // while keeping the last occurrence of each statement so cascade precedence is preserved.
 export function dedupeSnapshotCss(css: string): string {
+  css = sanitizeSnapshotCss(css);
   if (!css) return '';
   const statements: string[] = [];
   let i = 0;
@@ -233,11 +234,23 @@ export function replaceSnapshotSceneImages(html: string): string {
 }
 
 // 注入前的唯一入口：剥外壳 + 链接本地化 + 字符图标替换。
+// 快照注入前白名单净化：去 script/iframe/object/embed/form、on* 事件属性、javascript: URL。
+// 快照来源含旧站迁移与 AI 生成内容，不能假设永远干净。
+export function sanitizeSnapshotHtml(html: string): string {
+  return String(html || '')
+    .replace(/<(script|iframe|object|embed|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<(script|iframe|object|embed|form|base|meta|link)\b[^>]*\/?>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src|action)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1=$2#$2');
+}
+export function sanitizeSnapshotCss(css: string): string {
+  return String(css || '').replace(/<\/style/gi, '').replace(/expression\s*\(/gi, '').replace(/url\s*\(\s*['"]?\s*javascript:/gi, 'url(');
+}
 export function prepareLayoutSnapshot(html: string, locale: Locale, options?: { hideDuplicateModelSection?: boolean }): string {
   if (!html) return '';
   // 场景图替换必须在 demoteSnapshotMedia 之前：降级会把 src 改写成优化器
   // URL（原路径被编码），之后就匹配不到旧场景图路径了。
-  const sceneFixed = replaceSnapshotSceneImages(html);
+  const sceneFixed = replaceSnapshotSceneImages(sanitizeSnapshotHtml(html));
   const deduped = options?.hideDuplicateModelSection ? stripDuplicateModelSection(sceneFixed) : sceneFixed;
   const prepared = options?.hideDuplicateModelSection ? demoteSnapshotMedia(deduped) : deduped;
   return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(prepared), locale)), locale)

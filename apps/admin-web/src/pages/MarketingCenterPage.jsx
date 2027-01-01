@@ -32,7 +32,7 @@ export default function MarketingCenterPage({ section = 'overview', active = tru
     return <div className="page">
       <header className="prod-head">
         <div><div className="prod-head__eyebrow">MARKETING DEPT · 市场部</div><h2>{({ overview: '市场概览', ads: '站外推广', materials: '营销素材', ai: 'AI 内容生成', channels: '推广渠道管理', social: '社交媒体管理', publishing: '内容发布管理', brand: '品牌推广' })[section]}</h2></div>
-        <span className="tag on">真数据</span>
+        {section === 'overview' ? <span className="tag on">真数据汇总</span> : section === 'channels' ? <span className="tag plan">工具可用 · 渠道未接通</span> : <span className="tag plan">未通电 · 框架</span>}
       </header>
       <MarketingModule section={section} user={user} />
     </div>;

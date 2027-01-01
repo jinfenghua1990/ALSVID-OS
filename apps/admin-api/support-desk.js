@@ -183,11 +183,18 @@ function registerSupportRoutes(app, store) {
     // 经独立站代理时 req.ip 是代理地址，全站访客会共用一个限流桶；
     // 代理传客户端 IP 哈希作分桶键（格式校验后才采信），直连仍按 req.ip。
     const visitorKey = String(req.headers['x-alsvid-visitor-key'] || '');
-    const ip = /^[a-f0-9]{64}$/.test(visitorKey) ? visitorKey : (req.ip || 'unknown');
+    const bucket = /^[a-f0-9]{64}$/.test(visitorKey) ? visitorKey : (req.ip || 'unknown');
     const now = Date.now();
-    const hits = (visitorHits.get(ip) || []).filter(t => now - t < 3600_000);
-    if (hits.length >= 10) return reply.code(429).send({ error: '咨询过于频繁，请稍后再试' });
-    hits.push(now); visitorHits.set(ip, hits);
+    // 三桶限流：访客键可轮换伪造，必须同时按真实 IP 与全局封顶；过期键定期清理防 Map 无限增长
+    if (visitorHits.size > 5000) for (const [k, v] of visitorHits) if (!v.some(t => now - t < 3600_000)) visitorHits.delete(k);
+    const check = (key, limit) => {
+      const hits = (visitorHits.get(key) || []).filter(t => now - t < 3600_000);
+      if (hits.length >= limit) { visitorHits.set(key, hits); return false; }
+      hits.push(now); visitorHits.set(key, hits); return true;
+    };
+    if (!check(bucket, 10) || !check('ip:' + (req.ip || 'unknown'), 60) || !check('global', 600)) {
+      return reply.code(429).send({ error: '咨询过于频繁，请稍后再试' });
+    }
     try {
       const r = await store.create('visitor', req.body || {}, 'visitor');
       return reply.code(201).send({ data: { id: r.id, shortId: r.shortId } });

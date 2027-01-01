@@ -31,7 +31,8 @@ export const daysTo = (value) => {
   const base = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((target - base) / 86400000);
 };
-export const todayIso = () => new Date().toISOString().slice(0, 10);
+// 单据默认日期必须用本地日历日：UTC 在 +07 凌晨会差一天（财务/采购单据日期错位）
+export const todayIso = () => todayLocal();
 export const todayLocal = () => {
   const d = new Date();
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');

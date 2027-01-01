@@ -38,9 +38,8 @@ export function getA1UltraStaticProduct(locale: Locale): {
       { id: 'img-a1u-europe-kv', url: '/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg' },
       { id: 'img-a1u-raw-proto', url: '/images/a1-ultra/a1-ultra-prototype-raw.jpg' },
     ],
-    prices: [
-      { currency: 'EUR', unitPrice: '1899.00', referencePrice: '2299.00' },
-    ],
+    // 静态兜底不写死价格：价格唯一来源是后台已发布报价，无报价时显示询价
+    prices: [],
     specifications: [
       { label: isZh ? '车架材质' : isDe ? 'Rahmenmaterial' : 'Frame Material', value: isZh ? '东丽 T800 高模量碳纤维 一体成型' : isDe ? 'Toray T800 Carbon Monocoque' : 'Toray T800 Monocoque Carbon' },
       { label: isZh ? '折叠尺寸' : isDe ? 'Faltmaß' : 'Folded Dimensions', value: '85 × 69 × 48 cm' },
@@ -53,7 +52,6 @@ export function getA1UltraStaticProduct(locale: Locale): {
       { label: isZh ? '传动系统' : isDe ? 'Antrieb' : 'Drivetrain', value: isZh ? '碳纤维静音皮带 或 Shimano 7速变速系统' : isDe ? 'Carbon-Riemenantrieb oder Shimano 7-Gang' : 'Gates Carbon Belt or Shimano 7-Speed' },
       { label: isZh ? '制动刹车' : isDe ? 'Bremsen' : 'Brakes', value: isZh ? '前后双液压矿物油碟刹 (带断电保护)' : isDe ? 'Hydraulische Scheibenbremsen vorne & hinten' : 'Front & Rear Hydraulic Disc Brakes' },
       { label: isZh ? '轮圈轮胎' : isDe ? 'Reifen' : 'Tyres', value: isZh ? '20 × 2.125 城市低滚阻防刺胎' : isDe ? '20 × 2,125 City-Reifen, pannengeschützt' : '20 × 2.125 city tyres, puncture-protected' },
-      { label: isZh ? '合规标准' : isDe ? 'Zertifizierung' : 'Compliance', value: isZh ? 'EN 15194 · StVZO · CE · IPX6（以随车文件为准）' : 'EN 15194 · StVZO · CE · IPX6' },
       { label: isZh ? '最大承重' : isDe ? 'Max. Zuladung' : 'Max Payload', value: '120 kg' },
     ],
     specs: {
@@ -131,29 +129,11 @@ export function getA1UltraStaticProduct(locale: Locale): {
     },
   };
 
-  const offers: Offer[] = [
-    {
-      sku: 'ALS-A1U-TITANIUM-BELT',
-      spec: isZh ? '钛银款 · 碳纤维皮带单速版' : isDe ? 'Titan-Silber · Carbon-Riemen' : 'Titanium Silver · Belt Drive',
-      color: isZh ? '钛银灰' : isDe ? 'Titan-Silber' : 'Titanium Silver',
-      currency: 'EUR',
-      unitPrice: '1899.00',
-    },
-    {
-      sku: 'ALS-A1U-TITANIUM-CHAIN',
-      spec: isZh ? '钛银款 · Shimano 7速变速链条版' : isDe ? 'Titan-Silber · Shimano 7-Gang' : 'Titanium Silver · Shimano 7-Speed',
-      color: isZh ? '钛银灰' : isDe ? 'Titan-Silber' : 'Titanium Silver',
-      currency: 'EUR',
-      unitPrice: '1999.00',
-    },
-  ];
+  const offers: Offer[] = [];
 
   const availability: ProductAvailability = {
     available: false,
-    items: [
-      { sku: 'ALS-A1U-TITANIUM-BELT', available: false },
-      { sku: 'ALS-A1U-TITANIUM-CHAIN', available: false },
-    ],
+    items: [],
   };
 
   return { product, offers, availability };

@@ -22,7 +22,10 @@ export default function SupportDeskPage({ active = true, onOpen }) {
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [replyText, setReplyText] = useState('');
+  // 回复草稿按会话隔离：切换会话绝不把给 A 的报价带到 B（价格串话）
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const replyText = replyDrafts[selectedId] || '';
+  const setReplyText = text => setReplyDrafts(d => ({ ...d, [selectedId]: typeof text === 'function' ? text(d[selectedId] || '') : text }));
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -119,7 +122,7 @@ export default function SupportDeskPage({ active = true, onOpen }) {
               placeholder="回复…（价格人工填）" aria-label="回复内容" />
             <div className="support-reply__row">
               <button type="button" className="btn small" disabled={busy}
-                onClick={() => act(async () => { const r = await api.supportDraft(selected.id); const d = r.data ?? r; setReplyText(d.draft); setNotice(d.note); })}>AI 草稿</button>
+                onClick={() => { if (replyText.trim() && !window.confirm('AI 草稿会覆盖当前已输入的回复，继续吗？')) return; act(async () => { const r = await api.supportDraft(selected.id); const d = r.data ?? r; setReplyText(d.draft); setNotice(d.note); }); }}>AI 草稿</button>
               <button type="button" className="btn small" disabled={busy}
                 onClick={() => act(() => api.supportStatus(selected.id, { status: selected.status === 'closed' ? 'open' : 'closed' }))}>
                 {selected.status === 'closed' ? '重开' : '关闭'}</button>

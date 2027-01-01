@@ -73,7 +73,7 @@ export default function StocktakePage({ active = true, user }) {
     {admin && <div className="form-grid mt12">
       <label>盘点仓库<select value={warehouseId} onChange={e => setWarehouseId(e.target.value)}><option value="">选择仓库</option>{warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>
       <label>备注<input maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
-      <div><button type="button" className="btn primary" disabled={Boolean(busy)} onClick={open}>开启盘点</button></div>
+      <div><button type="button" className="btn primary" disabled={Boolean(busy) || loading || !warehouses.length || !warehouseId} onClick={open}>开启盘点</button>{!loading && !warehouses.length && <span className="hint"> 尚无仓库，先到仓库设置建仓后才能盘点。</span>}</div>
     </div>}
     {loading ? <p className="hint">正在读取盘点批次…</p> : !data.stocktakes.length ? <p className="hint">暂无盘点批次{admin ? '，选择仓库后开启第一批。' : '。'}</p> : (
       <div className="table-scroll mt12"><table className="table"><thead><tr><th>批次</th><th>仓库</th><th>状态</th><th>开启时间</th><th>备注</th>{admin && <th>操作</th>}</tr></thead>

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 
-const STATUS = { connected: '已连接', configured: '已配置', unconfigured: '未配置', error: '连接异常', unavailable: '不可用' };
+const STATUS = { connected: '已连接（实测）', configured: '已配置 · 未验证连接', unconfigured: '未配置 · 未接通', error: '连接异常', unavailable: '不可用' };
+const tone = s => s === 'connected' ? 'on' : s === 'configured' ? 'plan' : 'off';
 
 export default function SystemConnectionsPage() {
   const [connections, setConnections] = useState([]);
@@ -36,7 +37,7 @@ export default function SystemConnectionsPage() {
       {connections.map(item => <section className="card" key={item.id}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <h3>{item.name}</h3>
-          <span className={'tag ' + (item.status === 'connected' ? 'on' : 'plan')}>{STATUS[item.status] || item.status}</span>
+          <span className={'tag ' + tone(item.status)}>{STATUS[item.status] || item.status}</span>
         </div>
         <details><summary className="hint" style={{ cursor: 'pointer' }}>详情</summary>
         <p className="hint">{item.purpose}</p>

@@ -84,6 +84,8 @@ export default function ShopPricingPage() {
   const [cloudAttempt, setCloudAttempt] = useState(0);
 
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch { /* 本地存储不可用时忽略 */ } }, [config]);
+  // 改配置后旧的「已同步」必须失效，避免假成功感
+  useEffect(() => { setCloud(c => c.message && !c.message.startsWith('配置已修改') ? { ...c, message: '配置已修改，尚未同步到云端（点右上角保存）' } : c); }, [config]);
   useEffect(() => {
     let alive = true;
     api.shopPricing().then(res => {
@@ -211,7 +213,7 @@ export default function ShopPricingPage() {
         <div className="row" style={{ gap: 8, alignItems: 'center' }}>
           <span className="tag muted" role="status">{cloudDisplay.label}</span>
           {cloud.status === 'error' && <button type="button" className="btn small" onClick={retryCloudRead}>重试读取</button>}
-          {tab !== 'price' && <button type="button" className="btn primary small" disabled={!cloudDisplay.canSave} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>}
+          <button type="button" className="btn primary small" disabled={!cloudDisplay.canSave} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>
         </div>
       </div>
       {cloud.message && <div className="notice ok">{cloud.message}</div>}

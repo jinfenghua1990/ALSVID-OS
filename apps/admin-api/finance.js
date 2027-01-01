@@ -163,6 +163,8 @@ const allocation=(await c.query('INSERT INTO finance_allocations(payment_id,obli
       {key:'D31_60',label:'逾期 31-60 天',short:'31-60',tone:'warn',min:31,max:60},
       {key:'D61_90',label:'逾期 61-90 天',short:'61-90',tone:'bad',min:61,max:90},
       {key:'D90_PLUS',label:'逾期 90 天以上',short:'90+',tone:'bad',min:91,max:Infinity},
+      // 无到期日不能冒充「未到期（30 天以上）」安全档：单独成档，口径为无法判定
+      {key:'NO_DUE_DATE',label:'无到期日（无法判定）',short:'无到期日',tone:'warn',min:null,max:null},
     ];
     const asOf=input.asOf?date(input.asOf):new Date().toISOString().slice(0,10);
     const baseMs=Date.parse(`${asOf}T00:00:00Z`);
@@ -182,7 +184,7 @@ const allocation=(await c.query('INSERT INTO finance_allocations(payment_id,obli
     ]);
     const rows=rowsResult.rows;
     const bucketOf=daysToDue=>{
-      if(daysToDue===null)return 'NOT_DUE';
+      if(daysToDue===null)return 'NO_DUE_DATE';
       if(daysToDue<=-31)return 'NOT_DUE';
       if(daysToDue<=0)return 'DUE_SOON';
       if(daysToDue<=30)return 'D1_30';
@@ -242,6 +244,8 @@ const allocation=(await c.query('INSERT INTO finance_allocations(payment_id,obli
         direction:dir,buckets,total:Math.round(total*100)/100,count:scoped.length,
         overdueAmount:Math.round(overdueAmount*100)/100,overdueCount:overdue.length,
         overdueRatio:total?Math.round((overdueAmount/total)*1000)/10:0,
+        noDueDateAmount:buckets.find(b=>b.key==='NO_DUE_DATE')?.amount||0,
+        noDueDateCount:buckets.find(b=>b.key==='NO_DUE_DATE')?.count||0,
         dueSoonAmount:buckets.find(b=>b.key==='DUE_SOON')?.amount||0,
         dueSoonCount:buckets.find(b=>b.key==='DUE_SOON')?.count||0,
         avgOverdueDays:Math.round(weighted),maxOverdueDays:maxOverdue,risk,

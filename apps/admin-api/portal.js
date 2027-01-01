@@ -296,7 +296,7 @@ function createPortalStore(connectionString) {
         COALESCE((SELECT jsonb_agg(jsonb_build_object('currency',pr.currency,'unitPrice',pr.unit_price::text) ORDER BY pr.currency) FROM dealer_company_prices pr JOIN dealer_company_memberships m ON m.company_id=pr.company_id JOIN app_users u ON u.entity_uuid=m.dealer_user_uuid WHERE u.id=$1 AND u.role='dealer' AND u.enabled AND m.ended_at IS NULL AND pr.sku_uuid=s.entity_uuid AND pr.enabled),'[]'::jsonb) AS prices
         FROM skus s JOIN products p ON p.id=s.product_id JOIN colors c ON c.code=s.color_code
         JOIN catalog_publications cp ON cp.product_id=p.id
-        WHERE p.status='启用' AND cp.published IS NOT NULL ORDER BY p.name,s.code`,[user.id])).rows;
+        WHERE p.status='启用' AND p.deleted_at IS NULL AND NOT s.disabled AND cp.published IS NOT NULL ORDER BY p.name,s.code`,[user.id])).rows;
     },
     async dealerOrders(user) { if(user!==undefined&&(user?.role!=='dealer'||!user.id))fail('经销商账号不可用',403);return fetchDealerOrders(user===undefined?null:user.id); },
     async recordDealerPayment(id,input) {

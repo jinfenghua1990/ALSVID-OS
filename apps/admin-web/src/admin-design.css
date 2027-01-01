@@ -454,6 +454,8 @@ html[data-accent="blue"] .app { --ds-on-acc: #fff; }
   .app .form-grid .fg-span { grid-column: span 2; }
   .app .storefront-editor__status { margin-left: 0; }
   .app .search-results { max-width: 92vw; }
+  /* 窄屏表格必须能横滚：上面的 overflow:hidden 特异性更高会裁掉右列且滚不动 */
+  .app .table, .app .master-table { display: block; overflow-x: auto; overflow-y: hidden; }
 }
 @media (max-width: 640px) {
   .app .form-grid { grid-template-columns: 1fr; }

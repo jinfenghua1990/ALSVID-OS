@@ -93,12 +93,12 @@ export default function PublicationDialog({ product, onClose, onChanged, embedde
         const saved = await saveDraft();
         const published = await api.publishProductPublication(product.id, { revision: saved.revision });
         setRecord(published);
-        setMessage('已发布到官网。'+(published.storefrontRevalidate?.ok?'前台缓存已刷新，商品详情页现在对访客可见。':'前台缓存刷新未完成：'+(published.storefrontRevalidate?.reason||'未知原因')+'，访客可能稍后才看到变化。'));
+        setMessage(published.storefrontRevalidate?.ok?'已发布且前台缓存已刷新，商品详情页现在对访客可见。':'发布版本已写入，但前台缓存刷新未确认（'+(published.storefrontRevalidate?.reason||'未知原因')+'）：访客可能仍看到旧版，不能判定已上线。');
         onChanged?.();
       } else {
         const unpublished = await api.unpublishProductPublication(product.id, { revision: record?.revision ?? 0 });
         setRecord(unpublished);
-        setMessage('已从官网下架。'+(unpublished.storefrontRevalidate?.ok?'前台缓存已刷新，商品详情页不再对访客开放。':'前台缓存刷新未完成：'+(unpublished.storefrontRevalidate?.reason||'未知原因')+'，访客可能稍后才看到变化。'));
+        setMessage(unpublished.storefrontRevalidate?.ok?'已下架且前台缓存已刷新，商品详情页不再对访客开放。':'下架版本已写入，但前台缓存刷新未确认（'+(unpublished.storefrontRevalidate?.reason||'未知原因')+'）：访客可能仍能看到，不能判定已下线。');
         onChanged?.();
       }
     } catch (reason) {
@@ -169,9 +169,9 @@ export default function PublicationDialog({ product, onClose, onChanged, embedde
       </div>
       <div className={embedded ? 'product-publication-embedded__foot' : 'modal-foot'}>
         {!embedded && <button type="button" className="btn small" onClick={onClose} disabled={busy}>关闭</button>}
-        {published && <button type="button" className="btn small" disabled={busy || dirty} onClick={() => run('unpublish')}>从官网下架</button>}
+        {published && <button type="button" className="btn small" disabled={busy || dirty} onClick={() => { if (window.confirm(`确认把「${productShortName(product)}」从官网下架？访客将看不到该商品详情。`)) run('unpublish'); }}>从官网下架</button>}
         <button type="button" className="btn small" disabled={busy || loading} onClick={() => run('save')}>{busy ? '处理中…' : '保存草稿'}</button>
-        <button type="button" className="btn small primary" disabled={busy || loading} onClick={() => run('publish')}>{published ? '重新发布' : '发布到官网'}</button>
+        <button type="button" className="btn small primary" disabled={busy || loading} onClick={() => { if (window.confirm(`确认把「${productShortName(product)}」${published ? '重新发布' : '发布到官网'}？发布后访客可见。`)) run('publish'); }}>{published ? '重新发布' : '发布到官网'}</button>
       </div>
     </div>
   </div>;

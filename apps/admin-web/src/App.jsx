@@ -270,6 +270,26 @@ function restoreWorkspaces(storageKey) {
   return null;
 }
 
+// 深链接：视图同步到 URL hash（#/domain/type?section=…），刷新/分享/后退都能回到同一页；
+// 此前视图只存 localStorage，链接打开永远落到上次页面。只带白名单字段，不带业务数据。
+const HASH_VIEW_FIELDS = ['kind','section','id','orderId','pageId','productId','moduleId','locale','slug','fromKind','tab','returnSection'];
+function encodeViewHash(domain, view) {
+  const q = new URLSearchParams();
+  for (const k of HASH_VIEW_FIELDS) if (view?.[k] != null && view[k] !== '') q.set(k, String(view[k]));
+  const qs = q.toString();
+  return `#/${encodeURIComponent(domain)}/${encodeURIComponent(view?.type || 'list')}${qs ? '?' + qs : ''}`;
+}
+function parseViewHash() {
+  const m = /^#\/([^/?]+)\/([^/?]+)(?:\?(.*))?$/.exec(window.location.hash || '');
+  if (!m) return null;
+  const domain = normalizeDomain(decodeURIComponent(m[1]));
+  if (!DOMAINS.some(d => d.key === domain)) return null;
+  const view = { type: decodeURIComponent(m[2]) };
+  const q = new URLSearchParams(m[3] || '');
+  for (const k of HASH_VIEW_FIELDS) if (q.get(k)) view[k] = q.get(k);
+  return { domain, view };
+}
+
 export default function App({ user, onLogout }) {
   const assetV2Route = /^\/admin\/mall\/assets-v2\/?$/.test(window.location.pathname);
   const standaloneParams = new URLSearchParams(window.location.search);
@@ -286,11 +306,12 @@ export default function App({ user, onLogout }) {
     : null;
   const workspaceStorageKey=`alsvid-v2-workspaces:${user?.username||user?.role||'user'}`;
   const searchStorageKey=`alsvid-v2-global-search:${user?.username||user?.role||'user'}`;
+  const [hashInitial] = useState(()=>hideOuterShell ? null : parseViewHash());
   const [restoredWorkspaces] = useState(()=>hideOuterShell ? null : restoreWorkspaces(workspaceStorageKey));
   const [meta, setMeta] = useState(null);
   const [metaError, setMetaError] = useState('');
   const [metaAttempt, setMetaAttempt] = useState(0);
-  const [view, setView] = useState(()=>standaloneInitialView || restoredWorkspaces?.view||{type:'list',kind:'vehicle'});
+  const [view, setView] = useState(()=>standaloneInitialView || hashInitial?.view || restoredWorkspaces?.view||{type:'list',kind:'vehicle'});
   const [workspaces, setWorkspaces] = useState(()=>standaloneInitialView ? [{key:viewKey('mall',standaloneInitialView),domain:'mall',view:standaloneInitialView,title:viewTitle(standaloneInitialView)}] : restoredWorkspaces?.workspaces||[{key:'product:list:vehicle',domain:'product',view:{type:'list',kind:'vehicle'},title:'整车产品'}]);
   const [dirtyWorkspaces, setDirtyWorkspaces] = useState({});
   // 全局操作反馈：顶部居中浮层，保存/新建等关键操作后明确告知成功或失败。
@@ -320,7 +341,7 @@ export default function App({ user, onLogout }) {
     try { localStorage.setItem('alsvid-v2-accent', accent); } catch {}
   }, [accent]);
   useEffect(() => () => { delete document.documentElement.dataset.accent; }, []);
-  const [domain, setDomain] = useState(()=>standaloneStorefront || assetV2Route ? 'mall' : restoredWorkspaces?.domain||'product');
+  const [domain, setDomain] = useState(()=>standaloneStorefront || assetV2Route ? 'mall' : hashInitial?.domain || restoredWorkspaces?.domain||'product');
   const [serviceSection, setServiceSection] = useState(()=>restoredWorkspaces?.view?.section||'vin');
   const navRef = useRef(null);
   const pillRef = useRef(null);
@@ -371,6 +392,22 @@ export default function App({ user, onLogout }) {
     try { sessionStorage.setItem(workspaceStorageKey,saved); } catch {}
   },[hideOuterShell,workspaceStorageKey,workspaces,activeViewKey]);
   useEffect(()=>{try{localStorage.setItem(searchStorageKey,q)}catch{}try{sessionStorage.setItem(searchStorageKey,q)}catch{}},[searchStorageKey,q]);
+  // 深链接同步：视图变化写 hash（pushState 让后退可用），hash 变化（后退/粘贴链接）回写视图
+  useEffect(() => {
+    if (hideOuterShell) return;
+    const next = encodeViewHash(domain, view);
+    if (window.location.hash !== next) window.history.pushState(null, '', next);
+  }, [hideOuterShell, domain, view]);
+  useEffect(() => {
+    if (hideOuterShell) return;
+    const onHash = () => {
+      const parsed = parseViewHash();
+      if (parsed) { setDomain(parsed.domain); setView(parsed.view); }
+    };
+    window.addEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onHash);
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('popstate', onHash); };
+  }, [hideOuterShell]);
   useEffect(()=>{
     const version=++searchVersion.current;
     clearTimeout(timer.current);
@@ -725,7 +762,7 @@ export default function App({ user, onLogout }) {
             {page.type==='audit'&&user.role==='admin'&&<AuditPage active={item.key===activeViewKey}/>}
             {page.type==='rules'&&<RulesApiPage/>}
             {page.type==='system-connections'&&(user.role==='admin'?<SystemConnectionsPage/>:<p className="hint">仅管理员可查看连接状态。</p>)}{page.type==='backup-center'&&(user.role==='admin'?<BackupCenterPage/>:<p className="hint">仅管理员可访问数据安全中心。</p>)}
-            {(page.type==='production'||page.type==='production-overview')&&<ProductionPage section={page.type==='production-overview'?'overview':'orders'} active={item.key===activeViewKey} user={user} onNavigate={navigateBusinessView} onOpenDelivery={orderId=>setView({type:'deliveries',orderId})}/>}{page.type==='logistics'&&<LogisticsTrackingPage active={item.key===activeViewKey} user={user}/>}{(page.type==='sales-orders'||page.type==='sales-orders-overview')&&<SalesOrderPage active={item.key===activeViewKey} user={user} section={page.type==='sales-orders-overview'?'overview':'orders'} orderId={page.orderId} onNavigate={navigateBusinessView}/>}{page.type==='finance'&&(user.role==='admin'?<FinancePage active={item.key===activeViewKey} user={user}/>:<p className="hint">仅管理员可访问财务对账。</p>)}{page.type==='design-module-editor'&&<UnifiedDesignEditor moduleId={page.moduleId} locale={page.locale} slug={page.slug} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'catalog',section:page.returnSection||'unified-design'})}/>}{page.type==='catalog'&&<CatalogAdminPage active={item.key===activeViewKey} standalone={assetV2Route} section={page.section||'overview'} pageQuery={page.pageQuery||''} pageId={page.pageId||''} productId={page.productId||''} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onOpenDesignEditor={(moduleId,locale,slug)=>setView({type:'design-module-editor',id:moduleId+':'+locale,moduleId,locale,slug,...(['shared-design','listing-design','public-design'].includes(page.section)?{returnSection:page.section}:{})})} onSectionChange={(next,extra)=>setView({type:'catalog',section:next,...(extra||{})})} onOpenProduct={id=>setView({type:'editor',id,fromKind:'vehicle'})} onCreateProduct={kind=>{setDomain('product');setView({type:'create',kind:kind||'vehicle'})}}/>}
+            {(page.type==='production'||page.type==='production-overview')&&<ProductionPage section={page.type==='production-overview'?'overview':'orders'} active={item.key===activeViewKey} user={user} onNavigate={navigateBusinessView} onOpenDelivery={orderId=>setView({type:'deliveries',orderId})}/>}{page.type==='logistics'&&<LogisticsTrackingPage active={item.key===activeViewKey} user={user}/>}{(page.type==='sales-orders'||page.type==='sales-orders-overview')&&<SalesOrderPage active={item.key===activeViewKey} user={user} section={page.type==='sales-orders-overview'?'overview':'orders'} orderId={page.orderId} onNavigate={navigateBusinessView}/>}{page.type==='finance'&&(user.role==='admin'?<FinancePage active={item.key===activeViewKey} user={user} onOpen={openWorkbenchItem}/>:<p className="hint">仅管理员可访问财务对账。</p>)}{page.type==='design-module-editor'&&<UnifiedDesignEditor moduleId={page.moduleId} locale={page.locale} slug={page.slug} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onBack={()=>setView({type:'catalog',section:page.returnSection||'unified-design'})}/>}{page.type==='catalog'&&<CatalogAdminPage active={item.key===activeViewKey} standalone={assetV2Route} section={page.section||'overview'} pageQuery={page.pageQuery||''} pageId={page.pageId||''} productId={page.productId||''} user={user} workspaceKey={item.key} onWorkspaceDirtyChange={updateWorkspaceDirty} onOpenDesignEditor={(moduleId,locale,slug)=>setView({type:'design-module-editor',id:moduleId+':'+locale,moduleId,locale,slug,...(['shared-design','listing-design','public-design'].includes(page.section)?{returnSection:page.section}:{})})} onSectionChange={(next,extra)=>setView({type:'catalog',section:next,...(extra||{})})} onOpenProduct={id=>setView({type:'editor',id,fromKind:'vehicle'})} onCreateProduct={kind=>{setDomain('product');setView({type:'create',kind:kind||'vehicle'})}}/>}
             {page.type==='procurement'&&<ProcurementPage active={item.key===activeViewKey} user={user}/>}
             {page.type==='inventory'&&<WarehouseLogisticsPage section="stock" active={item.key===activeViewKey} user={user}/>}{page.type==='assets'&&<VehicleAssetPage active={item.key===activeViewKey}/>}{page.type==='inventory-outbound'&&<InventoryLedgerWorkspace active={item.key===activeViewKey} user={user}/>}{page.type==='inventory-ledger'&&<InventoryLedgerWorkspace active={item.key===activeViewKey} user={user}/>}{page.type==='warehouse-settings'&&<WarehouseLogisticsPage section="warehouses" active={item.key===activeViewKey} user={user}/>}{page.type==='stocktake'&&<StocktakePage active={item.key===activeViewKey} user={user}/>}{page.type==='factories'&&<FactoriesPage active={item.key===activeViewKey} user={user}/>}{(page.type==='deliveries'||page.type==='materials')&&<ProductionPage active={item.key===activeViewKey} user={user}/>}{page.type==='attachments'&&<ProductionAttachmentsPage active={item.key===activeViewKey} user={user}/>}
             {page.type==='shipping-rate-templates'&&<ShippingRateTemplates active={item.key===activeViewKey} user={user}/>}

@@ -118,11 +118,11 @@ export default function BackupCenterPage() {
       <div>
         <div className="prod-head__eyebrow">DATA SECURITY CENTER</div>
         <h2>数据安全中心</h2>
-        <p className="hint">正式库 + 双备份 · 版本号北京时间</p>
+        <p className="hint">正式库 + 双备份（目标架构）· 版本号北京时间</p>
       </div>
       <div className="prod-head__actions">
         <button className="btn small" type="button" disabled={loading} onClick={load}>{loading ? '检查中…' : '刷新状态'}</button>
-        <GearPanel label="备份政策">
+        <GearPanel label="备份目标政策（未验证）">
           <SettingRow label="目标 RPO" value="≤ 60 分钟" />
           <SettingRow label="目标 RTO" value="≤ 4 小时" />
           <SettingRow label="版本时区" value="Asia/Shanghai" />
@@ -133,6 +133,7 @@ export default function BackupCenterPage() {
 
 
     {error && <section className="card backup-notice" role="alert"><strong>备份状态暂不可用</strong><p className="hint">{error}</p></section>}
+    {!loading && overview && overview.hasBackupRecord === false && <section className="card backup-notice" role="alert"><strong>尚无任何备份记录</strong><p className="hint">备份任务未接通或未登记状态：正式库「已连接」只证明正式库活着，不证明已备份。下方 RPO/RTO 是目标政策，未经备份记录验证。</p></section>}
     {loading && !overview && <section className="card"><p className="hint">正在读取实际备份状态…</p></section>}
 
     {CHAINS.map(chain => {
@@ -148,7 +149,7 @@ export default function BackupCenterPage() {
       </section>;
     })}
 
-    <Fold title="最近备份记录" count={overview?.history?.length || 0}><section className="backup-history">
+    <Fold title="最近备份记录" count={overview ? (overview.history?.length || 0) : '读取中…'}><section className="backup-history">
       {overview?.history?.length ? <div className="table-wrap"><table className="table">
         <thead><tr><th>版本号</th><th>数据类型</th><th>存储位置</th><th>完成时间</th><th>容量</th><th>校验</th><th>状态</th></tr></thead>
         <tbody>{overview.history.map((item, index) => <tr key={item.id || `${item.version}-${index}`}>

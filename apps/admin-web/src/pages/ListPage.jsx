@@ -71,21 +71,25 @@ const TRIM_SHORT = { ULT: 'Ultra', PRO: 'Pro', STD: 'Standard' };
    成本来自库存估值（最新采购单价或主档成本，折 CNY）；
    销售价取该 SKU 最近一笔销售订单的成交单价；
    累计售出按已出运（IN_TRANSIT/DELIVERED/COMPLETED）且非样品的订单数量合计。 */
-const FX_CNY = { EUR: 7.85, USD: 7.2 };
-const toCnyPrice = (amount, currency, qty) => Math.round(Number(amount || 0) * (FX_CNY[currency] || 1) / qty * 100) / 100;
+const FX_CNY = { CNY: 1, EUR: 7.85, USD: 7.2 };
+// 未知币种不按 1:1 冒充人民币：返回 null 显示「—」
+const toCnyPrice = (amount, currency, qty) => FX_CNY[currency] == null ? null : Math.round(Number(amount || 0) * FX_CNY[currency] / qty * 100) / 100;
 const bizMoney = v => v == null ? '—' : `¥${Math.round(v).toLocaleString('zh-CN')}`;
 const bizOf = (p, biz) => {
   if (!biz) return null;
-  let cost = null, qty = 0, soldU = 0, orders = 0, price = null;
+  let qty = 0, soldU = 0, orders = 0;
+  // 成本/售价/毛利必须同 SKU 配对（取销量最高的双有 SKU），跨 SKU 相减会误导定价
+  let pair = null;
   (p.skus || []).forEach(s => {
     const st = biz.stock[s.sku];
-    if (st) { if (cost === null && st.cost != null) cost = st.cost; qty += st.qty; }
+    if (st) qty += st.qty;
     soldU += biz.sold[s.sku] || 0;
     orders += biz.cnt[s.sku] || 0;
-    if (price === null && biz.price[s.sku] != null) price = biz.price[s.sku];
+    const cost = st?.cost ?? null, price = biz.price[s.sku] ?? null;
+    if (cost != null && price != null && (!pair || (biz.sold[s.sku] || 0) > pair.sold)) pair = { sku: s.sku, cost, price, sold: biz.sold[s.sku] || 0 };
   });
-  const margin = price != null && cost != null ? Math.round((price - cost) * 100) / 100 : null;
-  return { cost, qty, soldU, orders, price, margin };
+  const margin = pair ? Math.round((pair.price - pair.cost) * 100) / 100 : null;
+  return { cost: pair?.cost ?? null, qty, soldU, orders, price: pair?.price ?? null, margin, marginSku: pair?.sku || null };
 };
 
 /* ---- 以下全部为模块级纯函数 / 组件：不依赖 ListPage 渲染作用域，
@@ -184,7 +188,7 @@ function VehicleCard({ p, typeName, user, biz, removing, patching, sort, onToggl
           {(() => { const b = bizOf(p, biz); return b ? <div className="pc-biz">
             <span>采购成本 <b className="mono">{bizMoney(b.cost)}</b></span>
             <span>销售价 <b className="mono">{bizMoney(b.price)}</b></span>
-            <span>单台毛利 <b className="mono">{bizMoney(b.margin)}</b></span>
+            <span>单台毛利{b.marginSku ? `（${b.marginSku}）` : ''} <b className="mono">{bizMoney(b.margin)}</b></span>
             <span>在库 <b className="mono">{b.qty}</b> 台</span>
             <span>累计售出 <b className="mono">{b.soldU}</b> 台 / {b.orders} 单</span>
           </div> : null; })()}
@@ -271,7 +275,7 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
         if (!alive) return;
         const stock = {}, sold = {}, price = {}, cnt = {};
         (val?.bySku || []).forEach(r => {
-          stock[r.sku] = { cost: r.unitCost == null ? null : Number(r.unitCost) * (FX_CNY[r.currency] || 1), qty: Number(r.quantity || 0) };
+          stock[r.sku] = { cost: r.unitCost == null || FX_CNY[r.currency] == null ? null : Number(r.unitCost) * FX_CNY[r.currency], qty: Number(r.quantity || 0) };
         });
         (Array.isArray(orders) ? orders : orders?.orders || []).forEach(o => {
           const sku = o.sku_code; if (!sku) return;
@@ -281,7 +285,7 @@ export function ListPage({ kind, meta, onEdit, onCreate, onOpenBom, user, active
             const n = Number(o.quantity || 0);
             if (n > 0 && price[sku] == null) {
               const unit = toCnyPrice(o.sale_amount, o.currency, n);
-              if (unit > 0) price[sku] = unit;
+              if (unit != null && unit > 0) price[sku] = unit;
             }
           }
         });

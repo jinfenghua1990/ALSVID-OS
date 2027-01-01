@@ -4,10 +4,10 @@ import { api } from '../api.js';
 import { AnomalyList, money } from './UnifiedOrdersPage.jsx';
 
 // 财务软提醒报表：异常标红、现金流/税务分币种、期间软锁（只提醒不硬拦）
-export default function FinanceReports({ active = true }) {
+export default function FinanceReports({ active = true, onOpen }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; });
   const load = useCallback(async () => {
     setError('');
     try { const r = await api.financeReports(); setData(r.data ?? r); }
@@ -24,7 +24,7 @@ export default function FinanceReports({ active = true }) {
     catch (e) { setError(e.message); }
   };
   return <div>
-    <AnomalyList anomalies={data.anomalies} onOpen={() => {}} />
+    <AnomalyList anomalies={data.anomalies} onOpen={onOpen} />
     <div className="dashboard-grid">
       <div className="card"><div className="section-title" style={{ marginTop: 0 }}>月度现金流 <span className="hint">分币种</span></div>
         {data.cashflow?.length ? <table className="table"><thead><tr><th>月份</th><th>方向</th><th>金额</th><th>笔</th></tr></thead>

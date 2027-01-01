@@ -215,7 +215,8 @@ function createInventory(connectionString){const pool=createPool(connectionStrin
   if(!['销售出库','配件出库','其他出库'].includes(sourceType))throw Error('出库类型无效');
   if(!warehouseId||sourceRef.length>120||note.length>500)throw Error('出库单资料无效');
   if(locationId&&!isUuidv7(locationId))throw Error('出库库位无效');
-  const raw=Array.isArray(input.items)?input.items.slice(0,50):[];
+  if(Array.isArray(input.items)&&input.items.length>50)throw Error('出库明细超过 50 行，请拆单（不静默截断）');
+  const raw=Array.isArray(input.items)?input.items:[];
   const normalized=raw.map(item=>({sku:String(item?.sku||'').trim(),quantity:Number(item?.quantity),note:String(item?.note||'').trim().slice(0,300)}));
   if(!normalized.length)throw Error('出库单至少需要一条出库明细');
   for(const item of normalized)if(!item.sku||!Number.isSafeInteger(item.quantity)||item.quantity<1||item.quantity>100000000||item.note.length>300)throw Error('出库明细无效');

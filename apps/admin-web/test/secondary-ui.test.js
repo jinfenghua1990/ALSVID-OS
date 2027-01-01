@@ -62,7 +62,7 @@ test('全 Admin：设置/低频收齿轮折叠，主任务在前', () => {
   // 支付：P1/P2 折叠；备份：政策进齿轮、历史折叠
   assert.ok(page('PaymentProviders.jsx').includes('<Fold title="后续支付方式（P1 / P2）"'));
   const backup = page('BackupCenterPage.jsx');
-  assert.ok(backup.includes('<GearPanel label="备份政策">'));
+  assert.ok(backup.includes('<GearPanel label="备份目标政策（未验证）">'));
   assert.ok(backup.includes('<Fold title="最近备份记录"'));
   assert.ok(!backup.includes('backup-policy'));
   // 技术支持新增、经销对账、台账导出、规则三区块、仓储流水、SEO 同步记录

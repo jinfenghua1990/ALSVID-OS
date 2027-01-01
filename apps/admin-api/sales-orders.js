@@ -201,7 +201,7 @@ function createSalesOrderStore(url) {
     let maxOverdueDays = 0;
     for (const row of rows) {
       const amount = Number(row.outstanding_amount || 0);
-      const rate = FX_TO_CNY[row.currency] || 1;
+      const rate = FX_TO_CNY[row.currency] ?? 0;
       const amountCny = amount * rate;
       const dueMs = dueDayMs(row.due_date);
       const daysToDue = dueMs === null ? null : Math.round((baseMs - dueMs) / 86400000);
@@ -247,7 +247,7 @@ function createSalesOrderStore(url) {
     for (const r of rows) byStatus[r.status] = (byStatus[r.status] || 0) + 1;
 
     const amount = (r) => Number(r.sale_amount || 0);
-    const rate = (r) => FX_TO_CNY[r.currency] || 1;
+    const rate = (r) => FX_TO_CNY[r.currency] ?? 0;
     const toCny = (r) => amount(r) * rate(r);
     const shippedAmount = shipped.reduce((s, r) => s + amount(r), 0);
     const openAmount = live.filter((r) => !['IN_TRANSIT', 'DELIVERED', 'COMPLETED'].includes(r.status)).reduce((s, r) => s + amount(r), 0);
@@ -277,6 +277,7 @@ function createSalesOrderStore(url) {
         grossProfit,
         grossMargin: revenueCny ? Math.round((grossProfit / revenueCny) * 1000) / 10 : 0,
         overdueCount: overdue.length,
+        unconvertedCurrencies: [...new Set(live.filter(r => FX_TO_CNY[r.currency] == null).map(r => r.currency))],
         overdueAmount: Math.round(overdue.reduce((s, r) => s + amount(r), 0) * 100) / 100,
         dropship: live.filter((r) => r.fulfillment_type === 'FACTORY_DROPSHIP').length,
         warehousePick: live.filter((r) => r.fulfillment_type === 'WAREHOUSE_PICK').length,
@@ -292,7 +293,7 @@ function createSalesOrderStore(url) {
     if (!rawOrder) fail('销售订单不存在', 404);
     const order = normalizeSalesOrderRow(rawOrder);
     const toCny = (value, currency) => {
-      const rounded = Math.round(Number(value || 0) * (FX_TO_CNY[currency] || 1) * 100) / 100;
+      const rounded = Math.round(Number(value || 0) * (FX_TO_CNY[currency] ?? 0) * 100) / 100;
       return Math.abs(rounded - Math.round(rounded)) < 0.05 ? Math.round(rounded) : rounded;
     };
     const poFactoryCost = Number(order.po_supplier_cost || 0) + Number(order.po_material_cost || 0) + Number(order.po_processing_cost || 0);
@@ -943,7 +944,7 @@ function createSalesOrderStore(url) {
     // 8090 的「整车序列号」台账成本以 CNY 展示；8089 成本按订单币种存两位小数，这里折回 CNY。
     // 8090 记的是整元，折算后会有几分钱舍入差（955.41 × 7.85 = 7499.97），贴近整元时归位，避免与 8090 对不上。
     const toCny = (value, currency) => {
-      const rounded = Math.round(Number(value || 0) * (FX_TO_CNY[currency] || 1) * 100) / 100;
+      const rounded = Math.round(Number(value || 0) * (FX_TO_CNY[currency] ?? 0) * 100) / 100;
       return Math.abs(rounded - Math.round(rounded)) < 0.05 ? Math.round(rounded) : rounded;
     };
     const enriched = rows.map(row => {
@@ -1016,7 +1017,9 @@ function registerSalesOrderRoutes(app, store) {
       },
     });
 
-  route('GET', '/api/sales-orders', (req) => store.list({ status: req.query.status, q: req.query.q }));
+  // viewer 可看订单进度，但成本/毛利字段裁剪（与 summary 仅管理员同口径，防账号外借看成本）
+  const stripCosts = (row) => { if (!row || typeof row !== 'object') return row; const out = { ...row }; for (const k of Object.keys(out)) if (/cost/i.test(k)) delete out[k]; return out; };
+  route('GET', '/api/sales-orders', async (req) => { const rows = await store.list({ status: req.query.status, q: req.query.q }); return req.user?.role === 'admin' ? rows : rows.map(stripCosts); });
   route('GET', '/api/sales-orders/summary', () => store.summary(), { write: true }); // 含金额/毛利，仅管理员（权限分权）
   route('GET', '/api/sales-orders/options', () => store.formOptions());
   route('GET', '/api/sales-orders/tracking', (req) => store.tracking({ q: req.query.q }));
@@ -1028,7 +1031,14 @@ function registerSalesOrderRoutes(app, store) {
   }));
   route('POST', '/api/sales-orders/tracking-events', (req, reply) => store.addEvent(req.body || {}).then((row) => reply.code(201).send(row)), { write: true });
   route('POST', '/api/sales-orders/bulk', (req) => store.bulk(req.body?.action, req.body?.ids, req.body || {}), { write: true });
-  route('GET', '/api/sales-orders/:id', (req) => store.detail(req.params.id));
+  route('GET', '/api/sales-orders/:id', async (req) => {
+    const data = await store.detail(req.params.id);
+    if (req.user?.role === 'admin' || !data || typeof data !== 'object') return data;
+    const out = stripCosts(data);
+    if (out.order) out.order = stripCosts(out.order);
+    delete out.costSummary;
+    return out;
+  });
   route('POST', '/api/sales-orders', (req, reply) => store.create(req.body || {}).then((row) => reply.code(201).send(row)), { write: true });
   route('POST', '/api/sales-orders/:id/start', (req) => store.startProduction(req.params.id), { write: true });
   route('POST', '/api/sales-orders/:id/ready', (req) => store.readyToShip(req.params.id, req.body || {}), { write: true });

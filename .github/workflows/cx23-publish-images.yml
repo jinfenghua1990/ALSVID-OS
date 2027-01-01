@@ -1,8 +1,9 @@
 name: Publish CX23 images to GHCR
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+  schedule:
+    # 03:15 Beijing time (UTC+8); no deployment on each push.
+    - cron: '15 19 * * *'
 permissions:
   contents: read
   packages: write
@@ -10,7 +11,21 @@ concurrency:
   group: cx23-ghcr-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/verify-v2.mjs --install
+
   publish:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:

@@ -122,12 +122,12 @@ require.cache[dbPoolPath] = { id: dbPoolPath, filename: dbPoolPath, loaded: true
 delete require.cache[require.resolve('../cms.js')];
 const { createCmsStore } = require('../cms.js');
 
-test('WEB-017: 历史版本不可直接覆盖线上，必须先恢复草稿再审核发布', async () => {
+test('WEB-017: 未选择直接回滚时，历史版本不可直接覆盖线上', async () => {
   revalidatedTags = [];
   const cms = createCmsStore('postgres://mock');
 
   await assert.rejects(cms.rollback(mockPoolInstance.page.id, { version: 1, revision: mockPoolInstance.page.revision }), /须先恢复为草稿/);
-  assert.equal(mockPoolInstance.page.publishedVersion, 2, '拒绝绕过六项审核的直接线上回滚');
+  assert.equal(mockPoolInstance.page.publishedVersion, 2, '未指定直接回滚时保留当前版本');
   assert.equal(mockPoolInstance.page.published.blocks[0].props.title, '版本 2 标题', '线上快照保持原样');
   assert.equal(mockPoolInstance.versions.length, 2, '拒绝路径不创建伪造的新发布快照');
   assert.equal(mockPoolInstance.auditLogs.some(a => a.action === 'cms.page.rollback'), false, '拒绝路径不生成回滚成功审计');
@@ -175,3 +175,32 @@ test('WEB-017: 本地服务健康度与端点审计', () => {
 });
 
 console.log('✅ WEB-017 正式上线验收完成');
+
+test('WEB-017: 直接回滚也要复核页脚链接和可见内容，通过后另存快照并刷新缓存', async () => {
+  const { page, versions, auditLogs } = mockPoolInstance;
+  const cms = createCmsStore('postgres://mock');
+  const rollback = () => cms.rollback(page.id, { version: 1, revision: page.revision, directPublish: true });
+  const original = versions[0].snapshot;
+  revalidatedTags = [];
+  versions[0].snapshot = { blocks: [] };
+  await assert.rejects(rollback(), /页面至少需要一个可见组件/);
+  page.pageType = 'shared_module';
+  page.path = '/site-shell/footer';
+  versions[0].snapshot = { blocks: [], siteShell: { kind: 'footer', groups: [
+    { title: 'Legal', links: [{ label: 'Notice', href: '/de/legal/impressum' }] },
+  ] } };
+  await assert.rejects(rollback(), { statusCode: 422, message: /法律链接目标尚未发布/ });
+  assert.equal(page.publishedVersion, 2);
+  assert.equal(versions.length, 2);
+  assert.equal(auditLogs.length, 0);
+  assert.deepEqual(revalidatedTags, []);
+
+  page.pageType = 'custom';
+  page.path = '/launch';
+  versions[0].snapshot = original;
+  await rollback();
+  assert.equal(page.publishedVersion, 3);
+  assert.deepEqual(versions[2].snapshot, original);
+  assert.equal(auditLogs.at(-1).action, 'cms.page.rollback');
+  assert.ok(revalidatedTags.includes('storefront-cms'));
+});

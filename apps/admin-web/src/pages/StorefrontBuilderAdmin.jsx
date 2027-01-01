@@ -1,3 +1,4 @@
+import { releaseNotice } from '../storefront-release.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import StorefrontLayoutVersions from './StorefrontLayoutVersions.jsx';
@@ -612,7 +613,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     try {
       const r=await api.unpublishStorefrontLocale({ locale: code }); if(Number.isSafeInteger(r?.data?.draftVersion))setVersion(r.data.draftVersion);
       await refreshLocaleStatus();
-      setNotice('已下线' + label + '首页，中文首页未受影响。');
+      setNotice(releaseNotice('已撤回' + label + '首页，中文首页未受影响', r.data));
     } catch (reason) {
       setError(reason.message || '下线失败');
     } finally { setBusy(false); }
@@ -636,7 +637,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     try {
       const result = await api.refreshLayoutStorefront();
       const refresh = result.data || {};
-      if (refresh.ok) setNotice('新站商城缓存已刷新（用时 ' + (refresh.ms ?? 0) + 'ms），访客现在看到的就是线上版本 v' + (publishedVersion ?? '—') + '。');
+      if (refresh.ok) setNotice(releaseNotice('已请求刷新缓存', { storefrontRevalidate: refresh }));
       else if (refresh.skipped) setError('未配置新站刷新：' + (refresh.reason || '缺少 ALSVID_STOREFRONT_ORIGIN 或 ALSVID_REVALIDATE_TOKEN'));
       else setError('新站缓存刷新仍然失败：' + (refresh.reason || '未知原因'));
     } catch (reason) { setError(reason.message || '新站缓存刷新失败'); }
@@ -648,9 +649,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     try {
       const result = await api.unpublishStorefrontLayout(); if(Number.isSafeInteger(result?.data?.draftVersion))setVersion(result.data.draftVersion);
       setPublishedVersion(null); setPublishedAt('');
-      const refresh = result?.data?.storefrontRevalidate;
-      const refreshNote = !refresh ? '' : refresh.ok ? '新站商城已同步回默认版式。' : refresh.skipped ? '（未配置新站刷新，缓存最多 1 小时后自然过期）' : '（新站刷新失败，可用「重试刷新新站」补刷）';
-      setNotice('已撤回发布，本系统官网首页回到默认版式；装修草稿仍在。' + refreshNote);
+      setNotice(releaseNotice('已撤回发布，装修草稿仍在', result?.data));
     } catch (reason) { setError(reason.message || '撤回发布失败'); }
     finally { setBusy(false); }
   };
@@ -936,7 +935,7 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
         onRolledBack={(data) => {
           // 回滚后线上版本号变了，顶部提示条的「已发布 vN」必须同步
           setPublishedVersion(data?.publishedVersion ?? null); if(Number.isSafeInteger(data?.draftVersion))setVersion(data.draftVersion);
-          setNotice('已回滚，线上版本变为 v' + (data?.publishedVersion ?? '—') + '。草稿未改动，如需保留回滚后的内容请重新读取草稿。');
+          setNotice(releaseNotice('已回滚，发布版本为 v' + (data?.publishedVersion ?? '—') + '，草稿未改动', data));
         }}
       />
     </div>}

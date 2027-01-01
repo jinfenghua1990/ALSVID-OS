@@ -280,25 +280,71 @@ async function refund(provider,intentId,input){
   if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||!reason||reason.length>2000||(!isCancel&&!isUuidv7(input?.returnId)))fail('线上退款金额、原因或关联单据无效');
   if(!orderStore||(isCancel?typeof orderStore.recordCancelRefund!=='function':typeof orderStore.recordRefund!=='function'))fail('订单服务未就绪',503);
 
-  const db=getPool();
-  const intent=(await db.query('SELECT id,order_id,provider,provider_intent_id,amount_minor,currency,status,metadata FROM payment_intents WHERE id=$1',[intentId])).rows[0];
-  if(!intent||intent.provider!==provider)fail('支付意图不存在',404);
-  if(intent.status!=='succeeded')fail('只有已确认收款的支付记录可以发起线上退款',409);
-  if(amountMinor>Number(intent.amount_minor))fail('线上退款金额不能超过该笔支付总额',409);
-
-  // 同订单退款串行化：会话咨询锁跨服务商调用持有，累计校验与出款/入账不可被并发穿透
-  const lockClient=typeof db.connect==='function'?await db.connect():null;
-  if(lockClient)await lockClient.query('SELECT pg_advisory_lock(hashtextextended($1,0))',[`online-refund:${intent.order_id}`]);
+  const pool=getPool();
+  const lookup='SELECT id,order_id,provider,provider_intent_id,amount_minor,currency,status,metadata FROM payment_intents WHERE id=$1';
+  const initial=(await pool.query(lookup,[intentId])).rows[0];
+  if(!initial||initial.provider!==provider)fail('支付意图不存在',404);
+  const key='online-refund:'+initial.order_id;
+  const lockClient=typeof pool.connect==='function'?await pool.connect():null;
+  const db=lockClient||pool;
+  let inTransaction=false,discard=false;
+  let intent,refundId,finish,effectiveConfig;
   try{
+  if(lockClient){
+    await db.query('BEGIN');
+    inTransaction=true;
+    // Transaction locks work through transaction-pooling proxies. Serialize both order and request ID.
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[key]);
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['refund-id:'+input.refundId.toLowerCase()]);
+  }
+  // Waiting on the order lock may have changed both settlement and intent status.
+  intent=(await db.query(lookup,[intentId])).rows[0];
+  if(!intent||intent.provider!==provider||intent.order_id!==initial.order_id)fail('支付意图已变更',409);
   const order=(await db.query('SELECT id,status FROM storefront_orders WHERE id=$1',[intent.order_id])).rows[0];
   if(!order)fail('关联订单不存在',404);
   const ledger=(await db.query('SELECT COALESCE((SELECT sum(p.amount_minor) FROM storefront_order_payments p WHERE p.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_payment_reversals z WHERE z.payment_id=p.id)),0)::bigint AS paid,COALESCE((SELECT sum(f.amount_minor) FROM storefront_return_refunds f WHERE f.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_refund_reversals z WHERE z.refund_id=f.id)),0)::bigint AS refunded',[intent.order_id])).rows[0];
   // 重放同一退款 ID 直接返回原结果，不因累计校验误报 409 诱导换 ID 重复出款
-  const priorRefund=(await db.query('SELECT id,amount_minor,reference FROM storefront_return_refunds WHERE id=$1',[input.refundId])).rows[0];
-  if(priorRefund){
-    if(Number(priorRefund.amount_minor)!==amountMinor)fail('退款编号已用于其他金额',409);
-    return {ok:true,refundId:input.refundId,providerRefundId:String(priorRefund.reference||'').split(':').pop()||null,status:'succeeded',replayed:true};
+  const priorRefund=(await db.query(`SELECT f.order_id,f.return_id,f.amount_minor,f.method,f.reference,f.note,
+    EXISTS(SELECT 1 FROM storefront_refund_reversals z WHERE z.refund_id=f.id) AS reversed
+    FROM storefront_return_refunds f WHERE f.id=$1`,[input.refundId])).rows[0];
+  const prefix='online-refund:'+provider+':';
+  const returnId=isCancel?null:input.returnId.toLowerCase();
+  refundId=input.refundId.toLowerCase();
+  const active=(await db.query(`SELECT id,metadata->'refundInFlight' AS request FROM payment_intents
+    WHERE metadata ? 'refundInFlight' AND (order_id=$1 OR metadata->'refundInFlight'->>'refundId'=$2)`,[intent.order_id,refundId])).rows[0];
+  const pending=active?.request;
+  const matches=active?.id===intent.id && pending?.refundId===refundId &&
+    pending.amountMinor===amountMinor && pending.returnId===returnId && pending.reason===reason;
+  // Legacy references contain provider but no intent ID. Attribute them only when unambiguous.
+  let ids=intent.metadata?.onlineRefundIds;
+  if(!ids){
+    const legacy=await db.query(`SELECT f.id FROM storefront_return_refunds f
+      WHERE f.order_id=$1 AND f.method='other' AND starts_with(f.reference,$2)
+      AND NOT EXISTS(SELECT 1 FROM payment_intents p WHERE p.order_id=$1 AND p.provider=$3
+        AND p.id<>$4 AND p.status IN ('succeeded','refunded'))`,[intent.order_id,prefix,provider,intent.id]);
+    ids=legacy.rows.map(row=>row.id).filter(id=>!matches||id!==refundId);
   }
+  finish=async(client)=>client.query(`UPDATE payment_intents SET
+    metadata=(COALESCE(metadata,'{}'::jsonb)-'refundInFlight') || jsonb_build_object('onlineRefundIds',$2::jsonb),
+    status=CASE WHEN amount_minor=(SELECT sum(f.amount_minor) FROM storefront_return_refunds f
+      WHERE f.order_id=$3 AND f.id=ANY($4::uuid[]) AND NOT EXISTS(SELECT 1 FROM storefront_refund_reversals z WHERE z.refund_id=f.id))
+      THEN 'refunded' ELSE status END,updated_at=now() WHERE id=$1 AND metadata->'refundInFlight'->>'refundId'=$5`,
+    [intent.id,JSON.stringify([...ids,refundId]),intent.order_id,[...ids,refundId],refundId]);
+  if(priorRefund){
+    if(priorRefund.reversed||priorRefund.order_id!==intent.order_id||priorRefund.return_id!==returnId||
+      Number(priorRefund.amount_minor)!==amountMinor||priorRefund.method!=='other'||priorRefund.note!==reason||
+      !priorRefund.reference?.startsWith(prefix)||(!matches&&!ids.includes(refundId)))fail('退款编号不匹配或已冲销，请核对原退款记录',409);
+    if(matches)await finish(db);
+    if(inTransaction){await db.query('COMMIT');inTransaction=false;}
+    return {ok:true,refundId,providerRefundId:priorRefund.reference.slice(prefix.length),status:'succeeded',replayed:true};
+  }
+  if(intent.status!=='succeeded')fail('只有已确认收款的支付记录可以发起线上退款',409);
+  if(active&&!matches)fail('订单存在未确认退款，请先核对原退款编号，勿重复出款',409);
+  const total=(await db.query(`SELECT COALESCE(sum(f.amount_minor),0) AS refunded FROM storefront_return_refunds f
+    WHERE f.order_id=$1 AND f.id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM storefront_refund_reversals z WHERE z.refund_id=f.id)`,
+    [intent.order_id,ids])).rows[0];
+  if(ids.includes(refundId))fail('退款记录缺失，请核对原退款编号',409);
+  if(BigInt(total.refunded)+BigInt(amountMinor)>BigInt(intent.amount_minor))fail('线上退款金额不能超过该笔支付总额',409);
   if(BigInt(ledger.refunded)+BigInt(amountMinor)>BigInt(ledger.paid))fail('累计退款将超过订单实收金额，已阻止退款',409);
   if(isCancel&&order.status!=='cancelled')fail('只有已取消订单可发起线上取消退款',409);
   if(!isCancel){
@@ -319,7 +365,20 @@ async function refund(provider,intentId,input){
   }
 
   const rawConfig=(await db.query('SELECT config FROM payment_providers WHERE provider=$1',[provider])).rows[0]?.config||{};
-  const effectiveConfig=await resolveEffectiveConfig(provider,rawConfig,db);
+  effectiveConfig=await resolveEffectiveConfig(provider,rawConfig,db);
+  // Persist the request before dispatch so a timeout cannot invite a second payout with a fresh key.
+  const now=Date.now();
+  if(active && (!Number.isFinite(pending.startedAt)||now-pending.startedAt>=15*60_000||now-pending.lastAttempt<30_000)){
+    fail('退款结果待核对，短时间内请勿重复提交，超过十五分钟请人工对账',409);
+  }
+  await db.query(`UPDATE payment_intents SET metadata=COALESCE(metadata,'{}'::jsonb) ||
+    jsonb_build_object('refundInFlight',$2::jsonb),updated_at=now() WHERE id=$1`,
+    [intent.id,JSON.stringify({refundId,returnId,amountMinor,reason,startedAt:pending?.startedAt??now,lastAttempt:now})]);
+  if(inTransaction){await db.query('COMMIT');inTransaction=false;}
+  }finally{
+    if(inTransaction)await db.query('ROLLBACK').catch(()=>{discard=true;});
+    lockClient?.release(discard);
+  }
   const providerRes=await adapter.refund({
     providerIntentId:intent.provider_intent_id,
     captureId:intent.metadata?.captureId||null,
@@ -327,12 +386,19 @@ async function refund(provider,intentId,input){
     currency:intent.currency,
     reason,
     config:effectiveConfig,
-    idempotencyKey:input.refundId,
+    idempotencyKey:refundId,
   });
-  if(!providerRes?.refundId)fail('支付服务商未返回退款单号',502);
+  const status=String(providerRes?.status||'').toLowerCase();
+  if(['failed','canceled','cancelled'].includes(status)){
+    await pool.query("UPDATE payment_intents SET metadata=metadata-'refundInFlight',updated_at=now() WHERE id=$1 AND metadata->'refundInFlight'->>'refundId'=$2",[intent.id,refundId]);
+    fail('支付服务商退款失败或已取消，未入账',409);
+  }
+  if(!providerRes?.refundId||status!==(provider==='paypal'?'completed':'succeeded')){
+    fail('支付服务商尚未确认退款，未入账，请核对原退款编号，勿换号重试',409);
+  }
 
   const settlement={
-    id:input.refundId,
+    id:refundId,
     amount:(amountMinor/100).toFixed(2),
     method:'other',
     reference:`online-refund:${provider}:${providerRes.refundId}`,
@@ -343,13 +409,9 @@ async function refund(provider,intentId,input){
   if(isCancel)await orderStore.recordCancelRefund(intent.order_id,settlement);
   else await orderStore.recordRefund(input.returnId,settlement);
 
-  if(BigInt(ledger.refunded)+BigInt(amountMinor)>=BigInt(intent.amount_minor)){
-    await db.query("UPDATE payment_intents SET status='refunded',updated_at=now() WHERE id=$1",[intent.id]);
-  }
-  return {ok:true,refundId:input.refundId,providerRefundId:providerRes.refundId,status:providerRes.status||'succeeded'};
-  }finally{
-    if(lockClient){await lockClient.query('SELECT pg_advisory_unlock(hashtextextended($1,0))',[`online-refund:${intent.order_id}`]).catch(()=>{});lockClient.release();}
-  }
+  await finish(pool);
+  return {ok:true,refundId,providerRefundId:providerRes.refundId,status:providerRes.status};
+
 }
 
 async function status(intentId) {

@@ -29,7 +29,7 @@ test('WEB-015: 交易合规声明如实反映业务阶段（无虚假在线支�
 
 test('WEB-015: 安全会话凭证不可用时不发送订单，提交成功前不清除购物车', () => {
   const cartSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'storefront', 'src', 'components', 'cart-actions.tsx'), 'utf-8');
-  assert.ok(cartSrc.includes('setError(sessionStorageError[locale]);\n        return;'), '缺少可复用的幂等编号或访客 token 时应阻止请求');
+  assert.match(cartSrc, /setError\(sessionStorageError\[locale\]\);\s+return;/, '缺少可复用的幂等编号或访客 token 时应阻止请求');
   const guestFlow = cartSrc.slice(cartSrc.indexOf('const sendGuestOrder'), cartSrc.indexOf('const checkPendingGuestOrder'));
   assert.ok(guestFlow.indexOf("await data(await fetch('/api/guest/storefront/orders/submit'") < guestFlow.indexOf("localStorage.removeItem(guestCartKey)"), '访客购物车只能在服务端确认受理后清除');
   assert.ok(guestFlow.indexOf('sessionStorage.setItem(guestOrderTokenKey(result.id),request.payload.token)') < guestFlow.indexOf("localStorage.removeItem(guestCartKey)"), '应在清除访客购物车前保存成功订单凭证');

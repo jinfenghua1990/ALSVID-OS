@@ -15,16 +15,57 @@
 //
 // 数据库探测带超时：主机黑洞式断连时探针也要快速返回 degraded，
 // 不能把存活检查一起拖到 compose healthcheck 超时。结果短缓存防公开端点被刷爆连接池。
-function createHealth({ pgService, objectStorage, port, probeTimeoutMs = 3000, cacheTtlMs = 5000 } = {}) {
+//
+// 磁盘降级：body.disk 带用量百分比与级别（与 scripts/cx23/check-disk.sh
+// 同阈值 80 警告 / 90 严重）。容器 overlay 与宿主机共用同一文件系统，
+// statfs('/') 即宿主机磁盘用量。警告时 degraded:true 但 ok 仍为真
+// （业务可用、需清理）；严重时 ok:false、就绪探针 503——磁盘将满时
+// 写入随时失败，如实报不可用，但存活探针仍 200，官网静态兜底不受影响。
+// 探测失败报 level:'unknown' 且不降级，避免误报把就绪探针打挂。
+const fs = require('node:fs');
+
+const DISK_WARN_PERCENT = 80;
+const DISK_CRITICAL_PERCENT = 90;
+
+function defaultDiskProbe() {
+  const target = process.env.ALSVID_HEALTH_DISK_PATH || '/';
+  const stats = fs.statfsSync(target);
+  const total = Number(stats.blocks) * Number(stats.bsize);
+  const free = Number(stats.bavail) * Number(stats.bsize);
+  if (!total) throw new Error('statfs returned no capacity');
+  return Math.round(((total - free) / total) * 100);
+}
+
+function diskStatus(diskProbe) {
+  try {
+    const usedPercent = diskProbe();
+    if (!Number.isFinite(usedPercent) || usedPercent < 0 || usedPercent > 100) {
+      return { level: 'unknown' };
+    }
+    const level = usedPercent >= DISK_CRITICAL_PERCENT ? 'critical'
+      : usedPercent >= DISK_WARN_PERCENT ? 'warning'
+      : usedPercent >= 70 ? 'notice'
+      : 'ok';
+    return { usedPercent, level };
+  } catch (_) {
+    return { level: 'unknown' };
+  }
+}
+
+function createHealth({ pgService, objectStorage, port, probeTimeoutMs = 3000, cacheTtlMs = 5000, diskProbe = defaultDiskProbe } = {}) {
   let cached = null; // {at, value}
   let inflight = null;
 
   async function probe() {
+    const disk = diskStatus(diskProbe);
+    const diskCritical = disk.level === 'critical';
+    const diskDegraded = diskCritical || disk.level === 'warning';
     const base = {
       service: 'alsvid-v2',
       port,
       storage: pgService ? 'postgres' : null,
       objectStorageConfigured: !!objectStorage,
+      disk,
       timestamp: new Date().toISOString(),
     };
     if (!pgService) {
@@ -45,9 +86,10 @@ function createHealth({ pgService, objectStorage, port, probeTimeoutMs = 3000, c
       ]);
       return {
         ...base,
-        ok: true,
+        ok: !diskCritical,
         database: 'connected',
-        degraded: false,
+        degraded: diskDegraded,
+        ...(diskCritical ? { error: '磁盘用量严重（>=90%），写入随时可能失败' } : {}),
         pendingOptionalMigrations: schema.pendingOptionalMigrations,
       };
     } catch (error) {
@@ -96,7 +138,7 @@ function createHealth({ pgService, objectStorage, port, probeTimeoutMs = 3000, c
     async liveness() {
       return status();
     },
-    // 就绪：数据库不通/迁移未完成 -> 503。
+    // 就绪：数据库不通/迁移未完成/磁盘严重 -> 503。
     async readiness(req, reply) {
       const value = await status();
       if (!value.ok) reply.code(503);
@@ -105,4 +147,4 @@ function createHealth({ pgService, objectStorage, port, probeTimeoutMs = 3000, c
   };
 }
 
-module.exports = { createHealth };
+module.exports = { createHealth, DISK_WARN_PERCENT, DISK_CRITICAL_PERCENT };

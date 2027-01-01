@@ -144,3 +144,30 @@ Google Drive remote 的 `root_folder_id` 固定指向已创建的 `ALSVID Backup
 - 对象文件恢复必须从 CX23 历史目录或 Google Drive 历史目录选定版本后单独恢复；不得将历史目录整体镜像回正式 R2。
 - 恢复正式环境前，先在隔离环境验证，再安排维护窗口和人工确认。
 
+
+---
+
+## 五、磁盘防满（镜像清理 / 告警 / 健康降级）
+
+旧版镜像按 digest 引用、不是 dangling，只清 dangling 永远删不掉，
+会单调累积到磁盘满、数据库先受害。现在三层防护：
+
+1. **部署后自动清理**：`deploy-release.sh` 发布成功后自动清理旧镜像，
+   每仓库（admin/storefront/backup）保留最近四版（当前 + 3 回滚），
+   容器引用与当前发布 digest 永不删。拉取前若磁盘 ≥90% 先清理腾地方，
+   清理后仍 ≥98% 则在动运行中服务之前中止部署（旧版继续运行）。
+   `prune-images.sh` 是同一策略的独立脚本，`alsvid-image-prune.timer`
+   每天 04:00 UTC 兜底跑一次；`ALSVID_PRUNE_DRY_RUN=1` 可先看将删什么。
+2. **磁盘告警**：`check-disk.sh` 每 15 分钟检查（≥80% 警告退出码 1，
+   ≥90% 严重退出码 2，进 journal）。在 CX23 的
+   `/opt/alsvid/secrets/disk-alert.env`（0600）配置
+   `ALSVID_DISK_ALERT_WEBHOOK=<飞书/企业微信等机器人 webhook>` 后，
+   警告/严重还会 POST JSON 告警，同级别 6 小时去重、升级立即发。
+3. **健康降级**：`/api/health` 的 `disk` 字段带用量百分比与级别；
+   ≥80% 时 `degraded:true`（业务仍可用），≥90% 时 `ok:false`、
+   `/api/health/ready` 返回 503，存活探针仍 200，官网静态兜底不受影响。
+
+注意：`deploy-release.sh` 在 CX23 上以受限命令 `/opt/alsvid/bin/deploy-release`
+安装运行，更新仓库脚本后必须同步安装副本，部署后清理与拉取前守卫才生效；
+systemd unit 与 `scripts/cx23/*.sh` 同理需同步到 `/opt/alsvid/` 并
+`systemctl daemon-reload`。健康降级随 admin 镜像发布自动生效。

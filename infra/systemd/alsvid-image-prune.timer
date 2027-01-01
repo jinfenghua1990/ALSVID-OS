@@ -1,8 +1,8 @@
 [Unit]
-Description=Weekly safe cleanup of dangling ALSVID images
+Description=Daily backstop cleanup of old ALSVID images (deploy also cleans up)
 
 [Timer]
-OnCalendar=Sun *-*-* 04:00:00 UTC
+OnCalendar=*-*-* 04:00:00 UTC
 Persistent=true
 
 [Install]

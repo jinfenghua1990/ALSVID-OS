@@ -1,5 +1,5 @@
 [Unit]
-Description=Safely prune dangling ALSVID Docker images
+Description=Prune old ALSVID images, keeping the newest four per repository
 After=docker.service
 Requires=docker.service
 

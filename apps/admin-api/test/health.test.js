@@ -15,6 +15,7 @@ test('database connected: liveness and readiness both ok', async () => {
     objectStorage: {},
     port: 8089,
     cacheTtlMs: 0,
+    diskProbe: () => 42,
   });
   const live = await health.liveness();
   assert.equal(live.ok, true);
@@ -37,6 +38,7 @@ test('database down: liveness stays 200-shaped but ok:false/degraded, readiness 
     objectStorage: {},
     port: 8089,
     cacheTtlMs: 0,
+    diskProbe: () => 42,
   });
   const live = await health.liveness();
   assert.equal(live.ok, false);
@@ -57,6 +59,7 @@ test('migrations pending is reported distinctly from connection failure', async 
     objectStorage: null,
     port: 8089,
     cacheTtlMs: 0,
+    diskProbe: () => 42,
   });
   const live = await health.liveness();
   assert.equal(live.ok, false);
@@ -66,7 +69,7 @@ test('migrations pending is reported distinctly from connection failure', async 
 });
 
 test('unconfigured database is degraded, not healthy', async () => {
-  const health = createHealth({ pgService: null, objectStorage: null, port: 8089, cacheTtlMs: 0 });
+  const health = createHealth({ pgService: null, objectStorage: null, port: 8089, cacheTtlMs: 0, diskProbe: () => 42 });
   const live = await health.liveness();
   assert.equal(live.ok, false);
   assert.equal(live.database, 'unconfigured');
@@ -83,10 +86,44 @@ test('hung database probe times out fast instead of hanging liveness', async () 
     port: 8089,
     probeTimeoutMs: 50,
     cacheTtlMs: 0,
+    diskProbe: () => 42,
   });
   const started = Date.now();
   const live = await health.liveness();
   assert.ok(Date.now() - started < 1000);
   assert.equal(live.ok, false);
   assert.equal(live.database, 'unavailable');
+});
+
+const connectedPg = { health: async () => ({ pendingOptionalMigrations: [] }) };
+
+test('disk warning (>=80%): degraded but still ok and ready', async () => {
+  const health = createHealth({ pgService: connectedPg, objectStorage: {}, port: 8089, cacheTtlMs: 0, diskProbe: () => 85 });
+  const live = await health.liveness();
+  assert.equal(live.ok, true);
+  assert.equal(live.degraded, true);
+  assert.deepEqual(live.disk, { usedPercent: 85, level: 'warning' });
+  const r = reply();
+  await health.readiness(null, r);
+  assert.equal(r.statusCode, 200);
+});
+
+test('disk critical (>=90%): ok:false and readiness 503, liveness body still returned', async () => {
+  const health = createHealth({ pgService: connectedPg, objectStorage: {}, port: 8089, cacheTtlMs: 0, diskProbe: () => 95 });
+  const live = await health.liveness();
+  assert.equal(live.ok, false);
+  assert.equal(live.degraded, true);
+  assert.equal(live.database, 'connected');
+  assert.deepEqual(live.disk, { usedPercent: 95, level: 'critical' });
+  const r = reply();
+  await health.readiness(null, r);
+  assert.equal(r.statusCode, 503);
+});
+
+test('disk probe failure: level unknown, does not degrade or block readiness', async () => {
+  const health = createHealth({ pgService: connectedPg, objectStorage: {}, port: 8089, cacheTtlMs: 0, diskProbe: () => { throw new Error('statfs failed'); } });
+  const live = await health.liveness();
+  assert.equal(live.ok, true);
+  assert.equal(live.degraded, false);
+  assert.deepEqual(live.disk, { level: 'unknown' });
 });

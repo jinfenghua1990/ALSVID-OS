@@ -87,6 +87,72 @@ YAML
 compose=(docker compose -f compose.yml)
 next=("${compose[@]}" -f "$candidate")
 "${next[@]}" config --quiet
+
+# --- 磁盘防满（与 scripts/cx23/prune-images.sh 同策略，受限命令自包含）---
+# 旧版镜像带 digest 引用、不是 dangling，不清理会单调累积到磁盘满，
+# 数据库先受害。策略：每仓库保留最近 4 版（当前 + 3 回滚），容器引用与
+# 本次/当前发布 digest 永不删，其余 docker image rm（不用 -f）。
+# 清理失败只告警，绝不让已成功的部署因此失败。
+disk_used_percent() {
+  df -Pk / | awk 'NR==2 {gsub(/%/, "", $5); print $5}'
+}
+cleanup_old_images() {
+  local protected=" $* "
+  local in_use repo listing seen rank id digest bare skip used ref
+  in_use="$(docker ps -aq 2>/dev/null | while read -r cid; do
+    [[ -n "$cid" ]] && docker inspect --format '{{.Image}}' "$cid" 2>/dev/null
+  done)" || in_use=''
+  for f in release.yml release.state; do
+    [[ -r "$f" ]] && protected+=" $(grep -Eo '[0-9a-f]{64}' "$f" 2>/dev/null | tr '\n' ' ') "
+  done
+  for repo in ghcr.io/jinfenghua1990/alsvid-admin \
+              ghcr.io/jinfenghua1990/alsvid-storefront \
+              ghcr.io/jinfenghua1990/alsvid-backup; do
+    listing="$(docker images --format '{{.Repository}}|{{.CreatedAt}}|{{.ID}}|{{.Digest}}' 2>/dev/null \
+      | awk -F'|' -v repo="$repo" '$1 == repo' | sort -t'|' -k2 -r)" || continue
+    [[ -n "$listing" ]] || continue
+    seen=' '; rank=0
+    while IFS='|' read -r _repo _created id digest; do
+      [[ -n "$id" ]] || continue
+      case "$seen" in *" $id "*) continue ;; esac
+      seen+="$id "; rank=$((rank + 1))
+      (( rank <= 4 )) && continue
+      skip=0
+      while read -r used; do
+        [[ -n "$used" ]] || continue
+        case "$used" in *"$id"*) skip=1 ;; esac
+      done <<< "$in_use"
+      bare="${digest#sha256:}"
+      if [[ -n "$bare" && "$bare" != '<none>' ]]; then
+        case "$protected" in *" $bare "*) skip=1 ;; esac
+      fi
+      (( skip )) && continue
+      ref="$id"
+      [[ -n "$bare" && "$bare" != '<none>' ]] && ref="$repo@sha256:$bare"
+      if docker image rm "$ref" >/dev/null 2>&1 || docker image rm "$id" >/dev/null 2>&1; then
+        echo "Removed old image: $ref"
+      else
+        echo "WARNING: could not remove old image $ref" >&2
+      fi
+    done <<< "$listing"
+  done
+  docker image prune --force --filter 'until=24h' >/dev/null 2>&1 || true
+  return 0
+}
+
+# 拉取前守卫：磁盘 >=90% 先清理旧镜像腾地方；清理后仍 >=98% 则在动
+# 运行中服务之前中止本次部署（旧版继续运行），避免拉取把磁盘写满拖死数据库。
+used_before="$(disk_used_percent)"
+if [[ "$used_before" =~ ^[0-9]+$ ]] && (( used_before >= 90 )); then
+  echo "WARNING: disk usage ${used_before}% before pull; cleaning old images first." >&2
+  cleanup_old_images "$admin" "$storefront" "$backup" || true
+  used_before="$(disk_used_percent)"
+  if [[ "$used_before" =~ ^[0-9]+$ ]] && (( used_before >= 98 )); then
+    echo "ERROR: disk usage ${used_before}% after cleanup; aborting deploy before touching running services. Free disk space on CX23, then redeploy." >&2
+    exit 1
+  fi
+fi
+
 "${next[@]}" pull --policy missing admin storefront
 
 # Existing installations retain all unrelated runtime settings. A missing new
@@ -192,3 +258,14 @@ fi
 printf '%s %s %s %s\n' "$commit" "$admin" "$storefront" "$backup" > release.state.tmp
 mv release.state.tmp release.state
 printf 'CX23 release healthy: %s\n' "$commit"
+
+# 部署成功后自动清理旧镜像（保留最近四版）。清理在发布记录落盘之后，
+# 当前版 digest 已受保护；失败只告警，不回滚已健康的发布。
+cleanup_old_images "$admin" "$storefront" "$backup" || \
+  echo 'WARNING: post-deploy image cleanup failed; check disk usage.' >&2
+used_after="$(disk_used_percent)"
+if [[ "$used_after" =~ ^[0-9]+$ ]] && (( used_after >= 90 )); then
+  echo "WARNING: disk usage ${used_after}% after deploy and cleanup (critical). Investigate CX23 disk before it fills." >&2
+elif [[ "$used_after" =~ ^[0-9]+$ ]] && (( used_after >= 80 )); then
+  echo "WARNING: disk usage ${used_after}% after deploy and cleanup." >&2
+fi

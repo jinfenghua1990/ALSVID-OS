@@ -5,4 +5,6 @@ Description=ALSVID disk capacity check
 Type=oneshot
 User=alsvid-monitor
 Environment=ALSVID_DISK_PATH=/
+# 可选：在此文件配置 ALSVID_DISK_ALERT_WEBHOOK=<机器人webhook> 接收磁盘告警（0600，不入库）
+EnvironmentFile=-/opt/alsvid/secrets/disk-alert.env
 ExecStart=/opt/alsvid/scripts/cx23/check-disk.sh

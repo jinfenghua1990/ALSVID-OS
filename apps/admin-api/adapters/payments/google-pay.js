@@ -28,6 +28,7 @@ function createGooglePayAdapter({ fetchImpl } = {}) {
       return forwarded.createIntent(input);
     },
 
+    retrieveIntent: forwarded.retrieveIntent,
     confirmWebhook: forwarded.confirmWebhook,
     refund: forwarded.refund,
   };

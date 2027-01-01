@@ -11,7 +11,7 @@ import { StickyPurchaseBar } from '@/components/sticky-purchase-bar';
 import { HeroVisualImage, ImmersiveScene } from '@/components/immersive-scene';
 import { StarRating } from '@/components/line-icon';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
-import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProducts, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductResult, getProducts, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
@@ -69,7 +69,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const coreTrial = previewField === 'coreLayout' && (style === 'standard' || style === 'cards');
   const flatTrial = previewField === 'flatShowcaseLayout' && (style === 'flat-full' || style === 'flat-compact');
   if (previewField !== undefined && ((!purchaseTrial && !coreTrial && !flatTrial) || query?.reviewToken || query?.listingReviewToken)) notFound();
-  let product = await getProduct(slug, locale);
+  const productResult = await getProductResult(slug, locale);
+  let product = productResult.data;
   const listingReview = query?.listingReviewToken ? await getStorefrontListingReviewPreview(query.listingReviewToken) : null;
   if (query?.listingReviewToken && (!listingReview || listingReview.slug !== slug || listingReview.locale !== locale || !listingReview.document?.languages?.[locale])) return <main role="alert" style={{ padding: 32 }}>商品审核凭证无效或草稿已更新，请回到装修工作台重新开始审核。</main>;
   if (listingReview) {
@@ -89,6 +90,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
   if (!product && staticData) {
     product = staticData.product;
   }
+  // API 故障(!available)不能当 404：抛错走 500 可重试，避免已发布车型被搜索引擎删页。
+  if (!product && !productResult.available && !listingReview) throw new Error('Product data temporarily unavailable');
   if (!product || product.kind !== 'vehicle') notFound();
   const [allOffers, availabilityResult, reviews, reviewPreview, comparisonVehicles] = await Promise.all([
     coreTrial ? Promise.resolve([]) : staticData ? Promise.resolve(staticData.offers) : getOffers(product.slug, locale),

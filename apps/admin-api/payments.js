@@ -189,15 +189,31 @@ async function createIntent(provider, input, user) {
     const amountMinor=paymentAmount(quote.total_minor,paid,input?.amountMinor,input?.currency,order.currency),currency=order.currency;
     const providerRow=(await c.query('SELECT enabled,config FROM payment_providers WHERE provider=$1',[provider])).rows[0];
     if(!providerRow?.enabled)fail(meta.displayName+' 尚未启用',409);
-    const pending=(await c.query("SELECT id,provider,provider_intent_id,amount_minor,currency,status FROM payment_intents WHERE order_id=$1 AND (status IN ('created','pending') OR (status='succeeded' AND NOT EXISTS(SELECT 1 FROM storefront_order_payments p WHERE p.id=payment_intents.id))) ORDER BY created_at DESC LIMIT 1",[orderId])).rows[0];
+    const pending=(await c.query("SELECT id,provider,provider_intent_id,amount_minor,currency,status,metadata FROM payment_intents WHERE order_id=$1 AND (status IN ('created','pending') OR (status='succeeded' AND NOT EXISTS(SELECT 1 FROM storefront_order_payments p WHERE p.id=payment_intents.id))) ORDER BY created_at DESC LIMIT 1",[orderId])).rows[0];
     if(pending){
       if(pending.status==='succeeded'||pending.provider!==provider||Number(pending.amount_minor)!==amountMinor||pending.currency!==currency)fail('该订单已有待处理支付，请勿重复付款',409);
+      // 重放恢复：首次响应可能已丢失，只回 intentId 客户无法继续付款。
+      // approveUrl 已落 metadata 直接回；clientSecret 不落库，向服务商取回（Stripe/Klarna），
+      // 取回失败回 503 让客户重试，绝不回一个付不了款的死重放。
+      const approveUrl=pending.metadata?.approveUrl||null;
+      let clientSecret=approveUrl;
+      if(!clientSecret&&typeof adapter.retrieveIntent==='function'){
+        const cfg=await resolveEffectiveConfig(provider,providerRow.config,c);
+        let recovered;try{recovered=await adapter.retrieveIntent({providerIntentId:pending.provider_intent_id,config:cfg})}catch(_){fail('支付恢复失败，请稍后重试',503)}
+        clientSecret=recovered?.clientSecret||null;
+      }
+      if(!clientSecret&&!approveUrl)fail('支付恢复失败，请稍后重试',503);
       await c.query('COMMIT');
-      return {intentId:pending.id,providerIntentId:pending.provider_intent_id,status:pending.status,replayed:true};
+      return {intentId:pending.id,providerIntentId:pending.provider_intent_id,status:pending.status,clientSecret,approveUrl,replayed:true};
     }
-    const idempotencyKey=[orderId,quote.id,provider,amountMinor,currency].join(':');
+    let idempotencyKey=[orderId,quote.id,provider,amountMinor,currency].join(':');
     const existing=(await c.query('SELECT id,status FROM payment_intents WHERE idempotency_key=$1',[idempotencyKey])).rows[0];
-    if(existing)fail('该报价已有支付记录，请先核对支付状态',409);
+    if(existing){
+      // 终态失败/取消后允许同报价同金额重新发起：换 attempt 键，避免被旧记录永久 409 堵死；
+      // 非终态仍 409 防重复扣款（pending 查询通常已先拦截，这里兜底）。
+      if(['failed','cancelled','canceled'].includes(existing.status))idempotencyKey+=':retry:'+existing.id;
+      else fail('该报价已有支付记录，请先核对支付状态',409);
+    }
     const effectiveConfig=await resolveEffectiveConfig(provider,providerRow.config,c);
     const result=await adapter.createIntent({orderId,amountMinor,currency,metadata:{quoteId:quote.id},config:effectiveConfig,idempotencyKey});
     if(typeof result?.providerIntentId!=='string'||!result.providerIntentId||result.providerIntentId.length>300)fail('服务商未返回有效支付意图',502);

@@ -117,6 +117,17 @@ function createStripeAdapter({ paymentMethodTypes = ['card'], walletLabel = '', 
       };
     },
 
+    // 重放恢复：首次响应丢失时按 providerIntentId 取回 client_secret，客户才能继续付款。
+    async retrieveIntent({ providerIntentId, config = {} }) {
+      const secretKey = String(config.secretKey || '').trim();
+      if (!secretKey) throw adapterError('支付暂不可用，请稍后重试', 503);
+      const res = await requestJson(`${STRIPE_API}/v1/payment_intents/${encodeURIComponent(providerIntentId)}`, {
+        method: 'GET', headers: { Authorization: `Bearer ${secretKey}` },
+      }, fetchImpl);
+      if (!res.ok || !res.data?.id) throw adapterError(`${label} 恢复支付失败：HTTP ${res.status}`, 502);
+      return { providerIntentId: res.data.id, clientSecret: res.data.client_secret || null, status: res.data.status || null };
+    },
+
     async confirmWebhook(ctx) {
       return verifyStripeWebhook(ctx);
     },

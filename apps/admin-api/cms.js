@@ -1162,6 +1162,34 @@ function createCmsStore(connectionString) {
       if (!data) return null;
       return { id: data.id, name: data.name, locale, path: normalized, seo: data.seo || {}, blocks: await enrich(Array.isArray(data.published?.blocks) ? data.published.blocks : [], locale), ...(isShell?{siteShell:data.published?.siteShell||null}:{}) };
     },
+    // 全站搜索内容页：一次查询全部已发布 custom 页并在服务端匹配，
+    // 前台不再先拉 sitemap 再逐页 fetch（N+1）。只读 published，草稿不透出。
+    async publicSearch(locale, query) {
+      if (!LANGUAGES.includes(locale)) fail('语言无效');
+      const needle = String(query || '').trim().toLocaleLowerCase(locale).slice(0, 120);
+      if (!needle) return [];
+      const rows = (await pool.query("SELECT page_name AS name,path,published,published_seo AS seo FROM site_pages WHERE page_type='custom' AND locale=$1 AND status='active' AND published IS NOT NULL AND path IS NOT NULL AND path<>'/' ORDER BY path LIMIT 500", [locale])).rows;
+      const textValues = (value, key = '') => {
+        if (/^(id|url|href|imageId|videoId|mediaId|slug)$/i.test(key) || /(id|uuid)$/i.test(key)) return [];
+        if (typeof value === 'string') return [value];
+        if (Array.isArray(value)) return value.flatMap(item => textValues(item));
+        if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => textValues(v, k));
+        return [];
+      };
+      const excerpt = (values) => {
+        const match = values.find(v => v.toLocaleLowerCase(locale).includes(needle)) || '';
+        if (match.length <= 180) return match;
+        const at = match.toLocaleLowerCase(locale).indexOf(needle);
+        const start = Math.max(0, Math.min(at - 60, match.length - 180));
+        return (start > 0 ? '…' : '') + match.slice(start, start + 178) + (start + 180 < match.length ? '…' : '');
+      };
+      return rows.flatMap(row => {
+        const blocks = Array.isArray(row.published?.blocks) ? row.published.blocks.filter(b => b.visible !== false) : [];
+        const strings = [row.name, row.seo?.title || '', row.seo?.description || '', ...blocks.flatMap(b => [...textValues(b.props), ...textValues(b.data)])];
+        const matches = strings.filter(v => v.toLocaleLowerCase(locale).includes(needle));
+        return matches.length ? [{ path: row.path, title: row.seo?.title || row.name, excerpt: excerpt(matches) }] : [];
+      }).slice(0, 50);
+    },
     async publicSitemap() {
       return (await pool.query("SELECT locale,path FROM site_pages WHERE page_type='custom' AND status='active' AND published IS NOT NULL AND path IS NOT NULL ORDER BY locale,path")).rows;
     },
@@ -1503,6 +1531,7 @@ function registerCmsRoutes(app, cms) {
     return cms.publicPage(String(req.query.locale || ''), String(req.query.path || ''), { version, draft });
   }, true);
   route('GET', '/api/cms/pages/sitemap', () => cms.publicSitemap(), true);
+  route('GET', '/api/cms/pages/search', req => cms.publicSearch(String(req.query.locale || ''), String(req.query.q || '')), true);
   route('GET', '/api/cms/pages/legal-paths', req => cms.publicLegalPaths(String(req.query.locale || '')) , true);
   route('GET', '/api/cms/product-template', (req, reply) => {
     const draft = String(req.query.draft || '') === '1';

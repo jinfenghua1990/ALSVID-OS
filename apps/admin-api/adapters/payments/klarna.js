@@ -77,6 +77,15 @@ function createKlarnaAdapter({ fetchImpl } = {}) {
       };
     },
 
+    async retrieveIntent({ providerIntentId, config = {} }) {
+      const base = klarnaBaseUrl(config);
+      const res = await requestJson(`${base}/payments/v1/sessions/${encodeURIComponent(providerIntentId)}`, {
+        method: 'GET', headers: { Authorization: basicAuth(config) },
+      }, fetchImpl);
+      if (!res.ok || !res.data?.session_id) throw adapterError(`Klarna 恢复支付失败：HTTP ${res.status}`, 502);
+      return { providerIntentId: res.data.session_id, clientSecret: res.data.client_token || null, status: 'pending' };
+    },
+
     async confirmWebhook({ payload, rawBody, headers = {}, config = {} }) {
       const secret = String(config.webhookSecret || config.password || '').trim();
       if (!secret) throw adapterError('缺少 Klarna 回调签名密钥', 400);

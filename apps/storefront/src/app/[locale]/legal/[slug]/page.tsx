@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CmsBlocks } from '@/components/cms-blocks';
-import { getCmsPage, getCmsSitemap, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
-import { buildSocialMetadata, buildWebPageGraph, localeAlternates, pageTitle, serializeJsonLd } from '@/lib/seo';
+import { getCmsPage, getCmsPageResult, getCmsSitemap, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { buildSocialMetadata, localeAlternates, pageTitle } from '@/lib/seo';
 
 // 德国站法定页面：Impressum / Datenschutz / AGB / Widerrufsbelehrung / Versand / Zahlung。
 //
@@ -67,20 +67,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function LegalPage({ params }: Props) {
   const { locale, slug } = await params;
-  const page = await getCmsPage(locale, `/legal/${slug}`);
+  const pageResult = await getCmsPageResult(locale, `/legal/${slug}`);
+  const page = pageResult.data;
+  if (!page && !pageResult.available) throw new Error('Legal page temporarily unavailable');
   if (!page || /\{\{TODO_[A-Z_]+\}\}/i.test(JSON.stringify(page))) notFound();
   const labels = LEGAL_LABELS[locale];
-  const title = pageTitle(page.seo.title, page.name);
-  const jsonLd = buildWebPageGraph({
-    siteUrl, locale, path: `/legal/${encodeURIComponent(slug)}`,
-    name: title, description: page.seo.description?.trim() || `${title} – ALSVID`,
-    homeLabel: localeLabels[locale].home, pageLabel: title,
-  });
   const updated = updatedLine(page.blocks, labels.updated);
   const contents = toc(page.blocks, labels.toc);
   return (
     <main className="legal-doc container">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       {updated && <p className="legal-doc__updated">{updated}</p>}
       {contents}
       <CmsBlocks blocks={page.blocks} locale={locale} />

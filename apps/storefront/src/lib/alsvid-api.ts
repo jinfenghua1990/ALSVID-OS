@@ -133,13 +133,34 @@ async function getJsonLive<T>(path: string): Promise<T | null> {
   }
 }
 
+// {data,available,notFound}：区分「不存在(404/空)」与「API 故障」。
+// 故障时页面应报错重试（500），不能渲染 404 把已发布商品/页面从搜索引擎里删掉。
+export type ApiResult<T> = { data: T | null; available: boolean; notFound: boolean };
+async function getJsonResult<T>(path: string, live = false): Promise<ApiResult<T>> {
+  const url = resolveUrl(path);
+  if (!url) return { data: null, available: false, notFound: false };
+  try {
+    const response = await fetch(url, live
+      ? { cache: 'no-store', signal: AbortSignal.timeout(10_000) }
+      : { next: { revalidate: 60, tags: ['storefront-products', 'storefront-cms'] }, signal: AbortSignal.timeout(10_000) });
+    if (response.status === 404) return { data: null, available: true, notFound: true };
+    if (!response.ok) return { data: null, available: false, notFound: false };
+    const data = await response.json() as T | null;
+    // CMS 公开接口不存在时回 200+null：同样是 notFound，不是故障。
+    if (data === null) return { data: null, available: true, notFound: true };
+    return { data, available: true, notFound: false };
+  } catch {
+    return { data: null, available: false, notFound: false };
+  }
+}
+
 export async function getProducts(locale: Locale, sort?: 'sales', kind?: 'vehicle' | 'part') {
   const items: CatalogProduct[] = [];
   for (let page = 1; page <= 100; page += 1) {
-    const result = await getJson<{ items: CatalogProduct[]; hasMore: boolean }>(`/api/catalog/products?lang=${locale}&page=${page}${sort === 'sales' ? '&sort=sales' : ''}${kind ? `&kind=${kind}` : ''}`);
+    const result = await getJson<{ items: CatalogProduct[]; hasMore: boolean; total?: number }>(`/api/catalog/products?lang=${locale}&page=${page}${sort === 'sales' ? '&sort=sales' : ''}${kind ? `&kind=${kind}` : ''}`);
     if (!result) break;
     items.push(...result.items.map(item => cleanCatalogProduct(item, locale)));
-    if (!result.hasMore) break;
+    if (!result.hasMore || (typeof result.total === 'number' && items.length >= result.total)) break;
   }
   return items;
 }
@@ -153,13 +174,17 @@ export async function getLegacyHomepage(locale: Locale) {
 
 export async function searchProducts(locale: Locale, query: string) {
   const params = new URLSearchParams({ lang: locale, page: '1', q: query.slice(0, 120) });
-  const result = await getSearchJson<{ items: CatalogProduct[]; hasMore: boolean }>(`/api/catalog/products?${params.toString()}`);
+  const result = await getSearchJson<{ items: CatalogProduct[]; hasMore: boolean; total?: number }>(`/api/catalog/products?${params.toString()}`);
   if (result.data?.items) result.data.items = result.data.items.map(item => cleanCatalogProduct(item, locale));
   return result;
 }
 
 export async function searchCmsSitemap() {
   return getSearchJson<{ locale: string; path: string }[]>('/api/cms/pages/sitemap');
+}
+
+export async function searchCmsPages(locale: Locale, query: string) {
+  return getSearchJson<{ path: string; title: string; excerpt: string }[]>(`/api/cms/pages/search?locale=${locale}&q=${encodeURIComponent(query.slice(0, 120))}`);
 }
 
 export async function searchCmsPage(locale: Locale, path: string) {
@@ -177,6 +202,11 @@ async function getSearchJson<T>(path: string, allowNotFound = false): Promise<{ 
   } catch {
     return { data: null, available: false };
   }
+}
+
+export async function getProductResult(slug: string, locale: Locale): Promise<ApiResult<CatalogProduct>> {
+  const result = await getJsonResult<CatalogProduct>(`/api/catalog/products/${encodeURIComponent(slug)}?lang=${locale}`);
+  return result.data ? { ...result, data: cleanCatalogProduct(result.data, locale) } : result;
 }
 
 export async function getProduct(slug: string, locale: Locale) {
@@ -263,6 +293,10 @@ export async function getSiteShell(locale:Locale){
   const [a,h,f]=await Promise.all([get('announcement'),get('header'),get('footer')]);
   return {announcement:a?.siteShell?.kind==='announcement'?a.siteShell:null,header:h?.siteShell?.kind==='header'?h.siteShell:null,footer:f?.siteShell?.kind==='footer'?f.siteShell:null};
 }
+export async function getCmsPageResult(locale: Locale, path: string) {
+  return getJsonResult<{ id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] }>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`);
+}
+
 export async function getCmsPage(locale: Locale, path: string) {
   return getJson<{ id: string; name: string; locale: string; path: string; seo: { title?: string; description?: string }; blocks: CmsBlock[] }>(`/api/cms/pages/public?locale=${locale}&path=${encodeURIComponent(path)}`);
 }

@@ -35,6 +35,11 @@ function forwardStripeGatewayMethods(delegate, label) {
       if (!gw.secretKey) throw adapterError('支付暂不可用，请稍后重试', 503);
       return delegate.createIntent({ ...input, config: gw });
     },
+    async retrieveIntent(input) {
+      const gw = resolveGatewayStripeConfig(input.config);
+      if (!gw.secretKey) throw adapterError('支付暂不可用，请稍后重试', 503);
+      return delegate.retrieveIntent({ ...input, config: gw });
+    },
     async confirmWebhook(input) {
       const gw = resolveGatewayStripeConfig(input.config);
       return delegate.confirmWebhook({ ...input, config: gw });

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
-import { searchCmsPage, searchCmsSitemap, searchProducts, type CatalogProduct, type Locale } from '@/lib/alsvid-api';
+import { searchCmsPages, searchProducts, type CatalogProduct, type Locale } from '@/lib/alsvid-api';
 import { publicApiUrl } from '@/lib/alsvid-api';
-import { normalizeSiteSearchQuery, siteSearchBatches, siteSearchExcerpt, siteSearchRows, siteSearchTextValues } from '@/lib/site-search';
+import { normalizeSiteSearchQuery } from '@/lib/site-search';
 import { SearchForm } from '@/components/search-form';
 
 const copy = {
@@ -16,24 +16,9 @@ type SearchPage = { path: string; title: string; excerpt: string };
 
 async function findPages(locale: Locale, query: string): Promise<{ pages: SearchPage[]; available: boolean }> {
   if (!query) return { pages: [], available: true };
-  const sitemap = await searchCmsSitemap();
-  if (!sitemap.available || !sitemap.data) return { pages: [], available: false };
-  const rows = siteSearchRows(sitemap.data, locale);
-  const pages = [];
-  let available = true;
-  for (const batch of siteSearchBatches(rows)) {
-    const results = await Promise.all(batch.map(async row => ({ row, result: await searchCmsPage(locale, row.path) })));
-    available &&= results.every(({ result }) => result.available);
-    pages.push(...results.map(({ row, result }) => ({ row, page: result.data })));
-  }
-  const needle = query.toLocaleLowerCase(locale);
-  return { pages: pages.flatMap(({ row, page }) => {
-    if (!page) return [];
-    const strings = [page.name, page.seo.title || '', page.seo.description || '', ...page.blocks.filter(block => block.visible !== false).flatMap(block => [...siteSearchTextValues(block.props), ...siteSearchTextValues(block.data)])];
-    const matches = strings.filter(value => value.toLocaleLowerCase(locale).includes(needle));
-    if (!matches.length) return [];
-    return [{ path: row.path, title: page.seo.title || page.name, excerpt: siteSearchExcerpt(matches, query) }];
-  }), available };
+  // 服务端一次查询匹配全部已发布内容页，不再 sitemap + 逐页 fetch 的 N+1。
+  const result = await searchCmsPages(locale, query);
+  return { pages: result.data || [], available: result.available };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
@@ -58,7 +43,7 @@ export default async function SearchPageView({ params, searchParams }: { params:
     {query && available && !productResult?.items.length && !pages.length ? <section className="cart-notice search-empty" role="status"><p><strong>{t.empty}</strong></p><p>{t.emptyHint}</p><p><Link className="button" href={`/${locale}/e-bikes`}>{t.browseBikes}</Link>{' '}<Link className="cart-view-link" href={`/${locale}/search`}>{t.clear}</Link></p></section> : null}
     {query && (productResult?.items.length || pages.length || !available) ? <>
       {productResult?.items.length ? <section className="search-results" aria-labelledby="search-products-heading">
-        <h2 id="search-products-heading">{t.products} ({productResult.items.length}{productResult.hasMore ? '+' : ''})</h2>
+        <h2 id="search-products-heading">{t.products} ({productResult.total ?? productResult.items.length})</h2>
         <div className="collection-grid">{productResult.items.map(product => <SearchProduct key={product.productId} product={product} locale={locale} label={t.product}/>)}</div>
       </section> : null}
       {pages.length ? <section className="search-results" aria-labelledby="search-pages-heading">

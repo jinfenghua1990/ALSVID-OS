@@ -872,20 +872,20 @@ export default function StorefrontBuilderAdmin({ active = true, user, onDirtyCha
     <header className="storefront-editor__header"><div><p className="storefront-editor__eyebrow">首页装修</p></div>
       <div className="storefront-editor__actions">
         <div className="storefront-editor__actiongroup">
-          <button className="btn" type="button" onClick={loadDraft} disabled={!ready || busy}>读取</button>
           <button className="btn" type="button" onClick={() => saveDraft()} disabled={!ready || busy || version === null}>{busy ? '保存中…' : '保存'}</button>
-          <button className="btn" type="button" onClick={saveVersion} disabled={!ready || busy || version === null} title="留一份可回滚的快照，不影响线上版本">快照</button>
         </div>
         <div className="storefront-editor__actiongroup">
           <button className="btn primary" type="button" onClick={publishLayout} disabled={!ready || busy || version === null}>发布</button>
-          <button className="btn danger" type="button" onClick={unpublishLayout} disabled={!ready || busy || !publishedVersion}>撤回</button>
           <button className="btn" type="button" onClick={previewOnStorefront} disabled={busy} title="在新站 8091 以草稿态打开，看到的是真实商城渲染结果">预览 ↗</button>
-          <button className="btn" type="button" onClick={() => setShowVersions((current) => !current)} aria-expanded={showVersions}>{showVersions ? '收起' : '版本'}</button>
         </div>
         <div className="storefront-editor__actiongroup">
           <details className="storefront-editor__menu">
-            <summary className="btn">更多</summary>
+            <summary className="btn" aria-label="更多工具">⚙</summary>
             <div className="storefront-editor__menuitems">
+              <button className="btn" type="button" onClick={loadDraft} disabled={!ready || busy}>读取</button>
+              <button className="btn" type="button" onClick={saveVersion} disabled={!ready || busy || version === null} title="留一份可回滚的快照，不影响线上版本">快照</button>
+              <button className="btn" type="button" onClick={() => setShowVersions((current) => !current)} aria-expanded={showVersions}>{showVersions ? '收起' : '版本'}</button>
+              <button className="btn danger" type="button" onClick={unpublishLayout} disabled={!ready || busy || !publishedVersion}>撤回</button>
               <button className="btn" type="button" onClick={() => fileRef.current?.click()} disabled={!ready}>导入</button>
               <button className="btn" type="button" onClick={exportHtml} disabled={!ready}>导出 HTML</button>
               <button className="btn" type="button" onClick={exportProject} disabled={!ready}>导出</button>

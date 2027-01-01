@@ -76,3 +76,25 @@ test('全 Admin：设置/低频收齿轮折叠，主任务在前', () => {
   assert.ok(!page('ServiceRequestsAdmin.jsx').includes('padmin-stats'));
   assert.ok(!page('WorkbenchPage.jsx').includes('业务范围'));
 });
+
+test('逐页清单：采购抽屉、市场未通折叠、装修工具栏瘦身、页签上限', () => {
+  const page = n => read(`../src/pages/${n}`);
+  const procurement = page('ProcurementPage.jsx');
+  assert.ok(procurement.includes('<DrawerForm label="＋ 新建询价"'));
+  assert.ok(procurement.includes('<DrawerForm label="＋ 新建采购单"'));
+  assert.ok(procurement.indexOf('＋ 新建询价') < procurement.indexOf('<h3>采购单</h3>'));
+  assert.ok(secondary.includes('export function DrawerForm'));
+  const marketing = page('MarketingModules.jsx');
+  assert.ok(marketing.includes('<Fold title="未通电规划"'));
+  assert.ok(marketing.indexOf('UtmBuilderCard') < marketing.indexOf('未通电规划') || marketing.indexOf('<UtmBuilderCard />') < marketing.indexOf('<Fold title="未通电规划"'));
+  assert.ok(page('MarketingCenterPage.jsx').includes('<Fold title="未通电规划"'));
+  const builder = page('StorefrontBuilderAdmin.jsx');
+  assert.ok(builder.includes('aria-label="更多工具">⚙</summary>'));
+  assert.ok(builder.indexOf('storefront-editor__menuitems') < builder.indexOf('onClick={loadDraft}'));
+  assert.ok(builder.includes('>发布</button>'));
+  const app = read('../src/App.jsx');
+  assert.ok(app.includes('const MAX_WORKSPACES = 8'));
+  assert.ok(app.includes('capWorkspaces(dedupeWorkspaces(next, activeViewKey), activeViewKey, dirtyWorkspaces)'));
+  assert.ok(app.includes('closeOtherWorkspaces'));
+  assert.ok(page('FinanceReports.jsx').includes('<Fold title="期间软锁 / 导出">'));
+});

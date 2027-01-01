@@ -180,13 +180,26 @@ function dedupeWorkspaces(list, keepKey) {
     item.view?.type === 'editor' || item.view?.type === 'editor-advanced' || keptTitles.has(item.key));
 }
 
+// 页签上限：最多 8 个，超限淘汰最旧的非当前、非未保存页签；全是未保存时不硬关。
+const MAX_WORKSPACES = 8;
+function capWorkspaces(list, keepKey, dirty = {}) {
+  if (list.length <= MAX_WORKSPACES) return list;
+  const result = [...list];
+  for (const item of list) {
+    if (result.length <= MAX_WORKSPACES) break;
+    if (item.key === keepKey || dirty[item.key]) continue;
+    result.splice(result.findIndex(x => x.key === item.key), 1);
+  }
+  return result;
+}
+
 function restoreWorkspaces(storageKey) {
   for (const read of [() => localStorage.getItem(storageKey), () => sessionStorage.getItem(storageKey)]) {
     try {
       const saved=JSON.parse(read()||'null');
       if(!Array.isArray(saved?.workspaces))continue;
       const workspaces=saved.workspaces.filter(item=>item&&DOMAINS.some(domain=>domain.key===normalizeDomain(item.domain))&&item.view&&typeof item.view.type==='string').map(item=>({key:viewKey(normalizeDomain(item.domain),item.view),domain:normalizeDomain(item.domain),view:item.view,title:viewTitle(item.view)}));
-      const unique=dedupeWorkspaces([...new Map(workspaces.map(item=>[item.key,item])).values()], saved.activeKey);
+      const unique=capWorkspaces(dedupeWorkspaces([...new Map(workspaces.map(item=>[item.key,item])).values()], saved.activeKey), saved.activeKey);
       if(!unique.length)continue;
       const active=unique.find(item=>item.key===saved.activeKey)||unique[0];
       return {workspaces:unique,domain:active.domain,view:active.view};
@@ -280,7 +293,7 @@ export default function App({ user, onLogout }) {
           ? { ...item, domain, view, title: viewTitle(view) }
           : item)
         : [...current, {key:activeViewKey,domain,view,title:viewTitle(view)}];
-      const deduped = dedupeWorkspaces(next, activeViewKey);
+      const deduped = capWorkspaces(dedupeWorkspaces(next, activeViewKey), activeViewKey, dirtyWorkspaces);
       return JSON.stringify(deduped) === JSON.stringify(current) ? current : deduped;
     });
   }, [activeViewKey, domain, view]);
@@ -444,6 +457,12 @@ export default function App({ user, onLogout }) {
     setWorkspaces(remaining);
     setDirtyWorkspaces(current => { if (!current[key]) return current; const next = { ...current }; delete next[key]; return next; });
   };
+  const closeOtherWorkspaces = () => {
+    const dirtyOthers = workspaces.filter(item => item.key !== activeViewKey && dirtyWorkspaces[item.key]);
+    if (dirtyOthers.length && !window.confirm(`有 ${dirtyOthers.length} 个未保存工作页，关闭其他会丢失这些内容。确定关闭吗？`)) return;
+    setWorkspaces(current => current.filter(item => item.key === activeViewKey));
+    setDirtyWorkspaces(current => (current[activeViewKey] ? { [activeViewKey]: true } : {}));
+  };
 
   if (!meta) return <div className="hint" style={{ padding: 24 }}>{metaError ? <><p className="error-text" role="alert">{metaError}</p><button type="button" className="btn" onClick={() => { setMetaError(''); setMetaAttempt(value => value + 1); }}>重新连接</button></> : '加载中…'}</div>;
   const tplName = (code) => (meta.templates.find(t => t.code === code) || {}).name || code;
@@ -595,6 +614,7 @@ export default function App({ user, onLogout }) {
       <main className="work">
         {!hideOuterShell && <div className="tabs workspace-tabs" role="tablist" aria-label="打开的工作页" ref={tabsRef}>
           {workspaces.map(item=><span key={item.key} role="presentation" className={'workspace-tab'+(item.key===activeViewKey?' is-active':'')} title={item.title}><button type="button" role="tab" aria-selected={item.key===activeViewKey} className={'tab'+(item.key===activeViewKey?' active':'')} onClick={()=>activateWorkspace(item)}>{dirtyWorkspaces[item.key]&&<i className="workspace-tab__dot" aria-label="未保存" />}{item.title}</button>{workspaces.length>1&&<button type="button" className="workspace-tab__close" aria-label={`关闭${item.title}`} onClick={()=>closeWorkspace(item.key)}>×</button>}</span>)}
+          {workspaces.length>3&&<button type="button" className="btn small" style={{flex:'none'}} onClick={closeOtherWorkspaces}>关闭其他</button>}
         </div>}
         {!hideOuterShell && <nav className="page-crumb" aria-label="当前位置">
           <span className="page-crumb__domain">{domainLabel}</span>

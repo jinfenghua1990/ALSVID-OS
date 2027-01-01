@@ -1,4 +1,5 @@
 import React from 'react';
+import { Fold } from '../components/Secondary.jsx';
 import MarketingModule from './MarketingModules.jsx';
 import AssetWorkspaceV2 from './AssetWorkspaceV2.jsx';
 import MarketingReports from './MarketingReports.jsx';
@@ -45,9 +46,7 @@ export default function MarketingCenterPage({ section = 'overview', active = tru
       <div><div className="prod-head__eyebrow">MARKETING CENTER</div><h2>{item.title}</h2><p className="hint">{item.description}</p></div>
       <span className="tag plan">框架阶段</span>
     </header>
-    <section className="card">
-      <h3>模块规划</h3>
-      <p className="hint">框架页：暂不发券/结算/推送。</p>
+    <Fold title="未通电规划" count={item.items.length}>
       <div className="metric-grid">
         {item.items.map((label, index) => <article className="metric-card" key={label}>
           <span className="metric-label">功能 {String(index + 1).padStart(2, '0')}</span>
@@ -55,6 +54,6 @@ export default function MarketingCenterPage({ section = 'overview', active = tru
           <span className="hint">待后续建设</span>
         </article>)}
       </div>
-    </section>
+    </Fold>
   </div>;
 }

@@ -44,3 +44,23 @@ export function SettingRow({ label, ok, value }) {
     {value != null ? <code>{value}</code>
       : <span className={'setting-dot' + (ok ? ' is-ok' : ' is-off')}>{ok ? '已配置' : '未配置'}</span>}</div>;
 }
+
+/** 表单抽屉：按钮打开右侧抽屉，内容常驻挂载（关闭不丢已填内容）。 */
+export function DrawerForm({ label, title, children }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = e => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open ]);
+  return <>
+    <button type="button" className="btn small primary" aria-expanded={open} onClick={() => setOpen(true)}>{label}</button>
+    <div className={'drawer-scrim' + (open ? ' is-open' : '')} aria-hidden={!open} onClick={() => setOpen(false)} />
+    <aside className={'drawer-panel' + (open ? ' is-open' : '')} role="dialog" aria-modal="true" aria-label={title || label} aria-hidden={!open}>
+      <div className="drawer-panel__head"><b>{title || label}</b>
+        <button type="button" className="gear-panel__close" aria-label="关闭" onClick={() => setOpen(false)}>×</button></div>
+      <div className="drawer-panel__body">{children}</div>
+    </aside>
+  </>;
+}

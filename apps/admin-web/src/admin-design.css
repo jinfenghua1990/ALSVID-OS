@@ -721,3 +721,19 @@ html[data-accent="blue"] .app { --ds-on-acc: #fff; }
   .app .gear-panel { position: fixed; top: auto; right: 12px; left: 12px; width: auto; }
 }
 .app .service-page .fold, .app .padmin-stack .fold { margin-bottom: 12px; }
+.app .drawer-scrim { position: fixed; inset: 0; z-index: 70; background: rgb(10 20 36 / 38%); opacity: 0; pointer-events: none; transition: opacity .2s var(--ds-ease); }
+.app .drawer-scrim.is-open { opacity: 1; pointer-events: auto; }
+.app .drawer-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 71; width: min(720px, 94vw);
+  background: var(--panel); box-shadow: -24px 0 64px -24px rgb(10 20 36 / 45%);
+  transform: translateX(102%); transition: transform .24s var(--ds-ease);
+  display: flex; flex-direction: column;
+}
+.app .drawer-panel.is-open { transform: none; }
+.app .drawer-panel__head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.app .drawer-panel__body { overflow: auto; padding: 16px 18px 24px; }
+/* 装修工具栏瘦身：头+状态+工具栏三行压成紧凑两行，画布优先 */
+.app .storefront-editor { gap: 8px; }
+.app .storefront-editor__notice { padding: 5px 12px; font-size: 11.5px; border-radius: 999px; }
+.app .storefront-editor__toolbar { padding: 4px 8px; }
+.app .storefront-editor__actiongroup .btn { height: 28px; padding: 0 12px; font-size: 12.5px; }

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Fold } from '../components/Secondary.jsx';
 import { api } from '../api.js';
 import MarketingReports from './MarketingReports.jsx';
 
@@ -190,8 +191,9 @@ export default function MarketingModule({ section, user }) {
   if (!meta) return null;
   return <div className="shop-work">
     {['overview','channels'].includes(section) && user?.role==='admin' && <MarketingReports section={section} />}
-    <section className="card">
-      <div className="card-title">{meta.title}<span className="card-sub">{meta.sub}</span></div>
+    {section === 'channels' && <UtmBuilderCard />}
+    {section === 'ai' && <MarketingCopyStudio user={user} />}
+    <Fold title="未通电规划" count={meta.cards.length}>
       {meta.cards.map(card => (
         <div key={card.title} className="mkt-card">
           <strong>{card.title}</strong>
@@ -199,8 +201,6 @@ export default function MarketingModule({ section, user }) {
         </div>
       ))}
       <p className="hint">{meta.note}</p>
-    </section>
-    {section === 'channels' && <UtmBuilderCard />}
-    {section === 'ai' && <MarketingCopyStudio user={user} />}
+    </Fold>
   </div>;
 }

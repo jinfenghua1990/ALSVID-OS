@@ -6,7 +6,7 @@ import { StickyPurchaseBar } from '@/components/sticky-purchase-bar';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
 import { absoluteApiUrl, getAvailability, getProduct, getProductResult, getOffers, getStorefrontListingReviewPreview, siteUrl, type Locale } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
-import { buildBreadcrumbNode, buildSocialMetadata, localeAlternates, serializeJsonLd, vehicleSearchTitle } from '@/lib/seo';
+import { brandNode, buildBreadcrumbNode, buildSocialMetadata, localeAlternates, organizationStub, serializeJsonLd, specPropertyNodes, vehicleSearchTitle } from '@/lib/seo';
 import { UI } from '@/lib/ui-text';
 import { currencyMajor } from '@/lib/format';
 
@@ -62,12 +62,15 @@ export default async function AccessoryPage({ params, searchParams }: Props) {
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
+      organizationStub(siteUrl),
+      brandNode(siteUrl),
       {
         '@type': 'Product',
         '@id': `${canonicalUrl}#product`,
         name: product.title,
-        description: product.description,
-        brand: { '@type': 'Brand', name: 'ALSVID' },
+        ...(product.description?.trim() ? { description: product.description } : {}),
+        brand: { '@id': `${siteUrl}/#brand` },
+        ...(specPropertyNodes(product.specifications).length ? { additionalProperty: specPropertyNodes(product.specifications) } : {}),
         sku: eur[0]?.sku || product.productId,
         image: product.images.map(item => absoluteApiUrl(item.url)),
         url: canonicalUrl,
@@ -79,6 +82,7 @@ export default async function AccessoryPage({ params, searchParams }: Props) {
             price: offer.unitPrice,
             itemCondition: 'https://schema.org/NewCondition',
             url: canonicalUrl,
+            seller: { '@id': `${siteUrl}/#organization` },
             ...(availability?.items?.find(item => item.sku === offer.sku)
               ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/PreOrder' : 'https://schema.org/OutOfStock' }
               : availability?.available === null || availability === null
@@ -87,18 +91,21 @@ export default async function AccessoryPage({ params, searchParams }: Props) {
           })),
         } : {}),
       },
-      buildBreadcrumbNode([
-        { name: UI.home[locale], item: `${siteUrl}/${locale}` },
-        { name: accessoriesLabel[locale], item: `${siteUrl}/${locale}/accessories` },
-        { name: product.title, item: canonicalUrl },
-      ]),
+      {
+        ...buildBreadcrumbNode([
+          { name: UI.home[locale], item: `${siteUrl}/${locale}` },
+          { name: accessoriesLabel[locale], item: `${siteUrl}/${locale}/accessories` },
+          { name: product.title, item: canonicalUrl },
+        ]),
+        '@id': `${canonicalUrl}#breadcrumb`,
+      },
     ],
   };
 
   return (
     <main className="container product-page accessory-page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
-      <nav className="product-crumb"><a href={`/${locale}/accessories`}>{accessoriesLabel[locale]}</a> / {product.title}</nav>
+      {!listingReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />}
+      <nav className="product-crumb" aria-label="breadcrumb"><ol style={{display:'flex',gap:6,listStyle:'none',margin:0,padding:0,flexWrap:'wrap'}}><li><a href={`/${locale}`}>{UI.home[locale]}</a></li><li aria-hidden="true">/</li><li><a href={`/${locale}/accessories`}>{accessoriesLabel[locale]}</a></li><li aria-hidden="true">/</li><li aria-current="page">{product.title}</li></ol></nav>
       <ProductPurchaseSection product={product} locale={locale} offers={eur} availability={availability} />
       {product.detailBlocks?.some(block => !block.hidden) && <section className="product-immersive" id="product-details" data-module-id="ALSVID-P04" data-module="detail">{product.detailBlocks.filter(block => !block.hidden && ((block.type === 'text' && block.text) || (['image', 'video'].includes(block.type) && block.url))).map((block, i) => <ImmersiveScene key={i} scene={block} index={i + 1} alt={product.title} />)}</section>}
       {product.specifications.length > 0 && <section className="product-support-section" id="product-specifications" data-module-id="ALSVID-P05" data-module="specifications"><h2>{locale === 'de' ? 'Technische Daten' : locale === 'en' ? 'Specifications' : '产品参数'}</h2><ul className="spec-list">{product.specifications.map((row, i) => <li key={i}><span>{row.label}</span><strong>{row.value}</strong></li>)}</ul></section>}

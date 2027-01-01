@@ -25,12 +25,14 @@ export function HomePage({
   myUrl,
   dealerUrl,
   locale = "zh",
+  showHeroAndModels = true,
   productBindings,
   content,
 }: {
   myUrl: string;
   dealerUrl: string;
   locale?: Locale;
+  showHeroAndModels?: boolean;
   productBindings?: HomepageProductBindings;
   content?: { eyebrow?: string; title?: string; intro?: string; browse?: string; products?: PublishedHomepageProduct[] } | null;
 }) {
@@ -64,6 +66,7 @@ export function HomePage({
       lang={locale}
       data-home-design="original-migration"
     >
+      {showHeroAndModels && <>
       <HomePosterHero
         productModelId={productBindings?.FC1_HERO ?? null}
         title={content?.title || t("hero.poster_title")}
@@ -121,6 +124,7 @@ export function HomePage({
           </div>
         </div>
       </section>
+      </>}
       <section id="folding" className={styles["fold"]} data-module-id="ALSVID-G03-02">
         <div className={styles["inner"] + " " + styles["fold-grid"]}>
           <div className={styles["fold-copy"]}>

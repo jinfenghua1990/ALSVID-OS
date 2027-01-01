@@ -2,7 +2,7 @@ import { isShellReviewVisualOnly } from '@/lib/shell-review-context';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cookies, draftMode } from 'next/headers';
-import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { getLegacyHomepage, getPreviewLayout, getProducts, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { dedupeSnapshotCss, prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { buildOrganizationGraph, buildSocialMetadata, homeSearchMetadata, localeAlternates, serializeJsonLd } from '@/lib/seo';
@@ -122,7 +122,10 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   // 草稿/审核预览不展示装修区，保留快照原样供运营核对发布内容。
   const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale, { hideDuplicateModelSection: !preview && !layoutReview }) : '';
 
-  const orgJsonLd = buildOrganizationGraph(siteUrl, locale, HOME_DESCRIPTION[locale]);
+  // 访客版品牌图附已发布整车 ItemList；预览/审核不输出 JSON-LD，也不必拉目录。
+  const vehicles = !preview && !layoutReview && !query.cmsReviewToken ? await getProducts(locale, undefined, 'vehicle') : [];
+  const orgJsonLd = buildOrganizationGraph(siteUrl, locale, HOME_DESCRIPTION[locale],
+    vehicles.map(vehicle => ({ name: vehicle.title, url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(vehicle.slug)}` })));
 
   // 优先尝试读取 CMS 统一页面系统配置的首页（支持与内容页统一的模块化编排）
   const cmsHome = cmsReview ? cmsReview.page : (layoutReview || preview ? null : await getCmsPage(locale, '/'));
@@ -136,7 +139,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
     return <main data-alsvid-layout-source="cms-page">
       {!cmsReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }} />}
       {!cmsReview && <ModelShowcase locale={locale} />}
-      <CmsBlocks blocks={visitorBlocks} locale={locale} moduleIds={homepageModuleIds(visitorBlocks)}/>
+      <CmsBlocks blocks={visitorBlocks} locale={locale} moduleIds={homepageModuleIds(visitorBlocks)} allowPrimaryHeading={false}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }

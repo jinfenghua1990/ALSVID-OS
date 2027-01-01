@@ -6,7 +6,7 @@ import { StickyPurchaseBar } from '@/components/sticky-purchase-bar';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
 import { absoluteApiUrl, getAvailability, getProduct, getProductResult, getOffers, getStorefrontListingReviewPreview, siteUrl, type Locale } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
-import { buildBreadcrumbNode, buildSocialMetadata, localeAlternates, serializeJsonLd, vehicleSearchTitle } from '@/lib/seo';
+import { brandNode, buildBreadcrumbNode, buildSocialMetadata, localeAlternates, organizationStub, serializeJsonLd, specPropertyNodes, vehicleSearchTitle } from '@/lib/seo';
 import { UI } from '@/lib/ui-text';
 import { currencyMajor } from '@/lib/format';
 
@@ -59,15 +59,19 @@ export default async function AccessoryPage({ params, searchParams }: Props) {
   const [offers, availability] = await Promise.all([getOffers(product.slug, locale), getAvailability(product.slug, locale)]);
   const eur = offers.filter(x => x.currency === 'EUR');
   const canonicalUrl = `${siteUrl}/${locale}/products/${encodeURIComponent(product.slug)}`;
+  const specNodes = specPropertyNodes(product.specifications);
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
+      organizationStub(siteUrl),
+      brandNode(siteUrl),
       {
         '@type': 'Product',
         '@id': `${canonicalUrl}#product`,
         name: product.title,
         description: product.description,
-        brand: { '@type': 'Brand', name: 'ALSVID' },
+        brand: { '@id': `${siteUrl}/#brand` },
+        ...(specNodes.length ? { additionalProperty: specNodes } : {}),
         sku: eur[0]?.sku || product.productId,
         image: product.images.map(item => absoluteApiUrl(item.url)),
         url: canonicalUrl,
@@ -79,6 +83,7 @@ export default async function AccessoryPage({ params, searchParams }: Props) {
             price: offer.unitPrice,
             itemCondition: 'https://schema.org/NewCondition',
             url: canonicalUrl,
+            seller: { '@id': `${siteUrl}/#organization` },
             ...(availability?.items?.find(item => item.sku === offer.sku)
               ? { availability: availability.items.find(item => item.sku === offer.sku)?.available ? 'https://schema.org/PreOrder' : 'https://schema.org/OutOfStock' }
               : availability?.available === null || availability === null
@@ -97,7 +102,7 @@ export default async function AccessoryPage({ params, searchParams }: Props) {
 
   return (
     <main className="container product-page accessory-page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />
+      {!listingReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(structuredData) }} />}
       <nav className="product-crumb"><a href={`/${locale}/accessories`}>{accessoriesLabel[locale]}</a> / {product.title}</nav>
       <ProductPurchaseSection product={product} locale={locale} offers={eur} availability={availability} />
       {product.detailBlocks?.some(block => !block.hidden) && <section className="product-immersive" id="product-details" data-module-id="ALSVID-P04" data-module="detail">{product.detailBlocks.filter(block => !block.hidden && ((block.type === 'text' && block.text) || (['image', 'video'].includes(block.type) && block.url))).map((block, i) => <ImmersiveScene key={i} scene={block} index={i + 1} alt={product.title} />)}</section>}

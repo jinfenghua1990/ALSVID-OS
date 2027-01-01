@@ -7,7 +7,7 @@ test('checker separates unknown stock from optional announcement', async () => {
   const response = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json' } });
   const fetcher = async url => {
     const u = new URL(url), p = u.pathname;
-    if (p === '/api/health') return response({ ok: true, storage: 'postgres' });
+    if (p === '/api/health') return response({ ok: true, database: 'connected', storage: 'postgres' });
     if (p === '/api/project-hub') return response({}, 404);
     if (p === '/api/cms/pages/public') {
       const page = u.searchParams.get('path'); if (page === '/') return response({ blocks: [{}] });

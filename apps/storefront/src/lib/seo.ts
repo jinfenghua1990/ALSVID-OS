@@ -47,15 +47,20 @@ export function pageTitle(raw: string | undefined | null, fallback = ''): string
   return stripped || value;
 }
 
-const GERMAN_HOME_TITLE = 'Carbon-E-Falträder';
+// 首页兜底搜索标题三语都带品类词，不用口号单独占 title；CMS 明确标题优先。
+const HOME_DEFAULT_TITLES: Record<string, string> = {
+  de: 'Carbon-E-Falträder',
+  en: 'Carbon Folding E-Bikes',
+  zh: '碳纤维折叠电动自行车',
+};
 const GERMAN_HOME_DESCRIPTION = 'Entdecke die faltbaren Carbon-E-Bikes von ALSVID. Vergleiche Modelle, Faltmaße und technische Daten.';
 
 export function homeSearchMetadata(locale: string, title: string | undefined, description: string | undefined, tagline: string, fallbackDescription: string) {
   const customTitle = pageTitle(title).replace(/^ALSVID\s*[|·—–-]\s*/i, '').trim();
-  // Retire the old slogan-only German search title, but keep explicit CMS SEO copy.
-  const useGermanDefault = locale === 'de' && (!customTitle || customTitle === tagline);
+  // Retire the old slogan-only search title in every locale, but keep explicit CMS SEO copy.
+  const useDefault = !customTitle || customTitle === tagline;
   return {
-    title: useGermanDefault ? GERMAN_HOME_TITLE : customTitle || tagline,
+    title: useDefault ? (HOME_DEFAULT_TITLES[locale] || tagline) : customTitle,
     description: description?.trim() || (locale === 'de' ? GERMAN_HOME_DESCRIPTION : fallbackDescription),
   };
 }
@@ -216,28 +221,57 @@ export function specPropertyNodes(specifications: { label?: string; value?: stri
     }));
 }
 
-export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, description: string) {
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Organization',
-        '@id': `${siteUrl}/#organization`,
-        name: 'ALSVID',
-        url: siteUrl,
-        logo: `${siteUrl}/alsvid-logo.png`,
-        description,
+// 首页品牌实体图：Organization / Brand / WebSite 同一 @id 口径，
+// 未核实的 sameAs/contactPoint 不编造。items 为已发布整车时附 ItemList，
+// 让搜索与 AI 引用能直接枚举四款车型及详情地址。
+export function buildOrganizationGraph(
+  siteUrl: string,
+  locale: SeoLocale,
+  description: string,
+  items?: { name: string; url: string }[],
+) {
+  const graph: Record<string, unknown>[] = [
+    {
+      '@type': 'Organization',
+      '@id': `${siteUrl}/#organization`,
+      name: 'ALSVID',
+      url: siteUrl,
+      logo: `${siteUrl}/alsvid-logo.png`,
+      description,
+      brand: { '@id': `${siteUrl}/#brand` },
+    },
+    brandNode(siteUrl),
+    {
+      '@type': 'WebSite',
+      '@id': `${siteUrl}/#website`,
+      url: siteUrl,
+      name: 'ALSVID',
+      inLanguage: [...SUPPORTED_LOCALES],
+      publisher: { '@id': `${siteUrl}/#organization` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: {
+          '@type': 'EntryPoint',
+          urlTemplate: `${siteUrl}/${locale}/search?q={search_term_string}`,
+        },
+        'query-input': 'required name=search_term_string',
       },
-      {
-        '@type': 'WebSite',
-        '@id': `${siteUrl}/#website`,
-        url: siteUrl,
-        name: 'ALSVID',
-        inLanguage: locale,
-        publisher: { '@id': `${siteUrl}/#organization` },
-      },
-    ],
-  };
+    },
+  ];
+  if (items?.length) {
+    graph.push({
+      '@type': 'ItemList',
+      '@id': `${siteUrl}/${locale}#itemlist`,
+      numberOfItems: items.length,
+      itemListElement: items.map((item, index) => ({
+        '@type': 'ListItem',
+        position: index + 1,
+        name: item.name,
+        url: item.url,
+      })),
+    });
+  }
+  return { '@context': 'https://schema.org', '@graph': graph };
 }
 
 export function buildCollectionPageGraph({
@@ -280,6 +314,7 @@ export function buildCollectionPageGraph({
   if (items.length > 0) {
     graph.push({
       '@type': 'ItemList',
+      numberOfItems: items.length,
       itemListElement: items.map((item, index) => ({
         '@type': 'ListItem',
         position: index + 1,
@@ -322,6 +357,8 @@ export function buildWebPageGraph({
   return {
     '@context': 'https://schema.org',
     '@graph': [
+      // 与首页/商品页同一品牌实体 @id，页面图自带组织节点供引用解析。
+      organizationStub(siteUrl),
       {
         '@type': type,
         '@id': `${pageUrl}#webpage`,
@@ -330,12 +367,13 @@ export function buildWebPageGraph({
         description,
         inLanguage: locale,
         isPartOf: { '@id': `${siteUrl}/#website` },
+        publisher: { '@id': `${siteUrl}/#organization` },
       },
       buildBreadcrumbNode([
         { name: homeLabel, item: `${siteUrl}/${locale}` },
         { name: pageLabel, item: pageUrl },
       ]),
-      ...(faqNode ? [faqNode] : []),
+      ...(faqNode ? [{ ...faqNode, '@id': `${pageUrl}#faq`, inLanguage: locale }] : []),
     ],
   };
 }

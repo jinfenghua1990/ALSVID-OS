@@ -30,7 +30,7 @@ test('storefront requests verify current price, isolate owners and retry without
   await assert.rejects(orders.quote(input.id,{id:uuidv7(),expectedRevision:2,shipping:'0',tax:'0'}),/当前状态不能报价/);
   assert.equal((await orders.list(owner))[0].quote.totalMinor,'21250');
   await assert.rejects(pool.query('UPDATE storefront_order_quotes SET note=$1 WHERE id=$2',['changed',q2.id]),{code:'23514'});
-  await pool.query("INSERT INTO warehouses(id,name,kind,warehouse_code) VALUES('store-warehouse','Store warehouse','海外仓','STORE')");
+  await pool.query("INSERT INTO warehouses(id,name,kind,warehouse_code,business_types) VALUES('store-warehouse','Store warehouse','海外仓','STORE',jsonb_build_array('B2C'))");
   await pool.query("INSERT INTO warehouse_stock(warehouse_id,sku_code,quantity) VALUES('store-warehouse','A1-EBI-STD-ORD',4)");
   await pool.query("INSERT INTO inventory_ledger(source_type,source_id,sku_uuid,warehouse_id,quantity_delta) SELECT 'opening_balance','store-test',entity_uuid,'store-warehouse',4 FROM skus WHERE code='A1-EBI-STD-ORD'");
   const line=(await orders.adminList())[0].allocationItems[0];

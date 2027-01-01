@@ -15,7 +15,7 @@
 
 const { createLazyPool } = require('./db-pool.js');
 const { isUuidv7 } = require('./uuidv7.js');
-const { paymentAmount, settlementInput } = require('./payment-safety.js');
+const { paymentAmount, settlementInput, assertReserved } = require('./payment-safety.js');
 const { registerPaymentAdapters } = require('./adapters/payments');
 
 const { getPool, setPool } = createLazyPool();
@@ -185,6 +185,7 @@ async function createIntent(provider, input, user) {
     if(!['allocated','partially_paid'].includes(order.status))fail('订单未完成报价确认与库存预占，或已付清',409);
     const quote=(await c.query("SELECT q.id,q.total_minor FROM storefront_order_quotes q JOIN storefront_order_responses r ON r.quote_id=q.id AND r.decision='accept' WHERE q.order_id=$1 ORDER BY q.revision DESC LIMIT 1",[orderId])).rows[0];
     if(!quote)fail('订单尚无已接受报价',409);
+    await assertReserved(c,orderId);
     const paid=(await c.query("SELECT COALESCE(sum(p.amount_minor),0)::text AS n FROM storefront_order_payments p WHERE p.order_id=$1 AND NOT EXISTS(SELECT 1 FROM storefront_payment_reversals z WHERE z.payment_id=p.id)",[orderId])).rows[0].n;
     const amountMinor=paymentAmount(quote.total_minor,paid,input?.amountMinor,input?.currency,order.currency),currency=order.currency;
     const providerRow=(await c.query('SELECT enabled,config FROM payment_providers WHERE provider=$1',[provider])).rows[0];
@@ -207,7 +208,9 @@ async function createIntent(provider, input, user) {
       return {intentId:pending.id,providerIntentId:pending.provider_intent_id,status:pending.status,clientSecret,approveUrl,replayed:true};
     }
     let idempotencyKey=[orderId,quote.id,provider,amountMinor,currency].join(':');
-    const existing=(await c.query('SELECT id,status FROM payment_intents WHERE idempotency_key=$1',[idempotencyKey])).rows[0];
+    const existing=(await c.query(`SELECT id,status FROM payment_intents
+      WHERE order_id=$1 AND provider=$2 AND amount_minor=$3 AND currency=$4 AND metadata->>'quoteId'=$5
+      ORDER BY created_at DESC,id DESC LIMIT 1`,[orderId,provider,amountMinor,currency,quote.id])).rows[0];
     if(existing){
       // 终态失败/取消后允许同报价同金额重新发起：换 attempt 键，避免被旧记录永久 409 堵死；
       // 非终态仍 409 防重复扣款（pending 查询通常已先拦截，这里兜底）。
@@ -246,6 +249,17 @@ async function handleWebhook(provider,payload,headers,rawBody){
     if(parsed.status==='succeeded'&&!intent)fail('未找到支付意图，请稍后重试',503);
     if(prior&&prior.intent_id!==(intent?.id||null))fail('回调关联的支付意图不一致',409);
     event=prior||(await c.query("INSERT INTO payment_webhook_events(provider,event_id,event_type,intent_id,payload,status) VALUES($1,$2,$3,$4,$5,'received') RETURNING id",[provider,parsed.eventId,parsed.eventType||'unknown',intent?.id||null,JSON.stringify(payload||{})])).rows[0];
+    // Only a verified terminal cancellation closes the existing Stripe intent.
+    // A failed card attempt can still be retried on that same intent.
+    if(provider==='stripe' && parsed.eventType==='payment_intent.canceled' && parsed.status==='failed'){
+      if(!intent)fail('未找到支付意图，请稍后重试',503);
+      if(['created','pending'].includes(intent.status)){
+        await c.query("UPDATE payment_intents SET status='cancelled',updated_at=now() WHERE id=$1",[intent.id]);
+      }
+      await c.query("UPDATE payment_webhook_events SET status='processed',processed_at=now() WHERE id=$1",[event.id]);
+      await c.query('COMMIT');
+      return {ok:true,replayed,eventStatus:'processed'};
+    }
     if(parsed.status!=='succeeded'){
       await c.query("UPDATE payment_webhook_events SET status='ignored',processed_at=now() WHERE id=$1",[event.id]);await c.query('COMMIT');return {ok:true,replayed,eventStatus:'ignored'};
     }

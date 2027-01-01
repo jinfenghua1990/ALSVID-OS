@@ -1602,8 +1602,11 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
 .site-header .mobile-menu[open]>.site-nav{left:0;right:0;width:auto;max-height:calc(100dvh - 120px);box-sizing:border-box;align-items:stretch;gap:4px}
 .site-header .mobile-menu[open]>.site-nav a{display:flex;align-items:center;min-height:48px;padding:0 8px}
 @media(max-width:720px){
-  .product-nav-popover{left:0;right:0;width:auto;min-width:0;max-width:none;box-sizing:border-box}
-  .product-nav-purchase .product-nav-popover{left:0;right:0}
+  /* 定位父级是窄的 details 图标按钮，left+right+width:auto 只会得到按钮宽，
+     菜单文字被压成一列溢出；改固定上限宽，左右各贴自身按钮一侧。 */
+  .product-nav-popover{left:0;right:auto;width:min(340px,calc(100vw - 24px));min-width:0;max-width:none;box-sizing:border-box}
+  /* 购买按钮右侧还有账户图标，340 宽会左溢出屏外，收窄到 260。 */
+  .product-nav-purchase .product-nav-popover{left:auto;right:0;width:min(260px,calc(100vw - 24px))}
   .product-nav-popover a{min-height:48px}
 }
 /* 小触控目标统一 ≥44px */
@@ -1815,7 +1818,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
 .sticky-purchase-bar button{flex:none;margin-left:auto;min-height:50px;padding:0 30px;border:0;border-radius:999px;background:var(--action);color:var(--action-ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background .18s ease}
 .sticky-purchase-bar button:hover:not(:disabled){background:#8fd44d}
 .sticky-purchase-bar button:disabled{opacity:.45;cursor:not-allowed}
-@media(max-width:560px){.sticky-purchase-bar{padding-left:18px}.sticky-purchase-bar button{padding-inline:20px;font-size:14px}}
+@media(max-width:560px){.sticky-purchase-bar{padding-left:18px;gap:10px}.sticky-purchase-bar button{padding-inline:16px;font-size:14px}.sticky-purchase-bar__meta strong{font-size:17px}}
 
 /* P01-02 参数大数字深色带（只呈现已发布参数，值来自主档） */
 .product-p01:has(>.product-core-band){padding-bottom:0}

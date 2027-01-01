@@ -83,3 +83,9 @@ test('retest fixes: core band battery dedupe, baseline, zero package weight hidd
   assert.match(globals, /\.product-core-specs dt\{line-height:1\.4;min-height:2\.8em/);
   assert.match(globals, /\.product-core-specs dd\{margin-top:auto\}/);
 });
+
+test('mobile product nav popover has usable width, links not squeezed', () => {
+  // 定位父级是窄 details 按钮，left+right+width:auto 只剩按钮宽，文字溢出成一列。
+  assert.match(globals, /\.product-nav-popover\{left:0;right:auto;width:min\(340px,calc\(100vw - 24px\)\)/);
+  assert.match(globals, /\.product-nav-purchase \.product-nav-popover\{left:auto;right:0;width:min\(260px,calc\(100vw - 24px\)\)\}/);
+});

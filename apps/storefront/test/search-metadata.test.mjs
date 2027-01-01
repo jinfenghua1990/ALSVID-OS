@@ -156,3 +156,23 @@ test('critical technical SEO fixes remain wired across storefront routes', () =>
   assert.ok(getProductsFn.includes('getJson<'));
   assert.doesNotMatch(getProductsFn, /getJsonLive/);
 });
+
+test('product social metadata avoids Next-invalid openGraph type product', () => {
+  // Next 16 渲染 openGraph.type:'product' 直接抛 Invalid OpenGraph type，
+  // 四款详情页 title/description/OG 全丢；og:type 改走 other 输出。
+  const social = buildSocialMetadata({
+    siteUrl: 'https://www.alsvidbike.com',
+    locale: 'de',
+    path: '/e-bikes/carbon-e-bike-klapprad-a1',
+    title: 'ALSVID A1 E-Bike Faltrad',
+    description: 'Carbon-Faltrad',
+    type: 'product',
+  });
+  assert.equal(social.openGraph.type, undefined);
+  assert.deepEqual(social.other, { 'og:type': 'product' });
+  const website = buildSocialMetadata({
+    siteUrl: 'https://www.alsvidbike.com', locale: 'de', path: '/e-bikes', title: 'Modelle',
+  });
+  assert.equal(website.openGraph.type, 'website');
+  assert.equal(website.other, undefined);
+});

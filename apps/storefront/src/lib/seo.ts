@@ -127,6 +127,10 @@ export function buildSocialMetadata({
     : `${siteUrl}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`;
 
   return {
+    // Next 的 openGraph.type 不接受 OG 协议的 'product'，渲染 metadata 时
+    // 直接抛 Invalid OpenGraph type，整页 title/description/OG 一并丢失
+    // （四款详情页实测）。product 改走 other 输出 og:type，语义不变。
+    ...(type === 'product' ? { other: { 'og:type': 'product' } } : {}),
     openGraph: {
       title: normalizedTitle,
       ...(description ? { description } : {}),
@@ -134,7 +138,7 @@ export function buildSocialMetadata({
       siteName: 'ALSVID',
       locale: OG_LOCALE_MAP[locale],
       alternateLocale: SUPPORTED_LOCALES.filter((code) => code !== locale).map((code) => OG_LOCALE_MAP[code]),
-      type,
+      ...(type === 'product' ? {} : { type }),
       images: [{
         url: resolvedImage,
         // 默认 KV 图尺寸固定（3840×2160）；商品图尺寸随素材而变，不写死以免与实际不符。

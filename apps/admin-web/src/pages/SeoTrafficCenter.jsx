@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Fold } from '../components/Secondary.jsx';
+import { Fold, GearPanel, SettingRow } from '../components/Secondary.jsx';
 import { api } from '../api.js';
 
 // 术语解释组件：中文名 + 英文原词 + 悬停中文解释（需求文档第七章规范）
@@ -8,7 +8,7 @@ export function Term({ zh, en, explain }) {
 }
 
 function Explain({ lines }) {
-  return <ul className="term-list">{lines.map(([zh, en, explain]) => <li key={en}><Term zh={zh} en={en} explain={explain} /></li>)}</ul>;
+  return <details><summary className="hint" style={{ cursor: 'pointer' }}>术语说明</summary><ul className="term-list">{lines.map(([zh, en, explain]) => <li key={en}><Term zh={zh} en={en} explain={explain} /></li>)}</ul></details>;
 }
 
 // 数据源状态条：每个 TAB 顶部，标明来源、更新时间、未配置提示
@@ -29,8 +29,8 @@ function SourceBanner({ source, sources, onConfigure }) {
         {status.syncReady === false && <span className="warn-tag">拉取适配器未接入</span>}
         {updated && <span className="src-banner__hint">配置更新于 {updated}</span>}
       </div>
-      <div className="src-banner__docs">{status.docs}</div>
-      <button className="btn small" type="button" onClick={() => onConfigure(status)}>连接设置</button>
+      {!(status.configured && status.enabled) && <div className="src-banner__docs">{status.docs}</div>}
+      <button className="btn small" type="button" aria-label="连接设置" title="连接设置" onClick={() => onConfigure(status)}>⚙</button>
     </div>
   );
 }
@@ -39,7 +39,7 @@ function SourceBanner({ source, sources, onConfigure }) {
 function NotConfigured({ name, steps }) {
   return <div className="padmin-empty"><strong>{name}尚未接入</strong>
     <p>这里显示的将是最新的真实数据，接入前不会显示任何占位数字。</p>
-    {steps && <ol className="term-list">{steps.map(step => <li key={step}>{step}</li>)}</ol>}
+    {steps && <details><summary>接入步骤</summary><ol className="term-list">{steps.map(step => <li key={step}>{step}</li>)}</ol></details>}
   </div>;
 }
 
@@ -94,11 +94,11 @@ function SyncedSourcePanel({ meta, status, days, onConfigure, onSynced }) {
           <thead><tr><th>关键词</th><th>排名</th><th>国家</th><th>设备</th></tr></thead>
           <tbody>{m.keywords.slice(0, 20).map((k, i) => <tr key={i}><td>{k.keyword}</td><td>{k.position ?? '—'}</td><td>{k.country}</td><td>{k.device}</td></tr>)}</tbody>
         </table>}
-      </> : <>
+      </> : <Fold title="接入步骤与规划指标">
         {meta.warn && <p className="hint">{meta.warn}</p>}
         <ol className="term-list">{meta.steps.map(item => <li key={item}>{item}</li>)}</ol>
         <ul className="term-list">{meta.metrics.map(item => <li key={item}>{item}</li>)}</ul>
-      </>}
+      </Fold>}
     </section>
     <Explain lines={meta.terms || [['数据来源', 'Data Source', '本页数据来自外部系统，接入后按实际授权实时拉取']]} />
   </div>;
@@ -393,12 +393,11 @@ export default function SeoTrafficCenter({ active }) {
 
 function ShopHead({ sources, onSaved }) {
   const configured = sources.filter(item => item.configured && item.enabled).length;
-  return <section className="card">
-    <div className="card-title">SEO 与流量中心</div>
-    <div className="stat-row">
-      <div className="stat"><span>已连接数据源</span><strong>{configured} / {sources.length || 7}</strong></div>
-      <div className="stat"><span>数据来源</span><strong className="mono">Plausible · GSC · SerpBear · GoAccess · Cloudflare · Lighthouse · CrUX</strong></div>
-    </div>
-    <button className="btn small" type="button" onClick={onSaved}>刷新数据源状态</button>
-  </section>;
+  return <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+    <span className="tag">已连接数据源 {configured} / {sources.length || 7}</span>
+    <GearPanel label="数据源" warn={configured < (sources.length || 7)}>
+      {sources.map(item => <SettingRow key={item.source} label={item.displayName || item.source} ok={Boolean(item.configured && item.enabled)} />)}
+      <div className="row mt8"><button className="btn small" type="button" onClick={onSaved}>刷新状态</button></div>
+    </GearPanel>
+  </div>;
 }

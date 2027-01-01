@@ -48,24 +48,24 @@ export default function FinanceReports({ active = true }) {
       {error && <p className="error-text" role="alert">{error}</p>}
     </div>
     </Fold></div>
-    {!!data.overdue?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>逾期未结{data.overdue.length>=50&&<span className="hint"> 仅显示最早 50 条，共 {data.anomalies?.find(a=>a.key==='fin-overdue')?.count??'50+'} 条</span>}</div>
+    {!!data.overdue?.length && <div style={{ marginBottom: 12 }}><Fold title="逾期未结"><div className="section-title" style={{ marginTop: 0 }}>逾期未结{data.overdue.length>=50&&<span className="hint"> 仅显示最早 50 条，共 {data.anomalies?.find(a=>a.key==='fin-overdue')?.count??'50+'} 条</span>}</div>
       <table className="table"><thead><tr><th>单号</th><th>合作方</th><th>方向</th><th>未结</th><th>逾期天</th></tr></thead>
       <tbody>{data.overdue.map(r => <tr key={r.id}><td className="mono">{r.obligation_number}</td><td>{r.partner}</td><td>{r.direction === 'AR' ? '应收' : '应付'}</td>
-        <td style={{ color: '#dc2626', fontWeight: 600 }}>{money(r.amount, r.currency)}</td><td style={{ color: '#dc2626' }}>{r.overdueDays}</td></tr>)}</tbody></table></div>}
-    {!!data.staleDrafts?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>草稿超 7 天未核验{data.staleDrafts.length>=50&&<span className="hint"> 仅显示最早 50 条</span>}</div>
+        <td style={{ color: '#dc2626', fontWeight: 600 }}>{money(r.amount, r.currency)}</td><td style={{ color: '#dc2626' }}>{r.overdueDays}</td></tr>)}</tbody></table></Fold></div>}
+    {!!data.staleDrafts?.length && <div style={{ marginBottom: 12 }}><Fold title="草稿超 7 天未核验"><div className="section-title" style={{ marginTop: 0 }}>草稿超 7 天未核验{data.staleDrafts.length>=50&&<span className="hint"> 仅显示最早 50 条</span>}</div>
       <table className="table"><thead><tr><th>单号</th><th>金额</th><th>创建</th></tr></thead>
-      <tbody>{data.staleDrafts.map(r => <tr key={r.id}><td className="mono">{r.document_number}</td><td>{money(r.amount, r.currency)}</td><td>{String(r.createdAt || '').slice(0, 10)}</td></tr>)}</tbody></table></div>}
-    {!!data.duplicates?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>外部流水号重复{data.duplicates.length>=50&&<span className="hint"> 仅显示前 50 组</span>}</div>
+      <tbody>{data.staleDrafts.map(r => <tr key={r.id}><td className="mono">{r.document_number}</td><td>{money(r.amount, r.currency)}</td><td>{String(r.createdAt || '').slice(0, 10)}</td></tr>)}</tbody></table></Fold></div>}
+    {!!data.duplicates?.length && <div style={{ marginBottom: 12 }}><Fold title="外部流水号重复"><div className="section-title" style={{ marginTop: 0 }}>外部流水号重复{data.duplicates.length>=50&&<span className="hint"> 仅显示前 50 组</span>}</div>
       <table className="table"><thead><tr><th>流水号</th><th>金额</th><th>次数</th></tr></thead>
-      <tbody>{data.duplicates.map((r, i) => <tr key={i}><td className="mono">{r.ref}</td><td style={{ color: '#dc2626', fontWeight: 600 }}>{money(r.amount, r.currency)}</td><td>{r.n}</td></tr>)}</tbody></table></div>}
-    {!!data.solo?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>一人全程经办（提醒）{data.solo.length>=20&&<span className="hint"> 仅显示最近 20 条</span>}</div>
+      <tbody>{data.duplicates.map((r, i) => <tr key={i}><td className="mono">{r.ref}</td><td style={{ color: '#dc2626', fontWeight: 600 }}>{money(r.amount, r.currency)}</td><td>{r.n}</td></tr>)}</tbody></table></Fold></div>}
+    {!!data.solo?.length && <div style={{ marginBottom: 12 }}><Fold title="一人全程经办（提醒）"><div className="section-title" style={{ marginTop: 0 }}>一人全程经办（提醒）{data.solo.length>=20&&<span className="hint"> 仅显示最近 20 条</span>}</div>
       <table className="table"><thead><tr><th>单号</th><th>金额</th></tr></thead>
-      <tbody>{data.solo.map(r => <tr key={r.id}><td className="mono">{r.document_number}</td><td>{money(r.amount, r.currency)}</td></tr>)}</tbody></table></div>}
-    {!!data.balances?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>合作方未结汇总</div>
+      <tbody>{data.solo.map(r => <tr key={r.id}><td className="mono">{r.document_number}</td><td>{money(r.amount, r.currency)}</td></tr>)}</tbody></table></Fold></div>}
+    {!!data.balances?.length && <div style={{ marginBottom: 12 }}><Fold title="合作方未结汇总"><div className="section-title" style={{ marginTop: 0 }}>合作方未结汇总</div>
       <table className="table"><thead><tr><th>方向</th><th>未结</th><th>合作方数</th></tr></thead>
-      <tbody>{data.balances.map((r, i) => <tr key={i}><td>{r.direction === 'AR' ? '应收' : '应付'}</td><td>{money(r.outstanding, r.currency)}</td><td>{r.partners}</td></tr>)}</tbody></table></div>}
-    {!!data.unallocated?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>未分配收付款{data.unallocated.length>=50&&<span className="hint"> 仅显示最早 50 条，共 {data.anomalies?.find(a=>a.key==='fin-unallocated')?.count??'50+'} 条</span>}</div>
+      <tbody>{data.balances.map((r, i) => <tr key={i}><td>{r.direction === 'AR' ? '应收' : '应付'}</td><td>{money(r.outstanding, r.currency)}</td><td>{r.partners}</td></tr>)}</tbody></table></Fold></div>}
+    {!!data.unallocated?.length && <div style={{ marginBottom: 12 }}><Fold title="未分配收付款"><div className="section-title" style={{ marginTop: 0 }}>未分配收付款{data.unallocated.length>=50&&<span className="hint"> 仅显示最早 50 条，共 {data.anomalies?.find(a=>a.key==='fin-unallocated')?.count??'50+'} 条</span>}</div>
       <table className="table"><thead><tr><th>编号</th><th>日期</th><th>合作方</th><th>未分配</th></tr></thead>
-      <tbody>{data.unallocated.map(r => <tr key={r.id}><td className="mono">{r.payment_number}</td><td>{r.valueDate}</td><td>{r.partner || '—'}</td><td>{money(r.amount, r.currency)}</td></tr>)}</tbody></table></div>}
+      <tbody>{data.unallocated.map(r => <tr key={r.id}><td className="mono">{r.payment_number}</td><td>{r.valueDate}</td><td>{r.partner || '—'}</td><td>{money(r.amount, r.currency)}</td></tr>)}</tbody></table></Fold></div>}
   </div>;
 }

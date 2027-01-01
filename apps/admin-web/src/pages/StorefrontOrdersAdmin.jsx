@@ -741,7 +741,7 @@ function OrderDetail({ order, warehouses, busy, canWrite = true, setForm, onRevi
               )}
             </div>
           );
-        }) : <p className="shop-grid__muted">没有退货申请</p>}
+        }) : null}
         {(order.disposals || []).length > 0 && <>
           <h5>处置记录</h5>
           {(order.disposals || []).map(d => <p key={d.id} className="shop-grid__muted">{d.disposedOn} · {d.sku} · {d.quantity} 件 · {d.disposition === 'scrapped' ? '已报废' : '已退回供应商'} · {d.reason}</p>)}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Fold } from '../components/Secondary.jsx';
 import { api } from '../api.js';
 import { daySlice } from '../format.js';
 
@@ -28,7 +29,7 @@ export function ChainCards({ chains, onOpen }) {
 }
 
 export function AnomalyList({ anomalies, onOpen, onAck }) {
-  if (!anomalies?.length) return <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>AI 辅助审核<span aria-hidden="true"> · </span><span className="tag on">无异常</span></div></div>;
+  if (!anomalies?.length) return <p style={{ margin: '0 0 12px' }}><span className="tag on">AI 辅助审核 · 无异常</span></p>;
   return <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>AI 辅助审核<span aria-hidden="true"> · </span>
     </div>
     <table className="table"><thead><tr><th>风险</th><th>异常</th><th>数量</th><th></th></tr></thead>
@@ -62,7 +63,7 @@ export default function UnifiedOrdersPage({ active = true, onOpen }) {
     <AnomalyList anomalies={data.anomalies} onOpen={onOpen} onAck={async key => { await api.ackAnomaly(key); load(); }} />
     {CHAIN_META.map(([key, label]) => {
       const chain = data.chains?.[key];
-      return <div key={key} className="card mb16">
+      return <div key={key} style={{ marginBottom: 12 }}><Fold title={label} count={chain?.total}>
         <div className="section-title" style={{ marginTop: 0 }}>{label}
           {chain?.statuses?.length ? <><span aria-hidden="true"> · </span><span className="hint">{chain.statuses.map(s => `${s.label} ${s.count}`).join(' · ')}</span></> : null}</div>
         {chain?.unknown ? <p className="error-text">该链读取失败，未显示假数据。</p>
@@ -75,7 +76,7 @@ export default function UnifiedOrdersPage({ active = true, onOpen }) {
               <td>{day(order.createdAt)}</td>
             </tr>)}</tbody></table>
           : <p className="hint">暂无订单。</p>}
-      </div>;
+      </Fold></div>;
     })}
   </div>;
 }

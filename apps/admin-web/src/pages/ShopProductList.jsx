@@ -267,7 +267,7 @@ export default function ShopProductList({
       </div>
 
       <div className="shop-grid__bar">
-        {tab !== 'deleted' && <><button type="button" className="btn small" disabled={!canWrite || !picked.size} onClick={() => setStatus([...picked], '启用')}>批量上架</button>
+        {tab !== 'deleted' && picked.size > 0 && <><button type="button" className="btn small" disabled={!canWrite} onClick={() => setStatus([...picked], '启用')}>批量上架</button>
         <button type="button" className="btn small" disabled={!canWrite || !picked.size} onClick={() => setStatus([...picked], '停用')}>批量下架</button></>}
         {tab === 'off' && <button type="button" className="btn small" disabled={!canWrite || busy || !picked.size} onClick={deleteSelected}>删除已选下架商品</button>}
         {tab === 'deleted' && picked.size > 0 && <button type="button" className="btn small" disabled={!canWrite || busy} onClick={async()=>{for(const product of enriched.filter(p=>picked.has(p.id)&&p.deletedAt))await restoreProduct(product);setPicked(new Set())}}>恢复已选商品</button>}
@@ -328,7 +328,7 @@ export default function ShopProductList({
                         : <span className="shop-grid__thumb shop-grid__thumb--empty">无图</span>}
                       <div className="shop-grid__meta">
                         <b title={productFullName(product)}>{productShortName(product)}</b>
-                        <span className="shop-grid__id">SEO 商品 ID: {product._seoId || '未设置'}</span>
+                        <span className="shop-grid__id" title={`SEO 商品 ID: ${product._seoId || '未设置'}`} />
                         <div className="shop-grid__tags">
                           <span className="shop-chip">{product.kind === 'vehicle' ? '整车' : '零配件'}</span>
                           {product.productType && <span className="shop-chip shop-chip--plain">{product.productType}</span>}

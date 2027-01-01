@@ -211,7 +211,7 @@ export default function ShopPricingPage() {
         <div className="row" style={{ gap: 8, alignItems: 'center' }}>
           <span className="tag muted" role="status">{cloudDisplay.label}</span>
           {cloud.status === 'error' && <button type="button" className="btn small" onClick={retryCloudRead}>重试读取</button>}
-          <button type="button" className="btn primary small" disabled={!cloudDisplay.canSave} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>
+          {tab !== 'price' && <button type="button" className="btn primary small" disabled={!cloudDisplay.canSave} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>}
         </div>
       </div>
       {cloud.message && <div className="notice ok">{cloud.message}</div>}

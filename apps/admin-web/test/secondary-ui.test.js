@@ -70,7 +70,14 @@ test('全 Admin：设置/低频收齿轮折叠，主任务在前', () => {
   assert.ok(page('DealerExtras.jsx').includes('<Fold title="经销商对账 / 复购"'));
   assert.ok(page('ModuleLedger.jsx').includes('<GearPanel label="台账工具">'));
   assert.ok(page('RulesApiPage.jsx').includes('<Fold title="接口清单"'));
-  assert.ok(page('WarehouseLogisticsPage.jsx').includes('<Fold title="单据流水"'));
+  assert.ok(!page('WarehouseLogisticsPage.jsx').includes('单据流水'));
+  assert.ok(page('WarehouseLogisticsPage.jsx').includes('<GearPanel label="导出">'));
+  assert.ok(page('ShopOverview.jsx').includes('<Fold title="商品状态"'));
+  assert.ok(!page('ShopOverview.jsx').includes('常用入口'));
+  assert.ok(page('SeoTrafficCenter.jsx').includes('<GearPanel label="数据源"'));
+  assert.ok(page('FinanceReports.jsx').includes('<Fold title="逾期未结">'));
+  assert.ok(page('StocktakePage.jsx').includes('<Fold title="实盘记录"'));
+  assert.ok(page('SalesOrderPage.jsx').includes('<summary>库存过账流水</summary>'));
   assert.ok(page('SeoTrafficCenter.jsx').includes('<Fold title="最近数据源同步记录"'));
   // 服务申请统计卡去重、工作台业务范围卡删除
   assert.ok(!page('ServiceRequestsAdmin.jsx').includes('padmin-stats'));

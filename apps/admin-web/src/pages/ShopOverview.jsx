@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Fold } from '../components/Secondary.jsx';
 import { api, adminFetch } from '../api.js';
 import { indexOffers, priceState, formatAmount } from '../shop-price.js';
 import { seoProductIdOf } from '../product-identity.js';
@@ -94,12 +95,6 @@ export default function ShopOverview({ active = true, onNavigate }) {
     { label: '页面草稿', value: draftPages, section: 'pages', hint: '页面管理维护官网多语言内容' },
   ];
 
-  const shortcuts = [
-    { key: 'products', title: '商品列表', desc: '查看主档与官网发布状态' },
-    { key: 'media', title: '素材库', desc: '上传产品、营销与页面素材' },
-    { key: 'pages', title: '页面管理', desc: '装修官网首页与 CMS 页面' },
-    { key: 'orders', title: '订单申请', desc: '处理询价、报价与发货' },
-  ];
 
   return <div className="shop-overview">
     {error && <p className="error-text" role="alert">部分数据读取失败：{error}</p>}
@@ -122,18 +117,9 @@ export default function ShopOverview({ active = true, onNavigate }) {
           <span className="shop-todo__go">›</span>
         </button>)}
       </section>
-      <section className="card shop-panel">
-        <div className="shop-panel__head"><b>常用入口</b></div>
-        <div className="shop-shortcuts">
-          {shortcuts.map(s => <button type="button" className="shop-shortcut" key={s.key} onClick={() => onNavigate?.(s.key)}>
-            <b>{s.title}</b><span className="shop-shortcut__go">进入 ›</span>
-          </button>)}
-        </div>
-      </section>
     </div>
 
-    <section className="card shop-panel">
-      <div className="shop-panel__head"><b>商品状态</b><button type="button" className="btn small" onClick={() => onNavigate?.('products')}>全部</button></div>
+    <Fold title="商品状态" count={products.length}>
       {products.length ? <table className="table shop-table">
         <thead><tr><th>商品</th><th>车型代号</th><th>SKU 数</th><th>价格</th><th>档案状态</th><th>官网发布</th><th>操作</th></tr></thead>
         <tbody>{products.slice(0, 6).map(p => {
@@ -142,7 +128,7 @@ export default function ShopOverview({ active = true, onNavigate }) {
           return <tr key={p.id}>
             <td><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {thumb ? <img className="shop-thumb" src={thumb} alt={productShortName(p)} loading="lazy" /> : <span className="shop-thumb shop-thumb--empty">无图</span>}
-              <span><b title={productFullName(p)}>{productShortName(p)}</b><span className="hint" style={{ display: 'block' }}>SEO 商品 ID: {seoProductIdOf(p) || '未设置'}</span></span>
+              <span><b title={`${productFullName(p)} · SEO 商品 ID: ${seoProductIdOf(p) || '未设置'}`}>{productShortName(p)}</b></span>
             </div></td>
             <td className="mono">{p.model || '—'}</td>
             <td>{p.skuCount ?? (p.skus || []).length}</td>
@@ -153,6 +139,6 @@ export default function ShopOverview({ active = true, onNavigate }) {
           </tr>;
         })}</tbody>
       </table> : <div className="shop-empty">{loading ? '读取中…' : '暂无商品'}</div>}
-    </section>
+    </Fold>
   </div>;
 }

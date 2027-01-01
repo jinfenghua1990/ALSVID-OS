@@ -284,7 +284,6 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
       <div>
         <div className="prod-head__eyebrow">B2B CHANNELS</div>
         <h2>{section==='overview'?'B2B 销售订单总览':'B2B 销售订单'}</h2>
-        <p className="hint">{section==='overview'?'查看订单履约、交期预警、回款健康度与近期趋势。':'B2B 销售订单主账本：下单即路由履约——目标仓现货够就走仓库现货出库，不够就工厂直发并自动生成生产单。'}</p>
       </div>
       <div className="prod-head__actions">
         <button type="button" className="btn" disabled={loading} onClick={()=>load()}>{loading?'刷新中…':'刷新'}</button>
@@ -363,19 +362,18 @@ export default function SalesOrderPage({active=true,user,onNavigate,section='ord
         <section className="so-detail-card"><h4>客户与收货</h4><dl><div><dt>客户</dt><dd>{detail.order.customer_name||'—'} {detail.order.customer_code||''}</dd></div><div><dt>收货人</dt><dd>{detail.order.consignee_name||'—'}</dd></div><div><dt>目的国</dt><dd>{detail.order.consignee_country||'—'}</dd></div><div><dt>收货地址</dt><dd>{detail.order.consignee_address||'—'}</dd></div><div><dt>联系方式</dt><dd>{[detail.order.consignee_phone,detail.order.consignee_email].filter(Boolean).join(' · ')||'—'}</dd></div></dl></section>
         <section className="so-detail-card"><h4>订单商品</h4><dl><div><dt>商品</dt><dd>{detail.order.product_name||'—'}</dd></div><div><dt>SKU</dt><dd>{detail.order.sku_code}</dd></div><div><dt>数量</dt><dd>{detail.order.quantity} 台</dd></div><div><dt>单价</dt><dd>{money(detail.order.unit_price,detail.order.currency)}</dd></div><div><dt>销售金额</dt><dd>{money(detail.order.sale_amount,detail.order.currency)}</dd></div></dl></section>
         <section className="so-detail-card"><h4>关联生产采购单</h4>{detail.order.po_no ? <><dl><div><dt>生产单号</dt><dd>{detail.order.po_no}</dd></div><div><dt>生产状态</dt><dd>{detail.order.po_status||'—'}</dd></div></dl><button type="button" className="btn small" onClick={()=>onNavigate?.('production')}>前往工厂订单</button></> : <p className="hint">尚未关联生产采购单。</p>}</section>
-        <section className="so-detail-card"><h4>履约说明</h4><p>{FULFILL_LABEL[detail.order.fulfillment_type]||detail.order.fulfillment_type||'—'}</p><p className="hint">{detail.order.fulfillment_reason||'暂无履约说明'}</p>{detail.order.note&&<p className="hint">备注：{detail.order.note}</p>}</section>
       </div>
-      <section className="so-detail-card so-ledger-card"><div className="row"><h4>库存过账流水</h4><span className="hint">入库与出库按账本记录</span></div>
+      <details className="so-detail-card so-ledger-card"><summary>库存过账流水</summary>
         {detailLedger.length?<div className="table-scroll"><table className="table"><thead><tr><th>时间</th><th>来源</th><th>仓库</th><th>SKU</th><th>数量变化</th></tr></thead><tbody>{detailLedger.map(row=><tr key={row.id}><td>{dayTime(row.created_at)}</td><td><span className="tag">{row.source_type==='opening_balance'?'期初/迁移':row.source_type==='sales_order'?'销售出库':row.source_type==='production_order_material'?'生产过账':row.source_type}</span><small className="block">{row.source_id}</small></td><td>{row.warehouse_name||'—'}</td><td>{orderDetail.sku_code}</td><td className={Number(row.quantity_delta)>0?'so-qty-in':'so-qty-out'}>{Number(row.quantity_delta)>0?'+':''}{row.quantity_delta} 台</td></tr>)}</tbody></table></div>:<p className="hint">暂无关联库存流水。完成工厂交付或仓库出库后会在此显示。</p>}
-      </section>
-      <section className="so-detail-card"><div className="row"><h4>财务单据</h4><span className="hint">应收与应付结算</span></div>
+      </details>
+      <details className="so-detail-card"><summary>财务单据</summary>
         {(detail.finance||[]).length?<div className="table-scroll"><table className="table"><thead><tr><th>关联单号 / 依据</th><th>方向</th><th>金额</th><th>未结</th><th>到期日</th><th>状态</th></tr></thead><tbody>{detail.finance.map(item=><tr key={item.id}><td>{item.legacy_ref_no||item.link_basis||'—'}<small className="block">{item.legacy_ref_no?'':item.link_basis==='备注关联'?'由原始备注关联':''}</small></td><td>{item.direction==='AR'?'应收':'应付'}</td><td>{money(item.original_amount,item.currency)}</td><td>{money(item.outstanding_amount,item.currency)}</td><td>{day(item.due_date)}</td><td>{({OPEN:'未结',PARTIALLY_SETTLED:'部分结清',SETTLED:'已结清'})[item.settlement_status]||item.settlement_status}</td></tr>)}</tbody></table></div>:<p className="hint">没有找到与销售单或采购单关联的应收应付单据。</p>}
-      </section>
+      </details>
       <h4 className="mt16">物流包裹</h4>
       {(detail.parcels||[]).length?<div className="table-scroll"><table className="table"><thead><tr><th>包裹</th><th>组件</th><th>物流公司</th><th>运单号</th><th>状态</th></tr></thead><tbody>{detail.parcels.map(parcel=><tr key={parcel.id}><td>{parcel.parcel_no||'—'}</td><td>{parcel.component_type||'—'} · {parcel.quantity||0} 件</td><td>{parcel.carrier||'—'}</td><td>{parcel.tracking_no||'—'}</td><td>{parcel.status||'—'}</td></tr>)}</tbody></table></div>:<p className="hint">暂无关联物流包裹。</p>}
-      <section className="so-detail-card"><div className="row"><h4>订单时间线</h4><span className="hint">状态机记录与阶段时间</span></div>
+      <details className="so-detail-card"><summary>订单时间线</summary>
         {timelineEvents.length?<ol className="so-event-timeline">{timelineEvents.map((event,index)=><li key={event.id} className={index===0?'is-current':''}><time>{dayTime(event.at)}</time><strong>{TIMELINE_LABEL[TIMELINE_STATUS[event.status]]||summary?.statusLabels?.[event.status]||event.status}</strong><p>{event.message||'状态更新'}{event.actor?` · ${event.actor}`:''}</p></li>)}</ol>:<p className="hint">暂无订单阶段时间。</p>}
-      </section>
+      </details>
       </div>
 
       <aside className="so-detail-side">

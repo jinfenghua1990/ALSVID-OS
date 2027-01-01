@@ -1,6 +1,6 @@
 'use strict';
 const { assertReserved, assertNoPendingPayment } = require('./payment-safety');
-const { rateOrder, checkEstimate, checkAllocation } = require('./order-shipping');
+const { rateOrder, checkEstimate, checkAllocation, loadLines } = require('./order-shipping');
 const {createPool}=require('./db-pool');const {currentActor}=require('./audit-context');const {isUuidv7}=require('./uuidv7');const {createHash}=require('node:crypto');
 function fail(message,statusCode=400){throw Object.assign(Error(message),{statusCode})}
 const {emailOf}=require('./consumer-registration');
@@ -249,7 +249,18 @@ function createStorefrontOrders(url){const pool=createPool(url,{max:2,connection
       return row;
     }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}
   },
-  async respond(user,id,input){if(!isUuidv7(id)||!isUuidv7(input.quoteId)||!['accept','decline'].includes(input.decision))fail('报价回复无效');const c=await pool.connect();try{await c.query('BEGIN');const uid=await orderOwner(c,user,id);const order=(await c.query('SELECT id,status FROM storefront_orders WHERE id=$1 AND owner_user_uuid IS NOT DISTINCT FROM $2::uuid FOR UPDATE',[id,uid])).rows[0];if(!order)fail('订单申请不存在',404);const quote=(await c.query('SELECT id FROM storefront_order_quotes WHERE order_id=$1 ORDER BY revision DESC LIMIT 1',[id])).rows[0];if(!quote||quote.id!==input.quoteId)fail('报价已更新，请重新查看',409);const old=(await c.query('SELECT decision FROM storefront_order_responses WHERE quote_id=$1',[quote.id])).rows[0];if(old){if(old.decision!==input.decision)fail('报价已回复',409);await c.query('COMMIT');return {id,status:order.status}}if(order.status!=='quoted')fail('当前状态不能回复报价',409);await c.query('INSERT INTO storefront_order_responses(order_id,quote_id,decision,responded_by) VALUES($1,$2,$3,$4)',[id,quote.id,input.decision,uid]);const status=input.decision==='accept'?'accepted':'declined';await c.query('UPDATE storefront_orders SET status=$1 WHERE id=$2',[status,id]);await c.query('INSERT INTO audit_log(actor,action,target,after_json) VALUES($1,$2,$3,$4)',[currentActor(),'storefront.order.respond',`storefront-orders/${id}`,JSON.stringify({quoteId:quote.id,status})]);await c.query('COMMIT');return {id,status}}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}},
+  async respond(user,id,input){if(!isUuidv7(id)||!isUuidv7(input.quoteId)||!['accept','decline'].includes(input.decision))fail('报价回复无效');const c=await pool.connect();try{await c.query('BEGIN');const uid=await orderOwner(c,user,id);const order=(await c.query('SELECT id,status FROM storefront_orders WHERE id=$1 AND owner_user_uuid IS NOT DISTINCT FROM $2::uuid FOR UPDATE',[id,uid])).rows[0];if(!order)fail('订单申请不存在',404);const quote=(await c.query('SELECT id FROM storefront_order_quotes WHERE order_id=$1 ORDER BY revision DESC LIMIT 1',[id])).rows[0];if(!quote||quote.id!==input.quoteId)fail('报价已更新，请重新查看',409);const old=(await c.query('SELECT decision FROM storefront_order_responses WHERE quote_id=$1',[quote.id])).rows[0];if(old){if(old.decision!==input.decision)fail('报价已回复',409);await c.query('COMMIT');return {id,status:order.status}}if(order.status!=='quoted')fail('当前状态不能回复报价',409);
+    if(input.decision==='accept'){
+      const current=(await c.query(`SELECT o.id,o.items,o.currency,o.subtotal_minor,to_jsonb(q)->'shipping_snapshot' AS snapshot
+        FROM storefront_orders o JOIN storefront_order_quotes q ON q.order_id=o.id WHERE q.id=$1 AND o.id=$2`,[quote.id,id])).rows[0];
+      if(!current)fail('报价已更新，请重新查看',409);
+      if(current.snapshot){
+        // Recheck availability without repricing a quote already sent to the customer.
+        const lines=await loadLines(c,current,current.snapshot.items,cents);
+        checkAllocation(current.snapshot,current.snapshot.items,new Map(lines.map(line=>[line.warehouseId,line])));
+      }
+    }
+    await c.query('INSERT INTO storefront_order_responses(order_id,quote_id,decision,responded_by) VALUES($1,$2,$3,$4)',[id,quote.id,input.decision,uid]);const status=input.decision==='accept'?'accepted':'declined';await c.query('UPDATE storefront_orders SET status=$1 WHERE id=$2',[status,id]);await c.query('INSERT INTO audit_log(actor,action,target,after_json) VALUES($1,$2,$3,$4)',[currentActor(),'storefront.order.respond',`storefront-orders/${id}`,JSON.stringify({quoteId:quote.id,status})]);await c.query('COMMIT');return {id,status}}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}},
   async submit(user,input){
    const guest=!!user?.guestOrderToken, tokenHash=guest?guestTokenHash(user.guestOrderToken):null;
    const delivery={},limits={name:120,phone:80,country:100,city:120,postalCode:40,address:500};for(const [key,max] of Object.entries(limits)){if(typeof input.delivery?.[key]!=='string')fail('收货资料无效');delivery[key]=input.delivery[key].trim();if(!delivery[key]||delivery[key].length>max)fail('收货资料无效')}

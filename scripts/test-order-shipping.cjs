@@ -80,6 +80,9 @@ test('multi-warehouse estimate → immutable quote → acceptance → allocation
  assert.equal(String(quote.totalMinor),'2800');
  assert.deepEqual(await store.quote(id,input),quote);
  await assert.rejects(c.query('UPDATE storefront_order_quotes SET shipping_snapshot=NULL'),/immutable/);
+ await db.exec("UPDATE warehouse_stock SET quantity=0");
+ await assert.rejects(store.respond(user,id,{quoteId:quote.id,decision:'accept'}),/库存不足/);
+ await db.exec("UPDATE warehouse_stock SET quantity=2");
  await store.respond(user,id,{quoteId:quote.id,decision:'accept'});
  await assert.rejects(store.allocate(id,{items:routes.map(x=>({...x,warehouseId:'A'}))}),/一致/);
  await db.exec("UPDATE inventory_ledger SET quantity_delta=0 WHERE warehouse_uuid=(SELECT entity_uuid FROM warehouses WHERE id='B')");
@@ -101,4 +104,7 @@ test('multi-warehouse estimate → immutable quote → acceptance → allocation
  assert.equal((await store.recordPayment(id,payment)).status,'paid');
  assert.equal((await c.query('SELECT * FROM storefront_order_payments')).rows.length,1);
  await assert.rejects(store.reversePayment(id,intent.id,{id:uuidv7(),reason:'reverse'}),/退款流程/);
+ assert.equal((await store.cancel(id,{reason:'customer request'})).status,'cancelled');
+ assert.equal((await c.query("SELECT * FROM inventory_reservations WHERE status='released'")).rows.length,2);
+ assert.equal((await c.query('SELECT * FROM storefront_order_payments')).rows.length,1);
 });

@@ -12,8 +12,8 @@ test('storefront requests verify current price, isolate owners and retry without
   await catalog.saveOffer({...updated,sku:item.sku,currency:'EUR',unitPrice:'99.50',published:true},offer.id);
 
   const [a,b]=await Promise.all([orders.submit(owner,input),orders.submit(owner,input)]);assert.equal(a.id,b.id);assert.equal(a.subtotalMinor,'19900');assert.equal((await cart.get(owner)).items.length,0);
-  await assert.rejects(orders.submit(owner,{...input,delivery:{...input.delivery,address:'Different'}}),/编号已用于/);assert.equal((await orders.list(other)).length,0);assert.equal((await orders.list(owner)).length,1);
-  await pool.query("UPDATE products SET name='Renamed' WHERE id='order-product'");assert.equal((await orders.list(owner))[0].items[0].productName,'Bike');
+  await assert.rejects(orders.submit(owner,{...input,delivery:{...input.delivery,address:'Different'}}),/编号已用于/);assert.equal((await orders.list(other)).items.length,0);assert.equal((await orders.list(owner)).items.length,1);
+  await pool.query("UPDATE products SET name='Renamed' WHERE id='order-product'");assert.equal((await orders.list(owner)).items[0].items[0].productName,'Bike');
   await assert.rejects(pool.query("UPDATE storefront_orders SET delivery='{}'::jsonb WHERE id=$1",[input.id]),{code:'23514'});
   assert.equal((await pool.query('SELECT count(*)::int n FROM storefront_orders')).rows[0].n,1);
   const firstQuote={id:uuidv7(),expectedRevision:0,shipping:'10.00',tax:'5.50',note:'confirmed manually'};
@@ -28,12 +28,12 @@ test('storefront requests verify current price, isolate owners and retry without
   assert.equal((await orders.respond(owner,input.id,{quoteId:q2.id,decision:'accept'})).status,'accepted');
   await assert.rejects(orders.respond(owner,input.id,{quoteId:q2.id,decision:'decline'}),/报价已回复/);
   await assert.rejects(orders.quote(input.id,{id:uuidv7(),expectedRevision:2,shipping:'0',tax:'0'}),/当前状态不能报价/);
-  assert.equal((await orders.list(owner))[0].quote.totalMinor,'21250');
+  assert.equal((await orders.list(owner)).items[0].quote.totalMinor,'21250');
   await assert.rejects(pool.query('UPDATE storefront_order_quotes SET note=$1 WHERE id=$2',['changed',q2.id]),{code:'23514'});
   await pool.query("INSERT INTO warehouses(id,name,kind,warehouse_code,business_types) VALUES('store-warehouse','Store warehouse','海外仓','STORE',jsonb_build_array('B2C'))");
   await pool.query("INSERT INTO warehouse_stock(warehouse_id,sku_code,quantity) VALUES('store-warehouse','A1-EBI-STD-ORD',4)");
   await pool.query("INSERT INTO inventory_ledger(source_type,source_id,sku_uuid,warehouse_id,quantity_delta) SELECT 'opening_balance','store-test',entity_uuid,'store-warehouse',4 FROM skus WHERE code='A1-EBI-STD-ORD'");
-  const line=(await orders.adminList())[0].allocationItems[0];
+  const line=(await orders.adminList()).items[0].allocationItems[0];
   await pool.query("UPDATE warehouse_stock SET quantity=3 WHERE warehouse_id='store-warehouse'");
   await assert.rejects(orders.allocate(input.id,{items:[{itemId:line.id,warehouseId:'store-warehouse'}]}),/账本与仓库余额不一致/);
   assert.equal((await pool.query("SELECT count(*)::int n FROM inventory_reservations WHERE source_type='storefront_order'")).rows[0].n,0);
@@ -44,6 +44,11 @@ test('storefront requests verify current price, isolate owners and retry without
 
   const payment1={id:uuidv7(),amount:'100.00',method:'bank_transfer',reference:'REF-1',receivedOn:'2026-11-07',note:'verified',verified:true};
   await assert.rejects(orders.recordPayment(input.id,{...payment1,verified:false}),/收款资料无效/);
+  const pendingId=uuidv7();
+  await pool.query("INSERT INTO payment_intents(id,order_id,provider,amount_minor,currency,status,idempotency_key) VALUES($1,$2,'stripe',21250,'EUR','pending',$3)",[pendingId,input.id,pendingId]);
+  await assert.rejects(orders.cancel(input.id,{reason:'pending payment'}),/线上支付/);
+  await assert.rejects(orders.recordPayment(input.id,payment1),/线上支付/);
+  await pool.query("UPDATE payment_intents SET status='cancelled' WHERE id=$1",[pendingId]);
   assert.equal((await orders.recordPayment(input.id,payment1)).status,'partially_paid');
   assert.equal((await orders.recordPayment(input.id,payment1)).status,'partially_paid');
   await assert.rejects(orders.recordPayment(input.id,{...payment1,id:uuidv7()}),/凭据已登记/);
@@ -56,27 +61,27 @@ test('storefront requests verify current price, isolate owners and retry without
   await assert.rejects(orders.recordPayment(input.id,{...payment1,id:uuidv7(),reference:'REF-2',amount:'112.51'}),/超过未收余额/);
   const payment2={...payment1,id:uuidv7(),reference:'REF-2',amount:'112.50'};
   assert.equal((await orders.recordPayment(input.id,payment2)).status,'paid');
-  assert.equal((await orders.list(owner)).find(o=>o.id===input.id).paidMinor,'21250');
-  await assert.rejects(orders.cancel(input.id,{reason:'not refunded'}),/不能取消/);
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===input.id).paidMinor,'21250');
+
   await assert.rejects(pool.query('UPDATE storefront_order_payments SET amount_minor=1 WHERE id=$1',[payment1.id]),{code:'23514'});
   const correction2={id:uuidv7(),reason:'entry error'};assert.equal((await orders.reversePayment(input.id,payment2.id,correction2)).status,'partially_paid');
   assert.equal((await orders.reversePayment(input.id,payment2.id,correction2)).status,'partially_paid');
   await assert.rejects(orders.reversePayment(input.id,payment2.id,{id:uuidv7(),reason:'another'}),/已更正/);
   assert.equal((await orders.reversePayment(input.id,payment1.id,{id:uuidv7(),reason:'entry error'})).status,'allocated');
   await assert.rejects(orders.recordPayment(input.id,payment1),/已更正/);
-  assert.equal((await orders.list(owner)).find(o=>o.id===input.id).paidMinor,'0');
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===input.id).paidMinor,'0');
   await assert.rejects(orders.cancel(input.id,{reason:''}),/取消原因无效/);
   assert.equal((await orders.cancel(input.id,{reason:'Customer cancelled'})).status,'cancelled');
   assert.equal((await pool.query("SELECT status FROM inventory_reservations WHERE source_type='storefront_order'")).rows[0].status,'released');
-  assert.equal((await orders.list(owner)).find(o=>o.id===input.id).cancelReason,'Customer cancelled');
-  await assert.rejects(orders.cancel(input.id,{reason:'again'}),/不能取消/);
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===input.id).cancelReason,'Customer cancelled');
+  await assert.rejects(orders.cancel(input.id,{reason:'again'}),/已取消/);
   const newCart=await cart.save(owner,{revision:(await cart.get(owner)).revision,items:[item]});
   const nextInput={...input,id:uuidv7(),cartRevision:newCart.revision};await orders.submit(owner,nextInput);
   const nextQuote=await orders.quote(nextInput.id,{id:uuidv7(),expectedRevision:0,shipping:'0',tax:'0'});
   await orders.respond(owner,nextInput.id,{quoteId:nextQuote.id,decision:'accept'});
   // 幂等重放必须返回订单当前状态，而不是从历史 decision 推导的旧状态（否则已发运订单会被前端回退显示）。
   assert.equal((await orders.respond(owner,nextInput.id,{quoteId:nextQuote.id,decision:'accept'})).status,'accepted');
-  const nextLine=(await orders.adminList()).find(o=>o.id===nextInput.id).allocationItems[0];
+  const nextLine=(await orders.adminList()).items.find(o=>o.id===nextInput.id).allocationItems[0];
   await orders.allocate(nextInput.id,{items:[{itemId:nextLine.id,warehouseId:'store-warehouse'}]});
   const bodyParcel={parcelId:uuidv7(),component:'body',carrier:'Carrier',trackingNo:'TRACK-1',items:[{itemId:nextLine.id,quantity:2}]};
   const batteryParcel={parcelId:uuidv7(),component:'battery',carrier:'Battery carrier',trackingNo:'TRACK-2',batteryApproved:true,items:[{itemId:nextLine.id,quantity:2}]};
@@ -99,17 +104,17 @@ test('storefront requests verify current price, isolate owners and retry without
   await assert.rejects(orders.ship(nextInput.id,{...batteryParcel,trackingNo:'DIFFERENT'}),/编号已用于/);
   assert.equal((await pool.query("SELECT quantity FROM warehouse_stock WHERE warehouse_id='store-warehouse'")).rows[0].quantity,2);
   assert.equal((await pool.query("SELECT sum(quantity_delta)::int AS n FROM inventory_ledger WHERE source_type='storefront_order_item'")).rows[0].n,-2);
-  assert.equal((await orders.list(owner)).find(o=>o.id===nextInput.id).parcels.length,2);
-  assert.equal((await orders.list(owner)).find(o=>o.id===nextInput.id).shipment.trackingNo,'TRACK-2');
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===nextInput.id).parcels.length,2);
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===nextInput.id).shipment.trackingNo,'TRACK-2');
   await assert.rejects(pool.query("UPDATE storefront_order_shipments SET tracking_no='changed' WHERE order_id=$1",[nextInput.id]),{code:'23514'});
   await assert.rejects(orders.receive(owner,nextInput.id,{}),/请选择/);
   assert.equal((await orders.receive(owner,nextInput.id,{parcelId:batteryParcel.parcelId,note:'received'})).status,'delivered');
   assert.equal((await orders.receive(owner,nextInput.id,{parcelId:batteryParcel.parcelId,note:'received'})).status,'delivered');
   await assert.rejects(orders.receive(owner,nextInput.id,{parcelId:batteryParcel.parcelId,note:'different'}),/已确认签收/);
-  assert.equal((await orders.list(owner)).find(o=>o.id===nextInput.id).receipt.note,'received');
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===nextInput.id).receipt.note,'received');
   await assert.rejects(pool.query("UPDATE storefront_order_receipts SET note='changed' WHERE order_id=$1",[nextInput.id]),{code:'23514'});
   assert.equal((await pool.query("SELECT quantity FROM warehouse_stock WHERE warehouse_id='store-warehouse'")).rows[0].quantity,2);
-  const lineId=(await orders.list(owner)).find(o=>o.id===nextInput.id).orderLines[0].id;
+  const lineId=(await orders.list(owner)).items.find(o=>o.id===nextInput.id).orderLines[0].id;
   const claim={id:uuidv7(),reason:'Damaged',items:[{itemId:lineId,quantity:1}]};
   await assert.rejects(orders.requestReturn(other,nextInput.id,claim),/不存在/);
   assert.equal((await orders.requestReturn(owner,nextInput.id,claim)).status,'pending');
@@ -122,7 +127,7 @@ test('storefront requests verify current price, isolate owners and retry without
   await assert.rejects(orders.requestReturn(owner,nextInput.id,{...claim,id:uuidv7(),items:[{itemId:lineId,quantity:2}]}),/超过可申请/);
   const rejected={id:uuidv7(),reason:'Other',items:[{itemId:lineId,quantity:1}]};await orders.requestReturn(owner,nextInput.id,rejected);await orders.reviewReturn(rejected.id,{decision:'rejected',note:'not accepted'});
   const again={...rejected,id:uuidv7()};await orders.requestReturn(owner,nextInput.id,again);
-  const history=(await orders.list(owner)).find(o=>o.id===nextInput.id).returns;assert.equal(history.length,3);assert.equal(history.filter(x=>x.status==='approved').length,1);
+  const history=(await orders.list(owner)).items.find(o=>o.id===nextInput.id).returns;assert.equal(history.length,3);assert.equal(history.filter(x=>x.status==='approved').length,1);
   const firstReturnItem=history.find(r=>r.id===claim.id).items[0].returnItemId;
   const receipt1={id:uuidv7(),items:[{returnItemId:firstReturnItem,quantity:1,disposition:'not_restocked'}],note:'awaiting inspection'};
   assert.equal((await orders.receiveReturn(claim.id,receipt1)).replayed,false);assert.equal((await orders.receiveReturn(claim.id,receipt1)).replayed,true);
@@ -133,18 +138,18 @@ test('storefront requests verify current price, isolate owners and retry without
   assert.equal((await orders.recordRefund(claim.id,refund1)).replayed,true);
   await assert.rejects(orders.recordRefund(claim.id,{...refund1,id:uuidv7()}),/凭据已登记/);
   await assert.rejects(orders.recordRefund(claim.id,{...refund1,id:uuidv7(),reference:'REFUND-2',amount:'170.00'}),/超过已登记收款/);
-  assert.equal((await orders.list(owner)).find(o=>o.id===nextInput.id).refundedMinor,'3000');
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===nextInput.id).refundedMinor,'3000');
   await assert.rejects(pool.query('UPDATE storefront_return_refunds SET amount_minor=1 WHERE id=$1',[refund1.id]),{code:'23514'});
   const refundCorrection={id:uuidv7(),reason:'entry error'};
   assert.equal((await orders.reverseRefund(claim.id,refund1.id,refundCorrection)).replayed,false);
   assert.equal((await orders.reverseRefund(claim.id,refund1.id,refundCorrection)).replayed,true);
   await assert.rejects(orders.recordRefund(claim.id,refund1),/已更正/);
-  assert.equal((await orders.list(owner)).find(o=>o.id===nextInput.id).refundedMinor,'0');
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===nextInput.id).refundedMinor,'0');
 
   await assert.rejects(orders.receiveReturn(claim.id,{...receipt1,id:uuidv7()}),/超过未收数量/);
   assert.equal((await pool.query("SELECT quantity FROM warehouse_stock WHERE warehouse_id='store-warehouse'")).rows[0].quantity,2);
   await orders.reviewReturn(again.id,{decision:'approved',note:'checked'});
-  const secondReturnItem=(await orders.list(owner)).find(o=>o.id===nextInput.id).returns.find(r=>r.id===again.id).items[0].returnItemId;
+  const secondReturnItem=(await orders.list(owner)).items.find(o=>o.id===nextInput.id).returns.find(r=>r.id===again.id).items[0].returnItemId;
   const receipt2={id:uuidv7(),items:[{returnItemId:secondReturnItem,quantity:1,disposition:'restocked',warehouseId:'store-warehouse'}],note:'checked saleable',confirmedSaleable:true};
   await assert.rejects(orders.receiveReturn(again.id,{...receipt2,confirmedSaleable:false}),/已检验/);
   await pool.query("UPDATE warehouse_stock SET quantity=3 WHERE warehouse_id='store-warehouse'");
@@ -153,12 +158,12 @@ test('storefront requests verify current price, isolate owners and retry without
   await pool.query("UPDATE warehouse_stock SET quantity=2 WHERE warehouse_id='store-warehouse'");
   await orders.receiveReturn(again.id,receipt2);assert.equal((await orders.receiveReturn(again.id,receipt2)).replayed,true);
   await orders.recordRefund(again.id,{id:uuidv7(),amount:'50.00',method:'bank_transfer',reference:'REFUND-2',refundedOn:'2026-11-08',verified:true});
-  assert.equal((await orders.list(owner)).find(o=>o.id===nextInput.id).refundedMinor,'5000');
+  assert.equal((await orders.list(owner)).items.find(o=>o.id===nextInput.id).refundedMinor,'5000');
 
   assert.equal((await pool.query("SELECT quantity FROM warehouse_stock WHERE warehouse_id='store-warehouse'")).rows[0].quantity,3);
   assert.equal((await pool.query("SELECT sum(quantity_delta)::int n FROM inventory_ledger WHERE source_type='storefront_return_receipt_item'")).rows[0].n,1);
   await assert.rejects(pool.query('DELETE FROM storefront_return_receipts WHERE id=$1',[receipt1.id]),{code:'23514'});
-  const held=(await orders.list(owner)).find(o=>o.id===nextInput.id).returns.find(r=>r.id===claim.id).heldItems[0];
+  const held=(await orders.list(owner)).items.find(o=>o.id===nextInput.id).returns.find(r=>r.id===claim.id).heldItems[0];
   assert.equal(held.restockedQuantity,0);
   const restock={id:uuidv7(),warehouseId:'store-warehouse',quantity:1,note:'inspected',confirmedSaleable:true};
   await assert.rejects(orders.restockReturn(held.id,{...restock,confirmedSaleable:false}),/资料无效/);

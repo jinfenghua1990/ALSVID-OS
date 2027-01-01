@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { money } from './UnifiedOrdersPage.jsx';
+import { Fold } from '../components/Secondary.jsx';
 
 const TODO = [['pendingQuote', '待报价'], ['pendingConfirm', '待经销确认'], ['pendingAllocate', '待配货'], ['pendingPayShip', '待收款/发货'], ['pendingDeliver', '待签收'], ['pendingReturns', '退货待审']];
 
@@ -28,13 +29,13 @@ export default function DealerExtras({ active = true, onOpenTab }) {
       <div className="card"><div className="section-title" style={{ marginTop: 0 }}>待付款汇总</div>
         {data.unpaid.length ? data.unpaid.map(r => <p key={r.currency}><strong style={{ color: '#dc2626' }}>{money(r.amount, r.currency)}</strong> <span className="hint">{r.orders} 单未结清</span></p>) : <p className="hint">无未结清</p>}</div>
     </div>
-    <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>经销商对账 / 复购</div>
+    <Fold title="经销商对账 / 复购" count={data.companies.length}>
       {data.companies.length ? <table className="table"><thead><tr><th>经销商</th><th>订单</th><th></th></tr></thead>
         <tbody>{data.companies.map(c => <tr key={c.id}><td>{c.name}</td><td>{c.orders}</td>
           <td><a className="btn small" href={`/api/dealer/statement/${c.id}.csv`}>对账单 CSV ↓</a>{' '}
             <button type="button" className="btn small" onClick={async () => { const r = await api.dealerReorderDraft(c.id); setDraft({ name: c.name, rows: r.data ?? r }); }}>复购草稿</button></td></tr>)}</tbody></table>
         : <p className="hint">暂无经销商企业。</p>}
       {draft && <p className="hint">复购草稿（{draft.name}，最近一单）：{draft.rows.length ? draft.rows.map(r => `${r.sku} ×${r.quantity}`).join('、') : '无历史单'}。确认后到「经销商订货」新建。</p>}
-    </div>
+    </Fold>
   </div>;
 }

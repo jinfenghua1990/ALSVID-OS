@@ -30,7 +30,7 @@ export function ChainCards({ chains, onOpen }) {
 export function AnomalyList({ anomalies, onOpen, onAck }) {
   if (!anomalies?.length) return <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>AI 辅助审核<span aria-hidden="true"> · </span><span className="tag on">无异常</span></div></div>;
   return <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>AI 辅助审核<span aria-hidden="true"> · </span>
-    <span className="hint">只提醒标红，你拍板 · 不锁单</span></div>
+    </div>
     <table className="table"><thead><tr><th>风险</th><th>异常</th><th>数量</th><th></th></tr></thead>
     <tbody>{anomalies.map(a => <tr key={a.key}>
       <td><span className="tag" style={a.level === 'red' ? { background: '#dc2626', color: '#fff' } : { background: '#f59e0b', color: '#fff' }}>{a.level === 'red' ? '高' : '中'}</span></td>
@@ -56,7 +56,7 @@ export default function UnifiedOrdersPage({ active = true, onOpen }) {
   useEffect(() => { if (active) load(); }, [active, load]);
   if (!data) return <div className={error ? 'error-text' : 'hint'}>{error ? <>{error} <button type="button" className="btn small" onClick={load}>重新加载</button></> : '加载统一订单台…'}</div>;
   return <div className="dashboard">
-    <div className="page-title"><div><span className="hint">三链只读聚合 · 金额按链按币种分列，不跨链相加 · 处理回各链原页</span></div>
+    <div className="page-title"><div><span className="tag">三链只读</span></div>
       <button type="button" className="btn small" onClick={load}>刷新</button></div>
     <ChainCards chains={data.chains} onOpen={onOpen} />
     <AnomalyList anomalies={data.anomalies} onOpen={onOpen} onAck={async key => { await api.ackAnomaly(key); load(); }} />

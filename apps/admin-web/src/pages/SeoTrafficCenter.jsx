@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Fold } from '../components/Secondary.jsx';
 import { api } from '../api.js';
 
 // 术语解释组件：中文名 + 英文原词 + 悬停中文解释（需求文档第七章规范）
@@ -374,8 +375,7 @@ export default function SeoTrafficCenter({ active }) {
     {tab === 'cdn' && <SyncedSourcePanel meta={PENDING_TABS.cloudflare} status={bySource.cloudflare} days={days} onConfigure={setDialog} onSynced={loadSources} />}
     {tab === 'tech' && <TechAudit />}
     {tab === 'conversion' && <Conversion days={days} />}
-    {syncLogs.length > 0 && <section className="card">
-      <div className="card-title">最近数据源同步记录</div>
+    {syncLogs.length > 0 && <Fold title="最近数据源同步记录" count={syncLogs.length}><section>
       <table className="grid">
         <thead><tr><th>数据源</th><th>状态</th><th>条数</th><th>说明</th><th>时间</th></tr></thead>
         <tbody>{syncLogs.slice(0, 10).map((row, idx) => <tr key={idx}>
@@ -386,7 +386,7 @@ export default function SeoTrafficCenter({ active }) {
           <td>{row.createdAt ? new Date(row.createdAt).toLocaleString('zh-CN') : '—'}</td>
         </tr>)}</tbody>
       </table>
-    </section>}
+    </section></Fold>}
     {dialog && <SourceDialog status={dialog} onClose={() => setDialog(null)} onSaved={loadSources} />}
   </div>;
 }
@@ -394,13 +394,11 @@ export default function SeoTrafficCenter({ active }) {
 function ShopHead({ sources, onSaved }) {
   const configured = sources.filter(item => item.configured && item.enabled).length;
   return <section className="card">
-    <div className="card-title">SEO 与流量中心<span className="card-sub">搜索引擎优化与网站访问分析</span></div>
-    <p className="hint">站内分析在此；站外推广在「市场部」。</p>
+    <div className="card-title">SEO 与流量中心</div>
     <div className="stat-row">
       <div className="stat"><span>已连接数据源</span><strong>{configured} / {sources.length || 7}</strong></div>
       <div className="stat"><span>数据来源</span><strong className="mono">Plausible · GSC · SerpBear · GoAccess · Cloudflare · Lighthouse · CrUX</strong></div>
     </div>
-    <p className="hint">未接入显示「未接入」，不用 0 填充。</p>
     <button className="btn small" type="button" onClick={onSaved}>刷新数据源状态</button>
   </section>;
 }

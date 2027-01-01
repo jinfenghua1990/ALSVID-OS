@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, adminFetch } from '../api.js';
+import { Fold } from '../components/Secondary.jsx';
 
 const KIND = { manual: '说明书', faq: 'FAQ', download: '下载', diagnosis: '故障诊断' };
 const MODELS = ['通用', 'A1', 'L1', 'A1 Ultra', 'L1 Pro'];
@@ -46,7 +47,7 @@ export default function TechSupportPage({ active = true, user, onOpen }) {
     catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   return <div className="dashboard">
-    <div className="page-title"><div><span className="hint">手册 / FAQ / 下载 / 诊断 · 一处维护</span></div>
+    <div className="page-title"><div />
       <button type="button" className="btn small" onClick={() => onOpen('service', 'serviceRequests')}>售后工单 →</button></div>
     {error && <p className="error-text" role="alert">{error}</p>}
     <div className="row mb12"><input type="search" placeholder="搜索车型 / 故障 / 手册" value={q} onChange={e => setQ(e.target.value)} aria-label="搜索技术支持" style={{ flex: 1 }} /></div>
@@ -62,10 +63,9 @@ export default function TechSupportPage({ active = true, user, onOpen }) {
           <td>{e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.title}</a> : e.title}{e.body && <div className="hint">{e.body}</div>}</td>
           <td>{e.locale}</td><td>{e.status === 'published' ? '已发布' : '草稿'}</td>
           <td>{user?.role === 'admin' && <button type="button" className="btn small" disabled={busy} onClick={() => remove(e.id)}>删除</button>}</td></tr>)}</tbody></table>
-        : <p className="hint">{entries.length ? '没有符合当前筛选的条目，换个车型或关键词试试。' : '暂无条目。下方添加第一条手册/FAQ。'}</p>}
+        : <p className="hint">{entries.length ? '没有符合当前筛选的条目，换个车型或关键词试试。' : '暂无条目'}</p>}
     </div>
-    {user?.role === 'admin' && <form className="card" onSubmit={save}>
-      <div className="section-title" style={{ marginTop: 0 }}>新增条目</div>
+    {user?.role === 'admin' && <Fold title="＋ 新增条目"><form onSubmit={save}>
       <div className="form-grid">
         <label>车型<select value={form.model} onChange={e => setForm({ ...form, model: e.target.value })}>{MODELS.map(m => <option key={m}>{m}</option>)}</select></label>
         <label>类型<select value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value })}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -76,6 +76,6 @@ export default function TechSupportPage({ active = true, user, onOpen }) {
       </div>
       {formError && <p className="error-text" role="alert">{formError}</p>}
       <button type="submit" className="btn primary small mt8" disabled={busy}>{busy ? '保存中…' : '保存发布'}</button>
-    </form>}
+    </form></Fold>}
   </div>;
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { Fold } from '../components/Secondary.jsx';
 
 // 线上支付统一适配层（骨架页）
 // 目标：把 6 种支付方式的坑位全部占住，标清优先级（P0/P1/P2）与当前状态。
@@ -59,11 +60,11 @@ export default function PaymentProviders({ active }) {
   return <div className="shop-work">
     <section className="card">
       <div className="card-title">线上支付 · 统一适配层
-        <span className="card-sub">6 种支付 · 统一接口 + 适配器</span>
+        
       </div>
       <div className="src-banner">
-        <span>已就绪 <strong>{readyCount}</strong> / {providers?.length || 6}</span>
-        <span className="hint">未接入标「适配器未接入」；上线须 P0 信用卡+PayPal。</span>
+        <span>已就绪 <strong>{readyCount}</strong> / {providers?.length || 6}</span><span className="tag">以回调验签+付清为准</span>
+        
       </div>
       {error && <div className="form-error">{error}</div>}
       {!schemaReady && <div className="src-banner">
@@ -72,8 +73,7 @@ export default function PaymentProviders({ active }) {
       </div>}
 
       {!providers && !error && <div className="padmin-empty">加载中…</div>}
-      {providers && <div className="payment-grid">
-        {providers.map(p => {
+      {providers && (() => { const renderProvider = p => {
           const status = STATUS_TEXT[p.adapterStatus] || STATUS_TEXT.NOT_IMPLEMENTED;
           return <div key={p.provider} className="mkt-card payment-card">
             <div className="payment-card__head">
@@ -85,16 +85,11 @@ export default function PaymentProviders({ active }) {
               {p.credentialHint && <span className="hint mono">{p.credentialHint}</span>}
               {p.lastTestAt && <span className="hint">上次测试：{new Date(p.lastTestAt).toLocaleString('zh-CN')}</span>}
             </div>
-            <p className="hint">{p.docs}</p>
-            <div className="payment-card__required">
-              <span className="hint">需要配置：</span>
-              <span className="mono">{p.required.join(' · ')}</span>
-            </div>
             <div className="payment-card__actions">
               <button className="btn small" type="button" disabled={!schemaReady}
                 title={schemaReady ? '' : '迁移 180 未应用，暂不能保存配置'}
                 onClick={() => setDialog({
-                  provider: p.provider, required: p.required, optional: p.optional || [],
+                  provider: p.provider, docs: p.docs, required: p.required, optional: p.optional || [],
                   form: Object.fromEntries([...p.required, ...(p.optional || [])].map(key => [key, ''])),
                 })}>{p.configured ? '更新配置' : '填写配置'}</button>
               <button className="btn small" type="button" disabled={busy || p.adapterStatus === 'NOT_IMPLEMENTED'}
@@ -102,21 +97,22 @@ export default function PaymentProviders({ active }) {
                 onClick={() => test(p.provider)}>测试连通性</button>
             </div>
           </div>;
-        })}
-      </div>}
+        };
+        const main = providers.filter(p => p.priority === 'P0');
+        const later = providers.filter(p => p.priority !== 'P0');
+        return <>
+          <div className="payment-grid">{main.map(renderProvider)}</div>
+          {!!later.length && <div style={{ marginTop: 12 }}><Fold title="后续支付方式（P1 / P2）" count={later.length}>
+            <div className="payment-grid">{later.map(renderProvider)}</div></Fold></div>}
+        </>;
+      })()}
 
-      <p className="hint">
-        <strong>P0 信用卡+PayPal</strong> → P1 Apple/Google Pay → P2 Klarna/SEPA。填凭据→测连通→启用；以回调验签+付清为准。
-      </p>
-      <p className="hint">
-        以 ALSVID 记录为准；回调幂等去重。手动收款流程不变。
-      </p>
     </section>
 
     {dialog && <div className="dialog-mask" onMouseDown={e => { if (e.target === e.currentTarget) setDialog(null); }}>
       <div className="dialog">
         <div className="card-title">填写支付配置<span className="card-sub">{dialog.provider}</span></div>
-        <p className="hint">密钥仅存服务端，页面只显末 4 位。</p>
+        <p className="hint">密钥仅存服务端，页面只显末 4 位。{dialog.docs}</p>
         {dialog.required.map(key => <label key={key} className="field">
           <span className="mono">{key}</span>
           <input type="password" value={dialog.form[key] || ''} autoComplete="off"

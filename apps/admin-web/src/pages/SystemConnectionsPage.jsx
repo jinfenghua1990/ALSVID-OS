@@ -25,7 +25,7 @@ export default function SystemConnectionsPage() {
       <div>
         <div className="prod-head__eyebrow">SYSTEM CONNECTIONS</div>
         <h2>连接状态</h2>
-        <p className="hint">连接去向一览；密钥不显示。</p>
+        
       </div>
       <div className="prod-head__actions"><button className="btn small" type="button" disabled={loading} onClick={load}>{loading ? '检查中…' : '重新检查'}</button></div>
     </header>
@@ -38,17 +38,14 @@ export default function SystemConnectionsPage() {
           <h3>{item.name}</h3>
           <span className={'tag ' + (item.status === 'connected' ? 'on' : 'plan')}>{STATUS[item.status] || item.status}</span>
         </div>
+        <details><summary className="hint" style={{ cursor: 'pointer' }}>详情</summary>
         <p className="hint">{item.purpose}</p>
         <dl className="connection-details">
           <div><dt>服务商</dt><dd>{item.provider || '—'}</dd></div>
           {item.endpoint && <div><dt>端点</dt><dd className="mono">{item.endpoint}</dd></div>}
           <div><dt>目标</dt><dd className="mono">{item.target || '—'}</dd></div>
-        </dl>
+        </dl></details>
       </section>)}
     </div>
-    {connections.length > 0 && <section className="card" style={{ marginTop: 16 }}>
-      <h3>素材数据流</h3>
-      <p className="hint">上传 → 对象存储 + 素材库记录，两者成功才显示。</p>
-    </section>}
   </div>;
 }

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { GearPanel, Fold, SettingRow } from '../components/Secondary.jsx';
 import { api } from '../api.js';
 
 const STATUS = {
@@ -76,14 +77,17 @@ function BackupNode({ node, data }) {
       </div>
     </div>
     <dl className="backup-node__meta">
+      <div><dt>新鲜度</dt><dd>{freshness(data) ? <span className={freshness(data).stale ? 'error-text' : ''}>{freshness(data).label}</span> : '无完成时间，无法判定'}</dd></div>
+      <div><dt>完整性校验</dt><dd>{data?.verified === true ? '通过' : data?.verified === false ? '未通过' : '待验证'}</dd></div>
+    </dl>
+    <details><summary className="hint" style={{ cursor: 'pointer' }}>详情</summary>
+    <dl className="backup-node__meta">
       <div><dt>备份版本</dt><dd className="backup-version">{data?.version || '—'}</dd></div>
       <div><dt>备份时间</dt><dd>{data?.backupAt || '—'}</dd></div>
       <div><dt>完成时间</dt><dd>{data?.completedAt || '—'}</dd></div>
       <div><dt>数据容量</dt><dd>{formatBytes(data?.bytes)}</dd></div>
       <div><dt>文件 / 记录</dt><dd>{data?.items != null && Number.isFinite(Number(data.items)) ? Number(data.items).toLocaleString('zh-CN') : '—'}</dd></div>
-      <div><dt>完整性校验</dt><dd>{data?.verified === true ? '通过' : data?.verified === false ? '未通过' : '待验证'}</dd></div>
-      <div><dt>新鲜度</dt><dd>{freshness(data) ? <span className={freshness(data).stale ? 'error-text' : ''}>{freshness(data).label}</span> : '无完成时间，无法判定'}</dd></div>
-    </dl>
+    </dl></details>
     {data?.message && <p className="backup-node__message">{data.message}</p>}
   </article>;
 }
@@ -118,16 +122,15 @@ export default function BackupCenterPage() {
       </div>
       <div className="prod-head__actions">
         <button className="btn small" type="button" disabled={loading} onClick={load}>{loading ? '检查中…' : '刷新状态'}</button>
+        <GearPanel label="备份政策">
+          <SettingRow label="目标 RPO" value="≤ 60 分钟" />
+          <SettingRow label="目标 RTO" value="≤ 4 小时" />
+          <SettingRow label="版本时区" value="Asia/Shanghai" />
+          <SettingRow label="调度" value="一备每小时；Drive 每日归档" />
+        </GearPanel>
       </div>
     </header>
 
-    <section className="backup-policy">
-      <div><span>目标 RPO</span><strong>≤ 60 分钟</strong></div>
-      <div><span>目标 RTO</span><strong>≤ 4 小时</strong></div>
-      <div><span>版本时区</span><strong>Asia/Shanghai</strong></div>
-      <div><span>版本示例</span><strong className="backup-version">2026.1204.2309</strong></div>
-    </section>
-    <p className="hint backup-schedule-note">一备每小时；Drive 每日归档，失败次时重试。</p>
 
     {error && <section className="card backup-notice" role="alert"><strong>备份状态暂不可用</strong><p className="hint">{error}</p></section>}
     {loading && !overview && <section className="card"><p className="hint">正在读取实际备份状态…</p></section>}
@@ -145,14 +148,13 @@ export default function BackupCenterPage() {
       </section>;
     })}
 
-    <section className="card backup-history">
-      <div className="backup-history__header"><div><h3>最近备份记录</h3><p className="hint">同一批次在不同存储位置使用相同版本号，各自记录完成时间。</p></div></div>
+    <Fold title="最近备份记录" count={overview?.history?.length || 0}><section className="backup-history">
       {overview?.history?.length ? <div className="table-wrap"><table className="table">
         <thead><tr><th>版本号</th><th>数据类型</th><th>存储位置</th><th>完成时间</th><th>容量</th><th>校验</th><th>状态</th></tr></thead>
         <tbody>{overview.history.map((item, index) => <tr key={item.id || `${item.version}-${index}`}>
           <td className="backup-version">{item.version || '—'}</td><td>{item.kind === 'objects' ? '对象存储' : '数据库'}</td><td>{item.destination || '—'}</td><td>{item.completedAt || '—'}</td><td>{formatBytes(item.bytes)}</td><td>{item.verified ? '通过' : '待验证'}</td><td><StatusTag status={item.status} /></td>
         </tr>)}</tbody>
-      </table></div> : <div className="backup-history__empty">{error ? '连接备份状态接口后显示真实历史记录。' : '暂无已登记的备份记录。不会显示虚构的版本、容量或成功状态。'}</div>}
-    </section>
+      </table></div> : <div className="backup-history__empty">{error ? '连接备份状态接口后显示真实历史记录。' : '暂无已登记的备份记录。'}</div>}
+    </section></Fold>
   </div>;
 }

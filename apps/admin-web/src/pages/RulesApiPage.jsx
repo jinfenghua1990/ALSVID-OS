@@ -1,4 +1,5 @@
 import React from 'react';
+import { Fold } from '../components/Secondary.jsx';
 
 /*
  * 规则与接口（对应 8090「RULES & API」页）
@@ -55,14 +56,12 @@ export default function RulesApiPage() {
       <div>
         <div className="prod-head__eyebrow">RULES &amp; API</div>
         <h2>规则与接口</h2>
-        <p className="hint">静态清单，以服务端路由为准。</p>
+        
       </div>
       <div className="prod-head__actions"><span className="tag on">ALSVID V2 · {host}</span></div>
     </header>
 
-    <section className="card" style={{ marginBottom: 16 }}>
-      <h3>主订单状态机</h3>
-      <p className="hint">下单→结案，服务端状态机推进。</p>
+    <div style={{ marginBottom: 12 }}><Fold title="主订单状态机">
       <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
         {STATUS_FLOW.map(([code, label], index) => <React.Fragment key={code}>
           {index > 0 && <span style={{ color: 'var(--text-sub)' }}>→</span>}
@@ -73,21 +72,18 @@ export default function RulesApiPage() {
         <span className="tag plan">已取消 <small className="mono">CANCELLED</small></span>
       </div>
       <p className="hint mt16" style={{ lineHeight: 1.7 }}>允许流转：{TRANSITIONS}。每次流转同时写入销售订单事件与审计日志。</p>
-    </section>
+    </Fold></div>
 
-    <section className="card" style={{ marginBottom: 16 }}>
-      <h3>履约路由</h3>
-      <p className="hint">下单即判定：够现货就走仓，不够就下单给工厂，全程免人工分派。</p>
+    <div style={{ marginBottom: 12 }}><Fold title="履约路由">
       <div className="form-grid mt16" style={{ gridTemplateColumns: '1fr' }}>
         {FULFILLMENT.map(([title, note]) => <div key={title} className="card" style={{ background: 'var(--panel-2, #fff)' }}>
           <strong>{title}</strong>
           <p className="hint" style={{ marginTop: 6 }}>{note}</p>
         </div>)}
       </div>
-    </section>
+    </Fold></div>
 
-    <section className="card">
-      <h3>接口清单 <span className="hint" style={{ fontSize: 11, fontWeight: 400 }}>JSON over HTTP · 全部需要登录会话</span></h3>
+    <Fold title="接口清单" count={APIS.length}>
       <div className="table-scroll mt16"><table className="table">
         <thead><tr><th style={{ width: 90 }}>方法</th><th>路径</th><th>说明</th></tr></thead>
         <tbody>{APIS.map(([method, path, note]) => <tr key={method + path}>
@@ -96,6 +92,6 @@ export default function RulesApiPage() {
           <td className="hint">{note}</td>
         </tr>)}</tbody>
       </table></div>
-    </section>
+    </Fold>
   </div>;
 }

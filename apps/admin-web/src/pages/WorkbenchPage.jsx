@@ -90,7 +90,7 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
         : <p className="hint" role="status">加载订单总览…</p>}</div>)}
     <div className="metric-grid">{cards.map(([key, label, domain, value]) => <button type="button" key={key} className="metric-card" onClick={() => onOpen(domain, key)}><span className="metric-label">{label}</span><strong>{value ?? '—'}</strong><span className="hint" /></button>)}</div>
     {user?.role === 'admin' && <div className="card mb16">
-      <div className="section-title" style={{ marginTop: 0 }}>待办处理 <span className="hint">跨模块待处理事项汇总</span></div>
+      <div className="section-title" style={{ marginTop: 0 }}>待办处理</div>
       {todoError && <p className="error-text" role="alert">待办读取失败：{todoError} <button type="button" className="btn small" onClick={load}>重新加载</button></p>}
       {!todos && !todoError && <p className="hint">加载待办…</p>}
       {todos && <table className="table"><thead><tr><th>待办</th><th>数量</th><th>状态</th><th></th></tr></thead><tbody>{todoRows.map(([label, count, targetDomain, key]) => <tr key={label}><td>{label}</td><td>{count ?? '—'}</td><td><span className={'tag ' + (count > 0 ? 'plan' : '')}>{todoStatus(count)}</span></td><td><button type="button" className="btn small" onClick={() => onOpen(targetDomain, key)}>去处理 →</button></td></tr>)}</tbody></table>}
@@ -98,7 +98,6 @@ export function WorkbenchPage({ onOpen, user, active = true }) {
     {user?.role === 'admin' && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>客户回访提醒 <span className="hint" /></div>{followupError ? <p className="error-text">{followupError} <button type="button" className="btn small" onClick={load}>重新加载</button></p> : followups.length ? <><table className="table"><thead><tr><th>计划日期</th><th>状态</th><th>客户</th><th>电话</th><th>车辆</th></tr></thead><tbody>{followups.slice(0, 5).map(item => <tr key={item.id}><td>{item.followupOn}</td><td>{item.followupOn < today ? '已逾期' : item.followupOn === today ? '今日回访' : '计划中'}</td><td>{item.customerName}</td><td>{item.phone || '—'}</td><td>{item.vin || '—'}</td></tr>)}</tbody></table><button type="button" className="btn mt8" onClick={() => onOpen('service', 'customerFollowups')}>打开客户跟进 →</button></> : <p className="hint">暂无待回访客户。</p>}</div>}
     <div className="dashboard-grid">
       <div className="card"><div className="section-title" style={{ marginTop: 0 }}>产品资产</div>{products.length ? <table className="table"><thead><tr><th>名称</th><th>类型</th><th>SKU</th><th>状态</th></tr></thead><tbody>{products.slice(0, 6).map(p => <tr key={p.id}><td><span className="link" title={productFullName(p)} onClick={() => onOpen('product', p.kind)}>{productShortName(p)}</span></td><td>{p.kind === 'vehicle' ? '整车' : '配件'}</td><td>{p.skuCount}</td><td><span className="tag on">{p.status}</span></td></tr>)}</tbody></table> : <p className="hint">暂无产品，先到产品研发新建整车或配件。</p>}</div>
-      <div className="card"><div className="section-title" style={{ marginTop: 0 }}>业务范围</div><p className="hint" style={{ lineHeight: 1.8 }} /><div className="notice mt16">产品与服务摘要；其余见各业务模块。</div></div>
     </div>
   </div>;
 }

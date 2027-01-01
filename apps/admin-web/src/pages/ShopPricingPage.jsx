@@ -214,7 +214,6 @@ export default function ShopPricingPage() {
           <button type="button" className="btn primary small" disabled={!cloudDisplay.canSave} onClick={saveToCloud}>{cloud.saving ? '保存中…' : '保存配置到云端'}</button>
         </div>
       </div>
-      <p className="hint">前台价 EUR；毛利按财务汇率折 RMB 测算。</p>
       {cloud.message && <div className="notice ok">{cloud.message}</div>}
       {cloud.error && <div className="notice warn" role="alert">{cloud.error}</div>}
       <div className="tabs">
@@ -225,7 +224,7 @@ export default function ShopPricingPage() {
 
     {tab === 'price' && <>
       <section className="card shop-grid">
-        <div className="shop-grid__head"><div><div className="card-title">商品价格</div><p className="hint">点「设置价格」维护各 SKU 报价。</p></div><span className="tag">汇率 1 EUR = {rate == null ? '—' : rate} CNY</span></div>
+        <div className="shop-grid__head"><div><div className="card-title">商品价格</div></div><span className="tag">汇率 1 EUR = {rate == null ? '—' : rate} CNY</span></div>
         {productsError && <div className="notice warn" role="alert">{productsError}</div>}
         <div className="table-scroll"><table className="table shop-price-list"><thead><tr><th>商品</th><th>车型 / 类型</th><th>SKU 数</th><th>官网价格</th><th>人民币参考</th><th>状态</th><th>操作</th></tr></thead><tbody>
           {productsLoading ? <tr><td colSpan="7" className="shop-empty">正在加载价格清单…</td></tr> : products.length === 0 ? (productsError ? null : <tr><td colSpan="7" className="shop-empty">暂无产品，请先在产品模块建立产品。</td></tr>) : products.map(product => {
@@ -250,7 +249,7 @@ export default function ShopPricingPage() {
     {tab === 'coupons' && <>
       <section className="card">
         <div className="card-title with-tag">优惠券<span className="tag">{config.coupons.length} 张 · 面额 EUR</span></div>
-        <p className="hint">满减按 EUR 直减；折扣填折数（如 8.5）。门槛空 = 无门槛。</p>
+        <details><summary>＋ 新增优惠券</summary>
         <div className="form-grid">
           <div className="field"><label>优惠券名称</label><input value={couponDraft.name} placeholder="例如 预售早鸟券" onChange={e => setCouponDraft(d => ({ ...d, name: e.target.value }))}/></div>
           <div className="field"><label>券类型</label>
@@ -268,6 +267,7 @@ export default function ShopPricingPage() {
           <div className="field"><label>失效日期</label><input type="date" value={couponDraft.end} onChange={e => setCouponDraft(d => ({ ...d, end: e.target.value }))}/></div>
           <div className="field"><label>&nbsp;</label><button type="button" className="btn primary" onClick={addCoupon}>＋ 新增优惠券</button></div>
         </div>
+        </details>
         {couponError && <div className="notice warn" role="alert">⚠ {couponError}</div>}
         {config.coupons.length === 0
           ? <div className="notice">还没有优惠券，填写上方信息后点击「新增优惠券」。</div>

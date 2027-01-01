@@ -42,7 +42,7 @@ export default function ServiceRequestsAdmin({ user, active = true }) {
     <header className="padmin-head">
       <div>
         <h2>门户服务申请</h2>
-        <p className="hint">受理后自动建维修工单。</p>
+        
       </div>
       <div className="padmin-head__tools">
         <a className="btn small" href="/my" target="_blank" rel="noreferrer">车主入口 ↗</a>
@@ -50,12 +50,6 @@ export default function ServiceRequestsAdmin({ user, active = true }) {
       </div>
     </header>
 
-    <div className="padmin-stats">
-      <div className="padmin-stat"><span>待受理申请</span><strong className={pending ? 'is-warn' : ''}>{pending}<em>需处理</em></strong></div>
-      <div className="padmin-stat"><span>已受理</span><strong className="is-on">{accepted}<em>已建工单</em></strong></div>
-      <div className="padmin-stat"><span>累计申请</span><strong>{rows.length}<em>全部</em></strong></div>
-      <div className="padmin-stat"><span>未受理</span><strong>{rows.filter(r => r.status === 'rejected').length}<em>已回复</em></strong></div>
-    </div>
 
     {message && <p className={'padmin-flash' + (messageError ? ' is-error' : '')} role={messageError ? 'alert' : 'status'}>{message}</p>}
 
@@ -77,7 +71,7 @@ export default function ServiceRequestsAdmin({ user, active = true }) {
       <div className="padmin-panel__head">
         <h3>申请列表</h3>
         <div className="padmin-filters">
-          {filters.map(([key, label]) => <button type="button" key={key} className={'padmin-chip' + (filter === key ? ' is-active' : '')} onClick={() => setFilter(key)}>{label}</button>)}
+          {filters.map(([key, label]) => <button type="button" key={key} className={'padmin-chip' + (filter === key ? ' is-active' : '')} onClick={() => setFilter(key)}>{label} {key === 'all' ? rows.length : rows.filter(r => r.status === key).length}</button>)}
         </div>
       </div>
       <div className="padmin-panel__scroll">

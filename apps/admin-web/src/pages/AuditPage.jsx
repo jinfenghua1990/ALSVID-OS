@@ -91,7 +91,7 @@ export default function AuditPage({ active = true }) {
 
   return <div className="card">
     <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-      <div><h2>操作审计</h2><p className="hint">仅显示最近 2000 条审计记录{rows.length>=2000?'（已达上限，更早记录不在此页）':''}；筛选只在已加载窗口内进行。</p></div>
+      <div><h2>操作审计</h2><span className="tag">最近 2000 条{rows.length>=2000?' · 已达上限':''}</span></div>
       <button type="button" className="btn" disabled={loading} onClick={reload}>{loading ? '正在刷新…' : '刷新'}</button>
     </div>
     <div className="row mb12">

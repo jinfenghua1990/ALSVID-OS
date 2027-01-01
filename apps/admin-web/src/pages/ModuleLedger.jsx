@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { GearPanel } from '../components/Secondary.jsx';
 
 // 模块台账 · 真实状态（框架 A）
 // 旧版是纯静态常量：把线上支付标「已完成」、接入点写已不存在的 server/ 路径。
@@ -39,16 +40,15 @@ export default function ModuleLedger() {
   return <div className="shop-work">
     <section className="card">
       <div className="card-title">模块台账 · 真实状态
-        <span className="card-sub">状态来自实时探测（表 / 配置 / 数据量），不是静态清单</span>
         <span style={{ marginLeft: 'auto' }} className="row">
           {data?.generatedAt && <span className="hint">探测于 {new Date(data.generatedAt).toLocaleString('zh-CN')}</span>}
           <button type="button" className="btn small" disabled={loading} onClick={load}>{loading ? '探测中…' : '重新探测'}</button>
-          {data?.groups?.length > 0 && <button type="button" className="btn small" onClick={() => {
+          {data?.groups?.length > 0 && <GearPanel label="台账工具"><button type="button" className="btn small" onClick={() => {
             const rows = [['分组', '模块', '状态', '证据', '入口'], ...data.groups.flatMap(g => g.rows.map(r => [g.title, r.name, (STATUS_META[r.status] || STATUS_META.unknown).label, r.evidence, r.touch]))];
             const csv = '\uFEFF' + rows.map(r => r.map(c => '"' + String(c ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
             const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
             a.download = '模块台账.csv'; a.click(); URL.revokeObjectURL(a.href);
-          }}>导出台账 CSV ↓</button>}
+          }}>导出台账 CSV ↓</button></GearPanel>}
         </span>
       </div>
       {error && <p className="error-text" role="alert">{error} <button type="button" className="btn small" disabled={loading} onClick={load}>重试</button></p>}
@@ -76,9 +76,6 @@ export default function ModuleLedger() {
             </div>)}
           </div>
         </div>)}
-        <p className="hint">
-          已通电=有真实数据；未通电=等外部条件；框架页=无业务表；孤儿=待裁决。
-        </p>
       </>}
     </section>
   </div>;

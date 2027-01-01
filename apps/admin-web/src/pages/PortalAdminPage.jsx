@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { portalRequest, requestStatus } from './PortalPage.jsx';
+import { Fold } from '../components/Secondary.jsx';
 
 const blankAccount = { username: '', password: '', role: 'owner', reviewNote: '', supplierPartnerId: '' };
 const roleNames = { owner: '车主', dealer: '经销商', supplier: '供应商' };
@@ -13,7 +14,7 @@ export default function PortalAdminPage({ user, active = true }) {
   const [message, setMessage] = useState(''), [messageError, setMessageError] = useState(false), [reloadError, setReloadError] = useState(''), [busy, setBusy] = useState(false);
   const [form, setForm] = useState(blankAccount), [review, setReview] = useState(null), [note, setNote] = useState('');
   const [reset, setReset] = useState(null), [newPassword, setNewPassword] = useState('');
-  const loadVersion = useRef(0);
+  const loadVersion = useRef(0); const tabPicked = useRef(false);
   const reload = async () => {
     const version = ++loadVersion.current;
     const [a, r, p] = await Promise.all([
@@ -22,7 +23,7 @@ export default function PortalAdminPage({ user, active = true }) {
       portalRequest('/api/procurement').then(data=>({data,error:''})).catch(e=>({data:{partners:[]},error:e.message||'供应商列表读取失败'})),
     ]);
     if (version !== loadVersion.current) return;
-    setAccounts(a); setRequests(r); setPartners(p.data?.data?.partners || p.data?.partners || []); if(p.error)setReloadError('供应商列表读取失败：'+p.error+'（新建供应商账号前请重试）');
+    setAccounts(a); setRequests(r); if (!tabPicked.current) { tabPicked.current = true; if (r.some(x => x.status === 'pending')) setTab('vehicles'); } setPartners(p.data?.data?.partners || p.data?.partners || []); if(p.error)setReloadError('供应商列表读取失败：'+p.error+'（新建供应商账号前请重试）');
   };
   useEffect(() => {
     if (user.role !== 'admin' || !active) return;
@@ -45,25 +46,18 @@ export default function PortalAdminPage({ user, active = true }) {
   if (user.role !== 'admin') return <div className="card">仅管理员可查看门户身份资料与审核申请。</div>;
 
   const pendingVehicles = requests.filter(r => r.status === 'pending').length;
-  const approvedVehicles = requests.filter(r => r.status === 'approved').length;
   const enabledAccounts = accounts.filter(a => a.enabled).length;
   const visibleRequests = requestFilter === 'all' ? requests : requests.filter(r => r.status === requestFilter);
   const navItems = [
     ['accounts', '门户账号', accounts.length],
     ['vehicles', '车辆授权', pendingVehicles],
   ];
-  const stats = [
-    { tab: 'accounts', label: '门户账号', value: accounts.length, extra: `启用 ${enabledAccounts}`, tone: '' },
-    { tab: 'accounts', label: '已停用账号', value: accounts.length - enabledAccounts, extra: '不可登录', tone: '' },
-    { tab: 'vehicles', label: '待审核车辆授权', value: pendingVehicles, extra: '需处理', tone: pendingVehicles ? 'is-warn' : '' },
-    { tab: 'vehicles', label: '已授权车辆', value: approvedVehicles, extra: '生效中', tone: 'is-on' },
-  ];
 
   return <div className="padmin">
     <header className="padmin-head">
       <div>
         <h2>门户账号与车辆授权</h2>
-        <p className="hint">开通门户账号 · 车辆授权审核</p>
+        
       </div>
       <div className="padmin-head__tools">
         <a className="btn small" href="/my" target="_blank" rel="noreferrer">车主入口 ↗</a>
@@ -72,15 +66,8 @@ export default function PortalAdminPage({ user, active = true }) {
       </div>
     </header>
 
-    <div className="padmin-stats">
-      {stats.map((item, index) => <button type="button" key={index} className="padmin-stat" onClick={() => setTab(item.tab)}>
-        <span>{item.label}</span>
-        <strong className={item.tone}>{item.value}<em>{item.extra}</em></strong>
-      </button>)}
-    </div>
-
     <nav className="padmin-nav" aria-label="门户管理分区">
-      {navItems.map(([key, label, count]) => <button type="button" key={key} className={tab === key ? 'is-active' : ''} onClick={() => setTab(key)}>
+      {navItems.map(([key, label, count]) => <button type="button" key={key} className={tab === key ? 'is-active' : ''} onClick={() => { tabPicked.current = true; setTab(key); }}>
         {label}{count > 0 && <b>{count}</b>}
       </button>)}
     </nav>
@@ -101,9 +88,8 @@ export default function PortalAdminPage({ user, active = true }) {
         <div className="padmin-review__actions"><button className="btn primary" disabled={busy}>确认重置</button><button className="btn" type="button" disabled={busy} onClick={() => { setReset(null); setNewPassword(''); }}>取消</button></div>
       </form>}
 
-      <div className="padmin-split">
+      <Fold title="＋ 开通门户账号">
         <section className="padmin-panel">
-          <div className="padmin-panel__head"><h3>开通门户账号</h3></div>
           <form className="padmin-panel__body padmin-form" onSubmit={e => {
             e.preventDefault();
             action(async () => {
@@ -121,7 +107,7 @@ export default function PortalAdminPage({ user, active = true }) {
             </fieldset>
           </form>
         </section>
-
+      </Fold>
         <section className="padmin-panel">
           <div className="padmin-panel__head">
             <h3>已开通账号</h3>
@@ -145,12 +131,11 @@ export default function PortalAdminPage({ user, active = true }) {
                     <button type="button" className="btn small" disabled={busy} onClick={() => { setReset(a); setNewPassword(''); }}>重置密码</button>
                   </div></td>
                 </tr>)}
-                {!accounts.length && !reloadError && <tr><td colSpan={6}><div className="padmin-empty"><strong>暂无门户账号</strong>在左侧核实身份后开通第一个门户账号。</div></td></tr>}
+                {!accounts.length && !reloadError && <tr><td colSpan={6}><div className="padmin-empty"><strong>暂无门户账号</strong>点上方「开通门户账号」新增。</div></td></tr>}
               </tbody>
             </table>
           </div>
         </section>
-      </div>
     </>}
 
     {tab === 'vehicles' && <>

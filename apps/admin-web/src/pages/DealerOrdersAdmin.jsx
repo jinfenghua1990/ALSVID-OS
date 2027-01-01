@@ -1,3 +1,4 @@
+import { Fold } from '../components/Secondary.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { dealerOrderStatus, portalRequest } from './PortalPage.jsx';
 import { uuidv7 } from '../uuidv7.js';
@@ -94,13 +95,8 @@ export default function DealerOrdersAdmin({ user, active = true }) {
       {message&&<span className={'ck-flash'+(isErr?' is-err':'')} role="status">{message}</span>}
       {reloadError&&<span className="ck-flash is-err" role="alert">列表刷新失败：{reloadError} <button type="button" className="ck-btn is-sm" disabled={busy} onClick={retryReload}>重试刷新</button></span>}
       <div className="ck-toolbar__spacer" />
-      <label className="padmin-inline-field">对账筛选 <select value={receivableFilter} onChange={e=>setReceivableFilter(e.target.value)}><option value="unpaid">未结清</option><option value="overdue">已逾期</option><option value="settled">已结清/贷方余额</option><option value="all">全部发票</option></select></label>
     </div>
     <div className="ck-gridwrap">
-      <section className="padmin-panel" style={{marginBottom:14}}>
-        <div className="padmin-panel__head"><h3>经销商应收对账</h3><span>{filteredReceivables.length} 条 · 发票登记后自动生成</span></div>
-        {filteredReceivables.length>0?<div className="padmin-panel__scroll"><table className="table"><thead><tr><th>经销商</th><th>发票号码</th><th>订单</th><th>开票日期</th><th>到期日期</th><th>发票金额</th><th>退货抵扣</th><th>已收款</th><th>已退款</th><th>余额</th><th>状态</th></tr></thead><tbody>{filteredReceivables.map(order=>{const overdue=order.balanceCents>0n&&order.invoice.dueOn&&order.invoice.dueOn<today;return <tr key={order.invoice.id} className="order-openable" title="双击打开订单详情" onDoubleClick={event=>openOrderOnDoubleClick(event,()=>{closeDrawer();setDetail(order)})}><td>{order.username}</td><td className="ck-mono">{order.invoice.invoiceNumber}</td><td className="ck-mono ck-dim">{order.id.slice(0,8)}</td><td className="ck-dim">{order.invoice.issuedOn}</td><td className="ck-dim">{order.invoice.dueOn||'—'}</td><td>{order.currency} {order.invoice.totalAmount}</td><td>{order.currency} {order.returnCreditTotal}</td><td>{order.currency} {order.paidTotal}</td><td>{order.currency} {order.refundTotal}</td><td><b>{order.currency} {formatCents(order.balanceCents)}</b></td><td><span className={'ck-lamp '+(overdue?'is-err':order.balanceCents>0n?'is-warn':order.balanceCents<0n?'is-info':'is-ok')}>{overdue?'已逾期':order.balanceCents>0n?'待付款':order.balanceCents<0n?'贷方余额':'已结清'}</span></td></tr>})}</tbody></table></div>:(!reloadError&&<div className="padmin-empty"><strong>{receivableFilter!=='all'?'当前筛选下暂无对账记录':'暂无对账记录'}</strong>{receivableFilter!=='all'?'切换上方对账筛选查看其它记录。':'订单签收并登记发票后，会自动生成应收对账。'}</div>)}
-      </section>
       <div className="ck-grid">
         <table className="ck-table"><thead><tr><th>订单</th><th>经销商</th><th>状态</th><th className="num">订单金额</th><th className="num">未结</th><th>发票</th><th>提交时间</th><th style={{textAlign:'right'}}>操作</th></tr></thead><tbody>
           {orders.map(order=><tr key={order.id} className="order-openable" title="双击打开订单详情" onDoubleClick={event=>openOrderOnDoubleClick(event,()=>{closeDrawer();setDetail(order)})}>
@@ -116,6 +112,13 @@ export default function DealerOrdersAdmin({ user, active = true }) {
           {!orders.length&&!reloadError&&!(message&&isErr)&&<tr><td colSpan={8}><div className="ck-empty"><b>暂无订货申请</b>报价 → 配货 → 发运 → 收款</div></td></tr>}
         </tbody></table>
       </div>
+      <Fold title="经销商应收对账" count={filteredReceivables.length}>
+        <div className="row mb12"><label className="padmin-inline-field">对账筛选 <select value={receivableFilter} onChange={e=>setReceivableFilter(e.target.value)}><option value="unpaid">未结清</option><option value="overdue">已逾期</option><option value="settled">已结清/贷方余额</option><option value="all">全部发票</option></select></label></div>
+      <section className="padmin-panel" style={{marginBottom:14}}>
+        <div className="padmin-panel__head"><h3>经销商应收对账</h3><span>{filteredReceivables.length} 条 · 发票登记后自动生成</span></div>
+        {filteredReceivables.length>0?<div className="padmin-panel__scroll"><table className="table"><thead><tr><th>经销商</th><th>发票号码</th><th>订单</th><th>开票日期</th><th>到期日期</th><th>发票金额</th><th>退货抵扣</th><th>已收款</th><th>已退款</th><th>余额</th><th>状态</th></tr></thead><tbody>{filteredReceivables.map(order=>{const overdue=order.balanceCents>0n&&order.invoice.dueOn&&order.invoice.dueOn<today;return <tr key={order.invoice.id} className="order-openable" title="双击打开订单详情" onDoubleClick={event=>openOrderOnDoubleClick(event,()=>{closeDrawer();setDetail(order)})}><td>{order.username}</td><td className="ck-mono">{order.invoice.invoiceNumber}</td><td className="ck-mono ck-dim">{order.id.slice(0,8)}</td><td className="ck-dim">{order.invoice.issuedOn}</td><td className="ck-dim">{order.invoice.dueOn||'—'}</td><td>{order.currency} {order.invoice.totalAmount}</td><td>{order.currency} {order.returnCreditTotal}</td><td>{order.currency} {order.paidTotal}</td><td>{order.currency} {order.refundTotal}</td><td><b>{order.currency} {formatCents(order.balanceCents)}</b></td><td><span className={'ck-lamp '+(overdue?'is-err':order.balanceCents>0n?'is-warn':order.balanceCents<0n?'is-info':'is-ok')}>{overdue?'已逾期':order.balanceCents>0n?'待付款':order.balanceCents<0n?'贷方余额':'已结清'}</span></td></tr>})}</tbody></table></div>:(!reloadError&&<div className="padmin-empty"><strong>{receivableFilter!=='all'?'当前筛选下暂无对账记录':'暂无对账记录'}</strong>{receivableFilter!=='all'?'切换上方对账筛选查看其它记录。':'订单签收并登记发票后，会自动生成应收对账。'}</div>)}
+      </section>
+      </Fold>
     </div>
 
     {drawerOrder&&<>

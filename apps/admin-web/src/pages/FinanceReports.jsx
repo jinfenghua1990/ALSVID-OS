@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Fold } from '../components/Secondary.jsx';
 import { api } from '../api.js';
 import { AnomalyList, money } from './UnifiedOrdersPage.jsx';
 
@@ -24,17 +25,6 @@ export default function FinanceReports({ active = true }) {
   };
   return <div>
     <AnomalyList anomalies={data.anomalies} onOpen={() => {}} />
-    <div className="card mb16">
-      <div className="section-title" style={{ marginTop: 0 }}>期间软锁
-        <span className="hint">已锁：{locked.length ? locked.join('、') : '无'} · 只提醒标红，不硬拦</span></div>
-      <div className="row">
-        <input type="month" value={period} onChange={e => setPeriod(e.target.value)} aria-label="期间" />
-        <button type="button" className="btn small" onClick={toggleLock}>{locked.includes(period) ? '解锁' : '软锁本期'}</button>
-        <a className="btn small" href="/api/finance/reports/cashflow.csv">现金流 CSV ↓</a>
-        <button type="button" className="btn small" onClick={load}>刷新</button>
-      </div>
-      {error && <p className="error-text" role="alert">{error}</p>}
-    </div>
     <div className="dashboard-grid">
       <div className="card"><div className="section-title" style={{ marginTop: 0 }}>月度现金流 <span className="hint">分币种</span></div>
         {data.cashflow?.length ? <table className="table"><thead><tr><th>月份</th><th>方向</th><th>金额</th><th>笔</th></tr></thead>
@@ -45,6 +35,19 @@ export default function FinanceReports({ active = true }) {
           <tbody>{data.tax.slice(0, 24).map((r, i) => <tr key={i}><td>{r.month}</td><td>{money(r.net, r.currency)}</td><td>{money(r.tax, r.currency)}</td><td>{r.docs}</td></tr>)}</tbody></table>
           : <p className="hint">{data.tax === null ? '税务汇总读取失败，请刷新重试。' : '暂无已入账单据。'}</p>}{data.tax?.length > 24 && <p className="hint">仅显示前 24 行（共 {data.tax.length} 行）。</p>}</div>
     </div>
+    <div style={{ marginBottom: 16 }}><Fold title="期间软锁 / 导出">
+    <div >
+      <div className="section-title" style={{ marginTop: 0 }}>期间软锁
+        <span className="hint">已锁：{locked.length ? locked.join('、') : '无'} · 只提醒标红，不硬拦</span></div>
+      <div className="row">
+        <input type="month" value={period} onChange={e => setPeriod(e.target.value)} aria-label="期间" />
+        <button type="button" className="btn small" onClick={toggleLock}>{locked.includes(period) ? '解锁' : '软锁本期'}</button>
+        <a className="btn small" href="/api/finance/reports/cashflow.csv">现金流 CSV ↓</a>
+        <button type="button" className="btn small" onClick={load}>刷新</button>
+      </div>
+      {error && <p className="error-text" role="alert">{error}</p>}
+    </div>
+    </Fold></div>
     {!!data.overdue?.length && <div className="card mb16"><div className="section-title" style={{ marginTop: 0 }}>逾期未结{data.overdue.length>=50&&<span className="hint"> 仅显示最早 50 条，共 {data.anomalies?.find(a=>a.key==='fin-overdue')?.count??'50+'} 条</span>}</div>
       <table className="table"><thead><tr><th>单号</th><th>合作方</th><th>方向</th><th>未结</th><th>逾期天</th></tr></thead>
       <tbody>{data.overdue.map(r => <tr key={r.id}><td className="mono">{r.obligation_number}</td><td>{r.partner}</td><td>{r.direction === 'AR' ? '应收' : '应付'}</td>

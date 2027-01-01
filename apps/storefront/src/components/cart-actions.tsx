@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Locale, Offer, ProductAvailability } from '@/lib/alsvid-api';
 import { UI } from '@/lib/ui-text';
 import { defaultShippingAddress, deliveryFromSavedAddress, type SavedShippingAddress } from '@/lib/saved-address.mjs';
-import { guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
+import { cartLineKey, cartLineState, catalogLineMissing, matchesSubmittedCart, clearPendingGuestRequest, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { openCartDrawerEvent } from './cart-drawer';
 import { uuidv7 } from '@/lib/uuid';
 import { currencyMajor, currencyMinor } from '@/lib/format';
@@ -44,7 +44,7 @@ function humanSpec(value:string){return SPEC_LABELS[value.trim().toUpperCase()]|
 
 async function data(response: Response) {
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw Object.assign(new Error(body?.error || 'Request failed'), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(body?.error || 'Request failed'), { status: response.status, code: body?.code });
   return body;
 }
 
@@ -124,9 +124,9 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
     try {
       const base='/api/catalog/products/'+encodeURIComponent(productId), query='?lang='+locale;
       const [freshOffers,freshStock,auth]=await Promise.all([
-        fetch(base+'/offers'+query,{cache:'no-store'}).then(data),
-        fetch(base+'/availability'+query,{cache:'no-store'}).then(data),
-        fetch('/api/auth/status',{cache:'no-store'}),
+        fetch(base+'/offers'+query,{cache:'no-store',signal:orderRequestSignal()}).then(data),
+        fetch(base+'/availability'+query,{cache:'no-store',signal:orderRequestSignal()}).then(data),
+        fetch('/api/auth/status',{cache:'no-store',signal:orderRequestSignal()}),
       ]);
       const fresh=Array.isArray(freshOffers)&&freshOffers.find((offer:Offer)=>offer.sku===selectedOffer.sku&&offer.currency===selectedOffer.currency);
       if(!fresh||!(Number(amountCents(fresh.unitPrice))>0)||fresh.unitPrice!==selectedOffer.unitPrice)throw new Error('offer changed');
@@ -135,7 +135,7 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
       if(freshAvailable!==true)throw new Error('unavailable');
       if(!auth.ok&&auth.status!==401&&auth.status!==403)throw new Error('auth unavailable');
       const user=auth.ok?(await auth.json())?.user:null;
-      const serverCart=user?.role==='owner'?await data(await fetch('/api/portal/storefront/cart',{cache:'no-store'})):null;
+      const serverCart=user?.role==='owner'?await data(await fetch('/api/portal/storefront/cart',{cache:'no-store',signal:orderRequestSignal()})):null;
       if(user?.role==='owner'&&(!Array.isArray(serverCart?.items)||!Number.isSafeInteger(serverCart?.revision)))throw new Error('invalid cart');
       const requested:CartItem={productId,sku:selectedOffer.sku,currency:selectedOffer.currency,quantity};
       const merge=(rows:CartItem[])=>{
@@ -158,7 +158,7 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
         if(serverCart){
           // Do not clear guest items here; the existing cart-page merge flow handles them.
           const items=merge([...serverCart.items,requested]);
-          await data(await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:serverCart.revision,items})}));
+          await data(await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:serverCart.revision,items}),signal:orderRequestSignal()}));
         }else{
           // Guest selections are local; a catalog response is not a server cart acknowledgement.
           localStorage.setItem(guestCartKey,JSON.stringify(combined));
@@ -197,6 +197,11 @@ const cartCopy = {
   zh: { title: '询价袋', note: '此为不具约束力的订购申请，库存、税费与运费将由 ALSVID 确认，不会产生付款。', loading: '正在加载询价袋…', empty: '询价袋是空的。', browse: '浏览整车', login: '请使用已开通的车主账号登录，以安全提交订购申请。', loginButton: '登录并提交申请', error: '询价袋或商品数据加载失败。', mergeLimit: '询价袋条目或数量过多，无法合并。访客询价袋仍已保留。', retry: '重试', remove: '移除', quantity: '数量', save: '保存数量', subtotal: '商品小计', request: '提交订购申请', name: '姓名', phone: '电话', country: '国家', city: '城市', postalCode: '邮编', address: '地址', savedAddress: '使用已保存的收货地址', chooseAddress: '选择地址', success: '申请已提交，ALSVID 将确认价格、库存与配送。', submitError: '申请发送失败，请检查网络后重试。', unavailable: '某商品或价格已不可用，请移除后重新添加。', quantityHint: '请输入 1 到 100 之间的数量后保存。', saveFirst: '请先保存已修改的数量。', fieldsRequired: '请完整填写所有字段（不能只填空格）。', noteLabel: '备注（可选）', phoneInvalid: '请输入有效电话号码（至少 7 位数字）。', postalInvalid: '请输入有效邮编（德国为 5 位数字）。', requiredField: '此项必填。', emailInvalid: '请输入有效的电子邮箱。', formInvalid: '请检查标红的字段。', qtyEmpty: '请输入数量后保存。', qtyInteger: '数量须为整数。', qtyMin: '数量至少为 1；如需删除请点“移除”。', qtyMax: '每种配置最多 100 件。', recoveryIdRequired: '请输入申请编号。', recoveryTokenInvalid: '访客找回码为 64 位，请完整输入。' },
 } satisfies Record<Locale, Record<string, string>>;
 
+const cartIssues = {
+  zh: { mixed: '每份申请只能使用一种币种，请移除其他币种的商品。', unavailable: '请移除已下架或价格不可用的商品，再继续申请。', remove: '移除所有不可用商品', changed: '商品或价格已变更，请重新加载并核对后再提交。' },
+  en: { mixed: 'Each request must use one currency. Remove items in other currencies to continue.', unavailable: 'Remove unavailable items or items without a valid price to continue.', remove: 'Remove all unavailable items', changed: 'Items or prices have changed. Reload and review your request before submitting.' },
+  de: { mixed: 'Pro Anfrage ist nur eine Währung möglich. Entfernen Sie Artikel in anderen Währungen.', unavailable: 'Entfernen Sie nicht verfügbare Artikel und Artikel ohne gültigen Preis.', remove: 'Alle nicht verfügbaren Artikel entfernen', changed: 'Artikel oder Preise haben sich geändert. Laden Sie die Seite neu und prüfen Sie Ihre Anfrage.' },
+};
 const transactionCopy = {
   zh: { cart:'询价袋', checkout:'确认申请', complete:'申请结果', next:'继续订购申请', back:'返回询价袋', order:'申请编号', pending:'订购申请已受理 · 尚未付款', orders:'查看我的订单', shipping:'运费与税费待确认，暂不支持在线付款。', review:'确认商品及收货信息' },
   en: { cart:'Request bag', checkout:'Review request', complete:'Request result', next:'Continue request', back:'Back to request bag', order:'Request number', pending:'Order request received · not paid', orders:'View my orders', shipping:'Shipping and taxes await confirmation. Online payment is not available.', review:'Review items and delivery details' },
@@ -245,7 +250,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
   const [guestToken, setGuestToken] = useState('');
   const [guestStorageWarning, setGuestStorageWarning] = useState(false);
   const [pendingGuestOrder, setPendingGuestOrder] = useState<{ id: string; token: string } | null>(null);
-  const pendingGuestRequest = useRef<{ payload: GuestOrderRequest; key: string } | null>(null);
+  const pendingGuestRequest = useRef<{ payload: GuestOrderRequest } | null>(null);
   const [recoveryId, setRecoveryId] = useState('');
   const [recoveryToken, setRecoveryToken] = useState('');
   const [recoveryBusy, setRecoveryBusy] = useState(false);
@@ -374,7 +379,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
         setRevision(cart.revision);
         const merged = new Map<string, CartItem>();
         for (const item of [...cart.items, ...current]) {
-          const key = `${item.productId}|${item.sku}|${item.currency}`;
+          const key = cartLineKey(item);
           const previous = merged.get(key);
           const quantity = item.quantity + (previous?.quantity || 0);
           if (quantity > 100) throw new Error('merge_limit');
@@ -397,6 +402,8 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
         }
       }
       setItems(current);
+      setQuantities(previous => cartLineState(current, previous));
+      setLineErrors(previous => cartLineState(current, previous));
       if (!current.length) setStep(previous => previous === 3 ? 3 : 1);
       notifyCartChanged();
       const ids = [...new Set(current.map((item: CartItem) => item.productId))];
@@ -406,11 +413,11 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
           fetch(`/api/catalog/products/${encodeURIComponent(productId)}${query}`, { cache: 'no-store', signal: orderRequestSignal() }),
           fetch(`/api/catalog/products/${encodeURIComponent(productId)}/offers${query}`, { cache: 'no-store', signal: orderRequestSignal() }),
         ]);
-        if (!productResponse.ok || !offersResponse.ok) throw new Error('unavailable');
+        if (catalogLineMissing(productResponse.status, offersResponse.status)) return null;
         const product = await productResponse.json();
         return [productId, { product, offers: mapOfferColors(product?.slug, await offersResponse.json() as Offer[]) }] as const;
       }));
-      setDetails(Object.fromEntries(rows));
+      setDetails(Object.fromEntries(rows.filter(row => row !== null)));
     } catch (cause: any) { setError(cause.message === 'merge_limit' ? t.mergeLimit : t.error); }
     finally { setLoading(false); }
   };
@@ -424,7 +431,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
     trackEcomEvent({ event: 'BeginCheckout', productId: items[0]?.productId, sku: items[0]?.sku, currency: items[0]?.currency });
   }, [step, items]);
 
-  const save = async (next: CartItem[]) => {
+  const save = async (next: CartItem[], savedKey?: string) => {
     setBusy(true); setError('');
     try {
       if (status === 'owner') {
@@ -434,12 +441,17 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       } else {
         localStorage.setItem(guestCartKey, JSON.stringify(next)); setItems(next); notifyCartChanged();
       }
+      const remaining = next.filter(item => cartLineKey(item) !== savedKey);
+      setQuantities(previous => cartLineState(remaining, previous));
+      setLineErrors(previous => cartLineState(remaining, previous));
       setSuccess(false);
     } catch { setError(t.error); }
     finally { setBusy(false); }
   };
 
-  const available = items.length > 0 && items.every(item => details[item.productId]?.offers.some(offer => offer.sku === item.sku && offer.currency === item.currency && Number(amountCents(offer.unitPrice)) > 0));
+  const validItems = items.filter(item => details[item.productId]?.offers.some(offer => offer.sku === item.sku && offer.currency === item.currency && Number(amountCents(offer.unitPrice)) > 0));
+  const available = items.length > 0 && validItems.length === items.length;
+  const hasDraftQuantity = Object.keys(quantities).length > 0;
   const currencies = [...new Set(items.map(item => item.currency))];
   const totals = new Map<string, number>();
   for (const item of items) {
@@ -448,25 +460,27 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
     if (cents !== null && cents !== undefined) totals.set(item.currency, (totals.get(item.currency) || 0) + cents * item.quantity);
   }
 
-  const sendGuestOrder = async (request: { payload: GuestOrderRequest; key: string }) => {
+  const sendGuestOrder = async (request: { payload: GuestOrderRequest }) => {
     if (busy) return;
     setBusy(true); setError('');
     try {
       const result = await data(await fetch('/api/guest/storefront/orders/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.payload), signal: AbortSignal.timeout(15_000) }));
       if (!result || result.id !== request.payload.id || typeof result.status !== 'string') throw new Error('unconfirmed');
       setGuestToken(request.payload.token);
-      try{sessionStorage.setItem(guestOrderTokenKey(result.id),request.payload.token);sessionStorage.removeItem(request.key);sessionStorage.removeItem('alsvid-guest-order-active-token-v1')}catch{setGuestStorageWarning(true)}
-      try{localStorage.removeItem(guestCartKey)}catch{}
+      try{sessionStorage.setItem(guestOrderTokenKey(result.id),request.payload.token);clearPendingGuestRequest(sessionStorage,result.id,request.payload.token)}catch{setGuestStorageWarning(true)}
+      try{if(matchesSubmittedCart(readGuestCart(), request.payload.items)) localStorage.removeItem(guestCartKey)}catch{}
       pendingGuestRequest.current = null;
       setPendingGuestOrder(null);
       clearCheckoutDraft();
       setOrderId(result.id);setSubmittedStatus(result.status);setItems([]);setSuccess(true);setUnclaimedGuestOrder(false);navigateStep(3);window.history.replaceState(null,'','/'+locale+'/cart?order='+encodeURIComponent(result.id));notifyCartChanged();
     } catch (cause) {
       const status = typeof cause === 'object' && cause !== null && 'status' in cause ? Number(cause.status) : 0;
-      if (status > 0 && status < 500 && status !== 409) {
+      const changed = status === 409 && cause instanceof Error && 'code' in cause && cause.code === 'CART_CHANGED';
+      if (changed || (status >= 400 && status < 500 && status !== 409 && status !== 408)) {
+        try { clearPendingGuestRequest(sessionStorage, request.payload.id, request.payload.token); } catch { setGuestStorageWarning(true); }
         pendingGuestRequest.current = null;
         setPendingGuestOrder(null);
-        setError(t.submitError);
+        setError(changed ? cartIssues[locale].changed : t.submitError);
         return;
       }
       setPendingGuestOrder({ id: request.payload.id, token: request.payload.token });
@@ -483,16 +497,28 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       const recovered = pendingGuestOrder;
       pendingGuestRequest.current = null;
       setPendingGuestOrder(null);clearCheckoutDraft();setOrderId(recovered.id);setGuestToken(recovered.token);setSubmittedStatus(order.status);setSuccess(true);setStatus('guest');setStep(3);setUnclaimedGuestOrder(false);
-      try{sessionStorage.setItem(guestOrderTokenKey(recovered.id),recovered.token)}catch{setGuestStorageWarning(true)}
+      try {
+        sessionStorage.setItem(guestOrderTokenKey(recovered.id), recovered.token);
+        clearPendingGuestRequest(sessionStorage, recovered.id, recovered.token);
+      } catch { setGuestStorageWarning(true); }
+      if (matchesSubmittedCart(readGuestCart(), order.items)) {
+        try { localStorage.removeItem(guestCartKey); notifyCartChanged(); } catch {}
+      }
       if(order.delivery){setDelivery(current=>({...current,...order.delivery}));setGuestEmail(order.delivery.email||'')}
       window.history.replaceState(null,'','/'+locale+'/cart?order='+encodeURIComponent(recovered.id));
     } catch (cause) {
+      // After a reload the original payload is gone. Keep its id and token
+      // for idempotent submission, even if the original request is still in flight.
+      if (!pendingGuestRequest.current && cause instanceof Error && 'status' in cause && cause.status === 404) {
+        setPendingGuestOrder(null);
+        return;
+      }
       setError(isTransientRequestFailure(cause) ? recoveryUnavailableCopy[locale] : guestOrderCopy[locale].recoveryFailed);
     } finally { setBusy(false); }
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); if (busy || !available || currencies.length !== 1) return;
+    event.preventDefault(); if (busy || pendingGuestOrder || hasDraftQuantity || !available || currencies.length !== 1) return;
     // required 挡不住纯空格：先 trim 再校验，提交的也是 trim 后的值。
     const trimmedDelivery=Object.fromEntries(Object.entries(delivery).map(([k,v])=>[k,v.trim()])) as typeof delivery;
     const trimmedEmail=guestEmail.trim();
@@ -535,7 +561,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       const deliveryPayload=deliveryNote?trimmedDelivery:requiredDelivery;
       const payload=guest?{id:requestId,token,delivery:{...deliveryPayload,email:trimmedEmail},items:requestItems}:{id:requestId,cartRevision:revision,delivery:deliveryPayload,items:requestItems};
       if(guest){
-        const request = { payload: payload as GuestOrderRequest, key };
+        const request = { payload: payload as GuestOrderRequest };
         pendingGuestRequest.current = request;
         await sendGuestOrder(request);
         return;
@@ -571,7 +597,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       const order=await data(await fetch('/api/guest/storefront/orders/lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,token}),signal:AbortSignal.timeout(15_000)}));
       if(order?.id!==id||typeof order.status!=='string')throw Error('invalid response');
       setGuestStorageWarning(false);clearCheckoutDraft();setOrderId(id);setGuestToken(token);setSubmittedStatus(order.status);setSuccess(true);setStatus('guest');setStep(3);setUnclaimedGuestOrder(false);
-      try{sessionStorage.setItem(guestOrderTokenKey(id),token)}catch{setGuestStorageWarning(true)}
+      try{sessionStorage.setItem(guestOrderTokenKey(id),token);clearPendingGuestRequest(sessionStorage,id,token)}catch{setGuestStorageWarning(true)}
       if(order.delivery){setDelivery(current=>({...current,...order.delivery}));setGuestEmail(order.delivery.email||'')}
       window.history.replaceState(null,'','/'+locale+'/cart?order='+encodeURIComponent(id));
     }catch(cause){setRecoveryError(isTransientRequestFailure(cause)?recoveryUnavailableCopy[locale]:guestOrderCopy[locale].recoveryFailed)}finally{setRecoveryBusy(false)}
@@ -601,20 +627,26 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
       {step===1&&<div className="cart-lines">{items.map((item, index) => {
         const product = details[item.productId]?.product;
         const offer = details[item.productId]?.offers.find(row => row.sku === item.sku && row.currency === item.currency);
-        const key = `${item.productId}:${item.sku}:${item.currency}`;
+        const key = cartLineKey(item);
         return <article className="cart-line" key={key}>
           {product?.images[0]?.url && (product.images[0].url.startsWith('/') ? <Image src={product.images[0].url} alt="" width={240} height={200} sizes="120px" loading="eager" /> : <img src={product.images[0].url} alt="" width={120} height={100} loading="eager" />)}
-          <div className="cart-line-main"><h2>{product?.title || item.sku}</h2><p>{[offer?.spec?humanSpec(offer.spec):'',offer?.color?humanColor(offer.color,locale):''].filter(Boolean).join(' · ') || item.sku}</p><strong>{offer && amountCents(offer.unitPrice)!==null ? money(amountCents(offer.unitPrice)!, offer.currency) : t.unavailable}</strong></div>
-          <label className="cart-qty">{t.quantity}<input type="number" inputMode="numeric" min="1" max="100" step="1" aria-invalid={lineErrors[key]?true:undefined} aria-describedby={lineErrors[key]?'cart-qty-error-'+index:undefined} value={quantities[key] ?? String(item.quantity)} onBlur={event => { if (key in quantities) setLineErrors(current => ({ ...current, [key]: qtyMessage(event.target.value) })); }} onChange={event => { const value = event.target.value; setQuantities(current => ({ ...current, [key]: value })); if (lineErrors[key]) setLineErrors(current => ({ ...current, [key]: qtyMessage(value) })); }} />{lineErrors[key]&&<small id={'cart-qty-error-'+index} className="cart-field-error" role="alert">{lineErrors[key]}</small>}</label>
-          <div className="cart-line-actions"><button type="button" disabled={busy} onClick={() => { const raw = quantities[key] ?? String(item.quantity); const message = qtyMessage(raw); if (!message) { setLineErrors(current => ({ ...current, [key]: '' })); void save(items.map((row, i) => i === index ? { ...row, quantity: Number(raw) } : row)); setQuantities(current => { const next = { ...current }; delete next[key]; return next; }); } else setLineErrors(current => ({ ...current, [key]: message })); }}>{t.save}</button><button type="button" disabled={busy} onClick={() => void save(items.filter((_, i) => i !== index))}>{t.remove}</button></div>
+          <div className="cart-line-main"><h2>{product?.title || item.sku}</h2><p>{[offer?.spec?humanSpec(offer.spec):'',offer?.color?humanColor(offer.color,locale):''].filter(Boolean).join(' · ') || item.sku}</p><strong>{offer && Number(amountCents(offer.unitPrice))>0 ? money(amountCents(offer.unitPrice)!, offer.currency) : t.unavailable}</strong></div>
+          <label className="cart-qty">{t.quantity}<input type="number" disabled={busy} inputMode="numeric" min="1" max="100" step="1" aria-invalid={lineErrors[key]?true:undefined} aria-describedby={lineErrors[key]?'cart-qty-error-'+index:undefined} value={quantities[key] ?? String(item.quantity)} onBlur={event => { if (key in quantities) setLineErrors(current => ({ ...current, [key]: qtyMessage(event.target.value) })); }} onChange={event => { const value = event.target.value; setQuantities(current => ({ ...current, [key]: value })); if (lineErrors[key]) setLineErrors(current => ({ ...current, [key]: qtyMessage(value) })); }} />{lineErrors[key]&&<small id={'cart-qty-error-'+index} className="cart-field-error" role="alert">{lineErrors[key]}</small>}</label>
+          <div className="cart-line-actions"><button type="button" disabled={busy} onClick={() => { const raw = quantities[key] ?? String(item.quantity); const message = qtyMessage(raw); if (!message) { void save(items.map((row, i) => i === index ? { ...row, quantity: Number(raw) } : row), key); } else setLineErrors(current => ({ ...current, [key]: message })); }}>{t.save}</button><button type="button" disabled={busy} onClick={() => void save(items.filter((_, i) => i !== index))}>{t.remove}</button></div>
         </article>;
       })}</div>}
       {step===2&&<section className="cart-review" aria-label={flow.review}><h2>{flow.review}</h2>{items.map(item=>{const offer=details[item.productId]?.offers.find(row=>row.sku===item.sku&&row.currency===item.currency);const cents=offer?amountCents(offer.unitPrice):null;return <p className="cart-review__row" key={`${item.productId}|${item.sku}|${item.currency}`}>{details[item.productId]?.product.title||item.sku}{offer?.spec?` · ${humanSpec(offer.spec)}`:''}{offer?.color?` · ${humanColor(offer.color,locale)}`:''} · {item.quantity} × {cents!==null&&offer?money(cents,offer.currency):item.sku}</p>})}</section>}
+      {!available && <section className="cart-notice" role="status">
+        <p>{cartIssues[locale].unavailable}</p>
+        {step === 1 && items.length - validItems.length > 1 && <button type="button" disabled={busy} onClick={() => void save(validItems)}>{cartIssues[locale].remove}</button>}
+      </section>}
+      {currencies.length > 1 && <p className="cart-notice" role="status">{cartIssues[locale].mixed}</p>}
+      {step === 2 && hasDraftQuantity && <p role="status">{t.saveFirst}</p>}
       {available && [...totals.entries()].map(([currency, cents]) => <p className="cart-subtotal" key={currency}>{t.subtotal} <strong>{money(cents, currency)}</strong></p>)}
       {step===1 && available && currencies.length===1 && <><button className="button flow-cta" type="button" disabled={busy||Object.keys(quantities).length>0} onClick={()=>navigateStep(2)}>{flow.next}</button>{Object.keys(quantities).length>0 && <p role="status">{t.saveFirst}</p>}</>}
       {step===2 && <button type="button" className="cart-view-link" onClick={()=>navigateStep(1)} disabled={busy}>{flow.back}</button>}
       {step===2 && <p className="cart-shipping-note">{flow.shipping}</p>}
-      {step===2 && status !== 'ownerOnly' && available && currencies.length === 1 && !pendingGuestOrder && <form className="cart-checkout" noValidate onSubmit={submit}><h2>{t.request}</h2>{formError&&<p className="cart-error cart-form-summary" role="alert" style={{gridColumn:'1/-1',margin:0}}>{formError}</p>}{status==='owner'&&savedAddresses.some(address=>address.addressType!=='billing')&&<label>{t.savedAddress}<select value={selectedAddressId} onChange={event=>{const id=event.target.value;setSelectedAddressId(id);if(id)applySavedAddress(id)}}><option value="">{t.chooseAddress}</option>{savedAddresses.filter(address=>address.addressType!=='billing').map(address=><option key={address.id} value={address.id}>{address.label||address.recipientName} · {address.city} · {address.countryCode}</option>)}</select></label>}{status==='guest'&&<label>{guestOrderCopy[locale].email}<input id="cart-field-email" type="email" inputMode="email" autoComplete="email" aria-required="true" aria-invalid={fieldErrors.email?true:undefined} aria-describedby={fieldErrors.email?'cart-email-error':undefined} maxLength={254} value={guestEmail} onBlur={event=>{if(event.target.value.trim()||fieldErrors.email)validateField('email',event.target.value)}} onChange={event=>{setGuestEmail(event.target.value);if(fieldErrors.email)validateField('email',event.target.value)}} />{fieldErrors.email&&<small id="cart-email-error" className="cart-field-error" role="alert">{fieldErrors.email}</small>}</label>}{((Object.keys(delivery) as (keyof typeof delivery)[]).filter(field=>field!=='note')).map(field => <label key={field}>{t[field]}<input id={'cart-field-'+field} aria-required="true" type={field==='phone'?'tel':'text'} inputMode={field==='phone'?'tel':field==='postalCode'?'text':undefined} autoComplete={{name:'name',phone:'tel',country:'country-name',city:'address-level2',postalCode:'postal-code',address:'street-address'}[field]} maxLength={field === 'address' ? 500 : field === 'phone' ? 80 : field==='postalCode'?40:field==='country'?100:120} value={delivery[field]} aria-invalid={fieldErrors[field]?true:undefined} aria-describedby={fieldErrors[field]?'cart-'+field+'-error':undefined} onBlur={event=>{const value=event.target.value;if(value.trim()||fieldErrors[field])validateField(field,value);if(field==='country'&&delivery.postalCode.trim())validateField('postalCode',delivery.postalCode,value)}} onChange={event => { const value=event.target.value; setDelivery(current => ({ ...current, [field]: value })); if(fieldErrors[field])validateField(field,value); if(field==='country'&&fieldErrors.postalCode)validateField('postalCode',delivery.postalCode,value); }} />{fieldErrors[field]&&<small id={'cart-'+field+'-error'} className="cart-field-error" role="alert">{fieldErrors[field]}</small>}</label>)}<label style={{gridColumn:'1/-1'}}>{t.noteLabel}<textarea name="note" rows={3} maxLength={1000} value={delivery.note} onChange={event=>setDelivery(current=>({...current,note:event.target.value}))} /></label><button className="button flow-cta" disabled={busy}>{busy ? '…' : t.request}</button></form>}
+      {step===2 && status !== 'ownerOnly' && available && currencies.length === 1 && !pendingGuestOrder && !hasDraftQuantity && <form className="cart-checkout" noValidate onSubmit={submit}><h2>{t.request}</h2>{formError&&<p className="cart-error cart-form-summary" role="alert" style={{gridColumn:'1/-1',margin:0}}>{formError}</p>}{status==='owner'&&savedAddresses.some(address=>address.addressType!=='billing')&&<label>{t.savedAddress}<select value={selectedAddressId} onChange={event=>{const id=event.target.value;setSelectedAddressId(id);if(id)applySavedAddress(id)}}><option value="">{t.chooseAddress}</option>{savedAddresses.filter(address=>address.addressType!=='billing').map(address=><option key={address.id} value={address.id}>{address.label||address.recipientName} · {address.city} · {address.countryCode}</option>)}</select></label>}{status==='guest'&&<label>{guestOrderCopy[locale].email}<input id="cart-field-email" type="email" inputMode="email" autoComplete="email" aria-required="true" aria-invalid={fieldErrors.email?true:undefined} aria-describedby={fieldErrors.email?'cart-email-error':undefined} maxLength={254} value={guestEmail} onBlur={event=>{if(event.target.value.trim()||fieldErrors.email)validateField('email',event.target.value)}} onChange={event=>{setGuestEmail(event.target.value);if(fieldErrors.email)validateField('email',event.target.value)}} />{fieldErrors.email&&<small id="cart-email-error" className="cart-field-error" role="alert">{fieldErrors.email}</small>}</label>}{((Object.keys(delivery) as (keyof typeof delivery)[]).filter(field=>field!=='note')).map(field => <label key={field}>{t[field]}<input id={'cart-field-'+field} aria-required="true" type={field==='phone'?'tel':'text'} inputMode={field==='phone'?'tel':field==='postalCode'?'text':undefined} autoComplete={{name:'name',phone:'tel',country:'country-name',city:'address-level2',postalCode:'postal-code',address:'street-address'}[field]} maxLength={field === 'address' ? 500 : field === 'phone' ? 80 : field==='postalCode'?40:field==='country'?100:120} value={delivery[field]} aria-invalid={fieldErrors[field]?true:undefined} aria-describedby={fieldErrors[field]?'cart-'+field+'-error':undefined} onBlur={event=>{const value=event.target.value;if(value.trim()||fieldErrors[field])validateField(field,value);if(field==='country'&&delivery.postalCode.trim())validateField('postalCode',delivery.postalCode,value)}} onChange={event => { const value=event.target.value; setDelivery(current => ({ ...current, [field]: value })); if(fieldErrors[field])validateField(field,value); if(field==='country'&&fieldErrors.postalCode)validateField('postalCode',delivery.postalCode,value); }} />{fieldErrors[field]&&<small id={'cart-'+field+'-error'} className="cart-field-error" role="alert">{fieldErrors[field]}</small>}</label>)}<label style={{gridColumn:'1/-1'}}>{t.noteLabel}<textarea name="note" rows={3} maxLength={1000} value={delivery.note} onChange={event=>setDelivery(current=>({...current,note:event.target.value}))} /></label><button className="button flow-cta" disabled={busy}>{busy ? '…' : t.request}</button></form>}
     </>}
   </main>;
 }

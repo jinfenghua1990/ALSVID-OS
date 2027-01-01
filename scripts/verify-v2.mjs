@@ -29,8 +29,10 @@ run('管理后台构建',npm,['run','build'],web);
 run('管理后台单测',process.execPath,['--test',...readdirSync(path.join(web,'test')).filter(f=>f.endsWith('.test.js')).map(f=>path.join('test',f))],web);
 run('商城 TypeScript',process.execPath,['node_modules/typescript/bin/tsc','--noEmit'],shop);
 run('商城构建',npm,['run','build'],shop);
-const storefrontTests=path.join(shop,'test');
-if(exists(path.relative(root,storefrontTests)) && readdirSync(storefrontTests).some(f=>f.endsWith('.test.mjs'))) run('商城单测',process.execPath,['--experimental-strip-types','--test',...readdirSync(storefrontTests).filter(f=>f.endsWith('.test.mjs')).map(f=>path.join('test',f))],shop);
+const storefrontTests=['test','src'].flatMap(dir =>
+  readdirSync(path.join(shop,dir),{recursive:true}).filter(f=>f.endsWith('.test.mjs')).map(f=>path.join(dir,f))
+).sort();
+run('商城单测',process.execPath,['--experimental-strip-types','--test',...storefrontTests],shop);
 // WEB-017 validates actual build artifacts; build before running the acceptance suite.
 run('API 无数据库单测',npm,['test'],api);
 console.log('静态/单元/构建检查通过；数据库单测按配置跳过；未执行真实页面验收。');

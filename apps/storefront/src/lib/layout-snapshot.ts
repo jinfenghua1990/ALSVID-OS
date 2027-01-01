@@ -166,8 +166,8 @@ export function replaceSnapshotServiceClaim(html: string, locale: Locale): strin
 // H02）重复并存。访客正式版保留装修版、注入前移除快照重复区；草稿/审核预览
 // 不展示装修区，故预览时保留快照原样，避免运营审核时看不到自己发布的内容。
 // 后台快照重新发布时删掉该区后本函数自动失效（匹配不到即不动作）。
-export function stripDuplicateModelSection(html: string): string {
-  const start = /<section\b[^>]*(?:\bdata-home-product-collection(?:\s*=\s*(?:"[^"]*"|'[^']*'))?|\bid\s*=\s*(?:"platforms"|'platforms'))[^>]*>/i.exec(html);
+function stripSection(html: string, startPattern: RegExp): string {
+  const start = startPattern.exec(html);
   if (!start) return html;
   const tagPattern = /<\/?section\b[^>]*>/gi;
   tagPattern.lastIndex = start.index;
@@ -182,6 +182,17 @@ export function stripDuplicateModelSection(html: string): string {
     }
   }
   return html;
+}
+
+export function stripDuplicateModelSection(html: string): string {
+  return stripSection(html, /<section\b[^>]*(?:\bdata-home-product-collection(?:\s*=\s*(?:"[^"]*"|'[^']*'))?|\bid\s*=\s*(?:"platforms"|'platforms'))[^>]*>/i);
+}
+
+// 首页只展示四款整车（H02）：快照自带的配件商品区（水壶架/车筐/货架等
+// 六张商品卡）不再出现在访客首页，配件入口保留在导航与 /accessories 页。
+// 草稿/审核预览保留快照原样供运营核对，与重复车型区同一口径。
+export function stripHomepageAccessorySection(html: string): string {
+  return stripSection(html, /<section\b[^>]*(?:\bid\s*=\s*(?:"accessories"|'accessories')|\bdata-home-accessory-collection(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)[^>]*>/i);
 }
 
 // 访客正式版首页：装修首屏（H01）在快照上方，快照图片都在首屏之下。
@@ -251,7 +262,7 @@ export function prepareLayoutSnapshot(html: string, locale: Locale, options?: { 
   // 场景图替换必须在 demoteSnapshotMedia 之前：降级会把 src 改写成优化器
   // URL（原路径被编码），之后就匹配不到旧场景图路径了。
   const sceneFixed = replaceSnapshotSceneImages(sanitizeSnapshotHtml(html));
-  const deduped = options?.hideDuplicateModelSection ? stripDuplicateModelSection(sceneFixed) : sceneFixed;
+  const deduped = options?.hideDuplicateModelSection ? stripHomepageAccessorySection(stripDuplicateModelSection(sceneFixed)) : sceneFixed;
   const prepared = options?.hideDuplicateModelSection ? demoteSnapshotMedia(deduped) : deduped;
   return replaceSnapshotServiceClaim(replaceSnapshotCharIcons(localizeSnapshotLinks(stripSiteChrome(prepared), locale)), locale)
     .replace(/<section\b(?=[^>]*\bdata-home-carousel="true")[^>]*>/i, tag => addModuleId(tag, 'ALSVID-H01'))

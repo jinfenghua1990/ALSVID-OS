@@ -2,7 +2,6 @@ import { HomePosterHero, FoldingSteps } from "./home-interactions";
 type HomepageProductBindings = Record<string, string | null>;
 type PublishedHomepageProduct = { id: string; productId: string; slug: string; kind: 'vehicle' | 'part'; model?: string; title: string; images?: { url: string }[] };
 import { translator, type Locale } from "../../_lib/i18n";
-import cupStyles from "../product/cup-holder-product.module.css";
 import styles from "./original-home.module.css";
 import { optimizedImageProps } from "@/lib/image-src";
 import type React from "react";
@@ -38,7 +37,25 @@ export function HomePage({
   const t = translator(locale);
   const detail = (slug: string) => `/${locale}/explore/${slug === 'l1' ? 'l8' : slug === 'accessory-cup-holder' ? 'cup-holder' : slug}`;
   const shopUrl = detail("fc1");
-  const catalogAccessoriesUrl = `/${locale}/accessories`;
+  // 首页只展示四款整车：已发布商品只按四款固定 slug 取用（配件/其他商品
+  // 一律不进首页），缺哪款用固定兜底补齐，永远恰好四张卡、顺序固定。
+  const homeModelFallbacks = [
+    { slug: "carbon-e-bike-klapprad-a1-ultra", code: "A1-ULTRA", name: t("product.model_fc1"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-251d-7afe-8583-32d285c7a0cc", alt: t("images.product"), href: detail("fc1"), modelId: productBindings?.FC1_FEATURED ?? productBindings?.FC1_HERO ?? undefined },
+    { slug: "carbon-e-bike-klapprad-mittelmotor-l1-pro", code: "L1-PRO", name: t("fc2.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-3189-788f-bf7f-6be73fc5042d", alt: t("fc2.gallery.alt.side"), href: detail("fc2"), modelId: productBindings?.FC2_LAUNCH ?? undefined },
+    { slug: "carbon-e-bike-klapprad-a1", code: "A1", name: t("l7.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-3d22-74cd-af41-495699861250", alt: t("l7.gallery.side.alt"), href: detail("l7"), modelId: undefined },
+    { slug: "carbon-e-bike-klapprad-l1", code: "L1", name: t("l8.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-47f0-7efa-a9cb-a133a3ea76bd", href: detail("l1"), alt: t("l8.gallery.side.alt"), modelId: undefined },
+  ];
+  const homeProducts = homeModelFallbacks.map(fallback => {
+    const product = content?.products?.find(item => item.kind === 'vehicle' && item.slug === fallback.slug);
+    if (!product) return fallback;
+    return {
+      ...fallback,
+      name: product.title || fallback.name,
+      image: product.images?.[0]?.url || fallback.image,
+      alt: product.title || fallback.alt,
+      href: `/${locale}/e-bikes/${encodeURIComponent(product.slug || product.id)}`,
+    };
+  });
   return (
     <div
       translate="no"
@@ -84,28 +101,7 @@ export function HomePage({
             <a className={styles["text-link"]} href={`/${locale}/e-bikes`}>{t("catalog.nav.bikes")} <span aria-hidden="true">→</span></a>
           </div>
           <div className={styles["home-product-grid"]}>
-            {(content?.products?.length ? content.products.map(product => {
-              const fallback = [
-                { slug: "carbon-e-bike-klapprad-a1-ultra", code: "A1-ULTRA", name: t("product.model_fc1"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-251d-7afe-8583-32d285c7a0cc", href: detail("fc1"), modelId: productBindings?.FC1_FEATURED ?? productBindings?.FC1_HERO ?? undefined },
-                { slug: "carbon-e-bike-klapprad-mittelmotor-l1-pro", code: "L1-PRO", name: t("fc2.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-3189-788f-bf7f-6be73fc5042d", href: detail("fc2"), modelId: productBindings?.FC2_LAUNCH ?? undefined },
-                { slug: "carbon-e-bike-klapprad-a1", code: "A1", name: t("l7.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-3d22-74cd-af41-495699861250", href: detail("l7"), modelId: undefined },
-                { slug: "carbon-e-bike-klapprad-l1", code: "L1", name: t("l8.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-47f0-7efa-a9cb-a133a3ea76bd", href: detail("l1"), modelId: undefined },
-              ].find(item => item.slug === product.slug);
-              return {
-                ...fallback,
-                code: fallback?.code || product.model || product.slug,
-                name: product.title || fallback?.name || product.slug,
-                image: product.images?.[0]?.url || fallback?.image || "",
-                alt: product.title || fallback?.name || product.slug,
-                href: `/${locale}/${product.kind === 'part' ? 'products' : 'e-bikes'}/${encodeURIComponent(product.slug || product.id)}`,
-                modelId: fallback?.modelId,
-              };
-            }) : [
-              { code: "A1-ULTRA", name: t("product.model_fc1"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-251d-7afe-8583-32d285c7a0cc", alt: t("images.product"), href: detail("fc1"), modelId: productBindings?.FC1_FEATURED ?? productBindings?.FC1_HERO ?? undefined },
-              { code: "L1-PRO", name: t("fc2.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-3189-788f-bf7f-6be73fc5042d", alt: t("fc2.gallery.alt.side"), href: detail("fc2"), modelId: productBindings?.FC2_LAUNCH ?? undefined },
-              { code: "A1", name: t("l7.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-3d22-74cd-af41-495699861250", alt: t("l7.gallery.side.alt"), href: detail("l7"), modelId: undefined },
-              { code: "L1", name: t("l8.model"), platform: t("platform.fc.title"), image: "/api/public/home-media/01a1dd2a-47f0-7efa-a9cb-a133a3ea76bd", alt: t("l8.gallery.side.alt"), href: detail("l1"), modelId: undefined },
-            ]).map(product => (
+            {homeProducts.map(product => (
               <article className={styles["home-product-card"]} key={product.code} data-product-model-id={product.modelId}>
                 <a href={product.href} className={styles["home-product-image"]} aria-label={product.name}>
                   {product.image && <img {...optimizedImageProps(product.image, [640, 828], "(max-width:900px) 92vw, 640px")} alt={product.alt} width="1536" height="1024" loading="lazy" />}
@@ -235,92 +231,6 @@ export function HomePage({
                 className={styles.cardLink}
                 href={detail("technology-safety")}
                 aria-label={t("technology.safety.title")}
-              >
-                {t("common.learn_more")}
-              </a>
-            </article>
-          </div>
-        </div>
-      </section>
-      <section
-        id="accessories"
-        className={styles["accessories"] + " " + styles["section"]}
-      >
-        <div className={styles["inner"]}>
-          <div className={styles["section-head"]}>
-            <div>
-              <div className={styles["eyebrow"]} style={{ color: "#808783" }}>
-                {t("accessories.eyebrow")}
-              </div>
-              <h2>{t("accessories.title")}</h2>
-            </div>
-            <p>{t("accessories.description")}</p>
-            <a className={styles["text-link"]} href={catalogAccessoriesUrl} data-accessories-catalog-link>
-              {t("accessories.browse")}
-            </a>
-          </div>
-          <div id="accessory-categories" className={styles["accessory-grid"]}>
-            <article className={styles["accessory"]}>
-              <div className={styles["visual"]}><img className={cupStyles.thumbnail} {...optimizedImageProps("/api/public/home-media/01a1dd2a-555e-7218-94fc-dea0b60d6c92", [640, 828], "(max-width:900px) 92vw, 640px")} width={800} height={800} alt={t("cup.black.alt")} loading="lazy" /></div>
-              <h3>{t("cup.name")}</h3><p>{t("cup.home.body")}</p>
-              <a className={styles.cardLink} href={detail("accessory-cup-holder")} aria-label={t("cup.explore")}>{t("common.learn_more")}</a>
-            </article>
-            <article className={styles["accessory"]}>
-              <div className={styles["visual"]}><HomeIcon name="basket" /></div>
-              <h3>{t("accessories.basket.title")}</h3>
-              <p>{t("accessories.basket.description")}</p>
-              <a
-                className={styles.cardLink}
-                href={detail("accessory-basket")}
-                aria-label={t("accessories.basket.title")}
-              >
-                {t("common.learn_more")}
-              </a>
-            </article>
-            <article className={styles["accessory"]}>
-              <div className={styles["visual"]}><HomeIcon name="rack" /></div>
-              <h3>{t("accessories.rack.title")}</h3>
-              <p>{t("accessories.rack.description")}</p>
-              <a
-                className={styles.cardLink}
-                href={detail("accessory-rack")}
-                aria-label={t("accessories.rack.title")}
-              >
-                {t("common.learn_more")}
-              </a>
-            </article>
-            <article className={styles["accessory"]}>
-              <div className={styles["visual"]}><HomeIcon name="mudguard" /></div>
-              <h3>{t("accessories.mudguard.title")}</h3>
-              <p>{t("accessories.mudguard.description")}</p>
-              <a
-                className={styles.cardLink}
-                href={detail("accessory-mudguard")}
-                aria-label={t("accessories.mudguard.title")}
-              >
-                {t("common.learn_more")}
-              </a>
-            </article>
-            <article className={styles["accessory"]}>
-              <div className={styles["visual"]}><HomeIcon name="light" /></div>
-              <h3>{t("accessories.light.title")}</h3>
-              <p>{t("accessories.light.description")}</p>
-              <a
-                className={styles.cardLink}
-                href={detail("accessory-light")}
-                aria-label={t("accessories.light.title")}
-              >
-                {t("common.learn_more")}
-              </a>
-            </article>
-            <article className={styles["accessory"]}>
-              <div className={styles["visual"]}><HomeIcon name="parts" /></div>
-              <h3>{t("accessories.parts.title")}</h3>
-              <p>{t("accessories.parts.description")}</p>
-              <a
-                className={styles.cardLink}
-                href={detail("accessory-parts")}
-                aria-label={t("accessories.parts.title")}
               >
                 {t("common.learn_more")}
               </a>

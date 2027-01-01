@@ -2,7 +2,7 @@ import { isShellReviewVisualOnly } from '@/lib/shell-review-context';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cookies, draftMode } from 'next/headers';
-import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getProducts, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
+import { getLegacyHomepage, getPreviewLayout, getPublishedLayout, getCmsPage, getCmsHomeReviewPreview, getStorefrontLayoutReviewPreview, localeLabels, type Locale, siteUrl } from '@/lib/alsvid-api';
 import { dedupeSnapshotCss, prepareLayoutSnapshot, snapshotAnchorColors } from '@/lib/layout-snapshot';
 import { CmsBlocks } from '@/components/cms-blocks';
 import { buildOrganizationGraph, buildSocialMetadata, homeSearchMetadata, localeAlternates, serializeJsonLd } from '@/lib/seo';
@@ -122,20 +122,21 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   // 草稿/审核预览不展示装修区，保留快照原样供运营核对发布内容。
   const snapshotHtml = layout?.html ? prepareLayoutSnapshot(layout.html, locale, { hideDuplicateModelSection: !preview && !layoutReview }) : '';
 
-  const homeModels = preview || layoutReview || cmsReview ? [] : (await getProducts(locale, undefined, 'vehicle'))
-    .filter((product) => product.slug)
-    .map((product) => ({ name: product.title, url: `${siteUrl}/${locale}/e-bikes/${encodeURIComponent(product.slug)}` }));
-  const orgJsonLd = buildOrganizationGraph(siteUrl, locale, HOME_DESCRIPTION[locale], homeModels);
+  const orgJsonLd = buildOrganizationGraph(siteUrl, locale, HOME_DESCRIPTION[locale]);
 
   // 优先尝试读取 CMS 统一页面系统配置的首页（支持与内容页统一的模块化编排）
   const cmsHome = cmsReview ? cmsReview.page : (layoutReview || preview ? null : await getCmsPage(locale, '/'));
   // An empty reviewed draft is still the exact draft: falling back to a
   // published layout would let an operator confirm the wrong content.
   if (cmsHome?.blocks && (cmsReview || cmsHome.blocks.length > 0)) {
+    // 首页只展示四款整车（ModelShowcase H02）：CMS 商品类区块（商品画廊/
+    // 列表/分类/配件）不得在访客首页再叠商品；草稿审核保留原样供核对。
+    const homepageProductBlockKeys = new Set(['productGallery', 'productList', 'productCategory', 'accessories']);
+    const visitorBlocks = cmsReview ? cmsHome.blocks : cmsHome.blocks.filter(block => !homepageProductBlockKeys.has(block.componentKey));
     return <main data-alsvid-layout-source="cms-page">
       {!cmsReview && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgJsonLd) }} />}
       {!cmsReview && <ModelShowcase locale={locale} />}
-      <CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)} allowPrimaryHeading={false}/>
+      <CmsBlocks blocks={visitorBlocks} locale={locale} moduleIds={homepageModuleIds(visitorBlocks)}/>
       {cmsReview&&<CmsHomeReviewConfirm receipt={cmsReview.receipt} session={cmsReview.session} locale={locale} device={query.device==='mobile'?'mobile':'desktop'} draft={cmsReview.draft} parentOrigin={query.parent||''}/>}
     </main>;
   }

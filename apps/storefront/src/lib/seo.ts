@@ -47,31 +47,16 @@ export function pageTitle(raw: string | undefined | null, fallback = ''): string
   return stripped || value;
 }
 
-// 三语首页兜底标题都带品类词：纯口号标题（Für Freiheit entwickelt /
-// Engineered for freedom / 为自由而生）对搜索与 AI 摘要没有品类信号。
-// CMS 明确填写的 SEO 标题仍然优先。
-const HOME_DEFAULTS: Record<string, { title: string; description: string }> = {
-  de: {
-    title: 'Carbon-E-Falträder',
-    description: 'Entdecke die faltbaren Carbon-E-Bikes von ALSVID. Vergleiche Modelle, Faltmaße und technische Daten.',
-  },
-  en: {
-    title: 'Carbon Folding E-Bikes',
-    description: 'Discover ALSVID lightweight carbon folding e-bikes. Compare models, folded dimensions and technical specifications.',
-  },
-  zh: {
-    title: '碳纤维折叠电动自行车',
-    description: '了解 ALSVID 轻量化碳纤维折叠电动自行车，对比车型、折叠尺寸与技术参数。',
-  },
-};
+const GERMAN_HOME_TITLE = 'Carbon-E-Falträder';
+const GERMAN_HOME_DESCRIPTION = 'Entdecke die faltbaren Carbon-E-Bikes von ALSVID. Vergleiche Modelle, Faltmaße und technische Daten.';
 
 export function homeSearchMetadata(locale: string, title: string | undefined, description: string | undefined, tagline: string, fallbackDescription: string) {
   const customTitle = pageTitle(title).replace(/^ALSVID\s*[|·—–-]\s*/i, '').trim();
-  const defaults = HOME_DEFAULTS[locale];
-  const useDefault = !!defaults && (!customTitle || customTitle === tagline);
+  // Retire the old slogan-only German search title, but keep explicit CMS SEO copy.
+  const useGermanDefault = locale === 'de' && (!customTitle || customTitle === tagline);
   return {
-    title: useDefault ? defaults.title : customTitle || tagline,
-    description: description?.trim() || (useDefault ? defaults.description : fallbackDescription),
+    title: useGermanDefault ? GERMAN_HOME_TITLE : customTitle || tagline,
+    description: description?.trim() || (locale === 'de' ? GERMAN_HOME_DESCRIPTION : fallbackDescription),
   };
 }
 
@@ -183,24 +168,55 @@ export function buildBreadcrumbNode(items: { name: string; item: string }[]) {
   };
 }
 
-// 品牌实体全站同一套 @id：Organization / Brand / WebSite 只在首页完整定义，
-// 其余页面输出带 @id 的桩节点引用，避免 AI 解析器跨页补全失败。
-// sameAs/contactPoint 只填已核实的官方账号与邮箱——仓库内暂无，不编造。
-export function brandNode(siteUrl: string) {
+// 商品页结构化数据引用的品牌/组织节点：与 buildOrganizationGraph 同一
+// @id 口径，只写已确认的品牌名与站点地址，不编造主体信息。
+export function organizationStub(siteUrl: string) {
   return {
-    '@type': 'Brand',
-    '@id': `${siteUrl}/#brand`,
+    '@type': 'Organization',
+    '@id': `${siteUrl}/#organization`,
     name: 'ALSVID',
     url: siteUrl,
     logo: `${siteUrl}/alsvid-logo.png`,
   };
 }
 
-export function organizationStub(siteUrl: string) {
-  return { '@type': 'Organization', '@id': `${siteUrl}/#organization`, name: 'ALSVID', url: siteUrl };
+export function brandNode(siteUrl: string) {
+  return {
+    '@type': 'Brand',
+    '@id': `${siteUrl}/#brand`,
+    name: 'ALSVID',
+    url: siteUrl,
+  };
 }
 
-export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, description: string, models: { name: string; url: string }[] = []) {
+// FAQ 结构化数据只收录问答都非空的条目；无有效条目返回 null，
+// 调用方据此不输出 FAQ 节点，不伪造问答。
+export function buildFaqNode(items: { question?: string; answer?: string }[] | undefined | null) {
+  const valid = (items || []).filter(item => String(item?.question || '').trim() && String(item?.answer || '').trim());
+  if (!valid.length) return null;
+  return {
+    '@type': 'FAQPage',
+    mainEntity: valid.map(item => ({
+      '@type': 'Question',
+      name: String(item.question).trim(),
+      acceptedAnswer: { '@type': 'Answer', text: String(item.answer).trim() },
+    })),
+  };
+}
+
+// 已发布公开参数转 schema.org PropertyValue；标签或值为空的行丢弃，
+// 保留真实零值文本，不补造缺失参数。
+export function specPropertyNodes(specifications: { label?: string; value?: string }[] | undefined | null) {
+  return (specifications || [])
+    .filter(row => String(row?.label || '').trim() && String(row?.value ?? '').trim())
+    .map(row => ({
+      '@type': 'PropertyValue',
+      name: String(row.label).trim(),
+      value: String(row.value).trim(),
+    }));
+}
+
+export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, description: string) {
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -209,64 +225,19 @@ export function buildOrganizationGraph(siteUrl: string, locale: SeoLocale, descr
         '@id': `${siteUrl}/#organization`,
         name: 'ALSVID',
         url: siteUrl,
-        logo: {
-          '@type': 'ImageObject',
-          url: `${siteUrl}/alsvid-logo.png`,
-          width: 1086,
-          height: 362,
-        },
+        logo: `${siteUrl}/alsvid-logo.png`,
         description,
-        brand: { '@id': `${siteUrl}/#brand` },
       },
-      brandNode(siteUrl),
       {
         '@type': 'WebSite',
         '@id': `${siteUrl}/#website`,
         url: siteUrl,
         name: 'ALSVID',
-        inLanguage: [...SUPPORTED_LOCALES],
+        inLanguage: locale,
         publisher: { '@id': `${siteUrl}/#organization` },
-        potentialAction: {
-          '@type': 'SearchAction',
-          target: { '@type': 'EntryPoint', urlTemplate: `${siteUrl}/${locale}/search?q={search_term_string}` },
-          'query-input': 'required name=search_term_string',
-        },
       },
-      ...(models.length ? [{
-        '@type': 'ItemList',
-        '@id': `${siteUrl}/${locale}#models`,
-        name: 'ALSVID',
-        numberOfItems: models.length,
-        itemListElement: models.map((model, index) => ({
-          '@type': 'ListItem', position: index + 1, name: model.name, url: model.url,
-        })),
-      }] : []),
     ],
   };
-}
-
-// FAQPage 节点：问答必须与页面可见文案逐字一致（调用方传同一数据源）。
-export function buildFaqNode(items: { question: string; answer: string }[]) {
-  const clean = items
-    .map((item) => ({ question: String(item.question || '').trim(), answer: String(item.answer || '').trim() }))
-    .filter((item) => item.question && item.answer);
-  if (!clean.length) return null;
-  return {
-    '@type': 'FAQPage',
-    mainEntity: clean.map((item) => ({
-      '@type': 'Question',
-      name: item.question,
-      acceptedAnswer: { '@type': 'Answer', text: item.answer },
-    })),
-  };
-}
-
-// 已发布规格原样进 additionalProperty：不换算单位、不补缺失值。
-export function specPropertyNodes(specs: { label: string; value: string }[]) {
-  return specs
-    .map((row) => ({ label: String(row.label || '').trim(), value: String(row.value || '').trim() }))
-    .filter((row) => row.label && row.value)
-    .map((row) => ({ '@type': 'PropertyValue', name: row.label, value: row.value }));
 }
 
 export function buildCollectionPageGraph({
@@ -295,7 +266,6 @@ export function buildCollectionPageGraph({
     { name: sectionLabel || name, item: pageUrl },
   ];
   const graph: Record<string, unknown>[] = [
-    organizationStub(siteUrl),
     {
       '@type': 'CollectionPage',
       '@id': `${pageUrl}#webpage`,
@@ -304,15 +274,12 @@ export function buildCollectionPageGraph({
       description,
       inLanguage: locale,
       isPartOf: { '@id': `${siteUrl}/#website` },
-      about: { '@id': `${siteUrl}/#brand` },
-      breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
     },
-    { ...buildBreadcrumbNode(breadcrumbs), '@id': `${pageUrl}#breadcrumb` },
+    buildBreadcrumbNode(breadcrumbs),
   ];
   if (items.length > 0) {
     graph.push({
       '@type': 'ItemList',
-      numberOfItems: items.length,
       itemListElement: items.map((item, index) => ({
         '@type': 'ListItem',
         position: index + 1,
@@ -334,7 +301,6 @@ export function buildWebPageGraph({
   homeLabel,
   pageLabel,
   type = 'WebPage',
-  faqItems,
 }: {
   siteUrl: string;
   locale: SeoLocale;
@@ -344,15 +310,12 @@ export function buildWebPageGraph({
   homeLabel: string;
   pageLabel: string;
   type?: 'WebPage' | 'AboutPage' | 'ContactPage';
-  faqItems?: { question: string; answer: string }[];
 }) {
   const suffix = normalizePathSuffix(path);
   const pageUrl = `${siteUrl}/${locale}${suffix}`;
-  const faq = faqItems ? buildFaqNode(faqItems) : null;
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      organizationStub(siteUrl),
       {
         '@type': type,
         '@id': `${pageUrl}#webpage`,
@@ -361,17 +324,11 @@ export function buildWebPageGraph({
         description,
         inLanguage: locale,
         isPartOf: { '@id': `${siteUrl}/#website` },
-        about: { '@id': `${siteUrl}/#brand` },
-        breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
       },
-      {
-        ...buildBreadcrumbNode([
-          { name: homeLabel, item: `${siteUrl}/${locale}` },
-          { name: pageLabel, item: pageUrl },
-        ]),
-        '@id': `${pageUrl}#breadcrumb`,
-      },
-      ...(faq ? [{ ...faq, '@id': `${pageUrl}#faq`, inLanguage: locale }] : []),
+      buildBreadcrumbNode([
+        { name: homeLabel, item: `${siteUrl}/${locale}` },
+        { name: pageLabel, item: pageUrl },
+      ]),
     ],
   };
 }

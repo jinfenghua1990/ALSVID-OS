@@ -1,6 +1,7 @@
 'use strict';
 const {createPool}=require('./db-pool');const {currentActor}=require('./audit-context');const {isUuidv7}=require('./uuidv7');const {createHash}=require('node:crypto');
 function fail(message,statusCode=400){throw Object.assign(Error(message),{statusCode})}
+function cartChanged(message){throw Object.assign(Error(message),{statusCode:409,code:'CART_CHANGED'})}
 const {emailOf}=require('./consumer-registration');
 const {normalizeParcel,fulfillment}=require('./storefront-parcel-plan');
 function guestTokenHash(value){if(typeof value!=='string'||! /^[a-f0-9]{64}$/.test(value))fail('订单查询凭证无效',404);return createHash('sha256').update(value).digest('hex')}
@@ -206,8 +207,8 @@ function createStorefrontOrders(url){const pool=createPool(url,{max:2,connection
       LEFT JOIN LATERAL (SELECT lp.unit_price::text AS unit_price,l.published->'languages' AS languages FROM storefront_listings l JOIN storefront_listing_skus ls ON ls.listing_id=l.id AND ls.sku_uuid=s.entity_uuid JOIN storefront_effective_listing_prices lp ON lp.listing_id=l.id AND lp.sku_uuid=s.entity_uuid WHERE l.product_uuid=p.entity_uuid AND l.channel='website' AND l.published IS NOT NULL AND lp.currency=i.currency AND lp.published ORDER BY l.is_default DESC,l.id LIMIT 1) website_offer ON true
       LEFT JOIN LATERAL (SELECT o.unit_price::text AS unit_price,cp.published->'languages' AS languages FROM storefront_offers o JOIN catalog_publications cp ON cp.product_id=p.id WHERE o.sku_uuid=s.entity_uuid AND o.currency=i.currency AND o.published AND cp.published IS NOT NULL AND NOT EXISTS(SELECT 1 FROM storefront_listings w WHERE w.product_uuid=p.entity_uuid AND w.channel='website') ORDER BY o.id LIMIT 1) legacy_offer ON true
       WHERE ${guest?'TRUE':'i.cart_id=$1'} AND p.status='启用' AND NOT s.disabled AND (website_offer.unit_price IS NOT NULL OR legacy_offer.unit_price IS NOT NULL) ORDER BY p.id,s.code,i.currency FOR SHARE OF s,p`,[guest?JSON.stringify(normalized):cart.id])).rows;
-    if(actual.length!==normalized.length)fail('商品已下架或价格不可用，请重新核对',409);const map=new Map(actual.map(x=>[JSON.stringify([x.productId,x.sku,x.currency]),x]));let total=0;
-    for(const x of normalized){const a=map.get(JSON.stringify([x.productId,x.sku,x.currency]));if(!a||a.quantity!==x.quantity||!(cents(a.unitPrice)>0)||cents(a.unitPrice)!==cents(x.unitPrice))fail('购物车或价格已变化，请重新核对',409);total+=cents(a.unitPrice)*a.quantity}if(!Number.isSafeInteger(total))fail('订单金额无效');
+    if(actual.length!==normalized.length)cartChanged('商品已下架或价格不可用，请重新核对');const map=new Map(actual.map(x=>[JSON.stringify([x.productId,x.sku,x.currency]),x]));let total=0;
+    for(const x of normalized){const a=map.get(JSON.stringify([x.productId,x.sku,x.currency]));if(!a||a.quantity!==x.quantity||!(cents(a.unitPrice)>0)||cents(a.unitPrice)!==cents(x.unitPrice))cartChanged('购物车或价格已变化，请重新核对');total+=cents(a.unitPrice)*a.quantity}if(!Number.isSafeInteger(total))fail('订单金额无效');
     const snapshot=actual.map(({productId,sku,currency,quantity,unitPrice,skuUuid,spec,color,languages,fallbackProductName})=>{const productNames=Object.fromEntries(['zh','en','de'].map(language=>[language,typeof languages?.[language]?.title==='string'&&languages[language].title.trim()?languages[language].title:fallbackProductName]));return {productId,sku,currency,quantity,unitPrice,skuUuid,spec,color,productName:productNames.zh,productNames}});
     const result=(await c.query(`INSERT INTO storefront_orders(id,owner_user_uuid,request_hash,currency,subtotal_minor,delivery,items,guest_token_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${projection}`,[orderId,uid,requestHash,normalized[0].currency,total,JSON.stringify(delivery),JSON.stringify(snapshot),tokenHash])).rows[0];
     await c.query("INSERT INTO storefront_order_items(order_id,sku_uuid,line_no,quantity) SELECT $1,(x.item->>'skuUuid')::uuid,x.line_no::integer,(x.item->>'quantity')::integer FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS x(item,line_no)",[orderId,JSON.stringify(snapshot)]);
@@ -227,7 +228,12 @@ function registerStorefrontOrderRoutes(app,orders){
    if(action==='submit')return await orders.submit(user,body);
    if(action==='lookup')return await orders.get(user,body.id);
    return await orders[action](user,body.id,body);
-  }catch(e){return reply.code(e.statusCode||500).send({error:e.statusCode?e.message:'订单操作失败'})}
+  }catch(e){
+   if(action==='submit' && e.statusCode===409 && e.code==='CART_CHANGED'){
+    return reply.code(409).send({error:e.message,code:'CART_CHANGED'});
+   }
+   return reply.code(e.statusCode||500).send({error:e.statusCode?e.message:'订单操作失败'})
+  }
  });
  app.post('/api/portal/storefront/orders/:id/claim',{config:{portalRoles:['owner']},bodyLimit:4096},async(req,reply)=>{reply.header('Cache-Control','no-store');if(!orders)return reply.code(503).send({error:'订单服务不可用'});try{return await orders.claim(req.user,req.params.id,req.body?.token)}catch(e){return reply.code(e.statusCode||500).send({error:e.statusCode?e.message:'订单认领失败'})}});
 app.get('/api/portal/storefront/orders/:id',{config:{portalRoles:['owner']}},async(req,reply)=>{reply.header('Cache-Control','no-store');if(!orders)return reply.code(503).send({error:'订单服务不可用'});try{return await orders.get(req.user,req.params.id)}catch(e){return reply.code(e.statusCode||500).send({error:e.statusCode?e.message:'订单读取失败'})}});const orderFilters=req=>{const status=typeof req.query.status==='string'&&ORDER_BUCKETS[req.query.status]?req.query.status:'all';const q=typeof req.query.q==='string'?req.query.q.trim().slice(0,120):'';const day=value=>dateValid(value)?value:'';return {status,q,from:day(req.query.from),to:day(req.query.to)}};

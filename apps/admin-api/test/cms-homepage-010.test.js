@@ -109,7 +109,7 @@ test('WEB-010: publicPage 正确解析首页统一装修底座', async () => {
 test('WEB-010: Next.js 前台首页支持 CMS blocks 统一渲染与 SEO 自动适配', () => {
   const pageSrc = readApp('storefront', 'src', 'app', '[locale]', 'page.tsx');
   assert.ok(pageSrc.includes("getCmsPage(locale, '/')"), '首页应调用 getCmsPage 获取统一底座配置');
-  assert.ok(pageSrc.includes('<CmsBlocks blocks={cmsHome.blocks} locale={locale} moduleIds={homepageModuleIds(cmsHome.blocks)}') && pageSrc.includes('block.moduleId') && pageSrc.includes("'ALSVID-G03-01'") && pageSrc.includes("'ALSVID-G03-05'"), 'CMS blocks 统一渲染并映射首页模块定位 ID');
+  assert.ok(pageSrc.includes('<CmsBlocks blocks={visitorBlocks} locale={locale} moduleIds={homepageModuleIds(visitorBlocks)}') && pageSrc.includes('block.moduleId') && pageSrc.includes("'ALSVID-G03-01'") && pageSrc.includes("'ALSVID-G03-05'"), 'CMS blocks 统一渲染并映射首页模块定位 ID');
   assert.ok(pageSrc.includes("snapshotHtml ?"), '保留旧版 layoutSnapshot 平滑兜底');
 });
 

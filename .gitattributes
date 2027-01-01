@@ -1,0 +1,3 @@
+# These files are executed in Linux containers even when built on Windows.
+*.sh text eol=lf
+scripts/cx23/*.py text eol=lf

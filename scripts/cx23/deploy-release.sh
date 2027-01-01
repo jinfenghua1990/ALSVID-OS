@@ -152,6 +152,11 @@ if ! "${next[@]}" up -d --wait --wait-timeout 150 admin storefront gateway ||
         const health = await response.json();
         if (!response.ok || health.service !== "alsvid-v2" ||
             health.storage !== "postgres" || !health.objectStorageConfigured) throw Error();
+        // 数据库连接不可用时降级放行：官网静态兜底先恢复 200，body 已如实标
+        // ok:false/degraded。迁移未完成/未配置仍拦截，避免新代码配旧 schema 上线。
+        if (health.database === "unavailable") {
+          console.error("WARNING: database unavailable; deploying degraded (storefront static fallback). Fix CX23 PostgreSQL, then check /api/health/ready.");
+        } else if (health.database !== "connected") throw Error();
         await require("./object-storage").createObjectStorage().check();
       }).catch(() => {
         console.error("Production database or R2 health check failed.");

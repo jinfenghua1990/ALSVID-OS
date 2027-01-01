@@ -14,7 +14,7 @@ function apiAccessHook(auth,sessionToken,governance){
  return async(req,reply)=>{
   const pathname=req.raw.url.split('?')[0];
   if(pathname.startsWith('/api/'))reply.header('Cache-Control','no-store');
-  if(!pathname.startsWith('/api/')||pathname==='/api/health'||pathname.startsWith('/api/auth/'))return;
+  if(!pathname.startsWith('/api/')||pathname==='/api/health'||pathname==='/api/health/ready'||pathname.startsWith('/api/auth/'))return;
   if(req.routeOptions.config.publicCatalog===true&&['GET','HEAD'].includes(req.method)){await attachUser(req);return;}
   if(req.routeOptions.config.publicLayoutReviewConfirm===true&&req.method==='POST')return;
   if(req.routeOptions.config.publicLocations===true&&['GET','HEAD'].includes(req.method)){await attachUser(req);return;}

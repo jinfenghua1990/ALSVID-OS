@@ -14,6 +14,7 @@ const { createCustomers } = require('./customers');
 const { registerPublicCatalog } = require('./public-catalog');
 const { registerCustomerInteractionRoutes } = require('./customer-interaction-routes');
 const { createServiceStore } = require('./postgres-service');
+const { createHealth } = require('./health');
 const { createFinanceStore, registerFinanceRoutes } = require('./finance');
 const { createSalesOrderStore, registerSalesOrderRoutes } = require('./sales-orders');
 const { createInventory8090 } = require('./inventory-8090');
@@ -447,11 +448,12 @@ app.get('/api/dealer-applications/:id/metadata',async(req,reply)=>{if(req.user?.
 app.post('/api/dealer-applications/:id/review',async(req,reply)=>{if(req.user.role!=='admin')return reply.code(403).send({error:'仅管理员可审核招商申请'});if(!dealerApplications)return reply.code(503).send({error:'招商申请服务不可用'});try{return await dealerApplications.review(req.params.id,req.body||{})}catch(e){const allowed=['招商申请审核资料无效','招商申请不存在','招商申请已审核'];return reply.code(e.code==='VERSION_CONFLICT'?409:e.message==='招商申请不存在'?404:400).send({error:allowed.includes(e.message)?e.message:'招商申请审核失败'})}});
 
 registerPublicCatalog(app, process.env.DATABASE_URL);
-app.get('/api/health', async (req,reply) => {
-  if(!pgService)return reply.code(503).send({ok:false,service:'alsvid-v2',error:'数据库未配置'});
-  try { const schema=await pgService.health(); return {ok:true,service:'alsvid-v2',port:PORT,storage:'postgres',objectStorageConfigured:!!objectStorage,pendingOptionalMigrations:schema.pendingOptionalMigrations,timestamp:new Date().toISOString()}; }
-  catch (error) { return reply.code(503).send({ok:false,service:'alsvid-v2',error:error.code==='ALSVID_MIGRATIONS_PENDING'?'数据库迁移未完成':'数据库连接不可用'}); }
-});
+// 存活/就绪分离（见 health.js）：/api/health 进程活着就 200、body 如实带
+// ok/database/degraded，数据库故障时官网走静态兜底而不是被健康门禁拖成整站 502；
+// /api/health/ready 数据库连通且迁移完成才 200，巡检判业务可用看它或 body.ok。
+const healthProbe=createHealth({pgService,objectStorage,port:PORT});
+app.get('/api/health', (req,reply) => healthProbe.liveness(req,reply));
+app.get('/api/health/ready', (req,reply) => healthProbe.readiness(req,reply));
 app.get('/api/audit', async (req, reply) => {
   if (req.user.role !== 'admin') return reply.code(403).send({ error: '仅管理员可查看操作审计' });
   if (!postgres) return reply.code(503).send({ error: '审计服务不可用' });

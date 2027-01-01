@@ -34,7 +34,7 @@ export async function checkConnectivity({ admin, site, expectedVehicles = 4, fet
     assert.deepEqual(project(a), project(b), path + ' payload mismatch');
     return a;
   }
-  await check('Admin health / Postgres', async () => { const a = await request(admin, '/api/health'); assert.equal(a.ok, true); assert.equal(a.storage, 'postgres'); });
+  await check('Admin health / Postgres', async () => { const a = await request(admin, '/api/health'); assert.equal(a.ok, true); assert.equal(a.database, 'connected'); assert.equal(a.storage, 'postgres'); });
   await check('storefront rejects internal Project Hub', () => request(site, '/api/project-hub', 'json', 404));
   for (const lang of ['de', 'en', 'zh']) {
     const q = '?lang=' + lang;

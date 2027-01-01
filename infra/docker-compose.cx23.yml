@@ -70,6 +70,9 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
     networks: [private]
+    # /api/health 是存活探针（进程活着就 200，body 带 database/degraded）：
+    # 数据库故障不能把 admin 判死连带 storefront/gateway 起不来、官网整站 502。
+    # 业务就绪看 /api/health/ready（数据库连通且迁移完成才 200）。
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8089/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

@@ -444,11 +444,12 @@ export default function AssetWorkspaceV2({
       const configuredFromHealth = healthRes?.body?.objectStorageConfigured;
       const configuredFromConn = r2Conn ? Boolean(r2Conn.configured ?? r2Conn.connected ?? r2Conn.ok) : null;
       const r2Ok = configuredFromHealth ?? configuredFromConn;
+      const dbOk = healthRes?.body?.database === 'connected';
       setStorageHealth({
         checked: true,
-        ok: healthRes?.status === 200 && Boolean(r2Ok),
+        ok: healthRes?.status === 200 && dbOk && Boolean(r2Ok),
         r2Configured: r2Ok,
-        note: healthRes?.status === 200 && r2Ok ? 'Cloudflare R2 已连接' : (healthRes?.body?.error || 'PostgreSQL 实时'),
+        note: healthRes?.status === 200 && dbOk && r2Ok ? 'Cloudflare R2 已连接' : (healthRes?.body?.error || 'PostgreSQL 实时'),
       });
     } catch {
       setStorageHealth({ checked: true, ok: false, r2Configured: null, note: '健康检查不可用' });
@@ -1010,7 +1011,7 @@ export default function AssetWorkspaceV2({
           <h1 className="aw2-topbar__title">{headerTitle}</h1>
           <span className="aw2-topbar__badge">
             <span className="aw2-dot" style={storageHealth.ok ? undefined : { background: '#e59a24' }} />
-            {storageHealth.ok ? '统一正式版 · R2 实时连接' : '统一正式版 · 已连接 PostgreSQL'}
+            {storageHealth.ok ? '统一正式版 · R2 实时连接' : `统一正式版 · ${storageHealth.note}`}
           </span>
         </div>
 
@@ -1198,7 +1199,7 @@ export default function AssetWorkspaceV2({
               <div className="aw2-storage-card__head">
                 <span className="aw2-storage-card__title">Cloudflare R2 存储</span>
                 <span className="aw2-storage-card__status" style={storageHealth.ok ? undefined : { color: '#b45309' }}>
-                  {storageHealth.ok ? '已连接' : 'PostgreSQL'}
+                  {storageHealth.ok ? '已连接' : storageHealth.note}
                 </span>
               </div>
               <div className="aw2-storage-card__grid">

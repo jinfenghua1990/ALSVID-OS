@@ -301,6 +301,7 @@ export function buildWebPageGraph({
   homeLabel,
   pageLabel,
   type = 'WebPage',
+  faqItems,
 }: {
   siteUrl: string;
   locale: SeoLocale;
@@ -310,9 +311,14 @@ export function buildWebPageGraph({
   homeLabel: string;
   pageLabel: string;
   type?: 'WebPage' | 'AboutPage' | 'ContactPage';
+  // 服务页传真实 FAQ 问答；无有效条目时 buildFaqNode 返回 null，不输出 FAQ 节点。
+  // 此前签名缺这个字段，services/page.tsx 传 faqItems 触发 TS 构建失败，
+  // storefront 镜像自 cc4 起连续发布失败、部署不触发、官网持续 502。
+  faqItems?: { question?: string; answer?: string }[];
 }) {
   const suffix = normalizePathSuffix(path);
   const pageUrl = `${siteUrl}/${locale}${suffix}`;
+  const faqNode = buildFaqNode(faqItems);
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -329,6 +335,7 @@ export function buildWebPageGraph({
         { name: homeLabel, item: `${siteUrl}/${locale}` },
         { name: pageLabel, item: pageUrl },
       ]),
+      ...(faqNode ? [faqNode] : []),
     ],
   };
 }

@@ -559,6 +559,17 @@ function createCmsStore(connectionString) {
       : 'NULL AS "publishedLabel",NULL AS "draftLabel"';
     return `id::text AS id,page_type AS "pageType",locale,path,page_name AS "name",status,draft,published,revision,published_revision AS "publishedRevision",published_version AS "publishedVersion",draft_seo AS "draftSeo",published_seo AS "publishedSeo",${labels},updated_by AS "updatedBy",updated_at AS "updatedAt"`;
   }
+  async function validateRelease(c, old, document, seo) {
+    assertLegalReady(old.path,document,seo);
+    assertShellDocument(old.path,old.pageType,document);
+    await assertPublishedLegalLinks(document.siteShell,async(locale,path)=>{
+      const row=(await c.query("SELECT published,published_seo AS seo FROM site_pages WHERE page_type='custom' AND locale=$1 AND path=$2 AND status='active' AND published IS NOT NULL LIMIT 1",[locale,path])).rows[0];
+      return row||null;
+    });
+    if (old.pageType !== 'product_template' && !document.siteShell && !document.blocks.some(block => block.visible !== false)) fail('页面至少需要一个可见组件才能发布');
+    await validateAssets(c, document);
+  }
+
   async function validateAssets(client, document) {
     const images = [], videos = [];
     for (const block of document.blocks) {
@@ -957,14 +968,7 @@ function createCmsStore(connectionString) {
             ? homeReview.requireReviewedRelease(old, reviewActor, input)
             : shellReview.requireReviewedRelease(old,reviewActor,input);
         const document = documentOf(old.draft);
-        assertLegalReady(old.path,document,old.draftSeo);
-        assertShellDocument(old.path,old.pageType,document);
-        await assertPublishedLegalLinks(document.siteShell,async(locale,path)=>{
-          const row=(await c.query("SELECT published,published_seo AS seo FROM site_pages WHERE page_type='custom' AND locale=$1 AND path=$2 AND status='active' AND published IS NOT NULL LIMIT 1",[locale,path])).rows[0];
-          return row||null;
-        });
-        if (old.pageType !== 'product_template' && !document.siteShell && !document.blocks.some(block => block.visible !== false)) fail('页面至少需要一个可见组件才能发布');
-        await validateAssets(c, document);
+        await validateRelease(c, old, document, old.draftSeo);
         if(review&&old.status==='disabled')await c.query("UPDATE site_pages SET status='active' WHERE id=$1",[id]);
         const next = (await c.query('SELECT COALESCE(max(version),0)+1 AS version FROM site_page_versions WHERE page_id=$1', [id])).rows[0].version;
         await insertVersion(c, id, next, document, old.draftSeo, old.draftLabel);
@@ -998,9 +1002,7 @@ function createCmsStore(connectionString) {
         const snapshot = (await c.query(`SELECT snapshot,seo,${await versionLabelColumn(c)} FROM site_page_versions WHERE page_id=$1 AND version=$2${await versionNotDeleted(c)}`, [id, version])).rows[0];
         if (!snapshot) fail('历史版本不存在', 404);
         const rollbackDocument = documentOf(snapshot.snapshot);
-        assertLegalReady(old.path, rollbackDocument, snapshot.seo);
-        assertShellDocument(old.path, old.pageType, rollbackDocument);
-        await validateAssets(c, rollbackDocument);
+        await validateRelease(c, old, rollbackDocument, snapshot.seo);
         const next = (await c.query('SELECT COALESCE(max(version),0)+1 AS version FROM site_page_versions WHERE page_id=$1', [id])).rows[0].version;
         await insertVersion(c, id, next, snapshot.snapshot, snapshot.seo, snapshot.label);
         const after = (await c.query(`UPDATE site_pages SET published=$1,published_seo=$2,published_revision=revision+1,published_version=$3,revision=revision+1,updated_by=$4,updated_at=now() WHERE id=$5 RETURNING ${await columns(c)}`, [JSON.stringify(snapshot.snapshot), JSON.stringify(snapshot.seo || {}), next, currentActor(), id])).rows[0];

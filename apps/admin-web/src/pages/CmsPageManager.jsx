@@ -1,3 +1,4 @@
+import { releaseNotice } from '../storefront-release.mjs';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { createBlock, blockLabel, BlockRenderer, BlocksRenderer } from './cms-blocks.jsx';
@@ -231,12 +232,12 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
   };
   const publish = async () => {
     if (record.pageType === 'home' || record.pageType === 'custom') { setReviewPage(record); return; }
-    if (record.pageType === 'product_template') { notify('请从统一商品装修工作台启动六项审核后发布。', true); return; }
+    if (record.pageType === 'product_template') { notify('请从统一商品装修工作台发布，六项预览可选。', true); return; }
     if (!window.confirm('将当前已保存的草稿发布为正式版本？旧版本会保留在历史记录中。')) return;
     setBusy(true);
     try {
       const next = await api.publishCmsPage(record.id, record.revision);
-      setRecord(next); notify('已发布，公开页面已更新。');
+      setRecord(next); notify(releaseNotice('页面已发布', next));
     } catch (e) { notify(e.message, true); }
     finally { setBusy(false); }
   };
@@ -254,12 +255,12 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
     finally { setBusy(false); }
   };
   const toggleStatus = async row => {
-    try { await api.setCmsPageStatus(row.id, row.status === 'active' ? 'disabled' : 'active'); loadRows(); notify(row.status === 'active' ? '页面已停用，公开访问将返回未发布。' : '页面已启用。'); }
+    try { const result = await api.setCmsPageStatus(row.id, row.status === 'active' ? 'disabled' : 'active'); loadRows(); notify(releaseNotice(row.status === 'active' ? '页面已停用' : '页面已启用', result)); }
     catch (e) { notify(e.message, true); }
   };
   const remove = async row => {
     if (!window.confirm(`删除页面「${row.name}」？已发布页面需先停用，且删除不可恢复。`)) return;
-    try { await api.deleteCmsPage(row.id); loadRows(); notify('页面已删除。'); }
+    try { const result = await api.deleteCmsPage(row.id); loadRows(); notify(releaseNotice('页面已删除', result)); }
     catch (e) { notify(e.message, true); }
   };
   const loadTemplates = useCallback(async () => {
@@ -499,10 +500,10 @@ export default function CmsPageManager({ active = true, user, onDirtyChange, onB
         </tbody></table>
       </div></div>}
       {versions && <div className="cms-modal" role="dialog" aria-label="历史版本"><div className="cms-modal-body"><div className="row" style={{ justifyContent: 'space-between' }}><h3>历史版本</h3><button type="button" className="btn small" onClick={() => setVersions(null)}>关闭</button></div>
-        <p className="hint">历史全保留；载入只改草稿，发布须六项审核。</p>
+        <p className="hint">历史全保留；载入只改草稿，发布前可选六项预览。</p>
         <table className="table"><thead><tr><th>时间</th><th>类型</th><th>状态</th><th>操作人</th><th>操作</th></tr></thead><tbody>{versions.map(version => <tr key={version.version}><td className="pg-time">{fmtTime(version.createdAt)}</td><td>{version.version === record.publishedVersion ? '发布' : '草稿'}</td><td>{version.version === record.publishedVersion ? <span className="pg-pub">当前线上</span> : <span className="muted">历史版本</span>}</td><td>{version.createdBy || '—'}</td><td><button type="button" className="btn small" disabled={busy || dirty || version.version === record.publishedVersion} onClick={() => rollback(version.version)}>回滚到此版本</button></td></tr>)}</tbody></table>
       </div></div>}
-      {reviewPage && <CmsHomeReleaseReview key={`${reviewPage.id}:${reviewPage.revision}`} page={reviewPage} onClose={() => setReviewPage(null)} onPublished={updated => { setRecord(updated); setReviewPage(null); notify(updated.storefrontRevalidate?.ok ? '六项审核通过，页面已发布且前台缓存刷新成功。' : '页面已发布；前台缓存刷新尚未确认，请独立检查。'); }} />}
+      {reviewPage && <CmsHomeReleaseReview key={`${reviewPage.id}:${reviewPage.revision}`} page={reviewPage} onClose={() => setReviewPage(null)} onPublished={updated => { setRecord(updated); setReviewPage(null); notify(releaseNotice('页面已发布', updated)); }} />}
     </div>;
   }
 

@@ -33,7 +33,7 @@ test('home layout publish paths bump draft version', () => {
 test('asset update rejects stale merge, refund serializes per order', () => {
   assert.match(read('asset-library.js'), /locked\.updatedAt.*before\.updatedAt.*409/s);
   const pay = read('payments.js');
-  assert.match(pay, /pg_advisory_lock\(hashtextextended/);
+  assert.match(pay, /pg_advisory_xact_lock\(hashtextextended/);
   assert.match(pay, /online-refund:/);
-  assert.match(pay, /pg_advisory_unlock/);
+  assert.match(pay, /refundInFlight[\s\S]*COMMIT[\s\S]*adapter\.refund\(/);
 });

@@ -1,3 +1,4 @@
+import { releaseNotice } from '../storefront-release.mjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 // api.js 导出的是具名对象 api，不是默认导出，必须按名取。
 import { api } from '../api.js';
@@ -88,13 +89,7 @@ export default function StorefrontLayoutVersions({ currentVersion, onRolledBack 
     setBusy('rollback'); setError(''); setNotice('');
     try {
       const result = await api.rollbackLayout({ version, note });
-      const revalidate = result.data?.storefrontRevalidate;
-      const revalidateNote = revalidate?.ok
-        ? '前台缓存已刷新（' + revalidate.ms + 'ms）。'
-        : revalidate?.skipped
-          ? '未配置前台刷新：' + revalidate.reason + '。'
-          : '前台刷新失败：' + (revalidate?.reason || '未知原因') + '，可等待缓存自然过期或手动重试。';
-      setNotice('已回滚到 v' + version + '，当前线上版本变为 v' + (result.data?.publishedVersion ?? '—') + '。' + revalidateNote);
+      setNotice(releaseNotice('已回滚到 v' + version + '，发布版本为 v' + (result.data?.publishedVersion ?? '—'), result.data));
       setNote('');
       await load();
       onRolledBack?.(result.data);

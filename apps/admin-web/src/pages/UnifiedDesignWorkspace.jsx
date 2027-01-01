@@ -1,3 +1,4 @@
+import { releaseNotice } from '../storefront-release.mjs';
 import ProductModuleWorkspace from './ProductModuleWorkspace.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
@@ -866,14 +867,14 @@ export default function UnifiedDesignWorkspace({ active, user, onOpenEditor, onP
           onClose={() => setShellReviewPage(null)}
           onPublished={async (updated) => {
             setShellReviewPage(null);
-            setPublishNotice(updated?.storefrontRevalidate?.ok ? "公共模块已成功发布上线！前台缓存已刷新。" : "公共模块已发布；前台缓存刷新尚未确认：" + (updated?.storefrontRevalidate?.reason || "未知原因") + "，请独立检查前台。");
+            setPublishNotice(releaseNotice('公共模块已发布', updated));
             setTimeout(() => setPublishNotice(""), 4000);
             await load();
             setReloadSeq(s => s + 1);
           }}
         />
       )}
-      {contentReviewPage && <CmsHomeReleaseReview key={`${contentReviewPage.id}:${contentReviewPage.revision}`} page={contentReviewPage} onClose={() => setContentReviewPage(null)} onPublished={async updated => { setContentReviewPage(null); setPublishNotice(updated.storefrontRevalidate?.ok ? '六项审核通过，页面已发布且前台缓存刷新成功。' : '页面已发布；前台缓存刷新尚未确认，请独立检查。'); await load(); setReloadSeq(value => value + 1); }}/>} 
+      {contentReviewPage && <CmsHomeReleaseReview key={`${contentReviewPage.id}:${contentReviewPage.revision}`} page={contentReviewPage} onClose={() => setContentReviewPage(null)} onPublished={async updated => { setContentReviewPage(null); setPublishNotice(releaseNotice('页面已发布', updated)); await load(); setReloadSeq(value => value + 1); }}/>}
 
       {footerEditing && (
         <FooterModuleEditor

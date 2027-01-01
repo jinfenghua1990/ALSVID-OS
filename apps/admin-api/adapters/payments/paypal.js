@@ -158,7 +158,7 @@ function createPayPalAdapter({ fetchImpl } = {}) {
       if (!res.ok || !res.data?.id) {
         throw adapterError(`PayPal 退款失败：HTTP ${res.status}`, 502);
       }
-      return { refundId: res.data.id, status: res.data.status || 'COMPLETED' };
+      return { refundId: res.data.id, status: res.data.status || 'PENDING' };
     },
   };
 }

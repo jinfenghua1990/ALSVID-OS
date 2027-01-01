@@ -93,12 +93,12 @@ export default function PublicationDialog({ product, onClose, onChanged, embedde
         const saved = await saveDraft();
         const published = await api.publishProductPublication(product.id, { revision: saved.revision });
         setRecord(published);
-        setMessage(published.storefrontRevalidate?.ok?'已发布且前台缓存已刷新，商品详情页现在对访客可见。':'发布版本已写入，但前台缓存刷新未确认（'+(published.storefrontRevalidate?.reason||'未知原因')+'）：访客可能仍看到旧版，不能判定已上线。');
+        setMessage(published.storefrontRevalidate?.ok?'已发布且前台缓存已刷新，请核对访客实际看到的商品详情页。':'发布版本已写入，但前台缓存刷新未确认（'+(published.storefrontRevalidate?.reason||'未知原因')+'）：访客可能仍看到旧版，不能判定已上线。');
         onChanged?.();
       } else {
         const unpublished = await api.unpublishProductPublication(product.id, { revision: record?.revision ?? 0 });
         setRecord(unpublished);
-        setMessage(unpublished.storefrontRevalidate?.ok?'已下架且前台缓存已刷新，商品详情页不再对访客开放。':'下架版本已写入，但前台缓存刷新未确认（'+(unpublished.storefrontRevalidate?.reason||'未知原因')+'）：访客可能仍能看到，不能判定已下线。');
+        setMessage(unpublished.storefrontRevalidate?.ok?'已下架且前台缓存已刷新，请核对访客是否仍能访问商品详情页。':'下架版本已写入，但前台缓存刷新未确认（'+(unpublished.storefrontRevalidate?.reason||'未知原因')+'）：访客可能仍能看到，不能判定已下线。');
         onChanged?.();
       }
     } catch (reason) {

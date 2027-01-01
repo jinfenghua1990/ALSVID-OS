@@ -79,7 +79,10 @@ test('unconfigured database is degraded, not healthy', async () => {
   assert.equal(r.statusCode, 503);
 });
 
-test('hung database probe times out fast instead of hanging liveness', async () => {
+test('hung database probe times out fast instead of hanging liveness', async t => {
+  // The standalone runner has no HTTP listener to keep the unref'ed probe alive.
+  const listener = setTimeout(() => {}, 2000);
+  t.after(() => clearTimeout(listener));
   const health = createHealth({
     pgService: { health: () => new Promise(() => {}) },
     objectStorage: {},

@@ -191,8 +191,17 @@ export function stripDuplicateModelSection(html: string): string {
 // 首页只展示四款整车（H02）：快照自带的配件商品区（水壶架/车筐/货架等
 // 六张商品卡）不再出现在访客首页，配件入口保留在导航与 /accessories 页。
 // 草稿/审核预览保留快照原样供运营核对，与重复车型区同一口径。
+// 三语快照的配件区标记不完全一致（英语版 class 在 id 前、哈希类名随发布
+// 变化），故 id / data 属性 / *_accessories 类名任一命中即剥，且剥净全部
+// 区块而非只剥第一个，避免某语言残留配件卡。
+const ACCESSORY_SECTION = /<section\b[^>]*(?:\bid\s*=\s*(?:"accessories"|'accessories')|\bdata-home-accessory-collection(?:\s*=\s*(?:"[^"]*"|'[^']*'))?|\bclass\s*=\s*(?:"(?:[^"]*\s)?(?:[A-Za-z0-9_-]+_)?accessories(?:\s[^"]*)?"|'(?:[^']*\s)?(?:[A-Za-z0-9_-]+_)?accessories(?:\s[^']*)?'))[^>]*>/i;
 export function stripHomepageAccessorySection(html: string): string {
-  return stripSection(html, /<section\b[^>]*(?:\bid\s*=\s*(?:"accessories"|'accessories')|\bdata-home-accessory-collection(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)[^>]*>/i);
+  let next = html;
+  for (;;) {
+    const stripped = stripSection(next, ACCESSORY_SECTION);
+    if (stripped === next) return next;
+    next = stripped;
+  }
 }
 
 // 访客正式版首页：装修首屏（H01）在快照上方，快照图片都在首屏之下。

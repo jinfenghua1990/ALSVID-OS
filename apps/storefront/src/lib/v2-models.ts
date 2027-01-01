@@ -1,0 +1,144 @@
+// 全新设计版（v2）车型目录：与原版并存，不覆盖原版路由。
+// 原版：/[locale]、/[locale]/e-bikes/[slug]
+// 新版：/[locale]/v2、/[locale]/v2/e-bikes/[slug]
+// 车型 slug 与图片口径与首页 ModelShowcase 一致（A1=X7 目录图、L1=X8 蓝目录图、
+// A1 Ultra=灰紫 KV、L1 Pro=X5 黑），价格/参数不在此写死，运行时读已发布商品数据。
+
+export type V2Locale = 'de' | 'en' | 'zh';
+export type V2ModelKey = 'a1' | 'l1' | 'a1Ultra' | 'l1Pro';
+
+export interface V2Model {
+  key: V2ModelKey;
+  name: string;
+  slug: string;
+  aliases: string[];
+  image: string;
+  heroImage: string;
+  dark: boolean;
+  tagline: Record<V2Locale, string>;
+}
+
+export const V2_MODELS: V2Model[] = [
+  {
+    key: 'a1',
+    name: 'A1',
+    slug: 'carbon-e-bike-klapprad-a1',
+    aliases: ['a1'],
+    image: '/api/catalog/products/p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d/images/01a23c93-2aec-7fca-a181-9eaf9352a2c5',
+    heroImage: '/products/fc1/side-hero.png',
+    dark: false,
+    tagline: {
+      de: 'Der kompakte Einstieg ins Carbon-Faltrad',
+      en: 'The compact entry into carbon folding',
+      zh: '碳纤维折叠的紧凑入门款',
+    },
+  },
+  {
+    key: 'l1',
+    name: 'L1',
+    slug: 'carbon-e-bike-klapprad-l1',
+    aliases: ['l1'],
+    image: '/api/catalog/products/01a1cfb5-89c8-733d-81a5-fb4f1948c84e/images/01a23c94-4d02-7611-8d3e-1ce7942322aa',
+    heroImage: '/products/fc2/side-studio-1536.webp',
+    dark: false,
+    tagline: {
+      de: 'Leicht und wendig für die Stadt',
+      en: 'Light and nimble for the city',
+      zh: '轻巧灵活的城市款',
+    },
+  },
+  {
+    key: 'a1Ultra',
+    name: 'A1 Ultra',
+    slug: 'carbon-e-bike-klapprad-a1-ultra',
+    aliases: ['a1-ultra'],
+    image: '/images/a1-ultra/a1-ultra-side-transparent-4k.png',
+    heroImage: '/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg',
+    dark: false,
+    tagline: {
+      de: 'Das Flaggschiff mit Tiefeinstieg',
+      en: 'The flagship with low-step frame',
+      zh: '低跨点旗舰款',
+    },
+  },
+  {
+    key: 'l1Pro',
+    name: 'L1 Pro',
+    slug: 'carbon-e-bike-klapprad-mittelmotor-l1-pro',
+    aliases: ['l1-pro'],
+    image: '/products/l1-pro/hero-black.webp',
+    heroImage: '/products/l1-pro/hero-purple.webp',
+    dark: true,
+    tagline: {
+      de: 'Mittelmotor-Power für längere Strecken',
+      en: 'Mid-motor power for longer rides',
+      zh: '中置电机，长距离更从容',
+    },
+  },
+];
+
+export function resolveV2Model(slug: string): V2Model | null {
+  const normalized = String(slug || '').trim().toLowerCase();
+  return V2_MODELS.find((model) => model.slug === normalized || model.aliases.includes(normalized)) || null;
+}
+
+export function v2HomePath(locale: V2Locale): string {
+  return `/${locale}/v2`;
+}
+
+export function v2ProductPath(locale: V2Locale, slug: string): string {
+  return `/${locale}/v2/e-bikes/${encodeURIComponent(slug)}`;
+}
+
+export function classicHomePath(locale: V2Locale): string {
+  return `/${locale}`;
+}
+
+export function classicProductPath(locale: V2Locale, slug: string): string {
+  return `/${locale}/e-bikes/${encodeURIComponent(slug)}`;
+}
+
+export interface V2Spec {
+  label: string;
+  value: string;
+}
+
+// 大数字带只挑已发布参数里带数字的短值，最多 4 项；没有就返回空，
+// 页面回落到全系共同已发布口径，绝不编造单车参数。
+export function pickCoreSpecs(specifications: V2Spec[] | undefined, limit = 4): V2Spec[] {
+  if (!Array.isArray(specifications)) return [];
+  const seen = new Set<string>();
+  const picked: V2Spec[] = [];
+  for (const row of specifications) {
+    const label = String(row?.label || '').trim();
+    const value = String(row?.value || '').trim();
+    if (!label || !value || value.length > 28 || !/\d/.test(value)) continue;
+    const dedupeKey = label.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    picked.push({ label, value });
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
+
+export interface V2Price {
+  currency: string;
+  unitPrice: string;
+}
+
+// 最低已发布价（主货币单位字符串）；无有效报价返回 null，页面显示询价口径。
+export function lowestPrice(prices: V2Price[] | undefined): V2Price | null {
+  if (!Array.isArray(prices)) return null;
+  let best: V2Price | null = null;
+  let bestAmount = Number.POSITIVE_INFINITY;
+  for (const price of prices) {
+    const amount = Number(price?.unitPrice);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    if (amount < bestAmount) {
+      bestAmount = amount;
+      best = { currency: price.currency || 'EUR', unitPrice: String(price.unitPrice) };
+    }
+  }
+  return best;
+}

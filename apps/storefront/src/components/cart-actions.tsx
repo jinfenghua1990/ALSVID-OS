@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Locale, Offer, ProductAvailability } from '@/lib/alsvid-api';
 import { UI } from '@/lib/ui-text';
 import { defaultShippingAddress, deliveryFromSavedAddress, type SavedShippingAddress } from '@/lib/saved-address.mjs';
-import { withCartLock, MergeConflict, type MergeReview, mergeOwnerCart, saveGuestChanges, cartLineKey, cartLineState, catalogLineMissing, matchesSubmittedCart, clearPendingGuestRequest, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
+import { ownerCartUrl, withCartLock, MergeConflict, type MergeReview, mergeOwnerCart, saveGuestChanges, cartLineKey, cartLineState, catalogLineMissing, matchesSubmittedCart, clearPendingGuestRequest, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { openCartDrawerEvent } from './cart-drawer';
 import { uuidv7 } from '@/lib/uuid';
 import { currencyMajor, currencyMinor } from '@/lib/format';
@@ -135,7 +135,7 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
       if(freshAvailable!==true)throw new Error('unavailable');
       if(!auth.ok&&auth.status!==401&&auth.status!==403)throw new Error('auth unavailable');
       const user=auth.ok?(await auth.json())?.user:null;
-      const serverCart=user?.role==='owner'?await data(await fetch('/api/portal/storefront/cart',{cache:'no-store',signal:orderRequestSignal()})):null;
+      const serverCart=user?.role==='owner'?await data(await fetch(ownerCartUrl(String(user.id)),{cache:'no-store',signal:orderRequestSignal()})):null;
       if(user?.role==='owner'&&(!Array.isArray(serverCart?.items)||!Number.isSafeInteger(serverCart?.revision)))throw new Error('invalid cart');
       const requested:CartItem={productId,sku:selectedOffer.sku,currency:selectedOffer.currency,quantity};
       const merge=(rows:CartItem[])=>{
@@ -158,7 +158,7 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
         if(serverCart){
           // Do not clear guest items here; the existing cart-page merge flow handles them.
           const items=merge([...serverCart.items,requested]);
-          await data(await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:serverCart.revision,items}),signal:orderRequestSignal()}));
+          await data(await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccountId:String(user.id),revision:serverCart.revision,items}),signal:orderRequestSignal()}));
         }else{
           // Guest selections are local; a catalog response is not a server cart acknowledgement.
           await withCartLock(async () => saveGuestChanges(guest, combined));
@@ -378,10 +378,10 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
           }
         }
         const cart = await mergeOwnerCart(String(auth.user.id),
-          async () => data(await fetch('/api/portal/storefront/cart', { cache: 'no-store', signal: orderRequestSignal() })),
+          async () => data(await fetch(ownerCartUrl(String(auth.user.id)), { cache: 'no-store', signal: orderRequestSignal() })),
           async body => data(await fetch('/api/portal/storefront/cart', {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body), signal: orderRequestSignal(),
+            body: JSON.stringify({...body, expectedAccountId:String(auth.user.id)}), signal: orderRequestSignal(),
           })), decision);
         current = cart.items;
         setRevision(cart.revision);
@@ -432,7 +432,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
     setBusy(true); setError('');
     try {
       if (status === 'owner') {
-        const result = await data(await fetch('/api/portal/storefront/cart', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision, items: next }), signal: orderRequestSignal() }));
+        const result = await data(await fetch('/api/portal/storefront/cart', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedAccountId:accountId, revision, items: next }), signal: orderRequestSignal() }));
         setRevision(result.revision); setItems(result.items);
         notifyCartChanged();
       } else {

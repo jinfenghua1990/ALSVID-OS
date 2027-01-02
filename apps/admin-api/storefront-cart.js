@@ -1,6 +1,9 @@
 'use strict';
 const {createPool}=require('./db-pool');
 function fail(message,statusCode=400){throw Object.assign(Error(message),{statusCode})}
+function assertCartAccount(user, expected) {
+  if (expected !== undefined && expected !== String(user.id)) fail('登录账号已变化，请重新载入购物车',409);
+}
 function createStorefrontCart(url){
  const pool=createPool(url,{max:2,connectionTimeoutMillis:10000});
  async function owner(c,userId){const row=(await c.query("SELECT entity_uuid FROM app_users WHERE id=$1 AND role='owner' AND enabled FOR SHARE",[userId])).rows[0];if(!row)fail('车主账号不可用',403);return row.entity_uuid}
@@ -15,5 +18,8 @@ function createStorefrontCart(url){
   },close:()=>pool.end()
  };
 }
-function registerStorefrontCartRoutes(app,cart){for(const method of ['GET','PUT'])app.route({method,url:'/api/portal/storefront/cart',config:{portalRoles:['owner']},bodyLimit:32768,handler:async(req,reply)=>{reply.header('Cache-Control','no-store');if(!cart)return reply.code(503).send({error:'购物车服务不可用'});try{return method==='GET'?await cart.get(req.user):await cart.save(req.user,req.body||{})}catch(e){return reply.code(e.statusCode||500).send({error:e.statusCode?e.message:'购物车操作失败'})}}})}
+function registerStorefrontCartRoutes(app,cart){for(const method of ['GET','PUT'])app.route({method,url:'/api/portal/storefront/cart',config:{portalRoles:['owner']},bodyLimit:32768,handler:async(req,reply)=>{reply.header('Cache-Control','no-store');if(!cart)return reply.code(503).send({error:'购物车服务不可用'});try{
+  assertCartAccount(req.user,method==='GET'?req.query?.expectedAccountId:req.body?.expectedAccountId);
+  return method==='GET'?await cart.get(req.user):await cart.save(req.user,req.body||{});
+ }catch(e){return reply.code(e.statusCode||500).send({error:e.statusCode?e.message:'购物车操作失败'})}}})}
 module.exports={createStorefrontCart,registerStorefrontCartRoutes};

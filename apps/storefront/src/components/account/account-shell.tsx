@@ -1,4 +1,5 @@
 'use client';
+import { notifyCartChanged } from '../cart-storage';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -54,6 +55,8 @@ export function AccountShell({ locale, children }: { locale: Locale; children: R
       const status = cause instanceof ApiError ? cause.status : 0;
       setUser(null);
       setStatus(status === 401 || status === 403 ? 'guest' : 'error');
+    } finally {
+      notifyCartChanged();
     }
   }, []);
 
@@ -63,6 +66,7 @@ export function AccountShell({ locale, children }: { locale: Locale; children: R
     try { await postJson('/api/auth/logout', {}); } catch { /* 会话已失效也视为已退出 */ }
     setUser(null);
     setStatus('guest');
+    notifyCartChanged();
   };
 
   if (status === 'loading') {

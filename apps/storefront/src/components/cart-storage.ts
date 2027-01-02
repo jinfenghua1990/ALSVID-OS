@@ -52,11 +52,20 @@ export function catalogLineMissing(productStatus: number, offersStatus: number) 
 type Cart = { revision: number; items: CartLine[] };
 type Transfer = { revision: number; guest: CartLine[]; items: CartLine[] };
 
-export async function withCartLock<T>(operation: () => Promise<T>): Promise<T> {
+export function ownerCartUrl(account: string) {
+  if (!account) throw new Error('missing cart owner');
+  return '/api/portal/storefront/cart?expectedAccountId=' + encodeURIComponent(account);
+}
+
+// Web Locks serialize across tabs. The fallback only serializes this page.
+let queue: Promise<void> = Promise.resolve();
+export async function withCartLock<T>(operation: () => Promise<T> | T): Promise<T> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
-    return await navigator.locks.request(guestCartKey, operation);
+    return await navigator.locks.request(guestCartKey, async () => await operation());
   }
-  return operation();
+  const pending = queue.then(operation);
+  queue = pending.then(() => undefined, () => undefined);
+  return await pending;
 }
 
 export function saveGuestChanges(before: CartLine[], next: CartLine[]) {

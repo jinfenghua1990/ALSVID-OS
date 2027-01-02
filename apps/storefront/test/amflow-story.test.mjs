@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const globals = read('src/app/globals.css');
+const globals = read('src/app/globals.css').replaceAll('\r\n', '\n');
 const brand = read('src/app/[locale]/brand/brand-view.tsx');
 const brandPage = read('src/app/[locale]/brand/page.tsx');
 const services = read('src/app/[locale]/services/services-view.tsx');

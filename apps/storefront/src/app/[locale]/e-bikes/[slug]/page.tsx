@@ -11,7 +11,7 @@ import { StickyPurchaseBar } from '@/components/sticky-purchase-bar';
 import { HeroVisualImage, ImmersiveScene } from '@/components/immersive-scene';
 import { StarRating } from '@/components/line-icon';
 import { ProductTemplateReviewConfirm } from '@/components/product-template-review-confirm';
-import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProduct, getProductResult, getProducts, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
+import { absoluteApiUrl, getAvailability, getCmsProductTemplate, getOffers, getProductResult, getProducts, getProductTemplateReviewPreview, getStorefrontListingReviewPreview, getReviews, publicApiUrl, publicAssetUrl, type CoreLayout, type Locale, type PerformanceConfig, type PerformanceSpec, type ProductModuleBanner, type ProductModuleCopy, siteUrl } from '@/lib/alsvid-api';
 import { buildListingReviewProduct } from '@/lib/listing-review';
 import { getA1UltraStaticProduct } from '@/lib/a1-ultra-product-data';
 import { UI } from '@/lib/ui-text';
@@ -30,8 +30,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     return { title: 'ALSVID · 组件预览', robots: { index: false, follow: false }, referrer: 'no-referrer' };
   }
   const { locale, slug } = await params;
-  let product = await getProduct(slug, locale);
-  if (!product && (slug === A1_ULTRA_CANONICAL_SLUG || slug === 'a1-ultra')) {
+  const result = await getProductResult(slug, locale);
+  let product = result.data;
+  if (result.notFound && !product && (slug === A1_ULTRA_CANONICAL_SLUG || slug === 'a1-ultra')) {
     product = getA1UltraStaticProduct(locale).product;
   }
   if (!product || product.kind !== 'vehicle') return { title: 'Product unavailable', robots: { index: false, follow: false } };
@@ -86,7 +87,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
     permanentRedirect(`/${locale}/e-bikes/${A1_ULTRA_CANONICAL_SLUG}`);
   }
   const isA1Ultra = slug === A1_ULTRA_CANONICAL_SLUG;
-  let staticData = isA1Ultra && !listingReview && !product ? getA1UltraStaticProduct(locale) : null;
+  const staticData = productResult.notFound && isA1Ultra && !listingReview && !product ? getA1UltraStaticProduct(locale) : null;
   if (!product && staticData) {
     product = staticData.product;
   }

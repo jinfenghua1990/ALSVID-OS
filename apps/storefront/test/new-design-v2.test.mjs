@@ -139,3 +139,25 @@ test('v2 logo/colour/first-image/link fixes do not regress', () => {
   assert.match(read('src/app/(misc)/v2/page.tsx'), /permanentRedirect\('\/de\/v2'\)/);
   assert.match(read('src/app/[locale]/v2/e-bikes/page.tsx'), /permanentRedirect\(`\/\$\{locale\}\/v2#v2-models`\)/);
 });
+
+test('V2 only compares published EUR amounts and never guesses a currency', () => {
+  const eur = { currency: 'EUR', unitPrice: '2299.00' };
+  const excluded = [
+    { currency: 'USD', unitPrice: '2200' },
+    { currency: '', unitPrice: '1999' },
+    { unitPrice: '10' },
+    { currency: 'EUR', unitPrice: '1e2' },
+    { currency: 'EUR', unitPrice: '0.001' },
+  ];
+  assert.deepEqual(lowestPrice([...excluded, eur]), eur);
+  assert.equal(lowestPrice(excluded), null);
+  assert.deepEqual(pickCoreSpecs([{ label: 'Offset', value: 0 }]), [{ label: 'Offset', value: '0' }]);
+});
+
+test('A1 Ultra static content requires an explicit missing product, never an outage', () => {
+  for (const route of ['e-bikes', 'v2/e-bikes']) {
+    const source = read('src/app/[locale]/' + route + '/[slug]/page.tsx');
+    assert.match(source, /const staticData = productResult\.notFound &&/);
+    assert.match(source, /!productResult\.available/);
+  }
+});

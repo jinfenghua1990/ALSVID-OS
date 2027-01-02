@@ -122,7 +122,7 @@ export function pickCoreSpecs(specifications: V2Spec[] | undefined, limit = 4): 
   const picked: V2Spec[] = [];
   for (const row of specifications) {
     const label = String(row?.label || '').trim();
-    const value = String(row?.value || '').trim();
+    const value = String(row?.value ?? '').trim();
     if (!label || !value || value.length > 28 || !/\d/.test(value)) continue;
     const dedupeKey = label.toLowerCase();
     if (seen.has(dedupeKey)) continue;
@@ -144,11 +144,13 @@ export function lowestPrice(prices: V2Price[] | undefined): V2Price | null {
   let best: V2Price | null = null;
   let bestAmount = Number.POSITIVE_INFINITY;
   for (const price of prices) {
-    const amount = Number(price?.unitPrice);
+    // V2 offers and checkout currently use EUR. Do not compare or relabel other currencies.
+    if (price?.currency !== 'EUR' || !/^\d+(?:\.\d{1,2})?$/.test(price.unitPrice)) continue;
+    const amount = Number(price.unitPrice);
     if (!Number.isFinite(amount) || amount <= 0) continue;
     if (amount < bestAmount) {
       bestAmount = amount;
-      best = { currency: price.currency || 'EUR', unitPrice: String(price.unitPrice) };
+      best = { currency: price.currency, unitPrice: String(price.unitPrice) };
     }
   }
   return best;

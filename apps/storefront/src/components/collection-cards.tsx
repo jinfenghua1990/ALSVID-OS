@@ -12,10 +12,14 @@ const FALLBACK_IMAGES:Record<string,string>={'carbon-e-bike-klapprad-a1':'/produ
 // 同一车型和语言只共享进行中的请求，完成后不保留价格和库存。
 const purchaseCache=new Map<string,Promise<{offers:Offer[];stock:ProductAvailability}>>();
 const imageOf=(p:CatalogProduct)=>p.images[0]?.url||FALLBACK_IMAGES[p.slug];
-const priceOf=(p:CatalogProduct)=>{const offer=bestEuroOffer(p.prices);return offer?Number(offer.unitPrice):null};
+const displayAmount=(offer?: {unitPrice:string})=>{
+  const amount=Number(offer?.unitPrice);
+  return Number.isFinite(amount)&&amount>=0?amount:null;
+};
+const priceOf=(p:CatalogProduct)=>displayAmount(bestEuroOffer(p.prices));
 function CollectionCard({product,locale,compared,onCompare,allowCompare=true,productType='vehicle',index=99}:{product:CatalogProduct;locale:Locale;compared:boolean;onCompare:(id:string,checked:boolean)=>void;allowCompare?:boolean;productType?:'vehicle'|'part';index?:number}){
  const cardRef=useRef<HTMLElement|null>(null);
- const t=copy[locale],compareLabel=locale==='de'?'Vergleichen':locale==='en'?'Compare':'加入对比',[image,setImage]=useState(0),[variantImage,setVariantImage]=useState(''),[expanded,setExpanded]=useState(false),[offers,setOffers]=useState<Offer[]|null>(null),[stock,setStock]=useState<ProductAvailability|null>(null),[busy,setBusy]=useState(productType==='vehicle'),[error,setError]=useState(false),src=variantImage||product.images[image]?.url||FALLBACK_IMAGES[product.slug],lowest=error?undefined:bestEuroOffer(offers??product.prices),price=lowest?Number(lowest.unitPrice):null,reference=lowest?.referencePrice,href='/'+locale+(productType==='part'?'/products/':'/e-bikes/')+encodeURIComponent(product.slug);
+ const t=copy[locale],compareLabel=locale==='de'?'Vergleichen':locale==='en'?'Compare':'加入对比',[image,setImage]=useState(0),[variantImage,setVariantImage]=useState(''),[expanded,setExpanded]=useState(false),[offers,setOffers]=useState<Offer[]|null>(null),[stock,setStock]=useState<ProductAvailability|null>(null),[busy,setBusy]=useState(productType==='vehicle'),[error,setError]=useState(false),src=variantImage||product.images[image]?.url||FALLBACK_IMAGES[product.slug],lowest=error?undefined:bestEuroOffer(offers??product.prices),price=displayAmount(lowest),reference=lowest?.referencePrice,href='/'+locale+(productType==='part'?'/products/':'/e-bikes/')+encodeURIComponent(product.slug);
  const request=useRef(0);
  const loadPurchase=useCallback(async()=>{
    const seq=++request.current;

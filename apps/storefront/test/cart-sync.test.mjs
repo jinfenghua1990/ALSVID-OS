@@ -70,6 +70,12 @@ test('concurrent catalog reads share work, retries and later reads fetch fresh p
   assert.deepEqual(await load(), {price:2799,available:false});
   await assert.rejects(sharePending(cache, 'A1|de', async () => { throw Error('offline'); }));
   assert.equal(cache.size, 0);
-  assert.equal(bestEuroOffer([{currency:'USD',unitPrice:'1'}, {currency:'EUR',unitPrice:'0'},
+  assert.equal(bestEuroOffer([{currency:'USD',unitPrice:'1'}, {currency:'EUR',unitPrice:''},
     {currency:'EUR',unitPrice:'2999'}, {currency:'EUR',unitPrice:'2799'}]).unitPrice, '2799');
+});
+
+test('a published EUR zero remains visible without treating missing data as zero', () => {
+  const zero = { currency:'EUR', unitPrice:'0.00' };
+  assert.equal(bestEuroOffer([{currency:'EUR',unitPrice:'12.99'}, zero]), zero);
+  assert.equal(bestEuroOffer([{currency:'EUR',unitPrice:' '}, {currency:'EUR',unitPrice:null}]), undefined);
 });

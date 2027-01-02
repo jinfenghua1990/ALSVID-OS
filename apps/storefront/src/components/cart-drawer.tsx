@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Locale, Offer } from '@/lib/alsvid-api';
-import { cartChangedEvent, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
+import { saveGuestChanges, withCartLock, cartChangedEvent, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { displayColorCode, humanColor } from '@/lib/offer-presentation';
 import { currencyMinor } from '@/lib/format';
 
@@ -113,31 +113,37 @@ export function CartDrawer({locale}:{locale:Locale}) {
     if(busy||updating||target<0||target>100)return;
     setUpdating(key);
     try{
-      let delta=target-row.quantity;
-      // 增量记访客袋（结账合并流程统一处理）；减量先扣访客、再扣服务端。
-      const guest=readGuestCart();
-      const guestIndex=guest.findIndex(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency);
-      let serverDelta=0;
-      if(delta>=0){
-        if(guestIndex>=0)guest[guestIndex]={...guest[guestIndex],quantity:guest[guestIndex].quantity+delta};
-        else guest.push({productId:row.productId,sku:row.sku,currency:row.currency,quantity:delta});
-      }else{
-        let remaining=-delta;
-        const fromGuest=Math.min(remaining,row.guestQty);remaining-=fromGuest;
-        if(guestIndex>=0){
-          const nextQty=guest[guestIndex].quantity-fromGuest;
-          if(nextQty>0)guest[guestIndex]={...guest[guestIndex],quantity:nextQty};else guest.splice(guestIndex,1);
+      await withCartLock(async () => {
+        const delta=target-row.quantity;
+        // 增量记访客袋（结账合并流程统一处理）；减量先扣访客、再扣服务端。
+        const before=readGuestCart();
+        const guest=[...before];
+        const guestIndex=guest.findIndex(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency);
+        if ((guest[guestIndex]?.quantity ?? 0) !== row.guestQty) throw Error('cart changed');
+        let serverDelta=0;
+        if(delta>=0){
+          if(guestIndex>=0)guest[guestIndex]={...guest[guestIndex],quantity:guest[guestIndex].quantity+delta};
+          else guest.push({productId:row.productId,sku:row.sku,currency:row.currency,quantity:delta});
+        }else{
+          let remaining=-delta;
+          const fromGuest=Math.min(remaining,row.guestQty);remaining-=fromGuest;
+          if(guestIndex>=0){
+            const nextQty=guest[guestIndex].quantity-fromGuest;
+            if(nextQty>0)guest[guestIndex]={...guest[guestIndex],quantity:nextQty};else guest.splice(guestIndex,1);
+          }
+          serverDelta=-remaining;
         }
-        serverDelta=-remaining;
-      }
-      if(serverDelta!==0){
-        const cart=await json('/api/portal/storefront/cart');
-        if(!Array.isArray(cart?.items)||!Number.isSafeInteger(cart?.revision))throw new Error('invalid cart');
-        const nextItems=(cart.items as Item[]).map(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency?{...item,quantity:item.quantity+serverDelta}:item).filter(item=>item.quantity>0);
-        const response=await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:cart.revision,items:nextItems})});
-        if(!response.ok)throw new Error('update failed');
-      }
-      localStorage.setItem(guestCartKey,JSON.stringify(guest));
+        if(serverDelta!==0){
+          const cart=await json('/api/portal/storefront/cart');
+          if(!Array.isArray(cart?.items)||!Number.isSafeInteger(cart?.revision))throw new Error('invalid cart');
+          const serverRow = (cart.items as Item[]).find(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency);
+          if (serverRow?.quantity !== row.serverQty) throw Error('cart changed');
+          const nextItems=(cart.items as Item[]).map(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency?{...item,quantity:item.quantity+serverDelta}:item).filter(item=>item.quantity>0);
+          const response=await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:cart.revision,items:nextItems})});
+          if(!response.ok)throw new Error('update failed');
+        }
+        if (delta > 0 || row.guestQty) saveGuestChanges(before, guest);
+      });
       selfRefresh.current=true;
       notifyCartChanged();
       await load(true);

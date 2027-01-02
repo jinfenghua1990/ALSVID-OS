@@ -17,7 +17,7 @@ test('shell visual review uses the real three page renderers and returns no conf
 
 test('cart preview cannot initialize customer cart state; product preview skips analytics and home skips draft cookies', () => {
   assert.match(read('app/[locale]/cart/page.tsx'), /visualOnly=\{isShellReviewVisualOnly\(\)\}/);
-  assert.match(read('components/cart-actions.tsx'), /const load = async \(\) => \{\s*if \(visualOnly\) return;/);
+  assert.match(read('components/cart-actions.tsx'), /const load = async \([^)]*\) => \{\s*if \(visualOnly\) return;/);
   assert.match(read('app/[locale]/e-bikes/[slug]/page.tsx'), /<ProductPurchaseSection[^\n]+preview=\{shellVisualOnly\}/);
   assert.match(read('components/product-purchase-section.tsx'), /!preview && <ProductViewTracker/);
   assert.match(read('app/[locale]/page.tsx'), /!isShellReviewVisualOnly\(\) && \(await draftMode\(\)\)/);

@@ -150,3 +150,39 @@ test('payments.listPublicMethods exposes only READY methods without secrets; pay
     payments.setPool(null);
   }
 });
+
+test('Stripe and forwarded wallets verify the original payment, amount and currency on GET', async () => {
+  const fetchImpl = async (url, init) => {
+    assert.equal(init.method, 'GET');
+    assert.ok(url.endsWith('/v1/refunds/re_1'));
+    const data = { id: 're_1', payment_intent: 'pi_1', amount: 100, currency: 'eur', status: 'succeeded' };
+    return { ok: true, status: 200, text: async () => JSON.stringify(data) };
+  };
+  for (const create of [createStripeAdapter, createGooglePayAdapter, createApplePayAdapter, createSepaAdapter]) {
+    const adapter = create({ fetchImpl });
+    const params = { providerRefundId: 're_1', providerIntentId: 'pi_1', amountMinor: 100, currency: 'EUR', config: { secretKey: 'test' } };
+    assert.equal((await adapter.retrieveRefund(params)).status, 'succeeded');
+    for (const change of [{ providerIntentId: 'pi_other' }, { amountMinor: 101 }, { currency: 'USD' }]) {
+      await assert.rejects(adapter.retrieveRefund({ ...params, ...change }), /不匹配/);
+    }
+  }
+});
+
+test('PayPal refund lookup verifies capture link and currency before settlement', async () => {
+  const adapter = createPayPalAdapter({ fetchImpl: async (url, init) => {
+    const token = url.endsWith('/oauth2/token');
+    if (!token) {
+      assert.equal(init.method, 'GET');
+      assert.ok(url.endsWith('/v2/payments/refunds/r1'));
+    }
+    const data = token ? { access_token: 'test' } : { id: 'r1', status: 'COMPLETED',
+      amount: { value: '1.00', currency_code: 'EUR' },
+      links: [{ rel: 'up', href: 'https://api-m.sandbox.paypal.com/v2/payments/captures/c1' }] };
+    return { ok: true, status: 200, text: async () => JSON.stringify(data) };
+  } });
+  const params = { providerRefundId: 'r1', captureId: 'c1', amountMinor: 100, currency: 'EUR', config: { clientId: 'test', clientSecret: 'test' } };
+  assert.equal((await adapter.retrieveRefund(params)).status, 'COMPLETED');
+  for (const change of [{ captureId: 'other' }, { amountMinor: 200 }, { currency: 'USD' }]) {
+    await assert.rejects(adapter.retrieveRefund({ ...params, ...change }), /不匹配/);
+  }
+});

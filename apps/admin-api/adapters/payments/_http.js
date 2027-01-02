@@ -44,6 +44,10 @@ function forwardStripeGatewayMethods(delegate, label) {
       const gw = resolveGatewayStripeConfig(input.config);
       return delegate.confirmWebhook({ ...input, config: gw });
     },
+    async retrieveRefund(input) {
+      const gw = resolveGatewayStripeConfig(input.config);
+      return delegate.retrieveRefund({ ...input, config: gw });
+    },
     async refund(input) {
       const gw = resolveGatewayStripeConfig(input.config);
       return delegate.refund({ ...input, config: gw });

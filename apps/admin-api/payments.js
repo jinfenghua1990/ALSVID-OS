@@ -288,7 +288,7 @@ async function refund(provider,intentId,input){
   const lockClient=typeof pool.connect==='function'?await pool.connect():null;
   const db=lockClient||pool;
   let inTransaction=false,discard=false;
-  let intent,refundId,finish,effectiveConfig;
+  let intent,refundId,finish,effectiveConfig,request;
   try{
   if(lockClient){
     await db.query('BEGIN');
@@ -368,29 +368,48 @@ async function refund(provider,intentId,input){
   effectiveConfig=await resolveEffectiveConfig(provider,rawConfig,db);
   // Persist the request before dispatch so a timeout cannot invite a second payout with a fresh key.
   const now=Date.now();
-  if(active && (!Number.isFinite(pending.startedAt)||now-pending.startedAt>=15*60_000||now-pending.lastAttempt<30_000)){
+  if(active && now-pending.lastAttempt<30_000)fail('退款结果待核对，请间隔三十秒再查询',409);
+  if(active && !pending.providerRefundId && (!Number.isFinite(pending.startedAt)||now-pending.startedAt>=15*60_000)){
     fail('退款结果待核对，短时间内请勿重复提交，超过十五分钟请人工对账',409);
   }
+  request={...pending,refundId,returnId,amountMinor,reason,startedAt:pending?.startedAt??now,lastAttempt:now};
   await db.query(`UPDATE payment_intents SET metadata=COALESCE(metadata,'{}'::jsonb) ||
     jsonb_build_object('refundInFlight',$2::jsonb),updated_at=now() WHERE id=$1`,
-    [intent.id,JSON.stringify({refundId,returnId,amountMinor,reason,startedAt:pending?.startedAt??now,lastAttempt:now})]);
+    [intent.id,JSON.stringify(request)]);
   if(inTransaction){await db.query('COMMIT');inTransaction=false;}
   }finally{
     if(inTransaction)await db.query('ROLLBACK').catch(()=>{discard=true;});
     lockClient?.release(discard);
   }
-  const providerRes=await adapter.refund({
+  const params={
     providerIntentId:intent.provider_intent_id,
-    captureId:intent.metadata?.captureId||null,
+    captureId:request.captureId||intent.metadata?.captureId||null,
     amountMinor,
     currency:intent.currency,
     reason,
     config:effectiveConfig,
     idempotencyKey:refundId,
-  });
+  };
+  let providerRes;
+  if(request.providerRefundId){
+    if(!adapter.retrieveRefund)fail('该渠道需人工核对原退款单，请勿重复发起',409);
+    providerRes=await adapter.retrieveRefund({...params,providerRefundId:request.providerRefundId});
+    if(providerRes?.refundId!==request.providerRefundId)fail('渠道退款单号不匹配',409);
+  }else{
+    providerRes=await adapter.refund(params);
+    // Save the provider reference before ledger writes, including when settlement fails locally.
+    if(providerRes?.refundId && adapter.retrieveRefund){
+      const original=JSON.stringify(request);
+      request={...request,providerRefundId:providerRes.refundId,captureId:providerRes.captureId||params.captureId};
+      const saved=await pool.query(`UPDATE payment_intents SET metadata=jsonb_set(metadata,'{refundInFlight}',$2::jsonb),
+        updated_at=now() WHERE id=$1 AND metadata->'refundInFlight'=$3::jsonb`,
+        [intent.id,JSON.stringify(request),original]);
+      if(saved.rowCount!==1)fail('退款请求已变更，请重新核对原单',409);
+    }
+  }
   const status=String(providerRes?.status||'').toLowerCase();
   if(['failed','canceled','cancelled'].includes(status)){
-    await pool.query("UPDATE payment_intents SET metadata=metadata-'refundInFlight',updated_at=now() WHERE id=$1 AND metadata->'refundInFlight'->>'refundId'=$2",[intent.id,refundId]);
+    await pool.query("UPDATE payment_intents SET metadata=metadata-'refundInFlight',updated_at=now() WHERE id=$1 AND metadata->'refundInFlight'=$2::jsonb",[intent.id,JSON.stringify(request)]);
     fail('支付服务商退款失败或已取消，未入账',409);
   }
   if(!providerRes?.refundId||status!==(provider==='paypal'?'completed':'succeeded')){

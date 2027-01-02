@@ -30,6 +30,7 @@ function createGooglePayAdapter({ fetchImpl } = {}) {
 
     retrieveIntent: forwarded.retrieveIntent,
     confirmWebhook: forwarded.confirmWebhook,
+    retrieveRefund: forwarded.retrieveRefund,
     refund: forwarded.refund,
   };
 }

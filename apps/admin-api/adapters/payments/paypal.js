@@ -132,6 +132,23 @@ function createPayPalAdapter({ fetchImpl } = {}) {
       };
     },
 
+    async retrieveRefund({ providerRefundId, captureId, amountMinor, currency, config = {} }) {
+      const token = await getAccessToken(config, fetchImpl);
+      const res = await requestJson(baseUrl(config) + '/v2/payments/refunds/' + encodeURIComponent(providerRefundId), {
+        method: 'GET', headers: { Authorization: 'Bearer ' + token },
+      }, fetchImpl);
+      if (!res.ok) throw adapterError('PayPal 退款查询失败', 502);
+      const refund = res.data;
+      const capture = refund?.links?.find(link => link.rel === 'up')?.href;
+      const expected = baseUrl(config) + '/v2/payments/captures/' + encodeURIComponent(captureId);
+      if (!captureId || refund?.id !== providerRefundId ||
+          (capture !== expected && capture !== expected.replace('://api-m.', '://api.')) ||
+          toAmountMinor(refund.amount?.value) !== amountMinor || refund.amount?.currency_code !== currency) {
+        throw adapterError('PayPal 退款资料与原支付不匹配', 409);
+      }
+      return { refundId: refund.id, status: refund.status };
+    },
+
     async refund({ providerIntentId, captureId, amountMinor, currency, reason, config = {}, idempotencyKey }) {
       const token = await getAccessToken(config, fetchImpl);
       let targetCaptureId = String(captureId || '').trim();
@@ -158,7 +175,7 @@ function createPayPalAdapter({ fetchImpl } = {}) {
       if (!res.ok || !res.data?.id) {
         throw adapterError(`PayPal 退款失败：HTTP ${res.status}`, 502);
       }
-      return { refundId: res.data.id, status: res.data.status || 'PENDING' };
+      return { refundId: res.data.id, status: res.data.status || 'PENDING', captureId: targetCaptureId };
     },
   };
 }

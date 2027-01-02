@@ -22,13 +22,26 @@ test('multi-warehouse estimate → immutable quote → acceptance → allocation
  const { createStorefrontOrders } = require('../apps/admin-api/storefront-orders');
  const store = createStorefrontOrders();
  pool.createPool = original;
- // 204 is parked in migrations-pending until the CX23 maintenance window
- // (its presence in migrations/ changes the approved-schema hash and blocks deploy).
- const migration = name => {
-   const file = name+'.sql';
-   const dir = fs.existsSync(path.join(__dirname,'../apps/admin-api/migrations',file)) ? 'migrations' : 'migrations-pending';
-   return fs.readFileSync(path.join(__dirname,'../apps/admin-api',dir,file),'utf8');
- };
+ // Migration 204 was deleted on 2027-01-02 (a file in migrations/ changes the
+ // CX23 approved-schema hash and blocks deploy). This synthetic test adds the
+ // shipping_snapshot column inline instead of reading a migration file.
+ const migration = name => fs.readFileSync(
+   path.join(__dirname,'../apps/admin-api/migrations',name+'.sql'),'utf8');
+ const addShippingSnapshotColumn = `
+   ALTER TABLE alsvid_v2.storefront_order_quotes
+     ADD COLUMN shipping_snapshot jsonb,
+     ADD CONSTRAINT storefront_quote_shipping_snapshot_valid CHECK (
+       shipping_snapshot IS NULL OR (
+         jsonb_typeof(shipping_snapshot)='object'
+         AND shipping_snapshot ?& ARRAY['version','items','groups','amountMinor','destination','currency']
+         AND shipping_snapshot->>'version'='1'
+         AND jsonb_typeof(shipping_snapshot->'items')='array'
+         AND jsonb_array_length(shipping_snapshot->'items') BETWEEN 1 AND 50
+         AND jsonb_typeof(shipping_snapshot->'groups')='array'
+         AND jsonb_array_length(shipping_snapshot->'groups') BETWEEN 1 AND 50
+         AND (shipping_snapshot->>'amountMinor')::bigint=shipping_minor
+       ) IS TRUE
+     );`;
  // Minimal dependencies for the real quote and shipping migrations.
  await db.exec(`
  CREATE SCHEMA alsvid_v2;
@@ -77,7 +90,7 @@ test('multi-warehouse estimate → immutable quote → acceptance → allocation
  assert.equal((await store.estimateShipping(id,{items:routes.map(x=>({...x,warehouseId:'A'}))})).amountMinor,300);
  const input={id:uuidv7(),expectedRevision:0,tax:'1',shipping:'7',shippingMode:'template',estimate};
  await assert.rejects(store.quote(id,input),/迁移 204/);
- await db.exec(migration('204_storefront_quote_shipping_snapshot'));
+ await db.exec(addShippingSnapshotColumn);
  await assert.rejects(store.quote(id,{...input,shipping:'0'}),/重新测算/);
  await db.exec("INSERT INTO shipping_rate_template_versions(id,revision,warehouse_id,config) SELECT id,2,warehouse_id,config FROM shipping_rate_template_versions WHERE warehouse_id='A'");
  await assert.rejects(store.quote(id,input),/重新测算/);

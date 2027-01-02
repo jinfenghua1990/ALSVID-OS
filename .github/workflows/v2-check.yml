@@ -10,13 +10,27 @@ permissions:
   contents: read
 jobs:
   verify:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Compare CX23 schema with base and latest successful release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          release=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cx23-publish-images.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty') || release=''
+          node scripts/cx23/schema-report.mjs "$BASE_SHA" "$release" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: node --test scripts/cx23/schema-report.test.mjs
       - run: node scripts/verify-v2.mjs --install
   docker-build:
     runs-on: ubuntu-latest

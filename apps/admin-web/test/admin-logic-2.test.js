@@ -28,3 +28,10 @@ test('ledger CSV export and all-vehicle missing-params export',()=>{
  assert.match(read('src/pages/ModuleLedger.jsx'),/导出台账 CSV/);
  assert.match(read('src/pages/ListPage.jsx'),/全部车型待补参数\.csv/);
 });
+test('finance VAT summary does not display mixed legacy values or assume deductibility',()=>{
+ const s=read('src/pages/FinanceReports.jsx');
+ for (const key of ['salesNet','salesTax','purchaseNet','purchaseTax','otherNet','otherTax','otherDocs']) assert.match(s,new RegExp('r\\.'+key));
+ assert.match(s,/不显示混合税额/);
+ assert.match(s,/不代表可抵扣进项税/);
+ assert.doesNotMatch(s,/money\(r\.(net|tax), r\.currency\)/);
+});

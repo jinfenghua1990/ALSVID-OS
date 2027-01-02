@@ -30,10 +30,17 @@ export default function FinanceReports({ active = true, onOpen }) {
         {data.cashflow?.length ? <table className="table"><thead><tr><th>月份</th><th>方向</th><th>金额</th><th>笔</th></tr></thead>
           <tbody>{data.cashflow.slice(0, 24).map((r, i) => <tr key={i}><td>{r.month}</td><td>{r.direction === 'INBOUND' ? '收款' : '付款'}</td><td>{money(r.amount, r.currency)}</td><td>{r.n}</td></tr>)}</tbody></table>
           : <p className="hint">{data.cashflow === null ? '现金流读取失败，请刷新重试。' : '暂无收付款。'}</p>}{data.cashflow?.length > 24 && <p className="hint">仅显示前 24 行（共 {data.cashflow.length} 行），全量见现金流 CSV。</p>}</div>
-      <div className="card"><div className="section-title" style={{ marginTop: 0 }}>税务汇总 <span className="hint">已入账单据</span></div>
-        {data.tax?.length ? <table className="table"><thead><tr><th>月份</th><th>不含税</th><th>税额</th><th>单</th></tr></thead>
-          <tbody>{data.tax.slice(0, 24).map((r, i) => <tr key={i}><td>{r.month}</td><td>{money(r.net, r.currency)}</td><td>{money(r.tax, r.currency)}</td><td>{r.docs}</td></tr>)}</tbody></table>
-          : <p className="hint">{data.tax === null ? '税务汇总读取失败，请刷新重试。' : '暂无已入账单据。'}</p>}{data.tax?.length > 24 && <p className="hint">仅显示前 24 行（共 {data.tax.length} 行）。</p>}</div>
+    </div>
+    <div className="card" style={{ marginBottom: 16 }}>
+      <div className="section-title" style={{ marginTop: 0 }}>税务单据汇总 <span className="hint">已入账 · 分月、分币种、贷项冲减</span></div>
+      <p className="hint">供应商单据税额不代表可抵扣进项税；本表不判定免税资格、税务辖区或应纳税额，不作为正式VAT申报表。</p>
+      {data.tax?.length ? (
+        data.tax.every(r => ['salesNet','salesTax','salesDocs','purchaseNet','purchaseTax','purchaseDocs','otherNet','otherTax','otherDocs'].every(k => r[k] != null))
+          ? <div style={{ overflowX: 'auto' }}><table className="table" style={{ whiteSpace: 'nowrap' }}><thead><tr><th>月份</th><th>币种</th><th>销售未税</th><th>销项单据税额</th><th>销售单据</th><th>采购未税</th><th>供应商单据税额</th><th>采购单据</th><th>待分类未税</th><th>待分类税额</th><th>待分类单据</th></tr></thead>
+              <tbody>{data.tax.slice(0, 24).map(r => <tr key={r.month + ':' + r.currency}><td>{r.month}</td><td>{r.currency}</td><td>{money(r.salesNet, r.currency)}</td><td>{money(r.salesTax, r.currency)}</td><td>{r.salesDocs}</td><td>{money(r.purchaseNet, r.currency)}</td><td>{money(r.purchaseTax, r.currency)}</td><td>{r.purchaseDocs}</td><td>{money(r.otherNet, r.currency)}</td><td>{money(r.otherTax, r.currency)}</td><td>{r.otherDocs}</td></tr>)}</tbody></table></div>
+          : <p className="error-text" role="alert">服务器尚未提供分类税务数据，请更新后端版本；不显示混合税额。</p>
+      ) : <p className="hint">{data.tax === null ? '税务汇总读取失败，请刷新重试。' : '暂无已入账单据。'}</p>}
+      {data.tax?.length > 24 && <p className="hint">仅显示前 24 行（共 {data.tax.length} 行）。</p>}
     </div>
     <div style={{ marginBottom: 16 }}><Fold title="期间软锁 / 导出">
     <div >

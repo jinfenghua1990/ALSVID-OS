@@ -25,7 +25,7 @@ test('v2 covers exactly the four models with canonical slugs and aliases', () =>
   assert.equal(resolveV2Model(''), null);
   // 颜色真相：A1 Ultra 灰紫 KV、L1 Pro X5 紫 ALSVID 原图，不用绿色 X9
   assert.match(V2_MODELS[2].heroImage, /a1-ultra-europe-street-kv/);
-  assert.equal(V2_MODELS[3].heroImage, '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c'); // l1pro-x5-purple-alsvid.webp
+  assert.equal(V2_MODELS[3].heroImage, '/products/l1-pro/hero-purple-alsvid.webp'); // l1pro-x5-purple-alsvid.webp 随仓库发布
   for (const model of V2_MODELS) {
     for (const locale of ['de', 'en', 'zh']) assert.ok(model.tagline[locale].length > 3);
   }
@@ -111,20 +111,21 @@ test('v2 logo/colour/first-image/link fixes do not regress', () => {
     if (model.key !== 'a1Ultra') assert.equal(model.image, model.heroImage, model.key);
     assert.equal(model.dark, false, model.key);
   }
-  assert.equal(V2_MODELS[3].image, '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c');
-  // A1/L1/L1 Pro 卡片图与首图均为素材库 public/published 的 ALSVID 原图，
-  // 经同源 model-media 公开路由按素材 id 取图（a1-x7-black / l1-x8-blue /
-  // l1pro-x5-purple）。旧 api.alsvidbike.com/api/media/originals 路由不存在，
-  // 三图全破，禁止回归。
+  assert.equal(V2_MODELS[3].image, '/products/l1-pro/hero-purple-alsvid.webp');
+  // A1/L1 卡片图与首图为素材库 public/published 的 ALSVID 原图，经同源
+  // model-media 公开路由按素材 id 取图（a1-x7-black / l1-x8-blue，线上
+  // 实测 200）。L1 Pro 同批素材 01a2d430-... 线上实测 404「素材不存在」，
+  // 改随仓库发布 hero-purple-alsvid.webp，禁止再引用该破素材 id。
+  // 旧 api.alsvidbike.com/api/media/originals 路由不存在，禁止回归。
   assert.deepEqual(
     [V2_MODELS[0].image, V2_MODELS[1].image, V2_MODELS[3].image],
     [
       '/api/public/model-media/01a2d42f-1586-726b-bb9f-c90a0de73ceb',
       '/api/public/model-media/01a2d42f-9acf-7e77-bfd6-1534c3708a0b',
-      '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c',
+      '/products/l1-pro/hero-purple-alsvid.webp',
     ],
   );
-  for (const model of V2_MODELS) assert.doesNotMatch(model.image + model.heroImage, /api\.alsvidbike\.com|media\/originals/);
+  for (const model of V2_MODELS) assert.doesNotMatch(model.image + model.heroImage, /api\.alsvidbike\.com|media\/originals|01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c/);
   // 同源 /api/public/** 必须在 next/image localPatterns 放行，否则优化器 400 破图
   const nextConfig = read('next.config.ts');
   assert.match(nextConfig, /pathname: '\/api\/public\/\*\*'/);

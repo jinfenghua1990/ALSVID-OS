@@ -106,11 +106,13 @@ const copy = {
 // 四款卡片图必须与车型对版：A1=X7、L1=X8 蓝、A1 Ultra=灰紫 KV、L1 Pro=X5 紫 ALSVID 原图。
 // A1/L1 先引用详情页同款目录图（工厂原图，车型正确）；加工好的统一画布 WebP
 // 上传后台素材库后，再换成 /api/public/home-media/<id>（见图片加工替换报告）。
+// L1 Pro 素材库同图素材线上 404，改用随仓库发布的 hero-purple-alsvid.webp
+// （app/products 下路由出图，见 image-data.ts）；hero-purple.webp 是 Q.ik 字样勿用。
 const models = [
   { key: 'a1', name: 'A1', slug: 'carbon-e-bike-klapprad-a1', image: '/api/catalog/products/p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d/images/01a23c93-2aec-7fca-a181-9eaf9352a2c5' },
   { key: 'l1', name: 'L1', slug: 'carbon-e-bike-klapprad-l1', image: '/api/catalog/products/01a1cfb5-89c8-733d-81a5-fb4f1948c84e/images/01a23c94-4d02-7611-8d3e-1ce7942322aa' },
   { key: 'a1Ultra', name: 'A1 Ultra', slug: 'carbon-e-bike-klapprad-a1-ultra', image: '/images/a1-ultra/a1-ultra-side-transparent-4k.png' },
-  { key: 'l1Pro', name: 'L1 Pro', slug: 'carbon-e-bike-klapprad-mittelmotor-l1-pro', image: '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c' },
+  { key: 'l1Pro', name: 'L1 Pro', slug: 'carbon-e-bike-klapprad-mittelmotor-l1-pro', image: '/products/l1-pro/hero-purple-alsvid.webp' },
 ] as const;
 
 export function ModelShowcase({ locale }: { locale: Locale }) {

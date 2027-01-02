@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
@@ -41,12 +42,27 @@ test('detail: color cards and big-number core specs, no invented values', () => 
 });
 
 test('block 1 fixes: L1 Pro purple ALSVID image, hero placeholder, video pause toggle', () => {
-  const l1ProImage = '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c';
+  // L1 Pro 素材库同图素材 01a2d430-... 线上 404「素材不存在」，改随仓库
+  // 发布 hero-purple-alsvid.webp（路由出图）；三处必须同图，且禁止回归
+  // 破素材 id 与 Q.ik 字样的 hero-black.webp / hero-purple.webp。
+  const l1ProImage = '/products/l1-pro/hero-purple-alsvid.webp';
   const cards = read('src/components/collection-cards.tsx');
   for (const source of [showcase, cards, gallery]) {
     assert.ok(source.includes(l1ProImage));
-    assert.doesNotMatch(source, /hero-black|hero-purple/);
+    assert.doesNotMatch(source, /01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c/);
+    assert.doesNotMatch(source, /\/products\/l1-pro\/hero-(black|purple)\.webp/);
   }
+  // 内嵌原图字节锁定：解码后必须是那张 X5 紫 ALSVID WebP（md5 固定），
+  // 路由必须以 image/webp 出图，避免换图/截断后静默破图。
+  const imageData = read('src/app/products/l1-pro/hero-purple-alsvid.webp/image-data.ts');
+  const base64 = [...imageData.matchAll(/'([A-Za-z0-9+/=]{40,})'/g)].map((m) => m[1]).join('');
+  const bytes = Buffer.from(base64, 'base64');
+  assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
+  assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
+  assert.equal(createHash('md5').update(bytes).digest('hex'), '4f7b173099b593e10876c5b4dcda0d88');
+  const imageRoute = read('src/app/products/l1-pro/hero-purple-alsvid.webp/route.ts');
+  assert.match(imageRoute, /'Content-Type': 'image\/webp'/);
+  assert.match(imageRoute, /status: 304/);
   assert.doesNotMatch(showcase + globals, /showcase-model-card--dark/);
   // 目录图加载失败时切兜底图，不留破图图标
   assert.match(gallery, /markFailed\(current\.url\)/);

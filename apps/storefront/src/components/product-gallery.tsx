@@ -13,7 +13,7 @@ const labels = {
 export function ProductGallery({ images, title, locale, productId, style = 'standard', priority = true }: { priority?: boolean; images: CatalogProduct['images']; title: string; locale: Locale; productId:string; style?: 'standard' | 'immersive' | 'mosaic' | 'columns' }) {
   const [active, setActive] = useState(0);
   const [variantImages,setVariantImages]=useState<CatalogProduct['images']|null>(null);
-  const fallbackByTitle=/a1 ultra/i.test(title)?[{id:'local-a1u',url:'/images/a1-ultra/a1-ultra-studio-kv-4k.jpg'}]:/l1 pro/i.test(title)?[{id:'local-l1p',url:'/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c'}]:/\bl1\b/i.test(title)?[{id:'local-l1',url:'/products/fc2/side-studio-1536.webp'}]:/\ba1\b/i.test(title)?[{id:'local-a1',url:'/products/fc1/side-transparent.png'}]:[];
+  const fallbackByTitle=/a1 ultra/i.test(title)?[{id:'local-a1u',url:'/images/a1-ultra/a1-ultra-studio-kv-4k.jpg'}]:/l1 pro/i.test(title)?[{id:'local-l1p',url:'/products/l1-pro/hero-purple-alsvid.webp'}]:/\bl1\b/i.test(title)?[{id:'local-l1',url:'/products/fc2/side-studio-1536.webp'}]:/\ba1\b/i.test(title)?[{id:'local-a1',url:'/products/fc1/side-transparent.png'}]:[];
   const [failedUrls,setFailedUrls]=useState<ReadonlySet<string>>(new Set());
   const markFailed=(url:string)=>setFailedUrls(prev=>prev.has(url)?prev:new Set(prev).add(url));
   const rawImages=variantImages?.length?variantImages:(images?.length?images:fallbackByTitle);

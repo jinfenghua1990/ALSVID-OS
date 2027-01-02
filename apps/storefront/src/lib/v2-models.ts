@@ -3,9 +3,13 @@
 // 新版：/[locale]/v2、/[locale]/v2/e-bikes/[slug]
 // 车型 slug 与图片口径：卡片图与产品页首图必须是同一辆车、同一颜色
 // （A1=X7 黑、L1=X8 蓝、A1 Ultra=灰紫 KV、L1 Pro=X5 紫；除 Ultra 外均为
-// 车架 ALSVID 原图，已上传素材库 public/published，经同源
-// /api/public/model-media/<素材id> 公开路由取图；勿再拼
-// api.alsvidbike.com/api/media/originals/... —— 后台无此路由，三图全破）。
+// 车架 ALSVID 原图。A1/L1 已上传素材库 public/published，经同源
+// /api/public/model-media/<素材id> 公开路由取图（线上实测 200）；
+// L1 Pro 同批素材 01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c 线上实测 404
+// 「素材不存在」（未满足 public+published 或已不存在），改随仓库发布
+// /products/l1-pro/hero-purple-alsvid.webp（app/products 下路由出图），
+// 不再依赖素材状态；勿再拼 api.alsvidbike.com/api/media/originals/...
+// —— 后台无此路由。仓库 hero-purple.webp 是 Q.ik 字样，禁止顶替）。
 // 禁止再用 fc1 绿车（Ultra 车型）充 A1、fc2 亮紫充 L1
 // （X8 无紫色）、hero-black 充 L1 Pro（颜色真相为紫）。
 // 价格/参数不在此写死，运行时读已发布商品数据。
@@ -78,8 +82,8 @@ export const V2_MODELS: V2Model[] = [
     name: 'L1 Pro',
     slug: 'carbon-e-bike-klapprad-mittelmotor-l1-pro',
     aliases: ['l1-pro'],
-    image: '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c',
-    heroImage: '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c',
+    image: '/products/l1-pro/hero-purple-alsvid.webp',
+    heroImage: '/products/l1-pro/hero-purple-alsvid.webp',
     dark: false,
     heroFit: 'contain',
     tagline: {

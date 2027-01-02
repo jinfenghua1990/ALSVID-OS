@@ -33,7 +33,7 @@ export default async function V2ProductPage({ params }: Props) {
 
   const productResult = await getProductResult(model.slug, locale);
   let product = productResult.data;
-  let staticData = !product && model.key === 'a1Ultra' ? getA1UltraStaticProduct(locale) : null;
+  const staticData = productResult.notFound && !product && model.key === 'a1Ultra' ? getA1UltraStaticProduct(locale) : null;
   if (!product && staticData) product = staticData.product;
   // API 故障不能当 404（与原版详情页同口径）。
   if (!product && !productResult.available) throw new Error('Product data temporarily unavailable');

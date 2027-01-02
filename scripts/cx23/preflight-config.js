@@ -2,9 +2,23 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+// Windows stat does not expose Unix execute bits. For repository-only checks
+// use the Git index that Linux CI checks out. Host checks always use stat.
+function repositoryExecutables() {
+  const git = spawnSync('git', ['ls-files', '--stage', '-z', '--', '.'], {
+    cwd: __dirname, encoding: 'utf8', windowsHide: true,
+  });
+  if (git.status !== 0) return new Set();
+  return new Set(git.stdout.split('\0').filter(row => /^100755 [a-f0-9]+ 0\t/.test(row))
+    .map(row => row.split('\t')[1]));
+}
 
 function validateCx23ComposeConfig(config, options = {}) {
   const { checkHostFiles = true } = options;
+  const indexed = process.platform === 'win32' && !checkHostFiles ? repositoryExecutables() : null;
+  const executable = file => indexed ? indexed.has(path.relative(__dirname, file)) : Boolean(fs.statSync(file).mode & 0o111);
   const errors = [];
   const passes = [];
   const fail = message => errors.push(message);
@@ -102,9 +116,9 @@ function validateCx23ComposeConfig(config, options = {}) {
   const backupDockerfileText = fs.existsSync(backupDockerfile) ? fs.readFileSync(backupDockerfile, 'utf8') : '';
   if (!fs.existsSync(grantFile) || !fs.existsSync(backupDockerfile)
     || !fs.existsSync(verifyRolesFile) || !fs.existsSync(manifestFile) || !fs.existsSync(manifestClient)
-    || !(fs.statSync(manifestClient).mode & 0o111)
-    || !fs.existsSync(initFreshScript) || !(fs.statSync(initFreshScript).mode & 0o111)
-    || !fs.existsSync(migrateDbScript) || !(fs.statSync(migrateDbScript).mode & 0o111)
+    || !executable(manifestClient)
+    || !fs.existsSync(initFreshScript) || !executable(initFreshScript)
+    || !fs.existsSync(migrateDbScript) || !executable(migrateDbScript)
     || !backupDockerfileText.includes('/usr/local/share/alsvid/grant-restored-roles.sql')
     || !backupDockerfileText.includes('/usr/local/share/alsvid/verify-restored-roles.sql')
     || !backupDockerfileText.includes('/usr/local/share/alsvid/snapshot-manifest.sql')
@@ -121,7 +135,7 @@ function validateCx23ComposeConfig(config, options = {}) {
   ]) {
     const file = path.join(__dirname, source);
     const chmoddedInImage = ['backup-database.sh', 'backup-objects.sh', 'record-backup-state.py'].includes(source);
-    if (!fs.existsSync(file) || (!chmoddedInImage && !(fs.statSync(file).mode & 0o111))
+    if (!fs.existsSync(file) || (!chmoddedInImage && !executable(file))
       || !backupDockerfileText.includes(`COPY scripts/cx23/${source} /usr/local/bin/${target}`)) {
       fail(`${source} must exist and be executable in the backup image at /usr/local/bin/${target}`);
     }
@@ -130,7 +144,7 @@ function validateCx23ComposeConfig(config, options = {}) {
     fail('Restore service must invoke its dedicated backup image entrypoint');
   }
   const restoreClient = path.join(__dirname, 'restore-via-ssh.sh');
-  if (!fs.existsSync(restoreClient) || !(fs.statSync(restoreClient).mode & 0o111)) {
+  if (!fs.existsSync(restoreClient) || !executable(restoreClient)) {
     fail('Local restore client must be present and executable');
   }
 

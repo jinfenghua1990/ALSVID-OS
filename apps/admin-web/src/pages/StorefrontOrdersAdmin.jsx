@@ -194,29 +194,14 @@ export default function StorefrontOrdersAdmin({ active = true, canWrite = true, 
     if (!form?.order || busy) return;
     setBusy(true); setError('');
     try {
-      const country = String(form.country || form.order.delivery?.country || '').trim().toUpperCase();
-      const postalCode = String(form.postalCode || form.order.delivery?.postalCode || '').trim();
-      const lines = (form.order.items || []).map(item => ({
-        sku: item.sku,
-        currency: item.currency || form.order.currency,
-        quantity: Number(item.quantity),
-        unitPriceMinor: Math.round(Number(item.unitPrice) * 100),
-        warehouseId: form.warehouseId,
-        method: form.method,
-        fulfillment: 'physical',
-      }));
-      const res = await api.previewShippingRate({
-        lines,
-        destination: { country, region: '', postalCode },
-      });
-      const currency = form.order.currency || 'EUR';
-      if (!res?.totals || !(currency in res.totals)) throw Error('运费模板未匹配到该币种/线路，未按零元处理，请手动填写运费或检查模板');
-      const minor = res.totals[currency];
-      const reason = res?.groups?.[0]?.reason;
-      const reasonText = reason === 'free_threshold' ? '满足包邮门槛' : reason === 'free_sku' ? '含包邮 SKU' : '按模板计费';
-      setForm(prev => prev ? { ...prev, shipping: (minor / 100).toFixed(2), shippingEstimateNote: `已按模板测算：${money(currency, minor)}（${reasonText}）` } : prev);
+      const estimate = await post(`/api/storefront/orders/${encodeURIComponent(form.orderId)}/shipping-estimate`, {
+        items: form.routes.map(({itemId,warehouseId,method}) => ({itemId,warehouseId,method})),
+      }, '运费测算');
+      if (!Number.isSafeInteger(estimate?.amountMinor) || estimate.currency !== form.order.currency || !estimate.groups?.length) throw Error('运费测算结果无效');
+      setForm(prev => prev?.id === form.id ? { ...prev, estimate, shipping:(estimate.amountMinor/100).toFixed(2) } : prev);
     } catch (e) {
-      setError((e.message || '运费测算失败') + (/重量/.test(e.message || '') ? '（按重量计费的模板需要商品包装重量，订单行未带重量时无法自动测算，请手动填写运费）' : ''));
+      setForm(prev => prev?.id === form.id ? { ...prev,estimate:null,shipping:'' } : prev);
+      setError(e.message || '运费测算失败，请核对库存及模板');
     } finally {
       setBusy(false);
     }
@@ -225,6 +210,7 @@ export default function StorefrontOrdersAdmin({ active = true, canWrite = true, 
   // ---- 各类业务动作 ----
   const submitQuote = () => {
     const amount = v => /^\d{1,9}(?:\.\d{1,2})?$/.test(String(v ?? '').trim()) ? Number(v) : null;
+    if (form.shippingMode === 'template' && !form.estimate) { setError('请先测算运费'); return; }
     const shipping = amount(form.shipping), tax = amount(form.tax);
     if (String(form.shipping ?? '').trim().startsWith('-')) { setError('报价运费不能为负数，请填写 0 或正数（包邮填 0）'); return; }
     if (String(form.tax ?? '').trim().startsWith('-')) { setError('报价另加税费不能为负数，请填写 0 或正数'); return; }
@@ -236,7 +222,7 @@ export default function StorefrontOrdersAdmin({ active = true, canWrite = true, 
     if (subtotal > 0 && shipping + tax > subtotal && !window.confirm(`运费+税费 ${currency} ${(shipping + tax).toFixed(2)} 已超过商品小计 ${currency} ${subtotal.toFixed(2)}，请核对是否多打了 0。仍要发送？`)) return;
     if (!window.confirm(`发送报价给客户？\n商品小计 ${currency} ${subtotal.toFixed(2)} + 运费 ${currency} ${shipping.toFixed(2)} + 税费 ${currency} ${tax.toFixed(2)} = 合计 ${currency} ${total.toFixed(2)}`)) return;
     return run(() => post(`/api/storefront/orders/${encodeURIComponent(form.orderId)}/quote`, {
-      id: form.id, expectedRevision: form.expectedRevision, shipping: shipping.toFixed(2), tax: tax.toFixed(2), note: form.note,
+      id: form.id, shippingMode:form.shippingMode, estimate:form.estimate, expectedRevision: form.expectedRevision, shipping: shipping.toFixed(2), tax: tax.toFixed(2), note: form.note,
     }, '报价'), '报价');
   };
 
@@ -295,7 +281,7 @@ export default function StorefrontOrdersAdmin({ active = true, canWrite = true, 
     if (!canWrite) return null; // viewer 只读：不显示报价/预占/收款/发运写入口
     const status = order.status;
     if (['submitted', 'quoted', 'declined'].includes(status)) {
-      const defaultTpl = shippingTemplates.find(t => t.currency === order.currency) || shippingTemplates[0];
+      const templateAvailable = shippingTemplates.some(t => t.currency === order.currency);
       return <button type="button" className="shop-link is-strong" disabled={busy} onClick={() => setForm({
         type: 'quote',
         orderId: order.id,
@@ -305,15 +291,13 @@ export default function StorefrontOrdersAdmin({ active = true, canWrite = true, 
         tax: '',
         note: '',
         order,
-        warehouseId: defaultTpl?.warehouseId || warehouses[0]?.id || '',
-        method: defaultTpl?.method || 'standard',
-        country: /^[A-Za-z]{2}$/.test(String(order.delivery?.country || '').trim()) ? String(order.delivery.country).trim().toUpperCase() : (defaultTpl?.country || 'DE'),
-        postalCode: order.delivery?.postalCode || '',
-        shippingEstimateNote: '',
+        shippingMode: templateAvailable ? 'template' : 'manual',
+        estimate: null,
+        routes: (order.allocationItems || []).map(i => ({itemId:i.id,sku:i.sku,quantity:i.quantity,warehouseId:'',method:''})),
       })}>{order.quote ? '重新报价' : '填写报价'}</button>;
     }
     if (status === 'accepted') {
-      return <button type="button" className="shop-link is-strong" disabled={busy} onClick={() => setForm({ type: 'allocation', orderId: order.id, items: (order.allocationItems || []).map(i => ({ itemId: i.id, sku: i.sku, quantity: i.quantity, warehouseId: '' })) })}>预占库存</button>;
+      return <button type="button" className="shop-link is-strong" disabled={busy} onClick={() => setForm({ type: 'allocation', fixedRoutes: Boolean(order.shippingSnapshot), orderId: order.id, items: (order.allocationItems || []).map(i => ({ itemId: i.id, sku: i.sku, quantity: i.quantity, warehouseId: order.shippingSnapshot?.items.find(r => r.itemId === i.id)?.warehouseId || '' })) })}>预占库存</button>;
     }
     if (['allocated', 'partially_paid'].includes(status)) {
       return <button type="button" className="shop-link is-strong" disabled={busy} onClick={() => setForm({ type: 'payment', orderId: order.id, id: uuidv7(), amount: '', method: 'bank_transfer', reference: '', receivedOn: '', note: '', verified: false })}>登记收款</button>;
@@ -487,29 +471,55 @@ function Row({ label, children }) {
   return <div className="shop-form__row"><label>{label}</label>{children}</div>;
 }
 
+function ShippingGroups({snapshot,warehouses}) {
+  if (!snapshot) return null;
+  return <div role="status">{snapshot.groups.map(group => (
+    <p className="hint" key={group.templateId}>
+      {warehouses.find(w => w.id===group.warehouseId)?.name || group.warehouseId} · {group.method} ·
+      {group.lines.map(line => line.sku+' × '+line.quantity).join('、')} · {money(group.currency,group.amountMinor)}
+      {' · 模板 v'+group.templateRevision} {group.reason==='free_sku'?'指定商品包邮':group.reason==='free_threshold'?'满额包邮':''}
+    </p>
+  ))}</div>;
+}
+
 function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimateShipping, busy, actions }) {
   const patch = next => setForm({ ...form, ...next });
   const ok = (label, danger) => <button type="button" className={'btn ' + (danger ? 'danger-solid' : 'primary')} disabled={busy} onClick={actions[FORM_ACTIONS[form.type]]}>{label}</button>;
 
   if (form.type === 'quote') {
-    const methods = [...new Set(shippingTemplates.filter(t => !form.warehouseId || t.warehouseId === form.warehouseId).map(t => t.method))];
+    const template = form.shippingMode === 'template';
+    const eligible = warehouses.filter(w => ['国内仓','海外仓'].includes(w.kind) && w.businessTypes?.includes('B2C'));
+    const methods = id => [...new Set(shippingTemplates.filter(t => t.warehouseId === id && t.currency === form.order.currency).map(t => t.method))];
+    const changeRoute = (index, change) => patch({
+      routes: form.routes.map((route,i) => i === index ? { ...route,...change } : route),
+      estimate: null, shipping: '',
+    });
     return <>
-      {shippingTemplates.length > 0 && <div className="card" style={{ padding: 12, marginBottom: 10 }}>
-        <p className="hint" style={{ marginBottom: 8 }}>运费测算 · 可手动微调</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8 }}>
-          <select value={form.warehouseId || ''} onChange={e => patch({ warehouseId: e.target.value })}>
-            <option value="">发货仓库</option>
-            {warehouses.filter(w => ['国内仓', '海外仓'].includes(w.kind)).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </select>
-          <input value={form.method || ''} list="quote-shipping-methods" placeholder="配送方式" onChange={e => patch({ method: e.target.value })} />
-          <datalist id="quote-shipping-methods">{methods.map(m => <option key={m} value={m} />)}</datalist>
-          <input maxLength={2} value={form.country || ''} placeholder="ISO国家 如 DE" onChange={e => patch({ country: e.target.value.toUpperCase() })} />
-          <input value={form.postalCode || ''} placeholder="邮编" onChange={e => patch({ postalCode: e.target.value })} />
-          <button type="button" className="btn small" disabled={busy || !form.warehouseId || !form.method} onClick={estimateShipping}>自动测算运费</button>
-        </div>
-        {form.shippingEstimateNote && <p className="hint" style={{ marginTop: 6 }}>{form.shippingEstimateNote}</p>}
+      <Row label="运费来源">
+        <select disabled={busy} value={form.shippingMode} onChange={e => patch({ shippingMode:e.target.value, shipping:'', estimate:null })}>
+          <option value="template">按发货仓和模板计费</option>
+          <option value="manual">手工报价</option>
+        </select>
+      </Row>
+      {template && <div className="card" style={{ padding:12, marginBottom:10 }}>
+        <p className="hint">收货地 {form.order.delivery?.country} · {form.order.delivery?.postalCode}。同仓同配送方式合并计费，接受报价后按所选仓库预占。</p>
+        {form.routes.map((route,index) => <Row key={route.itemId} label={route.sku+' × '+route.quantity}>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+            <select aria-label={route.sku+' 发货仓库'} disabled={busy} value={route.warehouseId} onChange={e => changeRoute(index,{warehouseId:e.target.value,method:''})}>
+              <option value="">选择 B2C 仓库</option>
+              {eligible.filter(w => methods(w.id).length).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+            </select>
+            <select aria-label={route.sku+' 配送方式'} disabled={busy || !route.warehouseId} value={route.method} onChange={e => changeRoute(index,{method:e.target.value})}>
+              <option value="">选择配送方式</option>
+              {methods(route.warehouseId).map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+        </Row>)}
+        {!eligible.some(w => methods(w.id).length) && <p role="status">没有适用的仓库及运费模板，请检查物流配置或切换到手工报价。</p>}
+        <button type="button" className="btn small" disabled={busy || !form.routes.length || form.routes.some(r => !r.warehouseId || !r.method)} onClick={estimateShipping}>自动测算运费</button>
+        <ShippingGroups snapshot={form.estimate} warehouses={warehouses}/>
       </div>}
-      <Row label="运费"><input type="number" min="0" step="0.01" required value={form.shipping} onChange={e => patch({ shipping: e.target.value })} placeholder="必填，可为 0（包邮）" /></Row>
+      <Row label="运费"><input type="number" min="0" step="0.01" required readOnly={template} value={form.shipping} onChange={e => patch({ shipping: e.target.value })} placeholder={template?'请选择仓库并测算':'必填，可为 0（包邮）'} /></Row>
       <Row label="另加税费"><input type="number" min="0" step="0.01" required value={form.tax} onChange={e => patch({ tax: e.target.value })} placeholder="必填，可为 0" /></Row>
       {(() => { const subtotal = Number(form.order?.subtotalMinor || 0) / 100; const shipping = Number(form.shipping); const tax = Number(form.tax); const valid = form.shipping !== '' && form.tax !== '' && Number.isFinite(shipping) && Number.isFinite(tax) && shipping >= 0 && tax >= 0; const currency = form.order?.currency || 'EUR'; return <p className="hint" role="status">小计 {currency} {subtotal.toFixed(2)}{valid ? ` + 运费 ${shipping.toFixed(2)} + 税费 ${tax.toFixed(2)} = 合计 ${currency} ${(subtotal + shipping + tax).toFixed(2)}` : ''}</p>; })()}
       <Row label="报价说明"><input maxLength={2000} value={form.note} onChange={e => patch({ note: e.target.value })} placeholder="交期、运费口径等" /></Row>
@@ -520,9 +530,9 @@ function renderForm({ form, setForm, warehouses, shippingTemplates = [], estimat
   if (form.type === 'allocation') return <>
     {form.items.map((item, index) => (
       <Row key={item.itemId} label={`${item.sku} × ${item.quantity}`}>
-        <select value={item.warehouseId} onChange={e => patch({ items: form.items.map((x, i) => i === index ? { ...x, warehouseId: e.target.value } : x) })}>
+        <select disabled={form.fixedRoutes || busy} value={item.warehouseId} onChange={e => patch({ items: form.items.map((x, i) => i === index ? { ...x, warehouseId: e.target.value } : x) })}>
           <option value="">选择仓库</option>
-          {warehouses.filter(w => ['国内仓', '海外仓'].includes(w.kind)).map(w => <option key={w.id} value={w.id}>{w.name} · {w.kind}</option>)}
+          {warehouses.filter(w => ['国内仓', '海外仓'].includes(w.kind) && w.businessTypes?.includes('B2C')).map(w => <option key={w.id} value={w.id}>{w.name} · {w.kind}</option>)}
         </select>
       </Row>
     ))}
@@ -664,6 +674,7 @@ function OrderDetail({ order, warehouses, busy, canWrite = true, setForm, onRevi
 
       <div className="shop-trade__col">
         <h5>报价</h5>
+        <ShippingGroups snapshot={order.shippingSnapshot} warehouses={warehouses}/>
         {order.quote ? <p>运费 {money(order.currency, order.quote.shippingMinor)} · 税费 {money(order.currency, order.quote.taxMinor)} · 合计 <b>{money(order.currency, order.quote.totalMinor)}</b>{order.quote.note ? ` · ${order.quote.note}` : ''}</p> : <p className="shop-grid__muted">尚未报价</p>}
         <h5>收款记录</h5>
         {paid > 0 && <p>已登记收款合计 <b>{money(order.currency, order.paidMinor)}</b>{refunded > 0 && <> · 已退款 {money(order.currency, order.refundedMinor)}</>}</p>}

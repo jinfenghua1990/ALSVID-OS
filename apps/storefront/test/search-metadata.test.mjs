@@ -123,7 +123,14 @@ test('critical technical SEO fixes remain wired across storefront routes', () =>
   const robots = readSrc('app/robots.ts');
   assert.match(robots, /\/api\/catalog\/products\/\*\/images\//);
   assert.match(robots, /\/api\/public\/cms-media\//);
+  // 车型图 model-media 须与 home/sku/cms 同口径放行，否则 Google 抓不到三图
+  assert.match(robots, /\/api\/public\/model-media\//);
   assert.match(robots, /\/\*\/cart/);
+
+  // 同源代理白名单必须放行 model-media：后台路由已存在但代理未放行时
+  // /api/public/model-media/* 在 8091 直接 404，三图全破（2027-01-02 实测根因）
+  const proxy = readSrc('app/api/[...path]/route.ts');
+  assert.match(proxy, /\/api\\\/public\\\/model-media\\\//);
 
   const cart = readSrc('app/[locale]/cart/page.tsx');
   assert.match(cart, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false/);

@@ -45,6 +45,7 @@ const PUBLIC_RULES: Rule[] = [
   { method: 'GET', pattern: /^\/api\/public\/home-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/cms-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/sku-media\/[^/]+$/ },
+  { method: 'GET', pattern: /^\/api\/public\/model-media\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/public\/dealer-locations$/ },
   { method: 'GET', pattern: /^\/api\/public\/store-appointments\/slots$/ },
   { method: 'POST', pattern: /^\/api\/public\/store-appointments\/(book|lookup|cancel)$/ },

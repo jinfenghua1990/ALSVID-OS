@@ -15,6 +15,7 @@ const ALLOW = [
   '/api/public/cms-media/',
   '/api/public/sku-media/',
   '/api/public/home-media/',
+  '/api/public/model-media/',
 ];
 const DISALLOW = [
   '/api/',

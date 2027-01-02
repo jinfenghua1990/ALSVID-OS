@@ -10,6 +10,8 @@ function setup(t, status = 'succeeded', provider = 'stripe') {
   const state = { calls: 0, prior: null, intent, input, released: 0, tx: false };
   const result = row => ({ rows: row ? [row] : [] });
   async function query(sql, args) {
+    if (sql.includes('ORDER BY updated_at,id LIMIT 20')) return result({ id: intent.id, provider,
+      request: state.snapshot || intent.metadata.refundInFlight });
     if (sql === 'BEGIN') state.tx = true;
     else if (['COMMIT', 'ROLLBACK'].includes(sql)) state.tx = false;
     else if (sql.includes('pg_advisory_xact_lock')) assert.ok(state.tx);
@@ -132,4 +134,40 @@ test('unknown dispatch outcome without a reference stays blocked after 15 minute
   pending.lastAttempt = pending.startedAt = Date.now() - 3600000;
   await assert.rejects(s.run(), /人工对账/);
   assert.equal(s.calls, 1);
+});
+
+test('worker reconciles a known refund without initiating a second payout', async t => {
+  const s = setup(t, 'pending');
+  await assert.rejects(s.run(), /尚未确认/);
+  const pending = s.intent.metadata.refundInFlight;
+  pending.lastAttempt -= 61000;
+  const lookup = t.mock.method(payments.ADAPTERS.stripe, 'retrieveRefund', async () =>
+    ({ refundId: 'channel-1', status: 'succeeded' }));
+  assert.equal((await payments.reconcileRefunds()).settled, 1);
+  assert.equal(s.calls, 1);
+  assert.equal(lookup.mock.callCount(), 1);
+  assert.equal(s.intent.status, 'refunded');
+});
+
+test('stale worker snapshot cannot dispatch a new refund', async t => {
+  const s = setup(t, 'pending');
+  await assert.rejects(s.run(), /尚未确认/);
+  s.snapshot = s.intent.metadata.refundInFlight;
+  delete s.intent.metadata.refundInFlight;
+  const errors = [];
+  assert.equal((await payments.reconcileRefunds(info => errors.push(info))).errors, 1);
+  assert.equal(errors[0].status, 409);
+  assert.equal(s.calls, 1);
+  assert.equal(s.prior, null);
+});
+
+test('automatic checks skip unknown dispatch outcomes and leave them for review', async t => {
+  const s = setup(t, Error('timeout'));
+  await assert.rejects(s.run(), /timeout/);
+  s.intent.metadata.refundInFlight.lastAttempt -= 61000;
+  const lookup = t.mock.method(payments.ADAPTERS.stripe, 'retrieveRefund', async () => assert.fail('unexpected query'));
+  assert.equal((await payments.reconcileRefunds()).settled, 0);
+  assert.equal(lookup.mock.callCount(), 0);
+  assert.equal(s.calls, 1);
+  assert.equal(s.prior, null);
 });

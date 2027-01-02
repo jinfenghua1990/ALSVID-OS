@@ -5,13 +5,13 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Locale, Offer } from '@/lib/alsvid-api';
-import { cartChangedEvent, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
+import { ownerCartUrl, saveGuestChanges, withCartLock, cartChangedEvent, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { displayColorCode, humanColor } from '@/lib/offer-presentation';
 import { currencyMinor } from '@/lib/format';
 
 export const openCartDrawerEvent = 'alsvid:open-cart-drawer';
 type Item = { productId:string; sku:string; currency:string; quantity:number };
-type Row = Item & { title:string; colorLabel?:string; image?:string; unitPrice?:string; guestQty:number; serverQty:number };
+type Row = Item & { accountId:string; title:string; colorLabel?:string; image?:string; unitPrice?:string; guestQty:number; serverQty:number };
 const copy = {
   zh:{title:'询价袋',close:'关闭',loading:'正在读取询价袋…',empty:'询价袋是空的',browse:'浏览整车',cart:'编辑询价袋',checkout:'继续订购申请',subtotal:'商品小计',error:'询价袋读取失败，请重试。',unavailable:'商品或价格不可用',note:'非约束性订购申请；运费和税费以确认结果为准，暂不在线收款。',qty:'数量',remove:'移除',decrease:'减少数量',increase:'增加数量'},
   en:{title:'Request bag',close:'Close',loading:'Loading your request bag…',empty:'Your request bag is empty',browse:'Explore E-Bikes',cart:'Edit request bag',checkout:'Continue request',subtotal:'Items subtotal',error:'Could not load your request bag. Try again.',unavailable:'Product or price unavailable',note:'Non-binding order request; shipping and tax are subject to confirmation, no online payment.',qty:'Quantity',remove:'Remove',decrease:'Decrease quantity',increase:'Increase quantity'},
@@ -52,6 +52,7 @@ export function CartDrawer({locale}:{locale:Locale}) {
     try{
       const guestItems:Item[]=readGuestCart();
       let serverItems:Item[]=[];
+      let accountId='';
       const fetchProduct=async(id:string)=>{
         try{
           const url='/api/catalog/products/'+encodeURIComponent(id), query='?lang='+locale;
@@ -65,7 +66,8 @@ export function CartDrawer({locale}:{locale:Locale}) {
       if(auth.ok){
         const user=(await auth.json())?.user;
         if(user?.role==='owner'){
-          const cart=await json('/api/portal/storefront/cart');
+          accountId=String(user.id);
+          const cart=await json(ownerCartUrl(accountId));
           if(!Array.isArray(cart?.items))throw new Error('invalid cart');
           serverItems=cart.items;
         }
@@ -87,7 +89,7 @@ export function CartDrawer({locale}:{locale:Locale}) {
         const record=byProduct.get(item.productId);
         const offer=record?.offers.find(x=>x.sku===item.sku&&x.currency===item.currency);
         const displayColor=offer?displayColorCode(record?.product?.slug,offer.color):'';
-        return {...item,title:record?.product?.title||item.sku,colorLabel:displayColor?humanColor(displayColor,locale):undefined,image:offer?.images?.[0]?.url||record?.product?.images?.[0]?.url,unitPrice:offer?.unitPrice};
+        return {...item,accountId,title:record?.product?.title||item.sku,colorLabel:displayColor?humanColor(displayColor,locale):undefined,image:offer?.images?.[0]?.url||record?.product?.images?.[0]?.url,unitPrice:offer?.unitPrice};
       });
       if(seq===generation.current)setRows(next);
     }catch{if(seq===generation.current)setError(true)}
@@ -113,31 +115,37 @@ export function CartDrawer({locale}:{locale:Locale}) {
     if(busy||updating||target<0||target>100)return;
     setUpdating(key);
     try{
-      let delta=target-row.quantity;
-      // 增量记访客袋（结账合并流程统一处理）；减量先扣访客、再扣服务端。
-      const guest=readGuestCart();
-      const guestIndex=guest.findIndex(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency);
-      let serverDelta=0;
-      if(delta>=0){
-        if(guestIndex>=0)guest[guestIndex]={...guest[guestIndex],quantity:guest[guestIndex].quantity+delta};
-        else guest.push({productId:row.productId,sku:row.sku,currency:row.currency,quantity:delta});
-      }else{
-        let remaining=-delta;
-        const fromGuest=Math.min(remaining,row.guestQty);remaining-=fromGuest;
-        if(guestIndex>=0){
-          const nextQty=guest[guestIndex].quantity-fromGuest;
-          if(nextQty>0)guest[guestIndex]={...guest[guestIndex],quantity:nextQty};else guest.splice(guestIndex,1);
+      await withCartLock(async () => {
+        const delta=target-row.quantity;
+        // 增量记访客袋（结账合并流程统一处理）；减量先扣访客、再扣服务端。
+        const before=readGuestCart();
+        const guest=[...before];
+        const guestIndex=guest.findIndex(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency);
+        if ((guest[guestIndex]?.quantity ?? 0) !== row.guestQty) throw Error('cart changed');
+        let serverDelta=0;
+        if(delta>=0){
+          if(guestIndex>=0)guest[guestIndex]={...guest[guestIndex],quantity:guest[guestIndex].quantity+delta};
+          else guest.push({productId:row.productId,sku:row.sku,currency:row.currency,quantity:delta});
+        }else{
+          let remaining=-delta;
+          const fromGuest=Math.min(remaining,row.guestQty);remaining-=fromGuest;
+          if(guestIndex>=0){
+            const nextQty=guest[guestIndex].quantity-fromGuest;
+            if(nextQty>0)guest[guestIndex]={...guest[guestIndex],quantity:nextQty};else guest.splice(guestIndex,1);
+          }
+          serverDelta=-remaining;
         }
-        serverDelta=-remaining;
-      }
-      if(serverDelta!==0){
-        const cart=await json('/api/portal/storefront/cart');
-        if(!Array.isArray(cart?.items)||!Number.isSafeInteger(cart?.revision))throw new Error('invalid cart');
-        const nextItems=(cart.items as Item[]).map(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency?{...item,quantity:item.quantity+serverDelta}:item).filter(item=>item.quantity>0);
-        const response=await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:cart.revision,items:nextItems})});
-        if(!response.ok)throw new Error('update failed');
-      }
-      localStorage.setItem(guestCartKey,JSON.stringify(guest));
+        if(serverDelta!==0){
+          const cart=await json(ownerCartUrl(row.accountId));
+          if(!Array.isArray(cart?.items)||!Number.isSafeInteger(cart?.revision))throw new Error('invalid cart');
+          const serverRow = (cart.items as Item[]).find(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency);
+          if (serverRow?.quantity !== row.serverQty) throw Error('cart changed');
+          const nextItems=(cart.items as Item[]).map(item=>item.productId===row.productId&&item.sku===row.sku&&item.currency===row.currency?{...item,quantity:item.quantity+serverDelta}:item).filter(item=>item.quantity>0);
+          const response=await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedAccountId:row.accountId,revision:cart.revision,items:nextItems})});
+          if(!response.ok)throw new Error('update failed');
+        }
+        if (delta > 0 || row.guestQty) saveGuestChanges(before, guest);
+      });
       selfRefresh.current=true;
       notifyCartChanged();
       await load(true);

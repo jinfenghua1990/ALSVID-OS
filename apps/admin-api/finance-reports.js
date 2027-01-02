@@ -7,6 +7,32 @@
 const { createPool } = require('./db-pool');
 const { isUuidv7 } = require('./uuidv7');
 
+// 单据税额分来源展示，不能将销项与供应商税额相加作为应纳 VAT。
+// 未明确税务归属的借项/其他单据单列，不推断抵扣资格、税务辖区或免税原因。
+// 保留 net/tax/docs 原字段兼容旧调用者；仅为单据合计，不用于申报。
+const TAX_SUMMARY_SQL = `WITH classified AS (
+  SELECT to_char(d.issue_date,'YYYY-MM') AS month, d.currency, d.id,
+    CASE WHEN d.document_type IN ('CUSTOMER_INVOICE','CUSTOMER_CREDIT_NOTE') THEN 'SALE'
+         WHEN d.document_type IN ('SUPPLIER_INVOICE','SUPPLIER_CREDIT_NOTE') THEN 'PURCHASE'
+         ELSE 'OTHER' END AS side,
+    CASE WHEN d.document_type IN ('CUSTOMER_CREDIT_NOTE','SUPPLIER_CREDIT_NOTE') THEN -l.net_amount ELSE l.net_amount END AS net,
+    CASE WHEN d.document_type IN ('CUSTOMER_CREDIT_NOTE','SUPPLIER_CREDIT_NOTE') THEN -l.tax_amount ELSE l.tax_amount END AS tax
+  FROM finance_documents d JOIN finance_document_lines l ON l.document_id=d.id
+  WHERE d.status='POSTED'
+)
+SELECT month, currency, sum(net)::text AS net, sum(tax)::text AS tax, count(DISTINCT id)::int AS docs,
+  coalesce(sum(net) FILTER (WHERE side='SALE'),0)::text AS "salesNet",
+  coalesce(sum(tax) FILTER (WHERE side='SALE'),0)::text AS "salesTax",
+  count(DISTINCT id) FILTER (WHERE side='SALE')::int AS "salesDocs",
+  coalesce(sum(net) FILTER (WHERE side='PURCHASE'),0)::text AS "purchaseNet",
+  coalesce(sum(tax) FILTER (WHERE side='PURCHASE'),0)::text AS "purchaseTax",
+  count(DISTINCT id) FILTER (WHERE side='PURCHASE')::int AS "purchaseDocs",
+  coalesce(sum(net) FILTER (WHERE side='OTHER'),0)::text AS "otherNet",
+  coalesce(sum(tax) FILTER (WHERE side='OTHER'),0)::text AS "otherTax",
+  count(DISTINCT id) FILTER (WHERE side='OTHER')::int AS "otherDocs"
+FROM classified GROUP BY month,currency ORDER BY month DESC,currency`;
+
+
 function toCsv(rows, columns) {
   // 公式注入防护：以 = + - @ 开头的文本在 Excel 里会被当公式执行，前置单引号中和。
   const esc = v => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
@@ -21,13 +47,7 @@ function createFinanceReports(url, governance) {
     const [cashflow, tax, unallocated, overdue, staleDrafts, duplicates, solo, balances] = await Promise.all([
       q(`SELECT to_char(value_date,'YYYY-MM') AS month, currency, direction, sum(amount)::text AS amount, count(*)::int AS n
          FROM finance_v_payments WHERE allocation_status<>'REVERSED' GROUP BY 1,2,3 ORDER BY 1 DESC,2,3`),
-      // 贷项通知以正数保存，汇总须按负号冲减，否则税务净额被高估
-      q(`SELECT to_char(d.issue_date,'YYYY-MM') AS month, d.currency,
-           sum(CASE WHEN d.document_type LIKE '%CREDIT_NOTE' THEN -l.net_amount ELSE l.net_amount END)::text AS net,
-           sum(CASE WHEN d.document_type LIKE '%CREDIT_NOTE' THEN -l.tax_amount ELSE l.tax_amount END)::text AS tax,
-           count(DISTINCT d.id)::int AS docs
-         FROM finance_documents d JOIN finance_document_lines l ON l.document_id=d.id
-         WHERE d.status='POSTED' GROUP BY 1,2 ORDER BY 1 DESC,2`),
+      q(TAX_SUMMARY_SQL),
       q(`SELECT p.id, p.payment_number, p.direction, p.currency, p.unallocated_amount::text AS amount, p.value_date::text AS "valueDate", pa.display_name AS partner
          FROM finance_v_payments p LEFT JOIN partners pa ON pa.id=p.partner_id
          WHERE p.allocation_status IN ('UNALLOCATED','PARTIAL') AND p.unallocated_amount>0 ORDER BY p.value_date LIMIT 50`),
@@ -127,4 +147,4 @@ function registerFinanceReportRoutes(app, store, governance) {
   });
 }
 
-module.exports = { createFinanceReports, registerFinanceReportRoutes, toCsv };
+module.exports = { createFinanceReports, registerFinanceReportRoutes, toCsv, TAX_SUMMARY_SQL };

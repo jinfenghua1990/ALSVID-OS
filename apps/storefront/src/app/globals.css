@@ -1745,14 +1745,9 @@ a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visi
 /* ── Amflow 风格第二块：详情页重构（2026-12-31）──────────────────────
    大图画廊主导（桌面粘性）+ 右侧选配、底部粘性询价栏、颜色选择卡、
    参数大数字深色带、滚动叙事收边。只改呈现层：数据/询价/颜色呈现/
-   模块编号不变。含第一块小修：L1 Pro 瓷砖深底、hero 占位、视频暂停钮。 */
+   模块编号不变。含第一块小修：hero 占位、视频暂停钮。 */
 
 /* 第一块小修 */
-.showcase-model-card--dark{background:#101211}
-.showcase-model-card--dark .showcase-model-card__copy h3{color:#fff}
-.showcase-model-card--dark .showcase-model-card__copy p{color:#b9beb4}
-.showcase-model-card--dark .showcase-model-card__link{background:#fff;color:#111}
-.showcase-model-card--dark .showcase-model-card__link:hover{background:var(--action);color:var(--action-ink)}
 .showcase-hero__media{background:linear-gradient(115deg,#f2ede2 0%,#e9e4da 45%,#d8d2c2 100%)}
 .showcase-video__frame{position:relative}
 .showcase-video__toggle{position:absolute;right:clamp(16px,3vw,36px);bottom:clamp(16px,3vw,36px);display:grid;place-items:center;width:52px;height:52px;border:0;border-radius:50%;background:rgb(255 255 255/.92);color:#111;cursor:pointer;box-shadow:0 6px 24px rgb(0 0 0/.35);transition:background .18s ease,transform .18s ease}

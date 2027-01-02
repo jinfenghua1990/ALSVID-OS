@@ -103,14 +103,14 @@ const copy = {
   },
 };
 
-// 四款卡片图必须与车型对版：A1=X7、L1=X8 蓝、A1 Ultra=灰紫 KV、L1 Pro=X5 黑。
+// 四款卡片图必须与车型对版：A1=X7、L1=X8 蓝、A1 Ultra=灰紫 KV、L1 Pro=X5 紫 ALSVID 原图。
 // A1/L1 先引用详情页同款目录图（工厂原图，车型正确）；加工好的统一画布 WebP
 // 上传后台素材库后，再换成 /api/public/home-media/<id>（见图片加工替换报告）。
 const models = [
   { key: 'a1', name: 'A1', slug: 'carbon-e-bike-klapprad-a1', image: '/api/catalog/products/p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d/images/01a23c93-2aec-7fca-a181-9eaf9352a2c5' },
   { key: 'l1', name: 'L1', slug: 'carbon-e-bike-klapprad-l1', image: '/api/catalog/products/01a1cfb5-89c8-733d-81a5-fb4f1948c84e/images/01a23c94-4d02-7611-8d3e-1ce7942322aa' },
   { key: 'a1Ultra', name: 'A1 Ultra', slug: 'carbon-e-bike-klapprad-a1-ultra', image: '/images/a1-ultra/a1-ultra-side-transparent-4k.png' },
-  { key: 'l1Pro', name: 'L1 Pro', slug: 'carbon-e-bike-klapprad-mittelmotor-l1-pro', image: '/products/l1-pro/hero-black.webp' },
+  { key: 'l1Pro', name: 'L1 Pro', slug: 'carbon-e-bike-klapprad-mittelmotor-l1-pro', image: '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c' },
 ] as const;
 
 export function ModelShowcase({ locale }: { locale: Locale }) {
@@ -139,7 +139,7 @@ export function ModelShowcase({ locale }: { locale: Locale }) {
         </header>
         <div className="showcase-model-grid">
           {models.map((model) => (
-            <article className={'showcase-model-card'+(model.key==='l1Pro'?' showcase-model-card--dark':'')} key={model.key}>
+            <article className="showcase-model-card" key={model.key}>
               <Link className="showcase-model-card__media" href={`/${locale}/e-bikes/${model.slug}`} aria-label={`ALSVID ${model.name}`}>
                 <Image src={model.image} alt={`ALSVID ${model.name}`} width={900} height={640} sizes="(max-width:720px) 88vw, 44vw" />
               </Link>

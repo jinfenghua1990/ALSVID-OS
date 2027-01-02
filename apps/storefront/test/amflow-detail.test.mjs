@@ -40,9 +40,17 @@ test('detail: color cards and big-number core specs, no invented values', () => 
   assert.match(detail, /package_weight/);
 });
 
-test('block 1 fixes: L1 Pro dark tile, hero placeholder, video pause toggle', () => {
-  assert.match(showcase, /showcase-model-card--dark/);
-  assert.match(globals, /\.showcase-model-card--dark\{background:#101211\}/);
+test('block 1 fixes: L1 Pro purple ALSVID image, hero placeholder, video pause toggle', () => {
+  const l1ProImage = '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c';
+  const cards = read('src/components/collection-cards.tsx');
+  for (const source of [showcase, cards, gallery]) {
+    assert.ok(source.includes(l1ProImage));
+    assert.doesNotMatch(source, /hero-black|hero-purple/);
+  }
+  assert.doesNotMatch(showcase + globals, /showcase-model-card--dark/);
+  // 目录图加载失败时切兜底图，不留破图图标
+  assert.match(gallery, /markFailed\(current\.url\)/);
+  assert.match(cards, /setFailedSrcs/);
   assert.match(showcase, /placeholder="blur" blurDataURL=/);
   assert.match(video, /showcase-video__toggle/);
   assert.match(video, /manualPause/);

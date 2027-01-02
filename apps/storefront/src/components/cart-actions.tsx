@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Locale, Offer, ProductAvailability } from '@/lib/alsvid-api';
 import { UI } from '@/lib/ui-text';
 import { defaultShippingAddress, deliveryFromSavedAddress, type SavedShippingAddress } from '@/lib/saved-address.mjs';
-import { cartLineKey, cartLineState, catalogLineMissing, matchesSubmittedCart, clearPendingGuestRequest, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
+import { withCartLock, MergeConflict, type MergeReview, mergeOwnerCart, saveGuestChanges, cartLineKey, cartLineState, catalogLineMissing, matchesSubmittedCart, clearPendingGuestRequest, guestCartKey, notifyCartChanged, readGuestCart } from './cart-storage';
 import { openCartDrawerEvent } from './cart-drawer';
 import { uuidv7 } from '@/lib/uuid';
 import { currencyMajor, currencyMinor } from '@/lib/format';
@@ -161,7 +161,7 @@ export function CartActions({ locale, productId, productSlug, offers: rawOffers,
           await data(await fetch('/api/portal/storefront/cart',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:serverCart.revision,items}),signal:orderRequestSignal()}));
         }else{
           // Guest selections are local; a catalog response is not a server cart acknowledgement.
-          localStorage.setItem(guestCartKey,JSON.stringify(combined));
+          await withCartLock(async () => saveGuestChanges(guest, combined));
         }
         notifyCartChanged();
         trackEcomEvent({ event: 'AddToCart', productId, sku: selectedOffer.sku, currency: selectedOffer.currency });
@@ -235,6 +235,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
   const [items, setItems] = useState<CartItem[]>([]);
   const [details, setDetails] = useState<Record<string, { product: CartProduct; offers: CartOffer[] }>>({});
   const [revision, setRevision] = useState(0);
+  const [mergeReview, setMergeReview] = useState<MergeReview | null>(null);
   const [accountId, setAccountId] = useState('');
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
@@ -336,8 +337,9 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
   const qtyMessage = (raw: string) => { const kind = quantityErrorKind(raw); return kind ? t[({empty:'qtyEmpty',integer:'qtyInteger',min:'qtyMin',max:'qtyMax'} as const)[kind]] : ''; };
   const money=(cents:number,currency:string)=>currencyMinor(cents,currency,locale);
 
-  const load = async () => {
+  const load = async (decision?: { review: MergeReview; add: boolean }) => {
     if (visualOnly) return; // No account/cart reads or guest-to-owner merge in visual review.
+    setMergeReview(null);
     setLoading(true); setError('');
     try {
       if(initialOrderId){
@@ -375,22 +377,14 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
             setDelivery(current => ({ ...current, ...deliveryFromSavedAddress(defaultAddress) }));
           }
         }
-        const cart = await data(await fetch('/api/portal/storefront/cart', { cache: 'no-store', signal: orderRequestSignal() }));
+        const cart = await mergeOwnerCart(String(auth.user.id),
+          async () => data(await fetch('/api/portal/storefront/cart', { cache: 'no-store', signal: orderRequestSignal() })),
+          async body => data(await fetch('/api/portal/storefront/cart', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body), signal: orderRequestSignal(),
+          })), decision);
+        current = cart.items;
         setRevision(cart.revision);
-        const merged = new Map<string, CartItem>();
-        for (const item of [...cart.items, ...current]) {
-          const key = cartLineKey(item);
-          const previous = merged.get(key);
-          const quantity = item.quantity + (previous?.quantity || 0);
-          if (quantity > 100) throw new Error('merge_limit');
-          merged.set(key, { ...item, quantity });
-        }
-        if (merged.size > 50) throw new Error('merge_limit');
-        current = [...merged.values()];
-        if (readGuestCart().length) {
-          const result = await data(await fetch('/api/portal/storefront/cart', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision: cart.revision, items: current }), signal: orderRequestSignal() }));
-          current = result.items; setRevision(result.revision); localStorage.removeItem(guestCartKey);
-        } else current = cart.items;
       } else {
         setStatus(auth?.user ? 'ownerOnly' : 'guest');
         if(!auth?.user){
@@ -418,7 +412,10 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
         return [productId, { product, offers: mapOfferColors(product?.slug, await offersResponse.json() as Offer[]) }] as const;
       }));
       setDetails(Object.fromEntries(rows.filter(row => row !== null)));
-    } catch (cause: any) { setError(cause.message === 'merge_limit' ? t.mergeLimit : t.error); }
+    } catch (cause: any) {
+      if (cause instanceof MergeConflict) setMergeReview(cause.review);
+      setError(cause.message === 'merge_limit' ? t.mergeLimit : t.error);
+    }
     finally { setLoading(false); }
   };
 
@@ -439,7 +436,7 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
         setRevision(result.revision); setItems(result.items);
         notifyCartChanged();
       } else {
-        localStorage.setItem(guestCartKey, JSON.stringify(next)); setItems(next); notifyCartChanged();
+        await withCartLock(async () => saveGuestChanges(items, next)); setItems(next); notifyCartChanged();
       }
       const remaining = next.filter(item => cartLineKey(item) !== savedKey);
       setQuantities(previous => cartLineState(remaining, previous));
@@ -619,7 +616,13 @@ export function CartPage({ locale, initialStep = 1, initialOrderId, visualOnly =
     <h1>{step===1?flow.cart:step===2?flow.checkout:flow.complete}</h1>{step!==3&&<p className="lede">{t.note}</p>}
     {loading && <div className="flow-skeleton" role="status" aria-busy="true"><p>{t.loading}</p><span aria-hidden="true"/><span aria-hidden="true"/></div>}
     {!loading && status === 'ownerOnly' && items.length > 0 && <section className="cart-notice"><p>{t.login}</p><a className="button" href={loginHref}>{t.loginButton}</a></section>}
-    {!loading && error && <p className="cart-error" role="alert">{error} <button type="button" onClick={() => void load()}>{t.retry}</button></p>}
+    {!loading && mergeReview && <section className="cart-notice" role="alert">
+      <p>{{ zh:'账号购物车已变化，请核对数量。下列数量依次为账号、访客。', en:'Cart changed. Check quantities below (account / guest).', de:'Warenkorb geändert. Mengen prüfen (Konto / Gast).' }[locale]}</p>
+      {mergeReview.guest.map(line=><p key={cartLineKey(line)}>{line.sku} ({line.currency}) · {mergeReview.server.find(row=>cartLineKey(row)===cartLineKey(line))?.quantity ?? 0} / {line.quantity}</p>)}
+      <button type="button" onClick={()=>void load({review:mergeReview,add:false})}>{{zh:'保留账号数量，移除已提交的访客数量',en:'Keep account quantities and remove submitted guest quantities',de:'Kontomenge behalten und übermittelte Gastmenge entfernen'}[locale]}</button>
+      <button type="button" onClick={()=>void load({review:mergeReview,add:true})}>{{zh:'把访客数量加到账号',en:'Add guest quantities to account',de:'Gastmenge zum Konto hinzufügen'}[locale]}</button>
+    </section>}
+    {!loading && error && !mergeReview && <p className="cart-error" role="alert">{error} <button type="button" onClick={() => void load()}>{t.retry}</button></p>}
     {!loading && pendingGuestOrder && !success && <section className="cart-notice" aria-live="polite"><h2>{guestOrderCopy[locale].unknown}</h2><p>{flow.order}: <strong>{pendingGuestOrder.id}</strong></p><p>{guestOrderCopy[locale].recoveryCode}: <strong>{pendingGuestOrder.token}</strong></p><button className="button" type="button" disabled={busy} onClick={() => void checkPendingGuestOrder()}>{guestOrderCopy[locale].check}</button><button className="cart-view-link" type="button" disabled={busy || !pendingGuestRequest.current} onClick={() => pendingGuestRequest.current && void sendGuestOrder(pendingGuestRequest.current)}>{guestOrderCopy[locale].retrySame}</button></section>}
     {!loading && !error && status !== 'ownerOnly' && success && step === 3 && <section className="cart-success" role="status"><h2>{orderStatuses[locale][submittedStatus]||submittedStatus}</h2>{submittedStatus==='submitted'&&<p>{t.success}</p>}<p>{flow.order}: <strong>{orderId}</strong></p>{guestToken&&<p>{guestOrderCopy[locale].recoveryCode}: <strong>{guestToken}</strong></p>}{guestStorageWarning&&<p role="alert">{guestOrderCopy[locale].storageWarning}</p>}{delivery.address&&<p>{delivery.name} · {delivery.address} · {delivery.postalCode} {delivery.city} · {delivery.country}</p>}{delivery.note&&<p>{t.noteLabel}: {delivery.note}</p>}{(status==='guest'||unclaimedGuestOrder)&&<p>{guestOrderCopy[locale].note}</p>}{claimMessage&&<p role="status">{claimMessage}</p>}{unclaimedGuestOrder&&<button className="button" type="button" disabled={claimBusy} onClick={()=>void claimGuestOrder()}>{claimBusy?'…':guestOrderCopy[locale].claim}</button>}{status==='guest'&&<a className="button" href={claimLoginHref}>{locale==='de'?'Anmelden, um die Anfrage zuzuordnen':locale==='en'?'Sign in to link this request':'登录并关联此申请'}</a>}{status==='owner'&&!unclaimedGuestOrder&&<Link className="button" href={`/${locale}/account`}>{flow.orders}</Link>}</section>}
     {!loading && !error && !success && !items.length && <><section className="cart-notice cart-empty"><p>{t.empty}</p><a className="button" href={`/${locale}/e-bikes`}>{t.browse}</a></section><section className="cart-checkout cart-recovery"><h2>{guestOrderCopy[locale].recoveryTitle}</h2><form noValidate onSubmit={recoverGuestOrder}><label>{guestOrderCopy[locale].recoveryId}<input id="cart-recovery-id" aria-required="true" aria-invalid={recoveryErrors.id?true:undefined} aria-describedby={recoveryErrors.id?'cart-recovery-id-error':undefined} maxLength={36} autoComplete="off" autoCapitalize="none" spellCheck={false} value={recoveryId} onChange={event=>{setRecoveryId(event.target.value);if(recoveryErrors.id)setRecoveryErrors(current=>({...current,id:event.target.value.trim()?undefined:t.recoveryIdRequired}))}} />{recoveryErrors.id&&<small id="cart-recovery-id-error" className="cart-field-error" role="alert">{recoveryErrors.id}</small>}</label><label>{guestOrderCopy[locale].recoveryToken}<input id="cart-recovery-token" aria-required="true" aria-invalid={recoveryErrors.token?true:undefined} aria-describedby={recoveryErrors.token?'cart-recovery-token-error':undefined} maxLength={64} autoComplete="off" autoCapitalize="none" spellCheck={false} value={recoveryToken} onChange={event=>{setRecoveryToken(event.target.value);if(recoveryErrors.token)setRecoveryErrors(current=>({...current,token:/^[0-9a-f]{64}$/i.test(event.target.value.trim())?undefined:t.recoveryTokenInvalid}))}} />{recoveryErrors.token&&<small id="cart-recovery-token-error" className="cart-field-error" role="alert">{recoveryErrors.token}</small>}</label><button className="button" disabled={recoveryBusy}>{recoveryBusy?'…':guestOrderCopy[locale].recoverySubmit}</button>{recoveryError&&<p role="alert">{recoveryError}</p>}</form></section></>}

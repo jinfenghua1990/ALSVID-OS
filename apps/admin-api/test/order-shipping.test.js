@@ -54,3 +54,13 @@ test('payment requires every reservation and never permits another receipt while
  await assert.rejects(assertNoPendingPayment(c,id,{...payment,id:uuidv7()}),/线上支付/);
  await assertNoPendingPayment(c,id,payment);
 });
+
+test('migration 204 stays parked outside migrations/ until CX23 schema approval',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const api=path.join(__dirname,'..');
+ // A file in migrations/ changes the CX23 approved-schema hash and the host
+ // deploy gate rejects the release; 204 moves back only in the maintenance
+ // window that runs it and updates approved-schema.sha256 on the host.
+ assert.equal(fs.existsSync(path.join(api,'migrations','204_storefront_quote_shipping_snapshot.sql')),false);
+ assert.equal(fs.existsSync(path.join(api,'migrations-pending','204_storefront_quote_shipping_snapshot.sql')),true);
+});

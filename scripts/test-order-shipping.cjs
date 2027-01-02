@@ -22,7 +22,13 @@ test('multi-warehouse estimate → immutable quote → acceptance → allocation
  const { createStorefrontOrders } = require('../apps/admin-api/storefront-orders');
  const store = createStorefrontOrders();
  pool.createPool = original;
- const migration = name => fs.readFileSync(path.join(__dirname,'../apps/admin-api/migrations',name+'.sql'),'utf8');
+ // 204 is parked in migrations-pending until the CX23 maintenance window
+ // (its presence in migrations/ changes the approved-schema hash and blocks deploy).
+ const migration = name => {
+   const file = name+'.sql';
+   const dir = fs.existsSync(path.join(__dirname,'../apps/admin-api/migrations',file)) ? 'migrations' : 'migrations-pending';
+   return fs.readFileSync(path.join(__dirname,'../apps/admin-api',dir,file),'utf8');
+ };
  // Minimal dependencies for the real quote and shipping migrations.
  await db.exec(`
  CREATE SCHEMA alsvid_v2;

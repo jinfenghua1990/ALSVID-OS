@@ -3,7 +3,9 @@
 // 新版：/[locale]/v2、/[locale]/v2/e-bikes/[slug]
 // 车型 slug 与图片口径：卡片图与产品页首图必须是同一辆车、同一颜色
 // （A1=X7 黑、L1=X8 蓝、A1 Ultra=灰紫 KV、L1 Pro=X5 紫；除 Ultra 外均为
-// 车架 ALSVID 原图，已上传素材库 public/published，用公开直链）。
+// 车架 ALSVID 原图，已上传素材库 public/published，经同源
+// /api/public/model-media/<素材id> 公开路由取图；勿再拼
+// api.alsvidbike.com/api/media/originals/... —— 后台无此路由，三图全破）。
 // 禁止再用 fc1 绿车（Ultra 车型）充 A1、fc2 亮紫充 L1
 // （X8 无紫色）、hero-black 充 L1 Pro（颜色真相为紫）。
 // 价格/参数不在此写死，运行时读已发布商品数据。
@@ -31,8 +33,8 @@ export const V2_MODELS: V2Model[] = [
     name: 'A1',
     slug: 'carbon-e-bike-klapprad-a1',
     aliases: ['a1'],
-    image: 'https://api.alsvidbike.com/api/media/originals/A1/%E4%B8%BB%E5%9B%BE/01a2d42f-1586-726b-bb9f-c90a0de73ceb-a1-x7-black-alsvid.webp',
-    heroImage: 'https://api.alsvidbike.com/api/media/originals/A1/%E4%B8%BB%E5%9B%BE/01a2d42f-1586-726b-bb9f-c90a0de73ceb-a1-x7-black-alsvid.webp',
+    image: '/api/public/model-media/01a2d42f-1586-726b-bb9f-c90a0de73ceb',
+    heroImage: '/api/public/model-media/01a2d42f-1586-726b-bb9f-c90a0de73ceb',
     dark: false,
     heroFit: 'contain',
     tagline: {
@@ -46,8 +48,8 @@ export const V2_MODELS: V2Model[] = [
     name: 'L1',
     slug: 'carbon-e-bike-klapprad-l1',
     aliases: ['l1'],
-    image: 'https://api.alsvidbike.com/api/media/originals/L1/%E4%B8%BB%E5%9B%BE/01a2d42f-9acf-7e77-bfd6-1534c3708a0b-l1-x8-blue-alsvid.webp',
-    heroImage: 'https://api.alsvidbike.com/api/media/originals/L1/%E4%B8%BB%E5%9B%BE/01a2d42f-9acf-7e77-bfd6-1534c3708a0b-l1-x8-blue-alsvid.webp',
+    image: '/api/public/model-media/01a2d42f-9acf-7e77-bfd6-1534c3708a0b',
+    heroImage: '/api/public/model-media/01a2d42f-9acf-7e77-bfd6-1534c3708a0b',
     dark: false,
     heroFit: 'contain',
     tagline: {
@@ -76,8 +78,8 @@ export const V2_MODELS: V2Model[] = [
     name: 'L1 Pro',
     slug: 'carbon-e-bike-klapprad-mittelmotor-l1-pro',
     aliases: ['l1-pro'],
-    image: 'https://api.alsvidbike.com/api/media/originals/L1%20PRO/%E4%B8%BB%E5%9B%BE/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c-l1pro-x5-purple-alsvid.webp',
-    heroImage: 'https://api.alsvidbike.com/api/media/originals/L1%20PRO/%E4%B8%BB%E5%9B%BE/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c-l1pro-x5-purple-alsvid.webp',
+    image: '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c',
+    heroImage: '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c',
     dark: false,
     heroFit: 'contain',
     tagline: {

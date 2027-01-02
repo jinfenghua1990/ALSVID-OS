@@ -5,12 +5,9 @@ import type { NextConfig } from 'next';
 // 不要因为 new URL 抛错导致整个构建失败。
 const apiOrigin = process.env.ALSVID_API_ORIGIN || '';
 function imageRemotePatterns() {
-  // 新版车型图用素材库公开直链（api.alsvidbike.com/api/media/originals/**），
-  // 生产 ALSVID_API_ORIGIN 是内部地址 admin:8089，不含该域名，必须显式放行，
-  // 否则 next/image 会因 hostname 未配置直接报错、首图黑屏。
-  const patterns: { protocol: 'http' | 'https'; hostname: string; pathname?: string }[] = [
-    { protocol: 'https', hostname: 'api.alsvidbike.com', pathname: '/api/media/originals/**' },
-  ];
+  // 新版车型图走同源 /api/public/model-media/**（localPatterns 已放行），
+  // 不再需要跨域 remotePatterns；旧跨域拼路径路由不存在，已移除。
+  const patterns: { protocol: 'http' | 'https'; hostname: string; pathname?: string }[] = [];
   if (!apiOrigin) return patterns;
   try {
     const url = new URL(apiOrigin);

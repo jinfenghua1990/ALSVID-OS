@@ -25,7 +25,7 @@ test('v2 covers exactly the four models with canonical slugs and aliases', () =>
   assert.equal(resolveV2Model(''), null);
   // 颜色真相：A1 Ultra 灰紫 KV、L1 Pro X5 紫 ALSVID 原图，不用绿色 X9
   assert.match(V2_MODELS[2].heroImage, /a1-ultra-europe-street-kv/);
-  assert.match(V2_MODELS[3].heroImage, /l1pro-x5-purple-alsvid/);
+  assert.equal(V2_MODELS[3].heroImage, '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c'); // l1pro-x5-purple-alsvid.webp
   for (const model of V2_MODELS) {
     for (const locale of ['de', 'en', 'zh']) assert.ok(model.tagline[locale].length > 3);
   }
@@ -111,19 +111,24 @@ test('v2 logo/colour/first-image/link fixes do not regress', () => {
     if (model.key !== 'a1Ultra') assert.equal(model.image, model.heroImage, model.key);
     assert.equal(model.dark, false, model.key);
   }
-  assert.match(V2_MODELS[3].image, /l1pro-x5-purple-alsvid/);
-  // A1/L1/L1 Pro 卡片图与首图均为素材库 public/published 的 ALSVID 原图公开直链
+  assert.equal(V2_MODELS[3].image, '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c');
+  // A1/L1/L1 Pro 卡片图与首图均为素材库 public/published 的 ALSVID 原图，
+  // 经同源 model-media 公开路由按素材 id 取图（a1-x7-black / l1-x8-blue /
+  // l1pro-x5-purple）。旧 api.alsvidbike.com/api/media/originals 路由不存在，
+  // 三图全破，禁止回归。
   assert.deepEqual(
     [V2_MODELS[0].image, V2_MODELS[1].image, V2_MODELS[3].image],
     [
-      'https://api.alsvidbike.com/api/media/originals/A1/%E4%B8%BB%E5%9B%BE/01a2d42f-1586-726b-bb9f-c90a0de73ceb-a1-x7-black-alsvid.webp',
-      'https://api.alsvidbike.com/api/media/originals/L1/%E4%B8%BB%E5%9B%BE/01a2d42f-9acf-7e77-bfd6-1534c3708a0b-l1-x8-blue-alsvid.webp',
-      'https://api.alsvidbike.com/api/media/originals/L1%20PRO/%E4%B8%BB%E5%9B%BE/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c-l1pro-x5-purple-alsvid.webp',
+      '/api/public/model-media/01a2d42f-1586-726b-bb9f-c90a0de73ceb',
+      '/api/public/model-media/01a2d42f-9acf-7e77-bfd6-1534c3708a0b',
+      '/api/public/model-media/01a2d430-0828-7ae6-bfba-bd2b6c7e3c5c',
     ],
   );
-  // 公开直链域名必须在 next/image remotePatterns 放行，否则首图报错黑屏
+  for (const model of V2_MODELS) assert.doesNotMatch(model.image + model.heroImage, /api\.alsvidbike\.com|media\/originals/);
+  // 同源 /api/public/** 必须在 next/image localPatterns 放行，否则优化器 400 破图
   const nextConfig = read('next.config.ts');
-  assert.match(nextConfig, /hostname: 'api\.alsvidbike\.com', pathname: '\/api\/media\/originals\/\*\*'/);
+  assert.match(nextConfig, /pathname: '\/api\/public\/\*\*'/);
+  assert.doesNotMatch(nextConfig, /media\/originals/);
   // 首图防黑屏：目录/影棚原图 contain 浅底，摄影 KV 才 cover
   assert.deepEqual(V2_MODELS.map((m) => m.heroFit), ['contain', 'contain', 'cover', 'contain']);
   assert.match(product, /v2-product-hero--contain/);

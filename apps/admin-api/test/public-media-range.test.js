@@ -64,3 +64,23 @@ test('public home-media sends long cache + ETag and answers 304 to If-None-Match
   assert.equal(changed.statusCode, 200);
   assert.equal(changed.body, 'jpeg-bytes');
 });
+
+test('public model-media serves public/published model images by asset id', async t => {
+  const app = Fastify(); t.after(() => app.close());
+  const calls = [];
+  registerAssetLibraryRoutes(app, {
+    publicModelFile: async (id, range) => {
+      calls.push([id, range]);
+      if (id.endsWith('999')) { const e = new Error('素材不存在'); e.statusCode = 404; throw e; }
+      return { asset: { contentType: 'image/webp' }, object: { Body: Buffer.from('webp-bytes'), ContentLength: 10, ETag: '"model1"' } };
+    },
+  });
+  const id = '01a2d42f-1586-726b-bb9f-c90a0de73ceb';
+  const ok = await app.inject(`/api/public/model-media/${id}`);
+  assert.equal(ok.statusCode, 200);
+  assert.equal(ok.headers['content-type'], 'image/webp');
+  assert.equal(ok.body, 'webp-bytes');
+  const missing = await app.inject('/api/public/model-media/01a2d42f-1586-726b-bb9f-c90a0de73999');
+  assert.equal(missing.statusCode, 404);
+  assert.deepEqual(calls.map(c => c[0]), [id, '01a2d42f-1586-726b-bb9f-c90a0de73999']);
+});

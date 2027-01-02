@@ -1083,6 +1083,18 @@ function createAssetLibraryStore(url, objectStorage) {
       return { asset, object: await objectStorage.get(asset.key, range) };
     },
 
+    // 新版首页/产品页车型图：素材已 public/published，但未挂已发布 listing
+    // 设计引用，cms-media/home-media/sku-media 都会 404。只放行
+    // public+published 图片，按素材 id 同源取图。
+    async publicModelFile(id, range) {
+      if (!isUuidv7(id)) fail('素材不存在', 404);
+      const asset = (await pool.query(`SELECT object_key AS key,content_type AS "contentType" FROM media_assets
+        WHERE id=$1 AND visibility='public' AND status='published'
+          AND content_type IN ('image/jpeg','image/png','image/webp','image/avif')`, [id])).rows[0];
+      if (!asset) fail('素材不存在', 404);
+      if (!objectStorage) fail('对象存储尚未配置', 503);
+      return { asset, object: await objectStorage.get(asset.key, range) };
+    },
     async publicSkuFile(id, range) {
       if (!isUuidv7(id)) fail('素材不存在',404);
       const asset=(await pool.query("SELECT ma.object_key AS key,ma.content_type AS \"contentType\" FROM media_assets ma WHERE ma.id=$1 AND ma.visibility='public' AND ma.status='published' AND ma.content_type IN ('image/jpeg','image/png','image/webp','image/avif') AND EXISTS (SELECT 1 FROM asset_links al JOIN skus sku ON sku.code=al.target_id JOIN storefront_listing_skus ls ON ls.sku_uuid=sku.entity_uuid JOIN storefront_listings l ON l.id=ls.listing_id AND l.channel='website' AND l.published IS NOT NULL JOIN products p ON p.entity_uuid=l.product_uuid AND p.status='启用' WHERE al.asset_id=ma.id AND al.target_type='sku' AND al.channel IN ('product','storefront') AND al.role IN ('hero','gallery'))",[id])).rows[0];
@@ -1202,6 +1214,13 @@ function registerAssetLibraryRoutes(app, store) {
       const result = await store.publicHomeFile(req.params.id, publicRangeHeader(req));
       return sendPublicObject(req, reply, result, "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     } catch (error) { return publicObjectError(reply, error, 'HOME_MEDIA_READ_FAILED'); }
+  });
+  app.get('/api/public/model-media/:id', {config:{publicCatalog:true}}, async (req, reply) => {
+    if (!store) return reply.code(503).send({error:'素材库服务暂不可用'});
+    try {
+      const result = await store.publicModelFile(req.params.id, publicRangeHeader(req));
+      return sendPublicObject(req, reply, result, "default-src 'none'; sandbox");
+    } catch (error) { return publicObjectError(reply, error); }
   });
   app.get('/api/public/sku-media/:id', {config:{publicCatalog:true}}, async (req,reply)=>{
     if(!store)return reply.code(503).send({error:'素材库服务暂不可用'});

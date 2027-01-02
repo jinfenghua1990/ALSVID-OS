@@ -16,7 +16,7 @@ export function V2Home({ locale, vehicles }: { locale: Locale; vehicles: Catalog
     <main className="v2" data-design="v2-home">
       <section className="v2-hero">
         <div className="v2-hero__media">
-          <Image src="/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg" alt="ALSVID A1 Ultra" width={2048} height={1152} sizes="100vw" priority fetchPriority="high" />
+          <Image src="/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg" alt="ALSVID A1 Ultra" width={2048} height={1152} sizes="100vw" priority fetchPriority="high" placeholder="blur" blurDataURL="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNidgaGVpZ2h0PSc5Jz48cmVjdCB3aWR0aD0nMTYnIGhlaWdodD0nOScgZmlsbD0nI2U5ZTRkYScvPjwvc3ZnPg==" />
         </div>
         <div className="v2-hero__copy">
           <p className="v2-eyebrow">{t.eyebrow}</p>

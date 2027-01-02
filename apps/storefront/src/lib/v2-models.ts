@@ -1,8 +1,11 @@
 // 全新设计版（v2）车型目录：与原版并存，不覆盖原版路由。
 // 原版：/[locale]、/[locale]/e-bikes/[slug]
 // 新版：/[locale]/v2、/[locale]/v2/e-bikes/[slug]
-// 车型 slug 与图片口径与首页 ModelShowcase 一致（A1=X7 目录图、L1=X8 蓝目录图、
-// A1 Ultra=灰紫 KV、L1 Pro=X5 黑），价格/参数不在此写死，运行时读已发布商品数据。
+// 车型 slug 与图片口径：卡片图与产品页首图必须是同一辆车、同一颜色
+// （A1=X7 黑目录图、L1=X8 蓝目录图、A1 Ultra=灰紫 KV 车架 ALSVID 原图、
+// L1 Pro=X5 紫）。禁止再用 fc1 绿车（Ultra 车型）充 A1、fc2 亮紫充 L1
+// （X8 无紫色）、hero-black 充 L1 Pro（颜色真相为紫）。
+// 价格/参数不在此写死，运行时读已发布商品数据。
 
 export type V2Locale = 'de' | 'en' | 'zh';
 export type V2ModelKey = 'a1' | 'l1' | 'a1Ultra' | 'l1Pro';
@@ -15,6 +18,9 @@ export interface V2Model {
   image: string;
   heroImage: string;
   dark: boolean;
+  // 首图呈现：摄影 KV 用 cover 全幅；目录/影棚原图用 contain 整车可见，
+  // 不裁切、不压深底，避免首图黑屏/只剩局部。
+  heroFit: 'cover' | 'contain';
   tagline: Record<V2Locale, string>;
 }
 
@@ -25,8 +31,9 @@ export const V2_MODELS: V2Model[] = [
     slug: 'carbon-e-bike-klapprad-a1',
     aliases: ['a1'],
     image: '/api/catalog/products/p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d/images/01a23c93-2aec-7fca-a181-9eaf9352a2c5',
-    heroImage: '/products/fc1/side-hero.png',
+    heroImage: '/api/catalog/products/p-bfaf74b1-dde8-40fb-9ec9-feff67a6c60d/images/01a23c93-2aec-7fca-a181-9eaf9352a2c5',
     dark: false,
+    heroFit: 'contain',
     tagline: {
       de: 'Der kompakte Einstieg ins Carbon-Faltrad',
       en: 'The compact entry into carbon folding',
@@ -39,8 +46,9 @@ export const V2_MODELS: V2Model[] = [
     slug: 'carbon-e-bike-klapprad-l1',
     aliases: ['l1'],
     image: '/api/catalog/products/01a1cfb5-89c8-733d-81a5-fb4f1948c84e/images/01a23c94-4d02-7611-8d3e-1ce7942322aa',
-    heroImage: '/products/fc2/side-studio-1536.webp',
+    heroImage: '/api/catalog/products/01a1cfb5-89c8-733d-81a5-fb4f1948c84e/images/01a23c94-4d02-7611-8d3e-1ce7942322aa',
     dark: false,
+    heroFit: 'contain',
     tagline: {
       de: 'Leicht und wendig für die Stadt',
       en: 'Light and nimble for the city',
@@ -55,6 +63,7 @@ export const V2_MODELS: V2Model[] = [
     image: '/images/a1-ultra/a1-ultra-side-transparent-4k.png',
     heroImage: '/images/a1-ultra/a1-ultra-europe-street-kv-4k.jpg',
     dark: false,
+    heroFit: 'cover',
     tagline: {
       de: 'Das Flaggschiff mit Tiefeinstieg',
       en: 'The flagship with low-step frame',
@@ -66,9 +75,10 @@ export const V2_MODELS: V2Model[] = [
     name: 'L1 Pro',
     slug: 'carbon-e-bike-klapprad-mittelmotor-l1-pro',
     aliases: ['l1-pro'],
-    image: '/products/l1-pro/hero-black.webp',
+    image: '/products/l1-pro/hero-purple.webp',
     heroImage: '/products/l1-pro/hero-purple.webp',
-    dark: true,
+    dark: false,
+    heroFit: 'contain',
     tagline: {
       de: 'Mittelmotor-Power für längere Strecken',
       en: 'Mid-motor power for longer rides',

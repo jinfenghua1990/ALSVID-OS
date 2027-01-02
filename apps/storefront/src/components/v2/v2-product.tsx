@@ -32,7 +32,7 @@ export function V2Product({
   const others = V2_MODELS.filter((item) => item.key !== model.key);
   return (
     <main className="v2" data-design="v2-product">
-      <section className={`v2-product-hero${model.dark ? ' v2-product-hero--dark' : ''}`}>
+      <section className={`v2-product-hero${model.dark ? ' v2-product-hero--dark' : ''}${model.heroFit === 'contain' ? ' v2-product-hero--contain' : ''}`}>
         <div className="v2-product-hero__media">
           <Image src={model.heroImage} alt={`ALSVID ${model.name}`} width={2048} height={1152} sizes="100vw" priority fetchPriority="high" />
         </div>

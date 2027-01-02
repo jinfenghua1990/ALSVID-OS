@@ -22,7 +22,7 @@ export const v2Copy = {
     ],
     statsNote: 'Veröffentlichte Modelldaten; Details je Modell auf der Produktseite.',
     scenes: [
-      { title: 'Die Stadt gehört dir.', link: 'Marke entdecken', href: '/brand', image: '/images/a1-ultra/a1-ultra-studio-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+      { title: 'Die Stadt gehört dir.', link: 'Marke entdecken', href: '/brand', image: '/images/a1-ultra/a1-ultra-prototype-raw.jpg', alt: 'ALSVID A1 Ultra' },
       { title: 'Carbon. Kompakt gefaltet.', link: 'Modelle vergleichen', href: '/e-bikes#model-comparison', image: '/images/a1-ultra/a1-ultra-tech-beam-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
     ],
     videoTitle: 'ALSVID in Bewegung',
@@ -55,7 +55,7 @@ export const v2Copy = {
     ],
     statsNote: 'Published model data; see each product page for details.',
     scenes: [
-      { title: 'The city is yours.', link: 'Discover the brand', href: '/brand', image: '/images/a1-ultra/a1-ultra-studio-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+      { title: 'The city is yours.', link: 'Discover the brand', href: '/brand', image: '/images/a1-ultra/a1-ultra-prototype-raw.jpg', alt: 'ALSVID A1 Ultra' },
       { title: 'Carbon. Folds compact.', link: 'Compare models', href: '/e-bikes#model-comparison', image: '/images/a1-ultra/a1-ultra-tech-beam-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
     ],
     videoTitle: 'ALSVID in motion',
@@ -88,7 +88,7 @@ export const v2Copy = {
     ],
     statsNote: '已发布车型数据；各车型详情见产品页。',
     scenes: [
-      { title: '城市，由你穿行。', link: '了解品牌', href: '/brand', image: '/images/a1-ultra/a1-ultra-studio-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
+      { title: '城市，由你穿行。', link: '了解品牌', href: '/brand', image: '/images/a1-ultra/a1-ultra-prototype-raw.jpg', alt: 'ALSVID A1 Ultra' },
       { title: '碳纤维，紧凑折叠。', link: '车型对比', href: '/e-bikes#model-comparison', image: '/images/a1-ultra/a1-ultra-tech-beam-kv-4k.jpg', alt: 'ALSVID A1 Ultra' },
     ],
     videoTitle: 'ALSVID 骑行瞬间',

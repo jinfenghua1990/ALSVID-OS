@@ -29,7 +29,7 @@
 .v2-model--flip .v2-model__media{order:2}
 .v2-model__media{display:block;border-radius:28px;overflow:hidden;background:var(--v2-tile)}
 .v2-model--dark .v2-model__media{background:#141414}
-.v2-model__media img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;transition:transform .5s ease}
+.v2-model__media img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:contain;padding:18px;transition:transform .5s ease}
 .v2-model__media:hover img{transform:scale(1.03)}
 .v2-model__copy h3{margin:0;font-size:clamp(36px,4.4vw,64px);line-height:1;letter-spacing:-.03em}
 .v2-model__copy p{margin:16px 0 26px;font-size:17px;line-height:1.6;color:#55554f}
@@ -82,7 +82,7 @@
 .v2-others__grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .v2-other{display:block;text-decoration:none;color:inherit;border-radius:24px;overflow:hidden;background:var(--v2-tile)}
 .v2-other--dark{background:#141414;color:#fff}
-.v2-other img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+.v2-other img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:contain;padding:14px}
 .v2-other__copy{padding:20px 22px 24px}
 .v2-other__copy strong{font-size:22px;letter-spacing:-.02em}
 .v2-other__copy span{display:block;margin-top:6px;font-size:14px;color:#6b6b66}
@@ -102,3 +102,9 @@
 @media (prefers-reduced-motion:reduce){
   .v2-model__media img,.v2-scene img,.v2-cta{transition:none}
 }
+
+/* 首图防黑屏：目录/影棚原图整车 contain 在浅底上，文案区不压深色渐变 */
+.v2-product-hero--contain{background:#f0f0ec}
+.v2-product-hero--contain .v2-product-hero__media{inset:0 0 18% 0}
+.v2-product-hero--contain .v2-product-hero__media img{object-fit:contain;object-position:50% 42%;padding:clamp(12px,3vh,36px) clamp(16px,4vw,64px)}
+.v2-product-hero--contain .v2-product-hero__media::after{background:linear-gradient(0deg,rgb(240 240 236/.96) 0%,rgb(240 240 236/.55) 34%,rgb(240 240 236/0) 62%)}

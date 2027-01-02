@@ -98,3 +98,32 @@ test('v2 design language: full-bleed photo, capsule CTA, big numbers, sticky bar
   assert.match(product, /ProductGallery/);
   assert.doesNotMatch(home + product, /amflow|dji/i);
 });
+
+test('v2 logo/colour/first-image/link fixes do not regress', () => {
+  const models = read('src/lib/v2-models.ts');
+  const copy = read('src/components/v2/v2-copy.ts');
+  const css = read('src/components/v2/v2.css');
+  const product = read('src/components/v2/v2-product.tsx');
+  // 颜色/车型对版：不用 fc1 绿车充 A1、fc2 亮紫充 L1、hero-black 充 L1 Pro
+  for (const model of V2_MODELS) assert.doesNotMatch(model.image + model.heroImage, /fc1\/side-hero|fc2\/side-studio|hero-black/);
+  for (const model of V2_MODELS) {
+    // 卡片图与首图同车同色（Ultra 卡片为同车侧面透明图、首图为街道 KV）
+    if (model.key !== 'a1Ultra') assert.equal(model.image, model.heroImage, model.key);
+    assert.equal(model.dark, false, model.key);
+  }
+  assert.match(V2_MODELS[3].image, /hero-purple/);
+  // 首图防黑屏：目录/影棚原图 contain 浅底，摄影 KV 才 cover
+  assert.deepEqual(V2_MODELS.map((m) => m.heroFit), ['contain', 'contain', 'cover', 'contain']);
+  assert.match(product, /v2-product-hero--contain/);
+  assert.match(css, /\.v2-product-hero--contain\{background:#f0f0ec\}/);
+  assert.match(css, /\.v2-product-hero--contain \.v2-product-hero__media img\{object-fit:contain/);
+  // 场景图不用黑底 studio KV，改车架 ALSVID 原图（浅底）
+  assert.doesNotMatch(copy, /a1-ultra-studio-kv/);
+  assert.match(copy, /a1-ultra-prototype-raw\.jpg/);
+  // 链接 404：/v2 与 /[locale]/v2/e-bikes 有重定向落点，场景链接指向已存在路由
+  for (const path of ['src/app/(misc)/v2/page.tsx', 'src/app/[locale]/v2/e-bikes/page.tsx', 'src/app/[locale]/brand/page.tsx', 'src/app/[locale]/e-bikes/page.tsx']) {
+    assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), path);
+  }
+  assert.match(read('src/app/(misc)/v2/page.tsx'), /permanentRedirect\('\/de\/v2'\)/);
+  assert.match(read('src/app/[locale]/v2/e-bikes/page.tsx'), /permanentRedirect\(`\/\$\{locale\}\/v2#v2-models`\)/);
+});

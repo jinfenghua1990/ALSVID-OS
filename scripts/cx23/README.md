@@ -83,10 +83,11 @@ node scripts/check-storefront-connectivity.mjs \
 ## 三、日常开发同步与版本发布流程
 
 1. 在 Mac 的 `~/Projects/ALSVID-OS` 开发，以 Neon 测试库验证。Mac 登录期间，`com.alsvid.github-sync` 每 15 分钟检查一次已提交的本地 `main`，只允许快进推送到 GitHub。开发分支可通过 PR 合入 `main`。远端领先或分叉时先同步并审查差异。
-2. `main` 更新后，`cx23-publish-images.yml` 将镜像推送到 GHCR，并从 GitHub `production` 环境通过受限 SSH 命令把同次构建的镜像摘要交给 CX23。
+2. `main` 的 push 运行构建检查，不触发部署。`cx23-publish-images.yml` 每天北京时间 03:15 定时运行，也可手动触发。它将镜像推送到 GHCR，并从 GitHub `production` 环境通过受限 SSH 命令把同次构建的镜像摘要交给 CX23。
 3. 现有 CX23 生产栈使用 `/opt/alsvid/config/compose.yml` 和 1Panel 已运行的 PostgreSQL。首次部署由 GitHub `production` 环境 Secrets 注入数据库应用角色密码和 R2 凭证，写入宿主机受保护的 Admin、Storefront 配置。后续发布沿用此配置。
 4. CX23 仅在镜像和网关健康检查通过后记录部署成功。失败时恢复上一套通过检查的镜像；首次部署失败时停止应用容器。
-5. 数据库结构变更会暂停自动部署。安排维护窗口、按部署实例的迁移规程验证并经授权执行后，再更新宿主机批准的 schema 摘要并重跑该版本。镜像回退不执行数据库回退。
+5. 在 GitHub Actions 的构建检查摘要查看“CX23 数据库结构检查”。第一组对比 PR 基线或推送前提交，第二组对比最近一次成功的 main 发布工作流。即使本次只改前端，第二组仍能显示之前累计的结构变化。工作流跳过部署也可能显示成功，须同时查看 deploy 步骤和实际版本。
+6. 数据库结构变更会暂停自动部署。安排维护窗口、按部署实例的迁移规程验证并经授权执行后，再更新宿主机批准的 schema 摘要并重跑该版本。镜像回退不执行数据库回退。
 
 GitHub `production` 环境使用 `CX23_DEPLOY_KEY`、`CX23_DB_APP_PASSWORD`、`CX23_R2_ENDPOINT`、`CX23_R2_BUCKET`、`CX23_R2_ACCESS_KEY_ID`、`CX23_R2_SECRET_ACCESS_KEY` 六个基础 Secret；启用注册邮件还需要 `CX23_RESEND_API_KEY`（Resend 仅发信权限）。安装在 CX23 上的 `/opt/alsvid/bin/deploy-release` 对应该目录下的 `deploy-release.sh`，更新脚本时需要同步更新受限命令的安装副本。邮件配置变更必须先由获授权的宿主机管理员审核并安装新版 `/opt/alsvid/bin/deploy-release`，再合并启用密钥的工作流。新版脚本通过既有受限 SSH 标准输入接收密钥，保留其他 `admin.env` 设置和已有验证码签名密钥，原子更新邮件配置；失败时还原环境文件并回滚镜像。旧版脚本不会将新密钥写入已部署的服务器。发布健康检查仅确认邮件配置就绪，不代表外部投递成功；发布后还须实测官网注册邮件及 Reply-To。
 
@@ -171,3 +172,19 @@ Google Drive remote 的 `root_folder_id` 固定指向已创建的 `ALSVID Backup
 安装运行，更新仓库脚本后必须同步安装副本，部署后清理与拉取前守卫才生效；
 systemd unit 与 `scripts/cx23/*.sh` 同理需同步到 `/opt/alsvid/` 并
 `systemctl daemon-reload`。健康降级随 admin 镜像发布自动生效。
+
+## 发布前只读核对
+
+在仓库根目录运行 `node scripts/cx23/schema-report.mjs <变更前提交> <最近成功发布工作流的提交> [目标提交]`。默认检查 HEAD 的已提交内容，不包含工作区修改。输出摘要使用发布工作流中的 Git 树，包含 migrations 目录下的数据文件及 schema.sql。未提供的基线显示未知。
+
+对于运费快照迁移 204，已获准访问目标库的管理员可以用只读账号执行 [check-quote-204.sql](check-quote-204.sql)。它只查询系统目录和迁移台账，不读取订单。台账缺失或权限不足时查询会报错，需单独核查。脚本对照 Git 提交中的 LF 文件内容计算的 SQL 摘要，该值不同于发布工作流的整个目录摘要。
+
+| 结果 | 解释 |
+| --- | --- |
+| not_recorded | 没有台账记录，也未发现预期字段和约束。先核实迁移链及备份。 |
+| missing_quotes_table | 基础报价表缺失，先确认数据库和初始化状态。 |
+| history_mismatch | 记录的 SQL 摘要不同，需核查历史版本及换行符，不自动改写记录。 |
+| manual_review | 字段、约束或台账不一致，停止自动处理，避免重复执行。 |
+| checks_passed | SQL 摘要、可空 JSONB 字段、同名已验证检查约束均符合预期。仍需核对约束定义、业务验收与宿主机批准状态。 |
+
+本地内存回归使用 `node --test scripts/test-order-shipping.cjs`，需要以 NODE_PATH 提供临时安装的 @electric-sql/pglite@0.3.14。该测试只使用合成数据，不连接远端。

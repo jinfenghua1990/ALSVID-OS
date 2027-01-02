@@ -283,7 +283,28 @@ async function handleWebhook(provider,payload,headers,rawBody){
   return {ok:true,replayed,eventStatus:'processed',intentStatus:'succeeded'};
 }
 
-async function refund(provider,intentId,input){
+// Only this worker can pass a fourth argument. Never accept a provider ID from a public request.
+async function reconcileRefunds(onError = () => {}) {
+  const { rows } = await getPool().query(`SELECT id,provider,metadata->'refundInFlight' AS request
+    FROM payment_intents WHERE status='succeeded'
+      AND metadata->'refundInFlight'->>'providerRefundId' IS NOT NULL
+      AND updated_at < now() - interval '30 seconds'
+    ORDER BY updated_at,id LIMIT 20`);
+  const stats={checked:rows.length,settled:0,pending:0,errors:0};
+  for(const {id,provider,request} of rows){
+    if(!request?.providerRefundId||!ADAPTERS[provider]?.retrieveRefund)continue;
+    try{
+      await refund(provider,id,{...request,verified:true,cancelRefund:request.returnId===null},request.providerRefundId);
+      stats.settled++;
+    }catch(error){
+      if(error.code==='REFUND_PENDING')stats.pending++;
+      else {stats.errors++;onError({intentId:id,status:error.statusCode||500});}
+    }
+  }
+  return stats;
+}
+
+async function refund(provider,intentId,input,lookupOnly){
   const meta=PROVIDERS.find(item=>item.provider===provider),adapter=ADAPTERS[provider];
   if(!meta)fail('支付方式不存在',404);
   if(!adapter||typeof adapter.refund!=='function')fail(meta.displayName+' 退款适配器未接入',501);
@@ -329,6 +350,7 @@ async function refund(provider,intentId,input){
   const pending=active?.request;
   const matches=active?.id===intent.id && pending?.refundId===refundId &&
     pending.amountMinor===amountMinor && pending.returnId===returnId && pending.reason===reason;
+  if(lookupOnly && (!matches || pending.providerRefundId!==lookupOnly))fail('待核对退款已变更',409);
   // Legacy references contain provider but no intent ID. Attribute them only when unambiguous.
   let ids=intent.metadata?.onlineRefundIds;
   if(!ids){
@@ -410,6 +432,7 @@ async function refund(provider,intentId,input){
     providerRes=await adapter.retrieveRefund({...params,providerRefundId:request.providerRefundId});
     if(providerRes?.refundId!==request.providerRefundId)fail('渠道退款单号不匹配',409);
   }else{
+    if(lookupOnly)fail('自动核对禁止发起退款',409);
     providerRes=await adapter.refund(params);
     // Save the provider reference before ledger writes, including when settlement fails locally.
     if(providerRes?.refundId && adapter.retrieveRefund){
@@ -427,7 +450,7 @@ async function refund(provider,intentId,input){
     fail('支付服务商退款失败或已取消，未入账',409);
   }
   if(!providerRes?.refundId||status!==(provider==='paypal'?'completed':'succeeded')){
-    fail('支付服务商尚未确认退款，未入账，请核对原退款编号，勿换号重试',409);
+    throw Object.assign(Error('支付服务商尚未确认退款，未入账，请核对原退款编号，勿换号重试'),{statusCode:409,code:'REFUND_PENDING'});
   }
 
   const settlement={
@@ -455,4 +478,4 @@ async function status(intentId) {
 
 registerPaymentAdapters(registerAdapter);
 
-module.exports = { PROVIDERS, ADAPTERS, registerAdapter, adapterStatus, setOrderStore, setPool, listProviders, listPublicMethods, saveProvider, testProvider, createIntent, handleWebhook, refund, status };
+module.exports = { PROVIDERS, ADAPTERS, registerAdapter, adapterStatus, setOrderStore, setPool, listProviders, listPublicMethods, saveProvider, testProvider, createIntent, handleWebhook, refund, reconcileRefunds, status };

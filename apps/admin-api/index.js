@@ -417,6 +417,23 @@ const orderStore = process.env.DATABASE_URL ? createStorefrontOrders(process.env
 registerStorefrontOrderRoutes(app, orderStore);
 // 支付回调确认后复用订单收款口径（recordPayment）推进状态并触发 Purchase 事件
 if (orderStore) payments.setOrderStore(orderStore);
+if (orderStore && process.env.ALSVID_REFUND_RECONCILE === '1') {
+  let running = false;
+  const timer = setInterval(async () => {
+    if (running) return;
+    running = true;
+    try {
+      await runAsActor('system:refund-reconcile', () => payments.reconcileRefunds(
+        info => app.log.warn(info, 'Refund reconciliation needs review')));
+    } catch {
+      app.log.error('Refund reconciliation unavailable');
+    } finally {
+      running = false;
+    }
+  }, 60_000);
+  timer.unref();
+  app.addHook('onClose', async () => { clearInterval(timer); });
+}
 registerStorefrontReviewRoutes(app,process.env.DATABASE_URL ? createStorefrontReviews(process.env.DATABASE_URL) : null);
 registerStorefrontFavoriteRoutes(app,process.env.DATABASE_URL ? createStorefrontFavorites(process.env.DATABASE_URL) : null);
 registerConsumerNotificationRoutes(app,process.env.DATABASE_URL ? createConsumerNotifications(process.env.DATABASE_URL) : null);

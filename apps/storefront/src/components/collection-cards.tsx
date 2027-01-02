@@ -2,39 +2,55 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import {bestEuroOffer, sharePending} from './purchase-cache';
 import {CartActions} from './cart-actions';
 import type {CatalogProduct,Locale,Offer,ProductAvailability} from '@/lib/alsvid-api';
 import {visibleComparisonIds} from '@/lib/product-comparison';
 import {currencyMajor} from '@/lib/format';
 const copy={de:{sort:'Sortieren',original:'Empfohlen',low:'Preis ↑',high:'Preis ↓',lowFull:'Preis aufsteigend',highFull:'Preis absteigend',detail:'Mehr erfahren',quick:'Schnellansicht',close:'Schließen',price:'Preis auf Anfrage',from:'Ab',next:'Nächstes Bild',prev:'Vorheriges Bild',loading:'Wird geladen…',configurationUnavailable:'Konfiguration derzeit nicht verfügbar.',siteSearch:'Website durchsuchen',empty:'Keine passenden Produkte gefunden.',reset:'Filter zurücksetzen',diff:'Nur Unterschiede',remove:'Entfernen',oneMore:'Noch ein Modell wählen',clearChip:'Filter entfernen'},en:{sort:'Sort',original:'Featured',low:'Price ↑',high:'Price ↓',lowFull:'Price low to high',highFull:'Price high to low',detail:'Explore details',quick:'Quick view',close:'Close',price:'Price on request',from:'From',next:'Next image',prev:'Previous image',loading:'Loading…',configurationUnavailable:'Configuration currently unavailable.',siteSearch:'Search the site',empty:'No matching products found.',reset:'Clear filters',diff:'Differences only',remove:'Remove',oneMore:'Select one more model',clearChip:'Remove filter'},zh:{sort:'排序',original:'推荐',low:'价格 ↑',high:'价格 ↓',lowFull:'价格从低到高',highFull:'价格从高到低',detail:'查看详情',quick:'快速查看',close:'关闭',price:'询价',from:'起',next:'下一张',prev:'上一张',loading:'正在加载配置…',configurationUnavailable:'当前没有可售配置。',siteSearch:'全站搜索',empty:'没有找到符合条件的商品。',reset:'清除筛选',diff:'只看差异',remove:'移除',oneMore:'再选一款即可对比',clearChip:'移除筛选'}};
 const FALLBACK_IMAGES:Record<string,string>={'carbon-e-bike-klapprad-a1':'/products/fc1/side-transparent.png','carbon-e-bike-klapprad-l1':'/products/fc2/side-studio-1536.webp','carbon-e-bike-klapprad-a1-ultra':'/images/a1-ultra/a1-ultra-studio-kv-4k.jpg','carbon-e-bike-klapprad-mittelmotor-l1-pro':'/products/l1-pro/hero-black.webp'};
-// 同 slug+语言的购买数据只请求一次：筛选/排序重挂载不重复打接口，失败不缓存可重试。
+// 同一车型和语言只共享进行中的请求，完成后不保留价格和库存。
 const purchaseCache=new Map<string,Promise<{offers:Offer[];stock:ProductAvailability}>>();
 const imageOf=(p:CatalogProduct)=>p.images[0]?.url||FALLBACK_IMAGES[p.slug];
-const priceOf=(p:CatalogProduct)=>{const value=p.prices.find(x=>x.currency==='EUR')?.unitPrice;if(value===undefined)return null;const amount=Number(value);return Number.isFinite(amount)&&amount>=0?amount:null};
+const displayAmount=(offer?: {unitPrice:string})=>{
+  const amount=Number(offer?.unitPrice);
+  return Number.isFinite(amount)&&amount>=0?amount:null;
+};
+const priceOf=(p:CatalogProduct)=>displayAmount(bestEuroOffer(p.prices));
 function CollectionCard({product,locale,compared,onCompare,allowCompare=true,productType='vehicle',index=99}:{product:CatalogProduct;locale:Locale;compared:boolean;onCompare:(id:string,checked:boolean)=>void;allowCompare?:boolean;productType?:'vehicle'|'part';index?:number}){
  const cardRef=useRef<HTMLElement|null>(null);
- const t=copy[locale],compareLabel=locale==='de'?'Vergleichen':locale==='en'?'Compare':'加入对比',[image,setImage]=useState(0),[variantImage,setVariantImage]=useState(''),[expanded,setExpanded]=useState(false),[offers,setOffers]=useState<Offer[]|null>(null),[stock,setStock]=useState<ProductAvailability|null>(null),[busy,setBusy]=useState(productType==='vehicle'),[error,setError]=useState(false),src=variantImage||product.images[image]?.url||FALLBACK_IMAGES[product.slug],price=priceOf(product),reference=product.prices.find(x=>x.currency==='EUR')?.referencePrice,href='/'+locale+(productType==='part'?'/products/':'/e-bikes/')+encodeURIComponent(product.slug);
+ const t=copy[locale],compareLabel=locale==='de'?'Vergleichen':locale==='en'?'Compare':'加入对比',[image,setImage]=useState(0),[variantImage,setVariantImage]=useState(''),[expanded,setExpanded]=useState(false),[offers,setOffers]=useState<Offer[]|null>(null),[stock,setStock]=useState<ProductAvailability|null>(null),[busy,setBusy]=useState(productType==='vehicle'),[error,setError]=useState(false),src=variantImage||product.images[image]?.url||FALLBACK_IMAGES[product.slug],lowest=error?undefined:bestEuroOffer(offers??product.prices),price=displayAmount(lowest),reference=lowest?.referencePrice,href='/'+locale+(productType==='part'?'/products/':'/e-bikes/')+encodeURIComponent(product.slug);
+ const request=useRef(0);
  const loadPurchase=useCallback(async()=>{
+   const seq=++request.current;
    setBusy(true);setError(false);setOffers(null);setStock(null);
    const base='/api/catalog/products/'+encodeURIComponent(product.slug),query='?lang='+locale,key=product.slug+'|'+locale;
-   let pending=purchaseCache.get(key);
-   if(!pending){
-     pending=Promise.all([fetch(base+'/offers'+query,{cache:'no-store'}),fetch(base+'/availability'+query,{cache:'no-store'})])
+   const pending=sharePending(purchaseCache,key,()=>Promise.all([
+     fetch(base+'/offers'+query,{cache:'no-store',signal:AbortSignal.timeout(15000)}),
+     fetch(base+'/availability'+query,{cache:'no-store',signal:AbortSignal.timeout(15000)})])
        .then(async([offerResponse,stockResponse])=>{
          if(!offerResponse.ok||!stockResponse.ok)throw Error('catalog purchase data');
          return {offers:(await offerResponse.json() as Offer[]).filter(offer=>offer.currency==='EUR'),stock:await stockResponse.json() as ProductAvailability};
-       });
-     purchaseCache.set(key,pending);
-     pending.catch(()=>purchaseCache.delete(key));
-   }
-   void pending.then(({offers:nextOffers,stock:nextStock})=>{setOffers(nextOffers);setStock(nextStock)})
-     .catch(()=>setError(true)).finally(()=>setBusy(false));
+       }));
+   try {
+     const next=await pending;
+     if(seq===request.current){setOffers(next.offers);setStock(next.stock)}
+   } catch { if(seq===request.current)setError(true) }
+   finally { if(seq===request.current)setBusy(false) }
  },[product.slug,locale]);
+ useEffect(()=>{
+   const refresh=()=>{
+     const rect=cardRef.current?.getBoundingClientRect();
+     if(document.visibilityState==='visible' && rect && rect.bottom>0 && rect.top<window.innerHeight &&
+       (productType==='vehicle'||expanded))void loadPurchase();
+   };
+   document.addEventListener('visibilitychange',refresh);
+   return()=>{request.current++;document.removeEventListener('visibilitychange',refresh)};
+ },[loadPurchase,productType,expanded]);
  // 列表卡懒加载：整车卡进入视口附近才请求 offers/availability，
  // 首屏外的卡不抢带宽；无 IntersectionObserver 时直接加载兜底。
  useEffect(()=>{
-   if(productType!=='vehicle')return;
+   if(productType!=='vehicle'){if(expanded)void loadPurchase();return}
    const node=cardRef.current;
    if(!node||typeof IntersectionObserver==='undefined'){void loadPurchase();return}
    let done=false;
@@ -43,7 +59,7 @@ function CollectionCard({product,locale,compared,onCompare,allowCompare=true,pro
    },{rootMargin:'600px 0px'});
    observer.observe(node);
    return()=>observer.disconnect();
- },[loadPurchase,productType]);
+ },[loadPurchase,productType,expanded]);
  useEffect(()=>{
    const updateImage=(event:Event)=>{
      const detail=(event as CustomEvent<{productId?:string;images?:{url:string}[]}>).detail;
@@ -52,7 +68,7 @@ function CollectionCard({product,locale,compared,onCompare,allowCompare=true,pro
    window.addEventListener('alsvid:purchase-config',updateImage);
    return()=>window.removeEventListener('alsvid:purchase-config',updateImage);
  },[product.productId]);
- return <article ref={cardRef} className={"collection-card"+(compared?" is-compared":"")}><div className="collection-image"><Link href={href}>{src?<Image src={src} alt={product.title} width={900} height={760} priority={index<2} sizes={productType==='part'?'(max-width:720px) 45vw, 25vw':'(max-width:720px) 90vw, (max-width:999px) 45vw, 46vw'}/>:<span className="collection-image__placeholder" aria-hidden="true">{product.title}</span>}</Link>{allowCompare&&<label className={"compare-select"+(compared?" is-checked":"")}><input type="checkbox" checked={compared} aria-label={`${compareLabel}: ${product.title}`} onChange={e=>onCompare(product.productId,e.target.checked)}/><span className="compare-select__box" aria-hidden="true">{compared?'✓':'+'}</span>{compareLabel}</label>}{product.images.length>1&&<><span className="collection-counter" aria-hidden="true">{image+1} / {product.images.length}</span><button type="button" className="collection-prev" aria-label={t.prev} onClick={()=>{setVariantImage('');setImage(i=>(i-1+product.images.length)%product.images.length)}}>‹</button><button type="button" className="collection-next" aria-label={t.next} onClick={()=>{setVariantImage('');setImage(i=>(i+1)%product.images.length)}}>›</button></>}</div><div className="collection-copy"><h2><Link href={href}>{product.title}</Link></h2><p className="collection-price">{price===null?t.price:t.from+' '+currencyMajor(price,'EUR',locale)}</p>{reference&&price!==null&&Number(reference)>price&&<div className="price-reference"><del>{currencyMajor(Number(reference),'EUR',locale)}</del><small>{locale==='de'?'30-Tage-Tiefstpreis der günstigsten Variante vor der Reduzierung':locale==='en'?'Lowest prior 30-day price of the lowest-priced variant':'最低价配置降价前30天最低售价'}</small></div>}<div className="collection-specs">{product.specifications.slice(0,4).map((spec,i)=><div key={i}><strong>{spec.value}</strong><small>{spec.label}</small></div>)}</div><div className="collection-buttons"><Link href={href+'#product-purchase'} className="button">{t.detail}</Link>{productType==='part'&&<button type="button" onClick={()=>{if(expanded){setExpanded(false);return}setExpanded(true);void loadPurchase()}} aria-expanded={expanded}>{expanded?t.close:t.quick}</button>}</div>{(productType==='vehicle'||expanded)&&<div className="quick-purchase">{product.description&&<p>{product.description}</p>}{busy?<p role="status">{t.loading}</p>:error?<p role="alert">{t.configurationUnavailable}</p>:offers?.length?<CartActions locale={locale} productId={product.productId} productSlug={product.slug} offers={offers} availability={stock} compact={productType==='vehicle'}/>:<p role="status">{t.configurationUnavailable}</p>}{productType==='part'&&<Link href={href+'#product-purchase'}>{t.detail} →</Link>}</div>}</div></article>
+ return <article ref={cardRef} className={"collection-card"+(compared?" is-compared":"")}><div className="collection-image"><Link href={href}>{src?<Image src={src} alt={product.title} width={900} height={760} priority={index<2} sizes={productType==='part'?'(max-width:720px) 45vw, 25vw':'(max-width:720px) 90vw, (max-width:999px) 45vw, 46vw'}/>:<span className="collection-image__placeholder" aria-hidden="true">{product.title}</span>}</Link>{allowCompare&&<label className={"compare-select"+(compared?" is-checked":"")}><input type="checkbox" checked={compared} aria-label={`${compareLabel}: ${product.title}`} onChange={e=>onCompare(product.productId,e.target.checked)}/><span className="compare-select__box" aria-hidden="true">{compared?'✓':'+'}</span>{compareLabel}</label>}{product.images.length>1&&<><span className="collection-counter" aria-hidden="true">{image+1} / {product.images.length}</span><button type="button" className="collection-prev" aria-label={t.prev} onClick={()=>{setVariantImage('');setImage(i=>(i-1+product.images.length)%product.images.length)}}>‹</button><button type="button" className="collection-next" aria-label={t.next} onClick={()=>{setVariantImage('');setImage(i=>(i+1)%product.images.length)}}>›</button></>}</div><div className="collection-copy"><h2><Link href={href}>{product.title}</Link></h2><p className="collection-price">{price===null?t.price:t.from+' '+currencyMajor(price,'EUR',locale)}</p>{reference&&price!==null&&Number(reference)>price&&<div className="price-reference"><del>{currencyMajor(Number(reference),'EUR',locale)}</del><small>{locale==='de'?'30-Tage-Tiefstpreis der günstigsten Variante vor der Reduzierung':locale==='en'?'Lowest prior 30-day price of the lowest-priced variant':'最低价配置降价前30天最低售价'}</small></div>}<div className="collection-specs">{product.specifications.slice(0,4).map((spec,i)=><div key={i}><strong>{spec.value}</strong><small>{spec.label}</small></div>)}</div><div className="collection-buttons"><Link href={href+'#product-purchase'} className="button">{t.detail}</Link>{productType==='part'&&<button type="button" onClick={()=>{if(expanded){setExpanded(false);return}setExpanded(true)}} aria-expanded={expanded}>{expanded?t.close:t.quick}</button>}</div>{(productType==='vehicle'||expanded)&&<div className="quick-purchase">{product.description&&<p>{product.description}</p>}{busy?<p role="status">{t.loading}</p>:error?<p role="alert">{t.configurationUnavailable}</p>:offers?.length?<CartActions locale={locale} productId={product.productId} productSlug={product.slug} offers={offers} availability={stock} compact={productType==='vehicle'}/>:<p role="status">{t.configurationUnavailable}</p>}{productType==='part'&&<Link href={href+'#product-purchase'}>{t.detail} →</Link>}</div>}</div></article>
 }
 export function CollectionCards({products,locale,initialSearch='',allowCompare=true,productType='vehicle',comparisonConfig}:{products:CatalogProduct[];locale:Locale;initialSearch?:string;allowCompare?:boolean;productType?:'vehicle'|'part';comparisonConfig?:{enabled?:boolean;maxProducts?:number;specLabels?:string[]}|null}){
  const t=copy[locale],[sort,setSort]=useState('original'),[search,setSearch]=useState(initialSearch),[filter,setFilter]=useState(''),[value,setValue]=useState(''),[fitment,setFitment]=useState(''),[compareIds,setCompareIds]=useState<string[]>([]),[compareOpen,setCompareOpen]=useState(false),[compareError,setCompareError]=useState(false),[diffOnly,setDiffOnly]=useState(false),compareDialog=useRef<HTMLDialogElement>(null);
